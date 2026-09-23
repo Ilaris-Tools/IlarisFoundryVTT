@@ -29,19 +29,17 @@ P0 ist ausschließlich Compendium-Autoring auf bereits vorhandenen Bausteinen.
 P1/P2 bündeln kleine, mehrfach nutzbare Erweiterungen. P5 bleibt bewusst
 zuletzt.
 
-| Priorität | Zauber                             | Stand heute                                                                                                                                        | Für vollständige Abdeckung fehlt                                                                                                                                               |
-| --------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| P0        | _Dämonenbann — Magie unterdrücken_ | Zone und auf `Dämonisch` begrenzter Ilaris-Modifikator sind vorhanden; der Zauber besitzt aber noch keine entsprechende Quelldaten.                | Konkrete passive Zone mit Geometrie, Dauer und Fertigkeitsmalus authoren.                                                                                                      |
-| P0        | _Blitz dich find_                  | Ziel-eigene Magieresistenz ist umgesetzt und im Zauber aktiviert.                                                                                  | Den globalen `-2`-Pre-Effect authoren.                                                                                                                                         |
-| P1        | _Wand aus Flammen_                 | Persistente rechteckige Zonen, Rotation, Durchquerungs-Trigger und _Nachbrennen_ sind vorhanden; der Zauber enthält gegenwärtig nur Sofortschaden. | Rechteckige, persistente Quelle mit 4W6 beim Durchqueren, KO-12 beim Annähern, _Nachbrennen_ und quellendefinierter Größen-Skalierung authoren.                                |
-| P2        | _Bannschwert_                      | Nicht abgedeckt.                                                                                                                                   | Waffenauswahl, zeitlich begrenzte oder permanente Verzauberung sowie Kennzeichnung als magisch mit Bannungsbonus `+2`.                                                         |
-| P2        | _Pandämonium_                      | Persistente passive Zone, DOT und GE-16-Bewegungswiderstand sind authoriert.                                                                       | Filter für Wesen ohne _Unheilig_. Die misslungene Bewegungsprobe bleibt ein Spielleitungs-Hinweis, nicht automatisches Token-Zurücksetzen.                                     |
-| P2        | _Schutzkreis gegen Daimonide_      | Zonen- und Bewegungswiderstandsablauf sind ausreichend; Quelldaten fehlen.                                                                         | Zonenprofil plus datengetriebenen Filter auf `system.kreaturentyp` und Beschwörungsschwierigkeit authoren. _Bannkreis_ nutzt denselben Hinweis-Ablauf.                         |
-| P3        | _Armatrutz_                        | Nicht authoriert.                                                                                                                                  | Zeitlich begrenzte Änderung des abgeleiteten RS, einschließlich `+1 RS` je zwei Stufen Mächtige Magie.                                                                         |
-| P3        | _Corpofrigo Kälteschock_           | Ziel-MR ist authoriert; Athletik kann über den vorhandenen Selektor auf Bewegungsproben eingeschränkt werden.                                      | Pre-Effect für Athletik und stufenweise GS-Teilung; außerdem den elementaren Nebeneffekt _Erfrieren_.                                                                          |
-| P3        | _Fesselranken_                     | Der Basis-Pre-Effect kann _Umklammern_ wiederverwenden, ist aber noch nicht im Zauber authoriert.                                                  | Basiswirkung authoren; optional _Dornenfessel_ mit Schaden nach misslungener Befreiung.                                                                                        |
-| P4        | _Ignisphaero_                      | Nicht authoriert.                                                                                                                                  | Caster-eigenen Sphären-Actor mit `Detonieren`, kreisförmige Distanz-Schadensreduktion und Konzentrations-Lebenszyklus. Blickkontakt bleibt Spieler-/Spielleitungsentscheidung. |
-| P5        | _Corpofesso Gliederschmerz_        | Nicht authoriert; weitreichendste verbleibende Regelwirkung.                                                                                       | Kategorie `körperlich` für Fertigkeiten, gemeinsame Ereignisse aus Fertigkeits- und Kampfproben sowie actor-eigenes DH\*-Intervall mit Erschöpfung.                            |
+| Priorität | Zauber                        | Stand heute                                                                                                                                        | Für vollständige Abdeckung fehlt                                                                                                                                               |
+| --------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P1        | _Wand aus Flammen_            | Persistente rechteckige Zonen, Rotation, Durchquerungs-Trigger und _Nachbrennen_ sind vorhanden; der Zauber enthält gegenwärtig nur Sofortschaden. | Rechteckige, persistente Quelle mit 4W6 beim Durchqueren, KO-12 beim Annähern, _Nachbrennen_ und quellendefinierter Größen-Skalierung authoren.                                |
+| P2        | _Bannschwert_                 | Nicht abgedeckt.                                                                                                                                   | Waffenauswahl, zeitlich begrenzte oder permanente Verzauberung sowie Kennzeichnung als magisch mit Bannungsbonus `+2`.                                                         |
+| P2        | _Pandämonium_                 | Persistente passive Zone, DOT und GE-16-Bewegungswiderstand sind authoriert.                                                                       | Filter für Wesen ohne _Unheilig_. Die misslungene Bewegungsprobe bleibt ein Spielleitungs-Hinweis, nicht automatisches Token-Zurücksetzen.                                     |
+| P2        | _Schutzkreis gegen Daimonide_ | Zonen- und Bewegungswiderstandsablauf sind ausreichend; Quelldaten fehlen.                                                                         | Zonenprofil plus datengetriebenen Filter auf `system.kreaturentyp` und Beschwörungsschwierigkeit authoren. _Bannkreis_ nutzt denselben Hinweis-Ablauf.                         |
+| P3        | _Armatrutz_                   | Nicht authoriert.                                                                                                                                  | Zeitlich begrenzte Änderung des abgeleiteten RS, einschließlich `+1 RS` je zwei Stufen Mächtige Magie.                                                                         |
+| P3        | _Corpofrigo Kälteschock_      | Ziel-MR ist authoriert; Athletik kann über den vorhandenen Selektor auf Bewegungsproben eingeschränkt werden.                                      | Pre-Effect für Athletik und stufenweise GS-Teilung; außerdem den elementaren Nebeneffekt _Erfrieren_.                                                                          |
+| P4        | _Fesselranken_                | Die Basiswirkung ist als vierphasige _Umklammern_-Wirkung authoriert: GS `0`, global `-4` und `opposedEscape`.                                     | Ausschließlich die optionale _Dornenfessel_ mit Schaden nach misslungener Befreiung.                                                                                           |
+| P4        | _Ignisphaero_                 | Nicht authoriert.                                                                                                                                  | Caster-eigenen Sphären-Actor mit `Detonieren`, kreisförmige Distanz-Schadensreduktion und Konzentrations-Lebenszyklus. Blickkontakt bleibt Spieler-/Spielleitungsentscheidung. |
+| P5        | _Corpofesso Gliederschmerz_   | Nicht authoriert; weitreichendste verbleibende Regelwirkung.                                                                                       | Kategorie `körperlich` für Fertigkeiten, gemeinsame Ereignisse aus Fertigkeits- und Kampfproben sowie actor-eigenes DH\*-Intervall mit Erschöpfung.                            |
 
 ## Seit der Ersterfassung erledigt
 
@@ -49,23 +47,24 @@ zuletzt.
   Kreaturen-Compendium und Tokenplatzierung sind umgesetzt und authoriert.
 - _Ignifaxius Flammenstrahl_: ballistische Auflösung, Feuerschaden mit
   Skalierung und _Nachbrennen_ sind umgesetzt und authoriert.
+- _Dämonenbann — Magie unterdrücken_: Die auswählbare Antimagieform enthält
+  bereits passive Zone, `-8` auf _Dämonisch_ und die Mächtige-Magie-Skalierung.
+- _Blitz dich find_: Ziel-MR sowie der vierphasige globale `-2`-Malus mit
+  Mächtige-Magie-Skalierung sind authoriert.
 - Ziel-eigene Magieresistenz: Das Ziel würfelt `1W20`; MR plus Wurf wird zur
   Schwierigkeit der Zauberprobe.
 - Nicht-runde Zonen speichern ihre Rotation und werden korrekt ausgerichtet.
 
 ### Lieferreihenfolge der Bausteine
 
-1. **P0:** _Dämonenbann_ und _Blitz dich find_ ausschließlich in den
-   Quelldaten authoren.
-2. **P1:** Skalierbare Zonenausmaße ergänzen und _Wand aus Flammen_ authoren.
-3. **P2:** Gefilterte Zonen, Waffenverzauberung sowie abgeleitete RS/GS
+1. **P1:** Skalierbare Zonenausmaße ergänzen und _Wand aus Flammen_ authoren.
+2. **P2:** Gefilterte Zonen, Waffenverzauberung sowie abgeleitete RS/GS
    angehen; daraus folgen _Pandämonium_, _Schutzkreis_, _Bannschwert_,
    _Armatrutz_ und _Corpofrigo_.
-4. **P3:** _Fesselranken_ und die noch fehlenden elementaren Nebeneffekte
-   angehen.
-5. **P4:** Konzentrations-Lebenszyklus ergänzen und anschließend
+3. **P3:** Die noch fehlenden elementaren Nebeneffekte angehen.
+4. **P4:** Konzentrations-Lebenszyklus ergänzen und anschließend
    _Ignisphaero_ authoren.
-6. **P5:** _Corpofesso_ zuletzt, weil dafür Fertigkeitsdaten und zwei
+5. **P5:** _Corpofesso_ zuletzt, weil dafür Fertigkeitsdaten und zwei
    unterschiedliche Wurfeldialoge gemeinsam Instrumentierung brauchen.
 
 ## Gemeinsame Erweiterungspunkte

@@ -547,6 +547,57 @@ describe('reviewed supported spell pre-effect source data', () => {
         })
     })
 
+    it('authors Blitz dich find and Fesselranken with the agreed timed effects', () => {
+        const blitz = readSpell('Blitz_dich_find_H5aRgUe56wz8kWiT.json').system
+        const fesselranken = readSpell('Fesselranken_RtN05aDzNUiYm3gy.json').system
+
+        expect(blitz.magicResistance).toEqual({ enabled: true })
+        expect(blitz.preEffects).toEqual([
+            expect.objectContaining({
+                baseDuration: 4,
+                instant: false,
+                changes: [],
+                ilarisModifiers: [
+                    expect.objectContaining({
+                        phase: 'roll',
+                        target: 'probe',
+                        value: '-2',
+                        stacking: 'strongest-supernatural',
+                        selector: {},
+                        amplifiedByMaechtigeMagie: true,
+                        maechtigBonus: '-1',
+                    }),
+                ],
+                avoidTest: expect.objectContaining({ enabled: false }),
+            }),
+        ])
+
+        expect(fesselranken.preEffects).toEqual([
+            expect.objectContaining({
+                baseDuration: 4,
+                instant: false,
+                changes: [
+                    expect.objectContaining({
+                        key: 'system.abgeleitete.gs',
+                        type: 'override',
+                        value: '0',
+                    }),
+                ],
+                ilarisModifiers: [
+                    expect.objectContaining({
+                        phase: 'roll',
+                        target: 'probe',
+                        value: '-4',
+                        stacking: 'add',
+                        selector: {},
+                    }),
+                ],
+                ilarisEnding: { type: 'opposedEscape' },
+                avoidTest: expect.objectContaining({ enabled: false }),
+            }),
+        ])
+    })
+
     it('configures Tanz der Schwerter with its complete 16-phase combat modifiers', () => {
         const preEffect = readLiturgy('Tanz_der_Schwerter_0mKqCy9GHd4GPzxW.json').system
             .preEffects?.[0]

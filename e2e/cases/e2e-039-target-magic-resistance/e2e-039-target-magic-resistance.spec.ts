@@ -30,6 +30,7 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
             ReturnType<typeof enableTargetSelectionForTest>
         > | null = null
         let createdItemId = ''
+        let createdEffectId = ''
 
         try {
             await loginAndJoinWorld(gmPage, foundryConfig)
@@ -138,6 +139,66 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
             })
             expect(afterDuplicate).toBe(firstDifficulty)
 
+            const effectsBefore = await gmPage.evaluate(
+                ({ actorName, spellName }) => {
+                    const actor = game.actors?.getName(actorName) as any
+                    return Array.from(actor?.effects ?? []).filter(
+                        (effect: any) => effect.flags?.ilaris?.spellName === spellName,
+                    ).length
+                },
+                { actorName: TARGET_NAME, spellName: SPELL_NAME },
+            )
+            const messagesBefore = await gmPage.evaluate(() => game.messages.contents.length)
+            await gmPage.evaluate(() => {
+                ;(CONFIG.Dice as any).randomUniform = () => 0.99
+                const dialog = Array.from(
+                    (foundry.applications as any).instances?.values() ?? [],
+                ).find((app: any) => app.constructor?.name === 'UebernatuerlichDialog') as any
+                return dialog?._angreifenKlick?.()
+            })
+            await gmPage.waitForFunction(
+                (messageCount) => game.messages.contents.length > messageCount,
+                messagesBefore,
+            )
+            await gmPage.waitForFunction(
+                ({ actorName, before, spellName }) => {
+                    const actor = game.actors?.getName(actorName) as any
+                    return (
+                        Array.from(actor?.effects ?? []).filter(
+                            (effect: any) => effect.flags?.ilaris?.spellName === spellName,
+                        ).length > before
+                    )
+                },
+                { actorName: TARGET_NAME, before: effectsBefore, spellName: SPELL_NAME },
+                { timeout: 20000 },
+            )
+            const blitzEffect = await gmPage.evaluate(
+                ({ actorName, spellName }) => {
+                    const actor = game.actors?.getName(actorName) as any
+                    const effect = Array.from(actor?.effects ?? [])
+                        .filter((entry: any) => entry.flags?.ilaris?.spellName === spellName)
+                        .at(-1) as any
+                    return effect
+                        ? {
+                              id: effect.id,
+                              durationType: effect.system?.ilarisTiming?.durationType,
+                              remaining: effect.system?.ilarisTiming?.remaining,
+                              value: effect.system?.ilarisModifiers?.[0]?.value,
+                              stacking: effect.system?.ilarisModifiers?.[0]?.stacking,
+                          }
+                        : null
+                },
+                { actorName: TARGET_NAME, spellName: SPELL_NAME },
+            )
+            expect(blitzEffect).toEqual({
+                id: expect.any(String),
+                durationType: 'ownerTurns',
+                remaining: 4,
+                value: '-2',
+                stacking: 'strongest-supernatural',
+            })
+            createdEffectId = blitzEffect!.id
+
             const savedUiConfig = await gmPage.evaluate(() =>
                 foundry.utils.deepClone(game.settings.get('core', 'uiConfig')),
             )
@@ -170,6 +231,17 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
                     .catch(() => {})
             }
         } finally {
+            await gmPage
+                .evaluate(
+                    async ({ actorName, effectId }) => {
+                        delete (CONFIG.Dice as any).randomUniform
+                        const actor = game.actors?.getName(actorName) as any
+                        if (actor && effectId)
+                            await actor.deleteEmbeddedDocuments('ActiveEffect', [effectId])
+                    },
+                    { actorName: TARGET_NAME, effectId: createdEffectId },
+                )
+                .catch(() => {})
             await gmPage
                 .evaluate(
                     async ({ actorName, itemId }) => {
