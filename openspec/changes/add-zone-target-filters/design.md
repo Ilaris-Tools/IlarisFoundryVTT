@@ -1,6 +1,6 @@
 ## Design
 
-Normalize declarative include/exclude Item-name and `kreaturentyp` predicates in zone profiles, then apply them to every passive, traversal, and movement-resistance dispatch.
+Normalize declarative include/exclude Item-name and `kreaturentyp` predicates in zone profiles, then apply them to every passive, traversal, and movement-resistance dispatch. The type predicate compares normalized strings against `actor.system.kreaturentyp`; for `held` Actors it instead compares against the virtual value `humanoid`.
 
 ## API Surface
 

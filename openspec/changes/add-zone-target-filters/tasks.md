@@ -4,7 +4,8 @@
 
 ## 2. Unit Tests
 
-- [ ] Add profile, target-resolution, and lifecycle-dispatch filter tests.
+- [ ] Add profile, target-resolution, and lifecycle-dispatch filter tests, including
+      a Held Actor matching the virtual `humanoid` type.
 
 ## 3. Implementation and Data
 

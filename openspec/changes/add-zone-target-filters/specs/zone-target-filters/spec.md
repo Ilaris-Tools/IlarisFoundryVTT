@@ -13,3 +13,8 @@ Zones SHALL apply effects and movement prompts only to contained targets matchin
 
 - **WHEN** a contained creature's `system.kreaturentyp` matches its configured string
 - **THEN** the zone SHALL apply its configured protection interaction
+
+#### Scenario: Held Actors compare as humanoid
+
+- **WHEN** a zone filters for the configured string `humanoid`
+- **THEN** a contained `held` Actor SHALL match even without `system.kreaturentyp`
