@@ -1234,6 +1234,14 @@ describe('_applyDamageDirectly — Healing', () => {
         expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 1 })
     })
 
+    it('uses prepared WS* so temporary RS protection changes the ordinary damage threshold', async () => {
+        targetActor = createTargetActor({ wunden: 0, ws: 8, wsStern: 10 })
+
+        await _applyDamageDirectly(targetActor, 10, 'PROFAN', false, {})
+
+        expect(mockUpdate).not.toHaveBeenCalled()
+    })
+
     it('armor-bypassing damage uses WS instead of WS*', async () => {
         targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 10 })
 

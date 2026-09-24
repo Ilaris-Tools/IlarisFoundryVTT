@@ -8,6 +8,7 @@ import {
     applyInstantPreEffect,
     applyPreEffects,
     createActiveEffectFromPreEffect,
+    materializePreEffectValue,
     toArray,
 } from '../pre-effects-processor.js'
 
@@ -71,6 +72,23 @@ describe('toArray', () => {
 
     it('returns empty array for empty object', () => {
         expect(toArray({})).toEqual([])
+    })
+})
+
+describe('materializePreEffectValue', () => {
+    it('applies a Mächtige-Magie bonus only after each configured QS interval', () => {
+        const modifier = {
+            value: '1',
+            amplifiedByMaechtigeMagie: true,
+            maechtigBonus: '+1',
+            maechtigEvery: 2,
+        }
+
+        expect(materializePreEffectValue(modifier, 0)).toBe('1')
+        expect(materializePreEffectValue(modifier, 1)).toBe('1')
+        expect(materializePreEffectValue(modifier, 2)).toBe('1+1')
+        expect(materializePreEffectValue(modifier, 3)).toBe('1+1')
+        expect(materializePreEffectValue(modifier, 4)).toBe('1+1+1')
     })
 })
 

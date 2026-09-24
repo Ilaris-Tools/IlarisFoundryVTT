@@ -264,6 +264,23 @@ describe('reviewed supported spell pre-effect source data', () => {
         ])
     })
 
+    it('configures Armatrutz as a 64-phase semantic armor-protection effect', () => {
+        const preEffect = readSpell('Armatrutz_Eeh413BFGJnq3QiV.json').system.preEffects?.[0]
+
+        expect(preEffect).toMatchObject({ baseDuration: 64, instant: false, changes: [] })
+        expect(preEffect.ilarisModifiers).toEqual([
+            expect.objectContaining({
+                phase: 'prepare',
+                target: 'rs',
+                value: '1',
+                stacking: 'strongest-supernatural',
+                amplifiedByMaechtigeMagie: true,
+                maechtigBonus: '+1',
+                maechtigEvery: 2,
+            }),
+        ])
+    })
+
     it('configures reviewed direct-damage spells with their agreed damage type and Mächtige Magie bonus', () => {
         expectDamageChange(
             readSpell('Fulminictus_Donnerkeil_H7ImAYog4hQrArTY.json').system.preEffects?.[0],

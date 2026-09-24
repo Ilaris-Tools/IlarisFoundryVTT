@@ -172,7 +172,12 @@ export class IlarisActor extends Actor {
             phase: IlarisModifierPhase.Prepare,
             target: IlarisModifierTarget.MR,
         })
-        this._ilarisPrepareModifierLedger = { gs, mr }
+        const armorProtection = resolveIlarisModifiers({
+            actor: this,
+            phase: IlarisModifierPhase.Prepare,
+            target: IlarisModifierTarget.RS,
+        })
+        this._ilarisPrepareModifierLedger = { gs, mr, armorProtection }
 
         if (gs.value !== 0 && this.system?.abgeleitete) {
             this.system.abgeleitete.gs = Number(this.system.abgeleitete.gs || 0) + gs.value

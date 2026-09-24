@@ -153,6 +153,34 @@ describe('resolveIlarisModifiers', () => {
         ).toBe(3)
     })
 
+    it('resolves RS with the same preparation and supernatural stacking policy', () => {
+        expect(IlarisModifierTarget.RS).toBe('rs')
+
+        const armatrutz = effect('Armatrutz', [
+            { phase: 'prepare', target: 'rs', value: '1', stacking: 'strongest-supernatural' },
+        ])
+        const greaterProtection = effect('Größerer Schutz', [
+            { phase: 'prepare', target: 'rs', value: '2', stacking: 'strongest-supernatural' },
+        ])
+        const mundaneProtection = effect(
+            'Schutztrank',
+            [{ phase: 'prepare', target: 'rs', value: '1', stacking: 'add' }],
+            'ordinary',
+        )
+
+        const resolved = resolve([armatrutz, greaterProtection, mundaneProtection], {
+            phase: 'prepare',
+            target: 'rs',
+        })
+
+        expect(resolved.value).toBe(3)
+        expect(resolved.selected.map((entry) => entry.sourceName)).toEqual([
+            'Schutztrank',
+            'Größerer Schutz',
+        ])
+        expect(resolved.suppressed.map((entry) => entry.sourceName)).toEqual(['Armatrutz'])
+    })
+
     it('reactivates the next strongest component after the stronger effect expires', () => {
         const mirakel = effect('Mirakel', [
             { phase: 'roll', target: 'at', value: '8', stacking: 'strongest-supernatural' },

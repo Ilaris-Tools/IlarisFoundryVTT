@@ -126,6 +126,84 @@ describe('IlarisActor energy helper', () => {
         expect(actor.system.abgeleitete.ws_kopf).toBe(8)
     })
 
+    test('adds semantic armor protection to the prepared armor thresholds without changing armor Items', () => {
+        global.game = {
+            settings: {
+                get: jest.fn().mockReturnValue(false),
+            },
+        }
+
+        const armor = {
+            system: {
+                aktiv: true,
+                rs: 2,
+                be: 1,
+                rs_beine: 1,
+                rs_larm: 2,
+                rs_rarm: 2,
+                rs_bauch: 2,
+                rs_brust: 3,
+                rs_kopf: 1,
+            },
+        }
+        const actor = Object.assign(Object.create(HeldActor.prototype), {
+            system: {
+                attribute: { KK: { wert: 8 } },
+                abgeleitete: {
+                    be: 0,
+                    dh: 8,
+                    gs: 5,
+                    ws_stern: 8,
+                    ws_beine: 8,
+                    ws_larm: 8,
+                    ws_rarm: 8,
+                    ws_bauch: 8,
+                    ws_brust: 8,
+                    ws_kopf: 8,
+                },
+            },
+            ruestungen: [armor],
+            inventar: { mitfuehrend: [] },
+            _ilarisPrepareModifierLedger: { armorProtection: { value: 1 } },
+        })
+
+        actor._calculateAbgeleitete()
+
+        expect(actor.system.abgeleitete.ws_stern).toBe(11)
+        expect(actor.system.abgeleitete.ws_beine).toBe(10)
+        expect(actor.system.abgeleitete.ws_brust).toBe(12)
+        expect(armor.system.rs).toBe(2)
+
+        actor.system.abgeleitete.ws_stern = 8
+        actor.system.abgeleitete.ws_beine = 8
+        actor.system.abgeleitete.ws_larm = 8
+        actor.system.abgeleitete.ws_rarm = 8
+        actor.system.abgeleitete.ws_bauch = 8
+        actor.system.abgeleitete.ws_brust = 8
+        actor.system.abgeleitete.ws_kopf = 8
+        actor.ruestungen = []
+
+        actor._calculateAbgeleitete()
+
+        expect(actor.system.abgeleitete.ws_stern).toBe(9)
+        expect(actor.system.abgeleitete.ws_brust).toBe(9)
+        expect(armor.system.rs).toBe(2)
+
+        actor.system.abgeleitete.ws_stern = 8
+        actor.system.abgeleitete.ws_beine = 8
+        actor.system.abgeleitete.ws_larm = 8
+        actor.system.abgeleitete.ws_rarm = 8
+        actor.system.abgeleitete.ws_bauch = 8
+        actor.system.abgeleitete.ws_brust = 8
+        actor.system.abgeleitete.ws_kopf = 8
+        actor._ilarisPrepareModifierLedger.armorProtection = { value: 0 }
+
+        actor._calculateAbgeleitete()
+
+        expect(actor.system.abgeleitete.ws_stern).toBe(8)
+        expect(actor.system.abgeleitete.ws_brust).toBe(8)
+    })
+
     test('applies semantic GS modifiers after native preparation without persisting actor data', () => {
         global.game.settings.get = jest.fn().mockReturnValue('ilaris')
         const nativePrepare = Actor.prototype.prepareData

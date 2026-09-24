@@ -16,7 +16,26 @@
     "kosten": "4 AsP",
     "erlernen": "Elf, Mag 12; Alch 16; Dru, Hex 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "prepare",
+            "target": "rs",
+            "value": "1",
+            "stacking": "strongest-supernatural",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "+1",
+            "maechtigEvery": 2
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -106,11 +106,13 @@ async function replacePreviousSpellApplication(targetActor, spellUuid, applicati
 export function materializePreEffectValue(change, maechtigeQs, field = 'value') {
     let value = change?.[field] || '0'
     if (change?.amplifiedByMaechtigeMagie && maechtigeQs > 0 && change?.maechtigBonus) {
+        const interval = Math.max(1, Math.floor(Number(change.maechtigEvery) || 1))
+        const applications = Math.floor(maechtigeQs / interval)
         const bonus =
             change.maechtigBonus.startsWith('+') || change.maechtigBonus.startsWith('-')
                 ? change.maechtigBonus
                 : `+${change.maechtigBonus}`
-        value = `${value}${bonus.repeat(maechtigeQs)}`
+        value = `${value}${bonus.repeat(applications)}`
     }
     return value
 }
