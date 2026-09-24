@@ -386,6 +386,9 @@ async function applyPreEffectFromResist(preEffectData) {
         preEffectData.sourceType || 'uebernatuerlich',
         preEffectData.spellModificationId || '',
         preEffectData.zoneRegionId || '',
+        null,
+        '',
+        preEffectData.concentration || null,
     )
     await sendTableManagedDisplacementNotice(targetActor, preEffectData, spellItem)
 }
@@ -495,6 +498,9 @@ async function applyDiminishedEffect(preEffectData) {
         preEffectData.sourceType || 'uebernatuerlich',
         preEffectData.spellModificationId || '',
         preEffectData.zoneRegionId || '',
+        null,
+        '',
+        preEffectData.concentration || null,
     )
 }
 

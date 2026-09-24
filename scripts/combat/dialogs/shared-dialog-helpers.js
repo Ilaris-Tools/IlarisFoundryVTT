@@ -4,6 +4,7 @@ import {
     IlarisGameSettingNames,
 } from '../../settings/configure-game-settings.model.js'
 import { resolveElementalSideEffect } from '../../effects/nachbrennen-effect.js'
+import { requestConcentrationDisturbance } from '../../effects/concentration-lifecycle.js'
 
 const DEFAULT_DAMAGE_TYPE_BEHAVIOR = {
     healing: false,
@@ -605,6 +606,8 @@ export async function _applyDamageDirectly(targetActor, damage, damageType, true
     if (damageAmount > 0) {
         await resolveElementalSideEffect(targetActor, behavior.elementalSideEffect)
     }
+    if (healthKey === 'wunden' && woundsToAdd > 0)
+        await requestConcentrationDisturbance(targetActor, woundsToAdd)
 }
 
 /**

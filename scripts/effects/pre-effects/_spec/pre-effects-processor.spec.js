@@ -697,6 +697,45 @@ describe('pre-effect processor', () => {
         expect(global.ActiveEffect.createDocuments.mock.calls[1][0][0].duration.turns).toBe(5)
     })
 
+    it('persists one concentration provenance on every created effect of a cast', async () => {
+        const caster = { id: 'caster-id', uuid: 'Actor.caster' }
+        const target = createTargetActor({ id: 'target-id' })
+        global.game.actors = { get: jest.fn(() => target) }
+        const dialog = {
+            item: {
+                name: 'Konzentrierter Effekt',
+                uuid: 'Item.concentration',
+                system: {
+                    requiresConcentration: true,
+                    preEffects: [
+                        {
+                            baseDuration: 3,
+                            changes: [{ key: 'system.test', type: 'add', value: '1' }],
+                        },
+                    ],
+                },
+            },
+            actor: caster,
+            selectedActors: [{ actorId: target.id }],
+            speaker: {},
+        }
+
+        await applyPreEffects({ success: true }, dialog)
+
+        expect(global.ActiveEffect.createDocuments).toHaveBeenCalledWith(
+            [
+                expect.objectContaining({
+                    flags: {
+                        ilaris: expect.objectContaining({
+                            concentration: expect.objectContaining({ casterUuid: caster.uuid }),
+                        }),
+                    },
+                }),
+            ],
+            { parent: target },
+        )
+    })
+
     it.each(['ilaris', 'foundry'])(
         'creates independent summoned clones for every target in %s stacking mode',
         async (stackingMode) => {

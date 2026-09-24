@@ -51,6 +51,7 @@ export async function summonItemFromPreEffect({
     preEffectIndex,
     applicationId,
     spellModificationId = '',
+    concentration = null,
 }) {
     const config = preEffect.summonItem
     if (!config?.sourceUuid) return null
@@ -80,6 +81,7 @@ export async function summonItemFromPreEffect({
         casterUuid: caster.uuid,
         preEffectIndex,
         applicationId,
+        ...(concentration ? { concentration } : {}),
     }
 
     let clone
@@ -121,6 +123,7 @@ export async function summonItemFromPreEffect({
                     preEffectIndex,
                     applicationId,
                     spellModificationId,
+                    ...(concentration ? { concentration } : {}),
                 },
             },
         }

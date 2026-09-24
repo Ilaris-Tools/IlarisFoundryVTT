@@ -12,6 +12,7 @@ import { registerOpposedEscapeHandler } from './opposed-escape.js'
 import { registerStatusConditionLifecycle } from './status-conditions.js'
 import { registerNachbrennenEffect } from './nachbrennen-effect.js'
 import { registerPhysicalExertionEffects } from './physical-exertion-effects.js'
+import { registerConcentrationLifecycle } from './concentration-lifecycle.js'
 import { registerZoneLifecycleHooks } from '../combat/zones/zone-lifecycle.js'
 import { registerZoneAdministrationHooks } from '../combat/zones/zone-administration-hooks.js'
 import {
@@ -38,6 +39,7 @@ Hooks.once('init', () => {
     registerStatusConditionLifecycle()
     registerNachbrennenEffect()
     registerPhysicalExertionEffects()
+    registerConcentrationLifecycle()
     registerZoneLifecycleHooks()
     registerZoneAdministrationHooks()
     registerSummonDominationResolutionListener()

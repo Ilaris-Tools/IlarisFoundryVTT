@@ -47,6 +47,11 @@ import {
     normalizeCreatureTypes,
 } from '../../effects/pre-effects/summoned-creatures.js'
 import { registerBallisticResolution } from '../ballistic-spell-resolution.js'
+import {
+    createConcentrationProvenance,
+    interruptCasterConcentration,
+    requiresConcentration,
+} from '../../effects/concentration-lifecycle.js'
 
 export class UebernatuerlichDialog extends CombatDialog {
     /** @override */
@@ -444,6 +449,10 @@ export class UebernatuerlichDialog extends CombatDialog {
         await this.updateManoeverMods()
         this.updateStatusMods()
         if (!(await this._requireZonePlacement())) return
+        await interruptCasterConcentration(this.actor)
+        this._concentrationProvenance = requiresConcentration(this.item)
+            ? createConcentrationProvenance(this.actor)
+            : null
 
         // Initialize and check energy values
         await this.initializeEnergyValues()
@@ -508,7 +517,10 @@ export class UebernatuerlichDialog extends CombatDialog {
         super._updateSchipsStern()
 
         if (isSuccess) await this._resolveSuccessfulSpellEffects(rollResult)
-        else await this._discardZoneDraft()
+        else {
+            this._concentrationProvenance = null
+            await this._discardZoneDraft()
+        }
     }
 
     async _energieAbrechnenKlick(isSuccess) {
@@ -519,13 +531,20 @@ export class UebernatuerlichDialog extends CombatDialog {
         if ((await this.manoeverAuswaehlen()) === false) return
         await this.updateManoeverMods()
         if (!(await this._requireZonePlacement())) return
+        await interruptCasterConcentration(this.actor)
+        this._concentrationProvenance = requiresConcentration(this.item)
+            ? createConcentrationProvenance(this.actor)
+            : null
         // Initialize and check energy values
         await this.initializeEnergyValues()
 
         await this.applyEnergyCost(isSuccess, this.is16OrHigher)
 
         if (isSuccess) await this._resolveSuccessfulSpellEffects({ success: true })
-        else await this._discardZoneDraft()
+        else {
+            this._concentrationProvenance = null
+            await this._discardZoneDraft()
+        }
 
         // If not enough resources, show error
         if (this.currentEnergy < this.endCost) {
@@ -755,9 +774,13 @@ export class UebernatuerlichDialog extends CombatDialog {
 
     async _resolveSuccessfulSpellEffects(rollResult) {
         const context = this.getEffectiveSpellModificationContext()
+        const concentration =
+            this._concentrationProvenance ||
+            (requiresConcentration(this.item) ? createConcentrationProvenance(this.actor) : null)
         const preEffectContext = {
             preEffects: this._getPreEffectsForExecution(context.preEffects),
             spellModificationId: this.getSelectedSpellModificationId(),
+            concentration,
         }
         if (this._usesBallisticTargetResolution(context)) return
         if (!context.zone || !this._isZoneAutomationEnabled() || !this.zonePlacement) {
@@ -776,7 +799,7 @@ export class UebernatuerlichDialog extends CombatDialog {
             if (!game.user.isGM) {
                 game.socket.emit('system.Ilaris', {
                     type: 'createPersistentZone',
-                    data: this._serializePersistentZoneRequest(persistentContext),
+                    data: this._serializePersistentZoneRequest(persistentContext, concentration),
                 })
                 this.zonePlacement = null
                 this.zoneCasterTokenId = ''
@@ -788,6 +811,7 @@ export class UebernatuerlichDialog extends CombatDialog {
                 dialog: this,
                 zone,
                 preEffects: context.preEffects,
+                concentration,
             })
             await this._discardZoneDraft()
             return
@@ -840,6 +864,7 @@ export class UebernatuerlichDialog extends CombatDialog {
             spellModificationId: this.getSelectedSpellModificationId(),
             targets: [target],
             applicationId: resolutionId,
+            concentration: this._concentrationProvenance || null,
         }
         registerBallisticResolution({
             resolutionId,
@@ -872,7 +897,7 @@ export class UebernatuerlichDialog extends CombatDialog {
         })
     }
 
-    _serializePersistentZoneRequest(context) {
+    _serializePersistentZoneRequest(context, concentration = null) {
         return {
             sceneId: canvas.scene.id,
             regionData: this.zonePlacement.regionData,
@@ -888,6 +913,7 @@ export class UebernatuerlichDialog extends CombatDialog {
             draftRegionId: this.zonePlacement.draftId,
             draftOwnerUserId: game.user.id,
             dialogId: this.dialogId,
+            concentration,
         }
     }
 

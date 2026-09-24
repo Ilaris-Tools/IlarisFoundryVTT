@@ -10,6 +10,7 @@ import { summonItemFromPreEffect } from './summoned-items.js'
 import { summonCreatureFromPreEffect } from './summoned-creatures.js'
 import { addConditionSource } from '../status-conditions.js'
 import { isPassiveZoneEffect } from '../zone-effect-ownership.js'
+import { createConcentrationProvenance, requiresConcentration } from '../concentration-lifecycle.js'
 
 const pendingPassiveZoneCreations = new Map()
 
@@ -193,6 +194,9 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
     if (!preEffects.length) return
 
     const caster = context.sourceActor || dialog.actor
+    const concentration =
+        context.concentration ||
+        (requiresConcentration(item) ? createConcentrationProvenance(caster) : null)
     const sourceType = context.sourceType || 'uebernatuerlich'
     const speaker = dialog.speaker
     const maneuverDurationBonus = dialog.maneuverDurationBonus || 0
@@ -217,7 +221,7 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
               : foundry.utils.randomID()
 
         for (const [preEffectIndex, preEffect] of preEffects.entries()) {
-            const appliedPreEffect = { ...preEffect, castSkill }
+            const appliedPreEffect = { ...preEffect, castSkill, concentration }
             const avoidTest = appliedPreEffect.avoidTest || {}
             if (avoidTest.enabled) {
                 await sendResistPromptForEffect(
@@ -256,6 +260,7 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
                     preEffectIndex,
                     applicationId,
                     spellModificationId: context.spellModificationId || '',
+                    concentration,
                 })
             } else if (appliedPreEffect.summonCreature?.enabled) {
                 if (summonedCreaturePreEffects.has(preEffectIndex)) continue
@@ -269,6 +274,7 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
                     spellItem: item,
                     preEffectIndex,
                     applicationId,
+                    concentration,
                 })
             } else if (appliedPreEffect.instant) {
                 await applyInstantPreEffect(targetActor, appliedPreEffect, maechtigeQs, speaker)
@@ -288,6 +294,7 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
                     context.zoneRegionId || '',
                     passiveZone,
                     target.tokenId || '',
+                    concentration,
                 )
             }
         }
@@ -381,6 +388,7 @@ export async function createActiveEffectFromPreEffect(
     zoneRegionId = '',
     passiveZone = null,
     targetTokenId = '',
+    concentration = null,
 ) {
     let payload
     try {
@@ -413,6 +421,7 @@ export async function createActiveEffectFromPreEffect(
             casterUuid: caster.uuid,
             preEffectIndex,
             applicationId,
+            ...(concentration ? { concentration } : {}),
             castSkill: preEffect.castSkill || '',
             resistanceOutcome: preEffect.resistanceOutcome || '',
             ...(passiveZone
@@ -501,6 +510,7 @@ export async function createActiveEffectFromPreEffect(
                 targetTokenId:
                     targetTokenId || preEffect.target?.tokenId || preEffect.targetTokenId || '',
                 dotDamageTypes,
+                ...(concentration ? { concentration } : {}),
             },
         },
     }

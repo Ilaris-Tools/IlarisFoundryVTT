@@ -827,6 +827,7 @@ describe('persistent zone duration', () => {
             dialog,
             zone,
             preEffects: [{ name: 'Dornen' }],
+            concentration: { casterUuid: 'Actor.caster', applicationId: 'concentrated-cast' },
         })
 
         expect(created).toBe(region)
@@ -838,6 +839,10 @@ describe('persistent zone duration', () => {
                             applicationId: 'zone-application-id',
                             spellUuid: 'Item.wand-aus-dornen',
                             casterUuid: 'Actor.caster',
+                            concentration: {
+                                casterUuid: 'Actor.caster',
+                                applicationId: 'concentrated-cast',
+                            },
                             casterTokenId: 'caster-token',
                             spellModificationId: 'wall-form',
                             durationType: 'sceneRounds',

@@ -2,6 +2,9 @@
     <details class="sheet-area automation-area" open>
         <summary class="sheet-area-header">Automatisierung</summary>
         <div class="sheet-area-body">
+            <div class="form-group">
+                <label><input type="checkbox" name="system.requiresConcentration" {{checked item.system.requiresConcentration}} /> Konzentration erforderlich</label>
+            </div>
             {{#if @root.preEffectCapabilities.allowZone}}
             {{#if item.system.zone.shape}}
             <fieldset class="pre-effect-card zone-card">

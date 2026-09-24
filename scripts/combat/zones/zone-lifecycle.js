@@ -11,6 +11,10 @@ import {
 } from '../../effects/zone-effect-ownership.js'
 import { resolvePersistentZoneDuration } from './zone-profile.js'
 import { isZoneTargetEligible, resolveZoneTargets } from './zone-targets.js'
+import {
+    createConcentrationProvenance,
+    requiresConcentration,
+} from '../../effects/concentration-lifecycle.js'
 
 const FLAG_SCOPE = 'Ilaris'
 const FLAG_KEY = 'zone'
@@ -404,6 +408,7 @@ async function dispatchZoneTrigger(region, trigger, targets) {
         {
             preEffects: zone.preEffects,
             applicationId: `${zone.applicationId}:${trigger}`,
+            concentration: zone.concentration || null,
             spellModificationId: zone.spellModificationId || '',
             zoneRegionId: region.id,
         },
@@ -426,6 +431,7 @@ async function dispatchZoneTraversal(region, token, window) {
             {
                 preEffects: unconditionalPreEffects,
                 applicationId,
+                concentration: zone.concentration || null,
                 spellModificationId: zone.spellModificationId || '',
                 zoneRegionId: region.id,
             },
@@ -714,6 +720,7 @@ async function applyPassiveZoneEffects(region, targets) {
             spellModificationId: zone.spellModificationId || '',
             zoneRegionId: region.id,
             passiveZone: { regionId: region.id, applicationId: zone.applicationId },
+            concentration: zone.concentration || null,
         },
     )
 }
@@ -796,7 +803,14 @@ export async function cleanupZoneMovementResistanceMarkers(region) {
 }
 
 /** Create the persistent Region only after its originating cast has succeeded. */
-export async function createPersistentZone({ scene, regionData, dialog, zone, preEffects }) {
+export async function createPersistentZone({
+    scene,
+    regionData,
+    dialog,
+    zone,
+    preEffects,
+    concentration = null,
+}) {
     if (!activeGM() || !scene || !regionData || !zone?.duration) return null
     const resolvedZone = resolvePersistentZoneDuration(zone, dialog?.actor)
     if (!resolvedZone) {
@@ -806,6 +820,9 @@ export async function createPersistentZone({ scene, regionData, dialog, zone, pr
         return null
     }
     zone = resolvedZone
+    concentration ??= requiresConcentration(dialog?.item)
+        ? createConcentrationProvenance(dialog?.actor)
+        : null
     if (zone.effectMode === 'passive' && invalidPassivePreEffects(preEffects)) {
         ui?.notifications?.error(
             'Passive Zonen dÃ¼rfen keine Sofort- oder Widerstands-Pre-Effects enthalten.',
@@ -816,6 +833,7 @@ export async function createPersistentZone({ scene, regionData, dialog, zone, pr
         applicationId: applicationId(),
         spellUuid: dialog.item.uuid,
         casterUuid: dialog.actor.uuid,
+        ...(concentration ? { concentration } : {}),
         casterTokenId: dialog.zoneCasterTokenId || '',
         spellModificationId: dialog.getSelectedSpellModificationId?.() || '',
         profile: clone(zone),
@@ -869,6 +887,7 @@ export async function createPersistentZoneFromRequest(request) {
         regionData: request.regionData,
         zone: request.zone,
         preEffects: request.preEffects,
+        concentration: request.concentration || null,
         dialog: {
             item: { uuid: request.spellUuid },
             actor: { uuid: request.casterActorUuid },

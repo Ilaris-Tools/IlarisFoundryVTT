@@ -354,6 +354,7 @@ export async function summonCreatureFromPreEffect({
     spellItem,
     preEffectIndex = 0,
     applicationId = foundry.utils.randomID(),
+    concentration = null,
 }) {
     const config = preEffect?.summonCreature
     const sourceUuid = config?.sourceUuid || selectedCreatureUuid || config?.selectedCreatureUuid
@@ -420,6 +421,7 @@ export async function summonCreatureFromPreEffect({
             sourceUuid,
             ...(reservation ? { boundResource: reservation } : {}),
         },
+        ...(concentration ? { concentration } : {}),
     }
 
     let created
@@ -465,6 +467,7 @@ export async function summonCreatureFromPreEffect({
                                 spellUuid: spellItem?.uuid || '',
                                 preEffectIndex,
                                 applicationId,
+                                ...(concentration ? { concentration } : {}),
                                 summonedSceneUuid: scene.uuid,
                                 summonedTokenId: created.id,
                                 summonedTokenUuid:

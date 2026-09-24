@@ -38,6 +38,7 @@ export function createItemTypeDataModels(TypeDataModel, h) {
         ballistic: h.schema({
             enabled: h.bool(false),
         }),
+        requiresConcentration: h.bool(false),
         modifikationen: h.string(''),
         vorbereitung: h.string(''),
         ziel: h.string(''),

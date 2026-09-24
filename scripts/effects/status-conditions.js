@@ -42,6 +42,9 @@ function normalizeSource(source = {}) {
         ...(source.casterUuid ? { casterUuid: source.casterUuid } : {}),
         ...(source.preEffectIndex !== undefined ? { preEffectIndex: source.preEffectIndex } : {}),
         ...(source.applicationId ? { applicationId: source.applicationId } : {}),
+        ...(source.concentration
+            ? { concentration: foundry.utils.deepClone(source.concentration) }
+            : {}),
         ...(source.castSkill ? { castSkill: source.castSkill } : {}),
         ...(source.resistanceOutcome ? { resistanceOutcome: source.resistanceOutcome } : {}),
         ...(source.passiveZone ? { passiveZone: foundry.utils.deepClone(source.passiveZone) } : {}),

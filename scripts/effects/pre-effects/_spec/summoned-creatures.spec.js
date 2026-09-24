@@ -385,11 +385,24 @@ describe('summoned creatures', () => {
                 },
                 preEffect: { summonCreature: { kreaturentypen: ['daemon'] } },
                 selectedCreatureUuid: 'Compendium.Ilaris.kreaturen.Actor.daemon',
+                concentration: { casterUuid: 'Actor.caster', applicationId: 'concentrated-cast' },
             }),
         ).resolves.toBe(created)
 
         expect(scene.createEmbeddedDocuments).toHaveBeenCalledWith('Token', [
-            expect.objectContaining({ actorLink: false, x: 0, y: 0 }),
+            expect.objectContaining({
+                actorLink: false,
+                x: 0,
+                y: 0,
+                flags: expect.objectContaining({
+                    ilaris: expect.objectContaining({
+                        concentration: {
+                            casterUuid: 'Actor.caster',
+                            applicationId: 'concentrated-cast',
+                        },
+                    }),
+                }),
+            }),
         ])
         expect(created.actor.sheet.render).toHaveBeenCalledWith(true)
     })

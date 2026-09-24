@@ -56,6 +56,7 @@ describe('summoned items', () => {
                 maechtigeQs: 2,
                 preEffectIndex: 0,
                 applicationId: 'application',
+                concentration: { casterUuid: 'Actor.caster', applicationId: 'concentrated-cast' },
             }),
         ).resolves.toBe(clone)
 
@@ -66,7 +67,13 @@ describe('summoned items', () => {
                     tp: '2W20+1W20+1W20',
                 }),
                 flags: expect.objectContaining({
-                    ilaris: expect.objectContaining({ applicationId: 'application' }),
+                    ilaris: expect.objectContaining({
+                        applicationId: 'application',
+                        concentration: {
+                            casterUuid: 'Actor.caster',
+                            applicationId: 'concentrated-cast',
+                        },
+                    }),
                 }),
             }),
         ])
@@ -77,6 +84,10 @@ describe('summoned items', () => {
                         ilaris: expect.objectContaining({
                             summonedItemId: 'clone',
                             applicationId: 'application',
+                            concentration: {
+                                casterUuid: 'Actor.caster',
+                                applicationId: 'concentrated-cast',
+                            },
                         }),
                     }),
                     system: expect.objectContaining({
