@@ -13,6 +13,7 @@ import {
     getArmedDamageFormula,
     resolveArmedAttack,
 } from '../../effects/pre-effects/armed-combat-effects.js'
+import { getWeaponEnchantmentCombatContext } from '../../effects/pre-effects/weapon-enchantments.js'
 import { applyPreEffects, toArray } from '../../effects/pre-effects/pre-effects-processor.js'
 import { dispatchBallisticDefenseOutcome } from '../ballistic-spell-resolution.js'
 
@@ -52,6 +53,7 @@ export class AngriffDialog extends CombatDialog {
         this.attackingActor = options.attackingActor || null
         this.attackRoll = options.attackRoll || null
         this.isHumanoid = false
+        this.banishmentAgainstSummoned = false
 
         // Get fumble threshold from computed combat mechanics (calculated by eigenschaft system)
         if (this.item.system.computed?.combatMechanics?.fumbleThreshold) {
@@ -74,6 +76,7 @@ export class AngriffDialog extends CombatDialog {
         return {
             ...context,
             isHumanoid: this.isHumanoid,
+            banishmentAgainstSummoned: this.banishmentAgainstSummoned,
             lcht_choice: CONFIG.ILARIS.lcht_choice,
             isDefenseMode: this.isDefenseMode,
             attackingActor: this.attackingActor,
@@ -172,8 +175,16 @@ export class AngriffDialog extends CombatDialog {
      */
     getAttackSummaryContext(baseAT, statusMods, nahkampfMods, diceFormula) {
         const ilaris = this.getIlarisModifierResult('at')
+        const weaponEnchantment = getWeaponEnchantmentCombatContext(this.item, {
+            banishmentAgainstSummoned: this.banishmentAgainstSummoned,
+        })
         const maneuverMod = this.mod_at || 0
-        const totalMod = maneuverMod + statusMods + nahkampfMods + ilaris.value
+        const totalMod =
+            maneuverMod +
+            statusMods +
+            nahkampfMods +
+            ilaris.value +
+            weaponEnchantment.banishmentBonus
         const finalAT = baseAT + totalMod
         const formattedDice = formatDiceFormula(diceFormula)
         const finalFormula =
@@ -196,6 +207,10 @@ export class AngriffDialog extends CombatDialog {
                 },
                 this._buildSignedModifierData(statusMods, 'Status (Wunden/Furcht)'),
                 this._buildSignedModifierData(nahkampfMods, 'Token Status'),
+                this._buildSignedModifierData(
+                    weaponEnchantment.banishmentBonus,
+                    'Bannschwert: Bannung beschworener Wesenheit',
+                ),
                 ...this.getIlarisModifierRows(ilaris),
             ].filter((row) => row),
             sections: maneuverSection ? [maneuverSection] : [],
@@ -335,14 +350,19 @@ export class AngriffDialog extends CombatDialog {
         const ilaris = this.getIlarisModifierResult('at')
         this.armedAttackContext = getArmedAttackContext(this.actor, 'melee', this.item.id)
         const armedAttackBonus = getArmedAttackBonus(this.armedAttackContext)
+        const weaponEnchantment = getWeaponEnchantmentCombatContext(this.item, {
+            banishmentAgainstSummoned: this.banishmentAgainstSummoned,
+        })
         this.text_at = `${this.text_at}${this.getIlarisModifierText(ilaris)}\n`
+        if (weaponEnchantment.banishmentBonus)
+            this.text_at += `Bannschwert: +${weaponEnchantment.banishmentBonus}\n`
 
         let label = `Attacke (${this.item.name})`
         let formula = `${diceFormula} ${signed(this.item.system.at)} \
             ${signed(this.at_abzuege_mod)} \
             ${signed(this.item.actor.system.modifikatoren.nahkampfmod)} \
             ${signed(this.mod_at)} \
-            ${signed(ilaris.value)} ${signed(armedAttackBonus)}`
+            ${signed(ilaris.value)} ${signed(armedAttackBonus)} ${signed(weaponEnchantment.banishmentBonus)}`
 
         // Use the new evaluation function
         const rollResult = await evaluate_roll_with_crit(
@@ -356,6 +376,7 @@ export class AngriffDialog extends CombatDialog {
         this.attackType = 'melee'
         rollResult.ilarisManeuverPreEffects = this._selectedManeuverPreEffects()
         rollResult.ilarisArmedAttackContext = this.armedAttackContext
+        rollResult.ilarisWeaponEnchantmentContext = weaponEnchantment
         rollResult.ilarisAttackDialogId = this.dialogId
         if (!rollResult.success || !this.selectedActors?.length) {
             this.armedDamageFormula = await resolveArmedAttack(
@@ -686,6 +707,8 @@ export class AngriffDialog extends CombatDialog {
 
         this.isHumanoid =
             this.element.querySelector(`#isHumanoid-${this.dialogId}`)?.checked || false // isHumanoid
+        this.banishmentAgainstSummoned =
+            this.element.querySelector(`#banishment-${this.dialogId}`)?.checked || false
         manoever.lcht.selected = this.element.querySelector(`#lcht-${this.dialogId}`)?.value || '0' // Lichtverhältnisse
 
         await super.manoeverAuswaehlen()

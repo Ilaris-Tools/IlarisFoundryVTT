@@ -43,6 +43,7 @@
 
 import { IlarisActiveEffect } from './active-effect.js'
 import { reduceConditionSourcesForCombatant } from './status-conditions.js'
+import { reduceWeaponEnchantmentsForCombatant } from './pre-effects/weapon-enchantments.js'
 
 // Transient turn windows intentionally avoid mutating infinite Zone timing.
 const pendingInfiniteDotTicks = new Set()
@@ -78,6 +79,7 @@ Hooks.on('combatTurn', async (combat, updateData, updateOptions) => {
 
     const combatant = combat.combatants.get(combat.turns[updateData.turn]._id)
     await reduceEffectDurationForCombatant(combatant)
+    await reduceWeaponEnchantmentsForCombatant(combatant)
     await reduceConditionSourcesForCombatant(combatant, 'turnStart')
 })
 
@@ -94,6 +96,7 @@ Hooks.on('combatRound', async (combat, updateData, updateOptions) => {
     // This is expected V14 behavior — combat.current is updated before the hook fires.
     const combatant = combat.combatants.get(combat.turns[updateData.turn]._id)
     await reduceEffectDurationForCombatant(combatant)
+    await reduceWeaponEnchantmentsForCombatant(combatant)
     await reduceConditionSourcesForCombatant(combatant, 'turnStart')
 })
 

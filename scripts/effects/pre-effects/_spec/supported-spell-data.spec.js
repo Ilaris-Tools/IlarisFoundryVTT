@@ -117,6 +117,28 @@ describe('reviewed supported spell pre-effect source data', () => {
         })
     })
 
+    it('authors Bannschwert as a persistent selected-weapon enchantment', () => {
+        const bannschwert = readSpell('Bannschwert_YjKGD5RL5gfkTgy5.json')
+
+        expect(bannschwert.system.preEffects).toEqual([
+            expect.objectContaining({
+                weaponEnchantment: {
+                    enabled: true,
+                    magisch: true,
+                    banishmentBonus: 2,
+                    lifecycle: { type: 'persistent' },
+                    range: {
+                        base: 0,
+                        maechtigeMagie: [
+                            { stufen: 2, reichweite: 1 },
+                            { stufen: 4, reichweite: 2 },
+                        ],
+                    },
+                },
+            }),
+        ])
+    })
+
     it('configures Phexens Sternenwurf and Segen der Heiligen Ardare as first-slice summons', () => {
         const phexensSternenwurf = readLiturgy('Phexens_Sternenwurf_Zd8WWyywzZvGNjrP.json')
         const ardare = readLiturgy('Segen_der_Heiligen_Ardare_nniOXont43xAf4Bq.json')

@@ -1,5 +1,9 @@
 import { IlarisItemSheet } from '../../items/sheets/item.js'
 import { migrateWeapon, isOldEigenschaftenFormat } from '../migrations/waffen-migration.js'
+import {
+    getWeaponEnchantments,
+    releaseWeaponEnchantment,
+} from '../../effects/pre-effects/weapon-enchantments.js'
 
 /**
  * Base class for weapon sheets (Nahkampfwaffe and Fernkampfwaffe)
@@ -8,11 +12,14 @@ import { migrateWeapon, isOldEigenschaftenFormat } from '../migrations/waffen-mi
 export class WaffeBaseSheet extends IlarisItemSheet {
     /** @override */
     static DEFAULT_OPTIONS = {
+        ...IlarisItemSheet.DEFAULT_OPTIONS,
         classes: ['ilaris', 'sheet', 'item', 'waffe'],
         actions: {
+            ...IlarisItemSheet.DEFAULT_OPTIONS.actions,
             migrateEigenschaften: WaffeBaseSheet.#onMigrateEigenschaften,
             addEigenschaft: WaffeBaseSheet.#onAddEigenschaft,
             removeEigenschaft: WaffeBaseSheet.#onRemoveEigenschaft,
+            releaseWeaponEnchantment: WaffeBaseSheet.onReleaseWeaponEnchantment,
         },
     }
 
@@ -22,6 +29,18 @@ export class WaffeBaseSheet extends IlarisItemSheet {
 
         // Add migration status flag
         context.needsMigration = isOldEigenschaftenFormat(this.document.system.eigenschaften)
+        context.weaponEnchantments = getWeaponEnchantments(this.document).map((enchantment) => ({
+            ...enchantment,
+            persistent: enchantment.lifecycle?.type === 'persistent',
+            lifecycleLabel:
+                enchantment.lifecycle?.type === 'persistent'
+                    ? 'Bis Bindung gelöst wird'
+                    : `${Number(enchantment.lifecycle?.remaining || 0)} Initiativephasen`,
+            sourceLabel: enchantment.source?.spellName || 'Unbekannte Quelle',
+            banishmentBonusLabel: Number(enchantment.banishmentBonus || 0)
+                ? `+${Number(enchantment.banishmentBonus)} bei Bannung beschworener Wesenheiten`
+                : '',
+        }))
 
         // Get available eigenschaften for the select
         context.availableEigenschaften = await this._getAvailableEigenschaften()
@@ -30,6 +49,16 @@ export class WaffeBaseSheet extends IlarisItemSheet {
         await this._enrichEigenschaftenData(context)
 
         return context
+    }
+
+    /** Release one persistent enchantment from the owner-authorized weapon sheet. */
+    static async onReleaseWeaponEnchantment(event, target) {
+        if (!this.isEditable || !this.document.actor?.isOwner) return
+        const released = await releaseWeaponEnchantment(this.document, target.dataset.applicationId)
+        if (released) {
+            ui.notifications.info('Die magische Bindung wurde gelöst.')
+            await this.render()
+        }
     }
 
     /**

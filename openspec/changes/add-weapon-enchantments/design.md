@@ -50,6 +50,30 @@ The spell source declares the duration/range scaling and bonus parameters. The
 pre-effect materializes a complete item payload at cast time, so combat does not
 need to inspect spell source or repeat a Mächtige-Magie calculation.
 
+### UI acceptance contract
+
+The concrete selection surface is the left column of the existing
+`UebernatuerlichDialog`. A weapon-enchantment selector is rendered after the
+existing armed-combat inputs and before creature-summoning selectors. It is
+shown only when an effective pre-effect requires a weapon, lists only the
+caster's embedded melee and ranged weapons, and is required before the cast
+can resolve. Existing spell-modification, target-selection, and manoeuvre
+sections retain their relative order.
+
+The concrete lifecycle surface is the existing melee or ranged weapon Item
+sheet. An `Aktive Verzauberungen` section is rendered after the weapon's
+properties and before `Eigene Mod.`. It lists the source, magic classification,
+bonus, and lifecycle. A persistent entry has a `Bindung lösen` control only
+for an authorized owner; temporary entries display their remaining duration
+but have no release control. The implementation must not add a new global
+weapons-list column or change the existing attack-dialog layout beyond the
+explicit banishment control below.
+
+The combat boundary receives one opt-in checkbox, `Bannung beschworener
+Wesenheit`, in the attack dialog's existing pre-manoeuvre controls. It is
+unchecked by default, makes no inference from the target, and is the sole
+condition under which a weapon enchantment may add its banishment bonus.
+
 ## API Surface
 
 - [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html)

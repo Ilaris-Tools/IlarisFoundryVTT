@@ -39,6 +39,10 @@
             <label>Passierschlag: </label>
             <input type="checkbox" id="pssl-{{dialogId}}" {{checked item.system.manoever.pssl.selected}} />
         </div>
+        <div class="flexrow">
+            <label>Bannung beschworener Wesenheit:</label>
+            <input type="checkbox" id="banishment-{{dialogId}}" {{checked banishmentAgainstSummoned}} />
+        </div>
 
         <!-- eingaben -->
         <div class="flexrow">

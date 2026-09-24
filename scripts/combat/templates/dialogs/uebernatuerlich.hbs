@@ -39,6 +39,20 @@
             <input type="number" name="ilaris-armed-input-{{key}}" value="{{default}}" min="{{min}}" max="{{max}}" step="1" />
         </div>
         {{/each}}
+        {{#each weaponEnchantmentSelectors}}
+        <div class="weapon-enchantment-selector">
+            <h3>Waffe verzaubern</h3>
+            <div class="flexrow">
+                <label>Waffe:</label>
+                <select class="weapon-enchantment-source" data-pre-effect-index="{{index}}">
+                    {{#each options}}
+                    <option value="{{id}}" {{#if (ifEq id ../selectedWeaponId)}}selected{{/if}}>{{name}}</option>
+                    {{/each}}
+                </select>
+            </div>
+            {{#unless options.length}}<p class="notification warning">Keine eigene Nahkampf- oder Fernkampfwaffe verfügbar.</p>{{/unless}}
+        </div>
+        {{/each}}
         {{#each summonCreatureSelectors}}
         <div class="summon-creature-selector">
             <h3>Kreatur beschwören</h3>

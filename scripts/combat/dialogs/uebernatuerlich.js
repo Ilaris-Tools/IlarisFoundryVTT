@@ -46,6 +46,7 @@ import {
     getCreatureSourceOptions,
     normalizeCreatureTypes,
 } from '../../effects/pre-effects/summoned-creatures.js'
+import { getEligibleWeaponOptions } from '../../effects/pre-effects/weapon-enchantments.js'
 import { registerBallisticResolution } from '../ballistic-spell-resolution.js'
 import {
     createConcentrationProvenance,
@@ -103,6 +104,7 @@ export class UebernatuerlichDialog extends CombatDialog {
         this.castSkill = this.castSkillContext.castSkill
         this.magicResistanceChallenge = null
         this.summonCreatureSelections = new Map()
+        this.weaponEnchantmentSelections = new Map()
     }
 
     /**
@@ -144,6 +146,14 @@ export class UebernatuerlichDialog extends CombatDialog {
                 this.summonCreatureSelections.set(index, { ...selection, uuid: input.value })
                 this.spellModificationContext = null
                 this.render()
+            })
+        })
+        this.element.querySelectorAll('.weapon-enchantment-source').forEach((input) => {
+            input.addEventListener('change', () => {
+                this.weaponEnchantmentSelections.set(
+                    Number(input.dataset.preEffectIndex),
+                    input.value,
+                )
             })
         })
     }
@@ -402,6 +412,7 @@ export class UebernatuerlichDialog extends CombatDialog {
         const difficulty = this._getCastingDifficulty()
         const isNonStandardDifficulty = difficulty === null
         const summonCreatureSelectors = await this._getSummonCreatureSelectors()
+        const weaponEnchantmentSelectors = this._getWeaponEnchantmentSelectors()
 
         const zonePlacementEnabled = this._hasZonePlacementRequirement()
         return {
@@ -427,6 +438,7 @@ export class UebernatuerlichDialog extends CombatDialog {
             zonePlacementReady: this._hasZoneDraft(),
             magicResistance: this._getMagicResistanceTemplateContext(),
             summonCreatureSelectors,
+            weaponEnchantmentSelectors,
             ...this._getSpellModificationTemplateContext(),
         }
     }
@@ -832,6 +844,10 @@ export class UebernatuerlichDialog extends CombatDialog {
             if (selection?.uuid && executionPreEffects[index]?.summonCreature)
                 executionPreEffects[index].summonCreature.selectedCreatureUuid = selection.uuid
         }
+        for (const [index, selectedWeaponId] of this.weaponEnchantmentSelections || []) {
+            if (executionPreEffects[index]?.weaponEnchantment)
+                executionPreEffects[index].weaponEnchantment.selectedWeaponId = selectedWeaponId
+        }
         return executionPreEffects
     }
 
@@ -1015,6 +1031,10 @@ export class UebernatuerlichDialog extends CombatDialog {
      * Parse maneuver selections from the dialog form.
      */
     async manoeverAuswaehlen() {
+        if (!this.element) {
+            return false
+        }
+
         this._updateSpellModificationSelection()
         const spellModificationContext = this.getEffectiveSpellModificationContext()
         if (!spellModificationContext.valid) {
@@ -1062,6 +1082,11 @@ export class UebernatuerlichDialog extends CombatDialog {
             )?.value
         }
 
+        if (!this._hasValidWeaponEnchantmentSelection()) {
+            ui.notifications.error('Wähle eine eigene Nahkampf- oder Fernkampfwaffe aus.')
+            return false
+        }
+
         manoever.mod.selected =
             Number(this.element.querySelector(`#modifikator-${this.dialogId}`)?.value) || 0 // Modifikator
         await super.manoeverAuswaehlen()
@@ -1083,6 +1108,37 @@ export class UebernatuerlichDialog extends CombatDialog {
             }
         }
         return inputs
+    }
+
+    _getWeaponEnchantmentSelectors() {
+        const selectors = []
+        const options = getEligibleWeaponOptions(this.actor)
+        for (const [
+            index,
+            preEffect,
+        ] of this.getEffectiveSpellModificationContext().preEffects.entries()) {
+            if (!preEffect?.weaponEnchantment?.enabled) continue
+            const selectedWeaponId = this.weaponEnchantmentSelections.get(index)
+            const selected = options.some((option) => option.id === selectedWeaponId)
+                ? selectedWeaponId
+                : options[0]?.id || ''
+            this.weaponEnchantmentSelections.set(index, selected)
+            selectors.push({ index, options, selectedWeaponId: selected })
+        }
+        return selectors
+    }
+
+    _hasValidWeaponEnchantmentSelection() {
+        const options = getEligibleWeaponOptions(this.actor)
+        for (const [
+            index,
+            preEffect,
+        ] of this.getEffectiveSpellModificationContext().preEffects.entries()) {
+            if (!preEffect?.weaponEnchantment?.enabled) continue
+            const selectedWeaponId = this.weaponEnchantmentSelections.get(index)
+            if (!options.some((option) => option.id === selectedWeaponId)) return false
+        }
+        return true
     }
 
     /**

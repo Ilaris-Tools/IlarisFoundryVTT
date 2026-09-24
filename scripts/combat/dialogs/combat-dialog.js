@@ -318,11 +318,26 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
      * Combat dialogs render summaries through the dedicated AppV2 summaries part.
      */
     async updateModifierDisplay() {
+        // A debounced input listener may run after an AppV2 dialog has closed.
+        // Do not read or rerender a detached application in that case.
+        if (!this.element) {
+            return
+        }
+
         try {
             // Temporarily parse values to calculate modifiers
             await this.manoeverAuswaehlen()
+            if (!this.element) {
+                return
+            }
             await this.updateManoeverMods()
+            if (!this.element) {
+                return
+            }
             await this.updateStatusMods()
+            if (!this.element) {
+                return
+            }
 
             // Get base values (subclass specific)
             const baseValues = this.getBaseValues()
@@ -344,6 +359,9 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
             this.summary = this.getSummaryContext(baseValues, statusMods, nahkampfMods, diceFormula)
             await this.render({ parts: ['summaries'] })
         } catch (error) {
+            if (!this.element) {
+                return
+            }
             console.error('MODIFIER DISPLAY: Fehler beim Update:', error)
             this.summary = this.getErrorSummaryContext()
             await this.render({ parts: ['summaries'] })
@@ -563,6 +581,10 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
      * Note: Uses getElementById instead of querySelector to support IDs starting with digits.
      */
     async manoeverAuswaehlen() {
+        if (!this.element) {
+            return false
+        }
+
         this.rollmode =
             this.element.querySelector(`#rollMode-${this.dialogId}`)?.value ||
             game.settings.get('core', 'messageMode')
@@ -613,6 +635,7 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
     updateSelectedActorsDisplay() {
         // Update the target display DOM directly without full re-render (preserves form state)
+        if (!this.element) return
         const container = this.element.querySelector('.selected-actors-list')
         if (!container) return
 
@@ -633,6 +656,7 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     _updateSchipsStern() {
+        if (!this.element) return
         const schipsOption =
             Number(
                 this.element.querySelector(`input[name="schips-${this.dialogId}"]:checked`)?.value,
@@ -648,6 +672,9 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
      * Get dice formula based on schips selection.
      */
     getDiceFormula(xd20_choice = 1) {
+        if (!this.element) {
+            return `${xd20_choice}d20${xd20_choice == 1 ? '' : 'dl1dh1'}`
+        }
         let schipsOption =
             Number(
                 this.element.querySelector(`input[name="schips-${this.dialogId}"]:checked`)?.value,

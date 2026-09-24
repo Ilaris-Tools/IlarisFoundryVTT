@@ -8,6 +8,7 @@ import {
 import { materializeArmedCombat } from './armed-combat-effects.js'
 import { summonItemFromPreEffect } from './summoned-items.js'
 import { summonCreatureFromPreEffect } from './summoned-creatures.js'
+import { applyWeaponEnchantment } from './weapon-enchantments.js'
 import { addConditionSource } from '../status-conditions.js'
 import { isPassiveZoneEffect } from '../zone-effect-ownership.js'
 import { createConcentrationProvenance, requiresConcentration } from '../concentration-lifecycle.js'
@@ -204,6 +205,34 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
     const castSkill = context.castSkill || dialog.getResolvedCastSkill?.() || ''
     const triggeringRollTotal = Number(rollResult?.roll?.total)
 
+    // Weapon enchantments are bound to one explicitly selected caster Item,
+    // not to every Actor target of the spell. Apply them once before the
+    // ordinary target loop and exclude them from generic ActiveEffect creation.
+    const weaponEnchantmentPreEffects = preEffects.filter(
+        (preEffect) =>
+            preEffect?.weaponEnchantment?.enabled !== false && preEffect?.weaponEnchantment,
+    )
+    for (const [preEffectIndex, preEffect] of preEffects.entries()) {
+        if (!weaponEnchantmentPreEffects.includes(preEffect)) continue
+        const selectedWeaponId = preEffect.weaponEnchantment.selectedWeaponId
+        await applyWeaponEnchantment({
+            caster,
+            selectedWeaponId,
+            spellItem: item,
+            preEffect: { ...preEffect, castSkill, concentration },
+            effectiveDuration:
+                Number(preEffect.baseDuration || 0) + Number(dialog.maneuverDurationBonus || 0) + 1,
+            preEffectIndex,
+            applicationId: context.applicationId
+                ? `${context.applicationId}:${caster.id}`
+                : foundry.utils.randomID(),
+        })
+    }
+    const targetPreEffects = preEffects
+        .map((preEffect, preEffectIndex) => ({ preEffect, preEffectIndex }))
+        .filter(({ preEffect }) => !weaponEnchantmentPreEffects.includes(preEffect))
+    if (!targetPreEffects.length) return
+
     const explicitTargets = Array.isArray(context.targets) ? context.targets : null
     const targets =
         explicitTargets ||
@@ -220,7 +249,7 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
               ? `${context.applicationId}:${targetActor.id}`
               : foundry.utils.randomID()
 
-        for (const [preEffectIndex, preEffect] of preEffects.entries()) {
+        for (const { preEffectIndex, preEffect } of targetPreEffects) {
             const appliedPreEffect = { ...preEffect, castSkill, concentration }
             const avoidTest = appliedPreEffect.avoidTest || {}
             if (avoidTest.enabled) {

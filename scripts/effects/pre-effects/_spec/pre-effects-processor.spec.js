@@ -93,6 +93,59 @@ describe('materializePreEffectValue', () => {
 })
 
 describe('pre-effect processor', () => {
+    it('binds a selected weapon once without creating an Actor effect for every target', async () => {
+        const weapon = {
+            id: 'sword',
+            type: 'nahkampfwaffe',
+            flags: { ilaris: { weaponEnchantments: [] } },
+            update: jest.fn().mockImplementation(async (data) => {
+                weapon.flags.ilaris.weaponEnchantments = data['flags.ilaris.weaponEnchantments']
+            }),
+        }
+        const caster = createTargetActor({
+            id: 'caster-id',
+            uuid: 'Actor.caster',
+            items: new Map([[weapon.id, weapon]]),
+        })
+
+        await applyPreEffects(
+            { success: true },
+            {
+                item: { name: 'Bannschwert', uuid: 'Item.bannschwert', system: {} },
+                actor: caster,
+                selectedActors: [{ actorId: 'unrelated-target' }],
+                speaker: {},
+                maneuverDurationBonus: 0,
+            },
+            {},
+            {
+                applicationId: 'bannschwert-cast',
+                preEffects: [
+                    {
+                        weaponEnchantment: {
+                            enabled: true,
+                            selectedWeaponId: weapon.id,
+                            magisch: true,
+                            banishmentBonus: 2,
+                            lifecycle: { type: 'persistent' },
+                        },
+                    },
+                ],
+            },
+        )
+
+        expect(weapon.update).toHaveBeenCalledWith({
+            'flags.ilaris.weaponEnchantments': [
+                expect.objectContaining({
+                    applicationId: 'bannschwert-cast:caster-id',
+                    magisch: true,
+                    banishmentBonus: 2,
+                }),
+            ],
+        })
+        expect(global.ActiveEffect.createDocuments).not.toHaveBeenCalled()
+    })
+
     it('does not materialize Corpofesso after the target Magieresistenz defeats the cast', async () => {
         const target = createTargetActor()
         global.game.actors = { get: jest.fn(() => target) }

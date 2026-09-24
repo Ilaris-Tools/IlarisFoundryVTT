@@ -16,7 +16,34 @@
     "kosten": "16 AsP, davon 4 gAsP",
     "erlernen": "Bor, Mag 18; Ach, Alch, Dru, Geo, Elf 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "weaponEnchantment": {
+          "enabled": true,
+          "magisch": true,
+          "banishmentBonus": 2,
+          "lifecycle": {
+            "type": "persistent"
+          },
+          "range": {
+            "base": 0,
+            "maechtigeMagie": [
+              {
+                "stufen": 2,
+                "reichweite": 1
+              },
+              {
+                "stufen": 4,
+                "reichweite": 2
+              }
+            ]
+          }
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

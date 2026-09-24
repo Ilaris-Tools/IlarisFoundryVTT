@@ -60,6 +60,10 @@
             {{selectOptions kgtl_choice selected=item.system.manoever.kgtl.selected localize=true}}
         </select>
     </div>
+    <div class="flexrow">
+        <label>Bannung beschworener Wesenheit:</label>
+        <input type="checkbox" id="banishment-{{dialogId}}" {{checked banishmentAgainstSummoned}} />
+    </div>
     <hr />
     {{#if useTargetSelection}}
     <div class="flexrow target-selection-container">

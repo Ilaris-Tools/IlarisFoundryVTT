@@ -45,9 +45,10 @@ Test selected Item provenance, permanent/temporary cleanup, magic classification
 - **Migration and rollback:** The fields are additive on embedded Items. A
   rollback removes only enchantment provenance and leaves the actual weapon
   untouched.
-- **UI ordering:** Item selection occurs before effect creation; release uses a
-  visible selected-enchantment control and must not be confused with existing
-  next-attack choices.
+- **UI ordering:** The selection control sits in the supernatural dialog after
+  armed inputs and before creature summoning; the release control sits in the
+  affected weapon sheet after properties and before `Eigene Mod.`. The narrow
+  combat checkbox is the only new attack-dialog control and defaults to off.
 
 **Note:** The implementation must first identify the existing combat context
 that classifies a banishment against a summoned entity. If no such structured
