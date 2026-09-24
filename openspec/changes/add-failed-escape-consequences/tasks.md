@@ -1,20 +1,44 @@
 ## 1. Preparation
 
-- [ ] Verify ActiveEffect and Actor embedded-document APIs plus `foundry.utils` helpers.
+- [ ] Trace `scripts/effects/opposed-escape.js` from effect creation through the
+      `Ilaris.postSkillRoll` resolution branch and record the existing duplicate-
+      resolution guard.
+- [ ] Verify Foundry v14 `ActiveEffect`, `Actor#deleteEmbeddedDocuments`, and
+      `Roll` API signatures; check the Foundry community wiki for an existing
+      documented embedded-effect/damage helper before adding one.
+- [ ] Run `npm install` before test or build work.
 
 ## 2. Unit Tests
 
-- [ ] Add failing/successful consequence cases to `scripts/effects/_spec/opposed-escape.spec.js`.
+- [ ] Extend `scripts/effects/_spec/opposed-escape.spec.js` with a failed
+      countercheck that evaluates one `failureDamage` payload, calls the shared
+      damage path once, and preserves the restraint.
+- [ ] Add a successful countercheck regression proving the restraint is deleted
+      and the damage path is never called.
+- [ ] Add absent/malformed-payload coverage proving pre-existing ordinary
+      escapes remain a no-damage failure path.
 
 ## 3. Implementation and Data
 
-- [ ] Materialize and resolve `failureDamage` without changing ordinary escapes.
-- [ ] Author Fesselranken Dornenfessel data and run `npm run pack-all`.
+- [ ] Add a narrow `ilarisEnding.failureDamage` normalizer to the existing
+      `opposedEscape` metadata flow; reject unsupported arbitrary operations.
+- [ ] Resolve the normalized payload only after a failed countercheck and before
+      the attempt is marked complete, reusing the shared damage/wound/chat path.
+- [ ] Preserve current success deletion and idempotence behavior for repeated
+      clicks or hook delivery.
+- [ ] Author _Dornenfessel_ with its `2W6` payload in the source pack, then run
+      `npm run pack-all`.
 
 ## 4. E2E Tests
 
-- [ ] Extend E2E-045 with deterministic failed and successful escape coverage after `PackAndRestart`.
+- [ ] Extend E2E-045 (or create its focused successor) in the GM/target world:
+      failed target countercheck deals damage once and leaves the effect active.
+- [ ] In the same deterministic setup, verify a successful target countercheck
+      removes the effect without damage after `PackAndRestart`.
 
-## 5. Validation
+## 5. Validation and Handoff
 
-- [ ] Run `npm test`, `npm run lint`, review, and commit scoped files.
+- [ ] Run `npm test`, `npm run lint`, `git diff --check`, and the focused E2E
+      case; diagnose regressions rather than weakening existing assertions.
+- [ ] Review only scoped source, resolver, tests, pack output, and OpenSpec
+      files; commit the completed change with a concise imperative message.

@@ -1,20 +1,43 @@
 ## 1. Preparation
 
-- [ ] Verify ActiveEffect/Actor APIs and helper reuse.
+- [ ] Trace configured mappings in `scripts/settings/damage-types.js`, direct
+      damage application, `nachbrennen-effect.js`, condition helpers, and
+      target-owned roll delivery.
+- [ ] Verify Foundry v14 ActiveEffect/Actor update APIs and check the community
+      wiki for duration/status helpers that can replace custom bookkeeping.
+- [ ] Run `npm install` before test or build work.
 
 ## 2. Unit Tests
 
-- [ ] Add dispatcher, difficulty, timing, and unknown-id tests.
+- [ ] Extend `scripts/settings/_spec/damage-types.spec.js` for default stable
+      ids and an unknown/unset mapping that is a safe no-op.
+- [ ] Extend or create `scripts/effects/_spec/elemental-side-effects.spec.js`
+      for target-owned checks, each attribute/difficulty, no-damage triggering,
+      and the three-wound Erfrieren KO-24 branch.
+- [ ] Cover each persistent result: delayed/cleared Nachbrennen, timed
+      Ertränken/Fesseln marker, prone result, GM-only Zurückstoßen, and expiry.
 
-## 3. Implementation
+## 3. Implementation and Settings
 
-- [ ] Implement shared countercheck and five default effect outcomes.
-- [ ] Add default registry mappings and update documentation.
+- [ ] Extract existing Nachbrennen behind a shared stable-id dispatcher without
+      changing its extinguish/delayed-wound behavior.
+- [ ] Implement target-owned counterchecks for the five missing ids using normal
+      Actor exhaustion/effect paths and marker/GM semantics where agreed.
+- [ ] Pass newly inflicted wound count from direct damage and route no-damage
+      sources through the same countercheck boundary.
+- [ ] Add default configuration mappings and update settings/docs while keeping
+      every existing GM override.
 
 ## 4. E2E Tests
 
-- [ ] Add deterministic owner/GM elemental coverage after `Restart`.
+- [ ] Extend E2E-043 for the shared Nachbrennen route and add representative
+      owner/GM checks for Erfrieren, Fesseln, and Zurückstoßen after `Restart`.
+- [ ] Verify player-owned checks, timed-effect expiry, and no automatic Token
+      relocation for Zurückstoßen.
 
-## 5. Validation
+## 5. Validation and Handoff
 
-- [ ] Run `npm test`, `npm run lint`, review, and commit.
+- [ ] Run `npm test`, `npm run lint`, `git diff --check`, focused elemental E2E,
+      and regression E2E-043; inspect persisted Actor effects after cleanup.
+- [ ] Review and commit only scoped settings, effect resolver, tests, docs, and
+      deliberate source-pack artifacts.
