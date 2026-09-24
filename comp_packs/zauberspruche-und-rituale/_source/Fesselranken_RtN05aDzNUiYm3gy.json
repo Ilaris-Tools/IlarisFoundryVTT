@@ -54,6 +54,60 @@
           "resistDifficulty": 12
         }
       }
+    ],
+    "spellModifications": [
+      {
+        "id": "dornenfessel",
+        "name": "Dornenfessel",
+        "description": "Misslungene Befreiungsproben verursachen 2W6 TP; die Fessel bleibt bestehen.",
+        "effectMode": "replace",
+        "profile": {
+          "difficulty": -8
+        },
+        "preEffects": [
+          {
+            "baseDuration": 4,
+            "instant": false,
+            "changes": [
+              {
+                "key": "system.abgeleitete.gs",
+                "type": "override",
+                "value": "0"
+              }
+            ],
+            "ilarisModifiers": [
+              {
+                "phase": "roll",
+                "target": "probe",
+                "value": "-4",
+                "stacking": "add",
+                "comparisonValue": "",
+                "selector": {},
+                "amplifiedByMaechtigeMagie": false,
+                "maechtigBonus": "",
+                "diminishedValue": "",
+                "diminishedMaechtigBonus": ""
+              }
+            ],
+            "ilarisEnding": {
+              "type": "opposedEscape",
+              "failureDamage": {
+                "formula": "2W6",
+                "damageType": "PROFAN",
+                "label": "Dornenfessel"
+              }
+            },
+            "avoidTest": {
+              "enabled": false,
+              "fertigkeit": "",
+              "talent": "",
+              "attribut": "",
+              "diminishedOnly": false,
+              "resistDifficulty": 12
+            }
+          }
+        ]
+      }
     ]
   },
   "effects": [],

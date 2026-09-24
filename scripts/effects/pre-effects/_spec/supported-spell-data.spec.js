@@ -613,6 +613,25 @@ describe('reviewed supported spell pre-effect source data', () => {
                 avoidTest: expect.objectContaining({ enabled: false }),
             }),
         ])
+        expect(fesselranken.spellModifications).toEqual([
+            expect.objectContaining({
+                id: 'dornenfessel',
+                effectMode: 'replace',
+                profile: expect.objectContaining({ difficulty: -8 }),
+                preEffects: [
+                    expect.objectContaining({
+                        ilarisEnding: expect.objectContaining({
+                            type: 'opposedEscape',
+                            failureDamage: {
+                                formula: '2W6',
+                                damageType: 'PROFAN',
+                                label: 'Dornenfessel',
+                            },
+                        }),
+                    }),
+                ],
+            }),
+        ])
     })
 
     it('configures Tanz der Schwerter with its complete 16-phase combat modifiers', () => {

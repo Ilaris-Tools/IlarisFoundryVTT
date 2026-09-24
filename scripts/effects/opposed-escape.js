@@ -1,6 +1,8 @@
 import { openSkillDialog } from '../skills/skills-api.js'
 
 const ESCAPE_ATTRIBUTES = ['GE', 'KK']
+const FAILURE_DAMAGE_FORMULA = /^(?:\d+W(?:3|6|20)|\d+)(?:[+-](?:\d+W(?:3|6|20)|\d+))*$/i
+const DAMAGE_TYPE = /^[A-Z][A-Z0-9_]*$/
 
 function getEffect(actor, effectId) {
     return (
@@ -14,6 +16,43 @@ function getEscapeData(effect) {
     const sourceActorUuid = ending.sourceActorUuid || effect?.flags?.ilaris?.sourceActorUuid
     if (ending.type !== 'opposedEscape' || !sourceActorUuid) return null
     return { sourceActorUuid, ending }
+}
+
+/**
+ * Accept only additive numeric/W3/W6/W20 damage expressions for a failed
+ * opposed escape. This metadata comes from source packs and must never become
+ * a general-purpose Roll formula execution surface.
+ */
+export function normalizeOpposedEscapeFailureDamage(value) {
+    if (!value || typeof value !== 'object') return null
+    const formula = String(value.formula || '')
+        .trim()
+        .replace(/\s+/g, '')
+        .toUpperCase()
+    if (!FAILURE_DAMAGE_FORMULA.test(formula)) return null
+
+    const requestedDamageType = String(value.damageType || 'PROFAN')
+        .trim()
+        .toUpperCase()
+    if (!DAMAGE_TYPE.test(requestedDamageType)) return null
+
+    const label = String(value.label || '').trim()
+    return { formula, damageType: requestedDamageType, label }
+}
+
+async function resolveFailureDamage(targetActor, effect) {
+    const failureDamage = normalizeOpposedEscapeFailureDamage(
+        getEscapeData(effect)?.ending?.failureDamage,
+    )
+    if (!failureDamage) return
+
+    const roll = await new Roll(failureDamage.formula.replace(/[Ww]/g, 'd')).evaluate()
+    if (!Number.isFinite(roll?.total)) return
+
+    const sourceActor = await foundry.utils.fromUuid(getEscapeData(effect)?.sourceActorUuid)
+    const speaker = sourceActor ? ChatMessage.getSpeaker({ actor: sourceActor }) : {}
+    const { _applyDamageDirectly } = await import('../combat/dialogs/shared-dialog-helpers.js')
+    await _applyDamageDirectly(targetActor, roll.total, failureDamage.damageType, false, speaker)
 }
 
 function canControl(actor) {
@@ -185,8 +224,21 @@ export async function resolveOpposedEscapeCounterCheck(context, counterRoll) {
             !escapeRoll.fumble &&
             !counterRoll.fumble &&
             Number(escapeRoll.roll?.total) > Number(counterRoll.roll?.total))
-    if (escapeWins) await targetActor.deleteEmbeddedDocuments('ActiveEffect', [effect.id])
-    else await effect.update({ 'flags.ilaris.opposedEscapeAttempt.state': 'resolved' })
+    if (escapeWins) {
+        await targetActor.deleteEmbeddedDocuments('ActiveEffect', [effect.id])
+        return
+    }
+
+    // Mutate the local document state before awaiting so repeated deliveries in
+    // this client cannot pass the pending-attempt guard while damage resolves.
+    effect.flags.ilaris.opposedEscapeAttempt.state = 'resolving'
+    await effect.update({ 'flags.ilaris.opposedEscapeAttempt.state': 'resolving' })
+    try {
+        await resolveFailureDamage(targetActor, effect)
+    } finally {
+        effect.flags.ilaris.opposedEscapeAttempt.state = 'resolved'
+        await effect.update({ 'flags.ilaris.opposedEscapeAttempt.state': 'resolved' })
+    }
 }
 
 /** Register effect-row, chat, and skill-result interactions once at init. */
