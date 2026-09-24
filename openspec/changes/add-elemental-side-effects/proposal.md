@@ -28,4 +28,22 @@ Unit-test each difficulty/outcome and no-op unknown id; add deterministic owner-
 
 ## Proposal Self-Review
 
-**Decision: PASS** — Side effects remain data-selected; action denial and automatic Token relocation are excluded. Existing APIs/Hooks, rollback, UI ordering, and testing are covered.
+**Decision: PASS**
+
+- **Scope:** Resolves the six configured default elemental outcomes, including
+  existing _Nachbrennen_; it does not attempt combat action management or
+  automatic Token relocation.
+- **Affected requirements:** The new capability defines stable effect ids,
+  target-owned checks, timed markers, and the required damage/no-damage trigger
+  split.
+- **API evidence:** Existing ActiveEffects, Actor updates, target roll hooks,
+  and direct damage helpers are the integration points; no custom document type
+  is needed.
+- **Testing impact:** Each id, difficulty, duration, and unknown-id no-op needs
+  unit coverage; owner-client E2E validates prompts and persistence.
+- **Migration and rollback:** The GM-controlled mapping remains authoritative,
+  and added ids are additive. Reverting the dispatcher leaves unknown mappings
+  harmless rather than corrupting Actors.
+- **UI ordering:** Prompts follow existing target-owned countercheck ordering;
+  visible action restrictions remain markers, consistent with current combat
+  capabilities.

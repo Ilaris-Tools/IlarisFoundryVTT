@@ -30,4 +30,20 @@ Test every dispatch path (passive, traverse, movement resistance) excludes ineli
 
 ## Proposal Self-Review
 
-**Decision: PASS** — Explicitly limited to structured type/item data and the agreed Held-to-`humanoid` normalization; no geometry rewrite, token movement, summoning threshold, or Bannkreis automation. API, tests, rollback, and no UI ordering impact are accounted for.
+**Decision: PASS**
+
+- **Scope:** Eligibility is only an item-name exclusion and creature-type
+  inclusion at the existing zone boundary. Geometry, token movement, and zone
+  timing are intentionally unchanged.
+- **Affected requirements:** The new zone-filter capability covers
+  _Pandämonium_ and the type-only part of Schutzkreis spells, including the
+  agreed `held` → `humanoid` rule.
+- **API evidence:** Region containment, Token documents, Actor embedded Items,
+  and `foundry.utils` cloning are all existing, documented integration points.
+- **Testing impact:** Every passive, traversal, and movement-resistance dispatch
+  must be checked so a direct path cannot bypass filtering; E2E retains a real
+  scene and combat context.
+- **Migration and rollback:** Profiles without filters preserve legacy behavior;
+  reverting the profile fields and predicate resolver is sufficient.
+- **UI ordering:** Not applicable. This is source/profile data and notification
+  eligibility, not a new sheet or dialog flow.

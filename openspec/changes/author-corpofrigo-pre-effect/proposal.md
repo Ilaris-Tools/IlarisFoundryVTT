@@ -28,4 +28,21 @@ Unit-test exponentiated GS and selector scope; E2E a successful MR-gated cast an
 
 ## Proposal Self-Review
 
-**Decision: PASS** — No global Athletik penalty is substituted for the rule. The dependency is explicit; migration is unnecessary; API, UI ordering, rollback, and testing are covered.
+**Decision: PASS_WITH_NOTES**
+
+- **Scope:** Adds a composable GS multiplier and one explicit movement roll
+  situation; it does not turn all Athletik checks or combat rolls into movement.
+- **Affected requirements:** Covers Corpofrigo's MR-gated duration, repeated GS
+  fraction, Mächtige-Magie progression, and movement-only Athletik modifier.
+- **API evidence:** Existing ActiveEffect metadata, derived modifier resolution,
+  and dialog-provided roll situations are the intended boundaries.
+- **Testing impact:** Exponentiation, expiry, stacking composition, selector
+  scope, and a target-owned MR cast all require regression coverage.
+- **Migration and rollback:** The semantic modifier is additive and effects
+  without it retain current GS. Removing the resolver and pack data is safe.
+- **UI ordering:** The existing roll-situation selection is extended in place;
+  no new action ordering or automatic movement UI is introduced.
+
+**Note:** _Erfrieren_ is intentionally not duplicated here. Full spell behavior
+is completed only after `add-elemental-side-effects` supplies that shared
+outcome.

@@ -28,4 +28,17 @@ Test stacking/expiry and resulting damage thresholds; verify a selected target g
 
 ## Proposal Self-Review
 
-**Decision: PASS** — This adds a narrow semantic component rather than writing a nonexistent RS path. API impact, rollback, tests, migration, and no new UI ordering are covered.
+**Decision: PASS**
+
+- **Scope:** Adds temporary rule-aware protection before the existing WS\*/damage
+  calculation; it does not mutate worn equipment or model body locations.
+- **Affected requirements:** Covers Armatrutz's base duration and scalable RS
+  contribution while explicitly deferring Körperschild's hit-zone boundary.
+- **API evidence:** Actor preparation, ActiveEffect lifecycle, and the shared
+  damage path are existing documented boundaries.
+- **Testing impact:** Derived values and actual incoming-damage thresholds must
+  be checked through stacking and expiry, not just effect metadata.
+- **Migration and rollback:** Semantic fields are additive and only affect
+  Actors with the new effect. Reverting them restores equipment-derived values.
+- **UI ordering:** Not applicable. The existing effect display and damage dialog
+  ordering remain unchanged.

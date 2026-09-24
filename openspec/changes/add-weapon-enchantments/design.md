@@ -1,11 +1,93 @@
-## Design
+## Context
 
-Store enchantment provenance on a selected embedded weapon Item and resolve its magic and banishing metadata in weapon/combat consumers.
+_Bannschwert_ enchants one already-owned weapon. The current armed-combat
+pre-effect is deliberately transient and caster/next-attack scoped, so it
+cannot accurately represent a sword that remains magical for a duration or
+until the caster releases a ritual. The enchantment must follow the weapon Item
+through ordinary combat without overwriting its base statistics.
+
+## Goals / Non-Goals
+
+**Goals:** select an eligible owned weapon, store inspectable enchantment
+provenance on that Item, expose `magisch`, support temporary and release-ended
+lifecycles, and apply `+2` only in an explicit banishment-versus-summoned
+context.
+
+**Non-Goals:** modifying the weapon's permanent source data, converting every
+attack into a magic attack globally, replacing armed-combat charges, or
+inventing a generic item-crafting system.
+
+## Decisions
+
+### Bind the effect to one embedded weapon Item
+
+The cast uses the existing Item-selection interaction filtered to weapons owned
+by the target/caster as the spell requires. It adds an `ilaris` enchantment
+payload with application id, source spell UUID, caster provenance, calculated
+bonus, `magisch` flag, and lifecycle metadata to the selected embedded Item.
+The Item's native data remains unchanged, and deleting the payload cleanly
+returns it to its prior behavior.
+
+### Keep temporary and persistent lifecycles explicit
+
+Temporary Bannschwert data uses the normal duration lifecycle. The permanent
+form has no artificial expiry but exposes an owner-authorized release control
+which removes exactly the matching application id. Recasting or dispelling must
+not remove an unrelated enchantment from the same Item.
+
+### Consume metadata at the correct combat boundary
+
+Weapon and combat consumers read the enchantment when determining whether an
+attack is magical and whether the special `+2` applies. The bonus is gated by a
+structured "banishment of summoned entity" context, not by the mere presence of
+a creature target. During implementation the existing resolver must be audited;
+if it has no structured context, a small explicit context field is preferable to
+heuristics based on names or Actor types.
+
+### Keep source scaling declarative
+
+The spell source declares the duration/range scaling and bonus parameters. The
+pre-effect materializes a complete item payload at cast time, so combat does not
+need to inspect spell source or repeat a Mächtige-Magie calculation.
 
 ## API Surface
 
-Uses [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html), Actor embedded Item APIs, and `foundry.utils.deepClone`.
+- [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html)
+  is the persistent owner of an enchantment on an existing weapon.
+- [Actor embedded-document APIs](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html)
+  update the selected Item and remove only matching lifecycle data.
+- Existing weapon/combat resolution consumes prepared Item metadata before a
+  roll is built, preserving normal dialog and chat ordering.
+- `foundry.utils.deepClone` isolates source-derived payloads from compendium
+  objects before updating an embedded Item.
 
 ## Testing Strategy
 
-Test selection, lifecycle, classification and bonus; add a selected-weapon E2E.
+- Unit-test eligible selection, wrong/foreign Item rejection, payload
+  provenance, and preservation of original weapon fields.
+- Test temporary expiry, persistent release, recast, and dispel behavior with
+  two independently enchanted Items.
+- Test `magisch` classification and prove that the `+2` appears only with the
+  explicit summoned-entity banishment context.
+- Add an E2E flow selecting a weapon, inspecting its active enchantment,
+  performing the relevant combat/banishment roll, and releasing the effect.
+
+## Risks / Trade-offs
+
+Item-bound state is more involved than a caster effect but accurately survives
+multiple attacks and makes provenance visible. The special bonus is the main
+risk: applying it without a structured context would be a silent rules error,
+so the proposal refuses a heuristic fallback.
+
+## Migration Plan
+
+No migration is required because the payload is additive and this feature is
+unreleased. Repack the spell source before E2E. Rollback removes only
+`ilaris` enchantment payloads introduced by the feature; base weapon Items and
+the legacy armed-combat effect are preserved.
+
+## Open Questions
+
+The exact existing resolver for a "Bannung beschworener Wesen" must be confirmed
+during implementation. Its absence is an implementation discovery task, not
+permission to broaden the `+2` to ordinary attacks.

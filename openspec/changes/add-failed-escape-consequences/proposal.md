@@ -27,4 +27,21 @@ Unit-test failed counterchecks and unchanged successful escapes; extend E2E-045 
 
 ## Proposal Self-Review
 
-**Decision: PASS** — Scope is one ending payload; API use is established, no UI ordering change is required, rollback is a source/code revert, and tests cover the only new outcome.
+**Decision: PASS**
+
+- **Scope:** Limited to a declarative consequence on an existing `opposedEscape`
+  ending. It neither changes who may attempt an escape nor creates a generic
+  reaction/action framework.
+- **Affected requirements:** The new capability specifies failed-escape damage;
+  _Fesselranken_ remains covered by the existing pre-effect and countercheck
+  requirements.
+- **API evidence:** The implementation extends the established ActiveEffect
+  ending lifecycle and uses documented embedded-document and roll APIs only.
+- **Testing impact:** Unit coverage must prove both branches: failed resistance
+  applies damage exactly once, while successful resistance deletes the effect
+  without damage. E2E-045 covers the player-facing flow.
+- **Migration and rollback:** The payload is additive and this unreleased pack
+  data has no user migration. Removing the payload and its resolver restores the
+  prior behavior.
+- **UI ordering:** Not applicable; the existing escape interaction retains its
+  current ordering.

@@ -28,4 +28,21 @@ Unit-test interruption and atomic cleanup by application id; E2E cast, interrupt
 
 ## Proposal Self-Review
 
-**Decision: PASS** — This deliberately models only agreed observable interruptions. API/Hooks, rollback, no new UI ordering, migration, and required tests are addressed.
+**Decision: PASS**
+
+- **Scope:** Models the agreed interruption boundary and cleanup ownership for
+  concentration-required applications only; it intentionally does not model the
+  per-initiative full-concentration action, free actions, or reactions.
+- **Affected requirements:** The new lifecycle capability covers new casts,
+  non-concentration skill checks, damage-triggered Willenskraft checks, and all
+  artifacts belonging to one application id.
+- **API evidence:** Active Effects, embedded documents, Regions, and the
+  established roll/damage event boundaries provide the required lifecycle
+  hooks; no undocumented document traversal is assumed.
+- **Testing impact:** Each interruption source and both outcomes of the damage
+  check must prove targeted, complete cleanup without deleting an unrelated
+  application.
+- **Migration and rollback:** Metadata is additive. Removing the lifecycle
+  resolver leaves pre-existing documents valid and stops only new automation.
+- **UI ordering:** Damage prompts follow existing target-owned roll order; no
+  turn UI is added.
