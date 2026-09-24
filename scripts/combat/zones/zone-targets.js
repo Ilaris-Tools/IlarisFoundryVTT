@@ -11,6 +11,39 @@ export function tokensToSelectedActors(tokens = []) {
         }))
 }
 
+function normalizeString(value) {
+    return typeof value === 'string' ? value.trim().toLowerCase() : ''
+}
+
+function normalizedStrings(values) {
+    return Array.isArray(values) ? values.map(normalizeString).filter(Boolean) : []
+}
+
+function actorItems(actor) {
+    if (Array.isArray(actor?.items)) return actor.items
+    return Array.from(actor?.items?.values?.() || [])
+}
+
+/** Evaluate an optional profile predicate against the Token's Actor data. */
+export function isZoneTargetEligible(token, targetFilter = null) {
+    if (!targetFilter || typeof targetFilter !== 'object') return true
+    const actor = token?.actor || token
+    if (!actor) return false
+
+    const excludedItemNames = normalizedStrings(targetFilter.excludeItemNames)
+    if (
+        excludedItemNames.length &&
+        actorItems(actor).some((item) => excludedItemNames.includes(normalizeString(item?.name)))
+    )
+        return false
+
+    const includedCreatureTypes = normalizedStrings(targetFilter.includeCreatureTypes)
+    if (!includedCreatureTypes.length) return true
+    const effectiveCreatureType =
+        actor.type === 'held' ? 'humanoid' : normalizeString(actor.system?.kreaturentyp)
+    return Boolean(effectiveCreatureType && includedCreatureTypes.includes(effectiveCreatureType))
+}
+
 /** Use Foundry v14 Region containment rather than reimplementing geometry. */
 export function getZoneTokens(region, { excludeTokenId = '' } = {}) {
     if (!region) return []
@@ -34,6 +67,8 @@ export function getZoneTokens(region, { excludeTokenId = '' } = {}) {
     return tokens.filter((token) => token?.id !== excludeTokenId)
 }
 
-export function resolveZoneTargets(region, options = {}) {
-    return tokensToSelectedActors(getZoneTokens(region, options))
+export function resolveZoneTargets(region, { targetFilter = null, ...options } = {}) {
+    return tokensToSelectedActors(
+        getZoneTokens(region, options).filter((token) => isZoneTargetEligible(token, targetFilter)),
+    )
 }

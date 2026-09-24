@@ -568,6 +568,7 @@ describe('reviewed supported spell pre-effect source data', () => {
             effectMode: 'passive',
             duration: { remaining: 960, originalValue: 960 },
             movementResistance: { enabled: true, attribut: 'GE', resistDifficulty: 16 },
+            targetFilter: { excludeItemNames: ['Unheilig'] },
         })
         expect(pandemonium.preEffects[0]).toMatchObject({ baseDuration: 0, instant: false })
         expect(pandemonium.preEffects[0].changes[0]).toMatchObject({
@@ -576,6 +577,29 @@ describe('reviewed supported spell pre-effect source data', () => {
             damageType: 'PROFAN',
             maechtigBonus: '+1W6',
         })
+    })
+
+    it('authors the reviewed Schutzkreise with their canonical creature type filters', () => {
+        const cases = [
+            ['Schutzkreis_gegen_Daimonide_HJ8WtG7KY2xr4xr6.json', 'daimonid'],
+            ['Schutzkreis_gegen_D_monen_roOc3Lg1JzLnSbgi.json', 'daemon'],
+            ['Schutzkreis_gegen_Elementare_jvWkyYazhpQZZvBL.json', 'elementar'],
+            ['Schutzkreis_gegen_Untote_IPnjU9dEgkv9h774.json', 'untot'],
+        ]
+
+        for (const [filename, creatureType] of cases) {
+            const protectionCircle = readSpell(filename).system
+            expect(protectionCircle.zone).toMatchObject({
+                shape: 'circle',
+                distance: 4,
+                lifecycle: 'persistent',
+                effectMode: 'passive',
+                targetFilter: { includeCreatureTypes: [creatureType] },
+            })
+            expect(protectionCircle.preEffects).toEqual([
+                expect.objectContaining({ marker: expect.objectContaining({ enabled: true }) }),
+            ])
+        }
     })
 
     it('authors Blitz dich find and Fesselranken with the agreed timed effects', () => {

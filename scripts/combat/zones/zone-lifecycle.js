@@ -10,7 +10,7 @@ import {
     upsertZoneMovementResistanceMarker,
 } from '../../effects/zone-effect-ownership.js'
 import { resolvePersistentZoneDuration } from './zone-profile.js'
-import { resolveZoneTargets } from './zone-targets.js'
+import { isZoneTargetEligible, resolveZoneTargets } from './zone-targets.js'
 
 const FLAG_SCOPE = 'Ilaris'
 const FLAG_KEY = 'zone'
@@ -47,6 +47,7 @@ function resolveZoneTargetsForSource(region, profile, casterTokenId, updatedToke
     const excludeTokenId = profile?.targeting?.includeCaster ? '' : casterTokenId || ''
     const targets = resolveZoneTargets(region, {
         excludeTokenId,
+        targetFilter: profile?.targetFilter,
     })
     if (!updatedToken?.id || typeof updatedToken.testInsideRegion !== 'function') return targets
 
@@ -54,7 +55,11 @@ function resolveZoneTargetsForSource(region, profile, casterTokenId, updatedToke
     // updateToken. TokenDocument#testInsideRegion uses the token source and is
     // the authoritative v14 containment check for that one changed token.
     const withoutUpdatedToken = targets.filter((target) => target.tokenId !== updatedToken.id)
-    if (updatedToken.id === excludeTokenId || !updatedToken.testInsideRegion(region))
+    if (
+        updatedToken.id === excludeTokenId ||
+        !updatedToken.testInsideRegion(region) ||
+        !isZoneTargetEligible(updatedToken, profile?.targetFilter)
+    )
         return withoutUpdatedToken
     const target = selectedTargetForToken(updatedToken)
     return target ? [...withoutUpdatedToken, target] : withoutUpdatedToken
@@ -408,7 +413,7 @@ async function dispatchZoneTrigger(region, trigger, targets) {
 async function dispatchZoneTraversal(region, token, window) {
     const zone = await hydrateZoneState(zoneState(region))
     const target = selectedTargetForToken(token)
-    if (!zone || !target) return
+    if (!zone || !target || !isZoneTargetEligible(token, zone.profile?.targetFilter)) return
     const applicationId = `${zone.applicationId}:traverse:${window}`
     const unconditionalPreEffects = (zone.preEffects || []).filter(
         (preEffect) => preEffect?.instant === true && !preEffect?.avoidTest?.enabled,
@@ -451,7 +456,7 @@ async function dispatchZoneTraversal(region, token, window) {
 async function dispatchZoneMovementResistance(region, token, attempt) {
     const zone = await hydrateZoneState(zoneState(region))
     const target = selectedTargetForToken(token)
-    if (!zone || !target) return
+    if (!zone || !target || !isZoneTargetEligible(token, zone.profile?.targetFilter)) return
     const resistance = zone.profile.movementResistance
     await sendResistPrompt(
         token.actor,
@@ -488,7 +493,11 @@ export async function dispatchPersistentZoneTraversal(token, movement) {
     if (!activeGM()) {
         const hasTraversalZone = Array.from(token.parent.regions || []).some((region) => {
             const zone = zoneState(region)
-            return !zone?.initializing && hasTraversalTrigger(zone)
+            return (
+                !zone?.initializing &&
+                hasTraversalTrigger(zone) &&
+                isZoneTargetEligible(token, zone.profile?.targetFilter)
+            )
         })
         if (
             hasTraversalZone &&
@@ -532,9 +541,13 @@ export async function dispatchPersistentZoneTraversal(token, movement) {
 export async function dispatchPersistentZoneMovementResistance(token, movement) {
     if (!token?.parent) return
     if (!activeGM()) {
-        const eligible = Array.from(token.parent.regions || []).some((region) =>
-            hasMovementResistance(zoneState(region)),
-        )
+        const eligible = Array.from(token.parent.regions || []).some((region) => {
+            const zone = zoneState(region)
+            return (
+                hasMovementResistance(zone) &&
+                isZoneTargetEligible(token, zone.profile?.targetFilter)
+            )
+        })
         if (eligible && movement?.id && movement?.origin && movement?.passed?.waypoints?.length)
             game.socket?.emit?.('system.Ilaris', {
                 type: 'dispatchZoneMovementResistance',

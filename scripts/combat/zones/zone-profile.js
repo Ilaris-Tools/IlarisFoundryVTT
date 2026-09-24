@@ -17,6 +17,26 @@ function clone(value) {
     return JSON.parse(JSON.stringify(value))
 }
 
+function normalizeStringList(values) {
+    if (!Array.isArray(values)) return []
+    return [...new Set(values.map(normalizeString).filter(Boolean))]
+}
+
+function normalizeString(value) {
+    return typeof value === 'string' ? value.trim().toLowerCase() : ''
+}
+
+function normalizeTargetFilter(source) {
+    if (!source || typeof source !== 'object') return null
+    const excludeItemNames = normalizeStringList(source.excludeItemNames)
+    const includeCreatureTypes = normalizeStringList(source.includeCreatureTypes)
+    if (!excludeItemNames.length && !includeCreatureTypes.length) return null
+    return {
+        ...(excludeItemNames.length ? { excludeItemNames } : {}),
+        ...(includeCreatureTypes.length ? { includeCreatureTypes } : {}),
+    }
+}
+
 function normalizeDuration(rawDuration = {}) {
     const source = rawDuration.source === 'casterAttribute' ? 'casterAttribute' : 'fixed'
     const attribute = typeof rawDuration.attribute === 'string' ? rawDuration.attribute : ''
@@ -122,6 +142,7 @@ export function normalizeZoneProfile(source) {
     const traversal = onTraverse ? normalizeTraversal(source.traversal) : null
     if (onTraverse && !traversal) return null
     const movementResistance = normalizeMovementResistance(source.movementResistance)
+    const targetFilter = normalizeTargetFilter(source.targetFilter)
     if (source.movementResistance?.enabled === true && !movementResistance) return null
 
     const profile = {
@@ -159,6 +180,7 @@ export function normalizeZoneProfile(source) {
     }
     if (traversal) profile.traversal = traversal
     if (movementResistance) profile.movementResistance = movementResistance
+    if (targetFilter) profile.targetFilter = targetFilter
     return profile
 }
 
@@ -179,5 +201,6 @@ export function resolveZoneProfile(baseProfile, modificationProfile) {
             ...(base.movementResistance || {}),
             ...(modification.movementResistance || {}),
         },
+        targetFilter: { ...(base.targetFilter || {}), ...(modification.targetFilter || {}) },
     })
 }

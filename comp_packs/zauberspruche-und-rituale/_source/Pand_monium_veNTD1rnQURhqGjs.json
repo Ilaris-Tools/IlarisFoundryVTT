@@ -57,7 +57,8 @@
         "attribut": "GE",
         "resistDifficulty": 16,
         "failureMarker": { "name": "Bewegung fehlgeschlagen" }
-      }
+      },
+      "targetFilter": { "excludeItemNames": ["Unheilig"] }
     }
   },
   "effects": [],

@@ -1,4 +1,9 @@
-import { getZoneTokens, resolveZoneTargets, tokensToSelectedActors } from '../zone-targets.js'
+import {
+    getZoneTokens,
+    isZoneTargetEligible,
+    resolveZoneTargets,
+    tokensToSelectedActors,
+} from '../zone-targets.js'
 
 describe('zone Region targets', () => {
     afterEach(() => {
@@ -127,5 +132,60 @@ describe('zone Region targets', () => {
                 distance: 'Zone',
             },
         ])
+    })
+
+    test('matches configured creature types case-insensitively and treats held Actors as humanoid', () => {
+        expect(
+            isZoneTargetEligible(
+                { actor: { type: 'kreatur', system: { kreaturentyp: ' Daimonid ' } } },
+                { includeCreatureTypes: ['daimonid'] },
+            ),
+        ).toBe(true)
+        expect(
+            isZoneTargetEligible(
+                { actor: { type: 'held', system: {} } },
+                { includeCreatureTypes: [' HUMANOID '] },
+            ),
+        ).toBe(true)
+        expect(
+            isZoneTargetEligible(
+                { actor: { type: 'kreatur', system: {} } },
+                { includeCreatureTypes: ['daimonid'] },
+            ),
+        ).toBe(false)
+        expect(
+            isZoneTargetEligible(
+                { actor: { type: 'kreatur', system: { kreaturentyp: 12 } } },
+                { includeCreatureTypes: ['daimonid'] },
+            ),
+        ).toBe(false)
+    })
+
+    test('excludes only Actors with the configured embedded Item name', () => {
+        const filter = { excludeItemNames: ['unheilig'] }
+        expect(isZoneTargetEligible({ actor: { items: [{ name: 'Unheilig' }] } }, filter)).toBe(
+            false,
+        )
+        expect(
+            isZoneTargetEligible(
+                { actor: { items: new Map([['other', { name: 'Anderer Vorteil' }]]) } },
+                filter,
+            ),
+        ).toBe(true)
+    })
+
+    test('filters contained targets before converting them to selected actors', () => {
+        const unholy = {
+            id: 'unholy-token',
+            actor: { id: 'unholy', name: 'Unholy', items: [{ name: 'Unheilig' }] },
+        }
+        const normal = { id: 'normal-token', actor: { id: 'normal', name: 'Normal', items: [] } }
+
+        expect(
+            resolveZoneTargets(
+                { tokens: new Set([unholy, normal]) },
+                { targetFilter: { excludeItemNames: ['unheilig'] } },
+            ),
+        ).toEqual([expect.objectContaining({ tokenId: 'normal-token', actorId: 'normal' })])
     })
 })

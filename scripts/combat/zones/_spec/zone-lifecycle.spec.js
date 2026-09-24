@@ -7,6 +7,7 @@ import {
     deleteZoneDraftRegion,
     cleanupPassiveZoneEffects,
     cleanupZoneTraversalMarkers,
+    dispatchPersistentZoneMovementResistance,
     dispatchPersistentZoneTraversal,
     dispatchPersistentZoneRoundStart,
     dispatchPersistentZoneTurnStart,
@@ -243,6 +244,53 @@ describe('persistent zone duration', () => {
         expect(global.ChatMessage.create.mock.calls[0][0].content).toContain(
             'Widerstand leisten (GE)',
         )
+    })
+
+    test('skips an ineligible target for both direct traversal and movement-resistance dispatch', async () => {
+        global.CONST = {
+            REGION_MOVEMENT_SEGMENTS: { ENTER: 1, MOVE: 2, EXIT: 3 },
+            DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 },
+        }
+        global.ChatMessage.create = jest.fn().mockResolvedValue(undefined)
+        const target = {
+            id: 'unholy-token',
+            actor: {
+                id: 'unholy-actor',
+                name: 'Unholy',
+                isToken: true,
+                items: [{ name: 'Unheilig' }],
+            },
+            actorLink: false,
+            segmentizeRegionMovementPath: jest.fn(() => [{ type: 1, action: 'walk' }]),
+        }
+        const zone = {
+            applicationId: 'cast-a',
+            spellUuid: 'Item.zone',
+            casterUuid: 'Actor.caster',
+            profile: {
+                shape: 'rectangle',
+                lifecycle: 'persistent',
+                effectMode: 'triggered',
+                targetFilter: { excludeItemNames: ['unheilig'] },
+                trigger: { onTraverse: true, onEnter: false },
+                traversal: { avoidTest: { enabled: true, attribut: 'GE', resistDifficulty: 16 } },
+                movementResistance: { enabled: true, attribut: 'GE', resistDifficulty: 16 },
+            },
+            preEffects: [],
+        }
+        const scene = { id: 'scene-a', regions: [] }
+        scene.regions = [{ id: 'zone-region', parent: scene, flags: { Ilaris: { zone } } }]
+        target.parent = scene
+        const movement = {
+            id: 'movement-1',
+            origin: { x: 0, y: 0 },
+            passed: { waypoints: [{ x: 100, y: 0, action: 'walk' }] },
+        }
+
+        await dispatchPersistentZoneTraversal(target, movement)
+        await dispatchPersistentZoneMovementResistance(target, movement)
+
+        expect(global.ChatMessage.create).not.toHaveBeenCalled()
     })
 
     test('dispatches the existing traversal resistance flow for an outbound wall movement', async () => {
@@ -1029,6 +1077,53 @@ describe('persistent zone duration', () => {
         region.tokens = new Set([target])
         await updatePersistentZoneMembership(scene)
         expect(targetActor.effects).toHaveLength(1)
+    })
+
+    test('does not apply a passive Zone effect to an ineligible initial occupant', async () => {
+        const targetActor = {
+            id: 'unholy-actor',
+            name: 'Unholy',
+            items: [{ name: 'Unheilig' }],
+        }
+        const target = { id: 'unholy-token', actor: targetActor, actorLink: false }
+        const region = { id: 'passive-region', tokens: new Set([target]), update: jest.fn() }
+        const scene = {
+            createEmbeddedDocuments: jest.fn(async (_type, [data]) => {
+                region.flags = { Ilaris: { zone: data.flags.Ilaris.zone } }
+                return [region]
+            }),
+        }
+        global.ActiveEffect = { createDocuments: jest.fn() }
+        const zone = {
+            lifecycle: 'persistent',
+            effectMode: 'passive',
+            duration: { type: 'sceneRounds', remaining: 3, originalValue: 3 },
+            targeting: { includeCaster: false },
+            targetFilter: { excludeItemNames: ['unheilig'] },
+            trigger: { triggerOnCreate: true, onEnter: true },
+        }
+
+        await createPersistentZone({
+            scene,
+            regionData: { name: 'Gefilterte Zone', shapes: [] },
+            dialog: {
+                item: { uuid: 'Item.filtered-zone' },
+                actor: { uuid: 'Actor.caster' },
+                zoneCasterTokenId: 'caster-token',
+                armedInputValues: {},
+                maneuverDurationBonus: 0,
+                maechtigeMagieQs: 0,
+                getSelectedSpellModificationId: () => '',
+            },
+            zone,
+            preEffects: [{ baseDuration: 0, instant: false, marker: { enabled: true } }],
+        })
+
+        expect(region.update).toHaveBeenCalledWith({
+            'flags.Ilaris.zone.membership': [],
+            'flags.Ilaris.zone.initializing': false,
+        })
+        expect(global.ActiveEffect.createDocuments).not.toHaveBeenCalled()
     })
 
     test('uses the updated Token source containment when Region membership is still stale', async () => {

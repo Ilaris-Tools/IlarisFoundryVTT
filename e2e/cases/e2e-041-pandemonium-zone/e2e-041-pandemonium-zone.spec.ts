@@ -23,6 +23,12 @@ async function cleanup(page: import('@playwright/test').Page) {
                 .filter((token: any) => token.flags?.Ilaris?.[flagKey] === true)
                 .map((token: any) => token.id)
             if (tokenIds.length) await scene.deleteEmbeddedDocuments('Token', tokenIds)
+            for (const actor of game.actors ?? []) {
+                const itemIds = Array.from(actor.items ?? [])
+                    .filter((item: any) => item.flags?.Ilaris?.[flagKey] === true)
+                    .map((item: any) => item.id)
+                if (itemIds.length) await actor.deleteEmbeddedDocuments('Item', itemIds)
+            }
         }, FLAG_KEY)
         .catch(() => {})
 }
@@ -53,29 +59,47 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
         const result = await page.evaluate(
             async ({ flagKey, packId }) => {
                 const caster = game.actors?.getName('HatAlles') as any
-                const targetActor = game.actors?.getName('Testlauf-Held') as any
+                const normalActor = game.actors?.getName('Testlauf-Held') as any
+                const unholyActor = game.actors?.getName('Testlauf-Npc') as any
                 const scene = canvas.scene as any
                 const spell = (await game.packs?.get(packId)?.getDocuments())?.find(
                     (entry: any) => entry.name === 'Pandämonium',
                 ) as any
-                if (!caster || !targetActor || !scene || !spell)
+                if (!caster || !normalActor || !unholyActor || !scene || !spell)
                     throw new Error('Pandämonium-E2E-Grundlage fehlt.')
                 const origin = {
                     x: canvas.dimensions.sceneX + canvas.grid.size * 12,
                     y: canvas.dimensions.sceneY + canvas.grid.size * 12,
                 }
-                const [tokenDocument] = await scene.createEmbeddedDocuments('Token', [
+                const [unholyItem] = await unholyActor.createEmbeddedDocuments('Item', [
                     {
-                        name: 'E2E Pandämonium-Ziel',
-                        actorId: targetActor.id,
-                        x: origin.x,
-                        y: origin.y,
+                        name: 'Unheilig',
+                        type: 'vorteil',
                         flags: { Ilaris: { [flagKey]: true } },
                     },
                 ])
+                const [normalTokenDocument, unholyTokenDocument] =
+                    await scene.createEmbeddedDocuments('Token', [
+                        {
+                            name: 'E2E Pandämonium normales Ziel',
+                            actorId: normalActor.id,
+                            x: origin.x,
+                            y: origin.y,
+                            flags: { Ilaris: { [flagKey]: true } },
+                        },
+                        {
+                            name: 'E2E Pandämonium Unheilig',
+                            actorId: unholyActor.id,
+                            x: origin.x,
+                            y: origin.y,
+                            flags: { Ilaris: { [flagKey]: true } },
+                        },
+                    ])
                 await new Promise((resolve) => setTimeout(resolve, 250))
-                const token = canvas.tokens?.get(tokenDocument.id) as any
-                if (!token?.actor) throw new Error('Pandämonium-Ziel ist nicht auf dem Canvas.')
+                const normalToken = canvas.tokens?.get(normalTokenDocument.id) as any
+                const unholyToken = canvas.tokens?.get(unholyTokenDocument.id) as any
+                if (!normalToken?.actor || !unholyToken?.actor || !unholyItem)
+                    throw new Error('Pandämonium-Ziele sind nicht auf dem Canvas.')
                 const { createZoneRegionData } =
                     await import('/systems/Ilaris/scripts/combat/zones/zone-region-adapter.js')
                 const { createPersistentZone, resolveZoneMovementResistance } =
@@ -85,7 +109,7 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
                     scene,
                     regionData: createZoneRegionData(
                         zone,
-                        { ...token.center, direction: 0 },
+                        { ...normalToken.center, direction: 0 },
                         {
                             flags: { Ilaris: { [flagKey]: true } },
                         },
@@ -104,15 +128,15 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
                 })) as any
                 if (!region) throw new Error('Pandämonium-Region wurde nicht erzeugt.')
                 const ownership = region.flags?.Ilaris?.zone
-                const dot = Array.from(token.actor.effects ?? []).find(
+                const normalDot = Array.from(normalToken.actor.effects ?? []).find(
                     (effect: any) => effect.flags?.ilaris?.zoneRegionId === region.id,
                 ) as any
                 await resolveZoneMovementResistance(
-                    token.actor,
+                    normalToken.actor,
                     {
                         sceneId: scene.id,
                         regionId: region.id,
-                        tokenId: tokenDocument.id,
+                        tokenId: normalTokenDocument.id,
                         applicationId: ownership.applicationId,
                         spellUuid: spell.uuid,
                         spellName: spell.name,
@@ -122,16 +146,19 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
                     },
                     false,
                 )
-                const marker = Array.from(token.actor.effects ?? []).find(
+                const marker = Array.from(normalToken.actor.effects ?? []).find(
                     (effect: any) => effect.flags?.ilaris?.zoneMovementResistanceMarker === true,
                 ) as any
-                const tokenPositionAfterFailure = { x: tokenDocument.x, y: tokenDocument.y }
+                const tokenPositionAfterFailure = {
+                    x: normalTokenDocument.x,
+                    y: normalTokenDocument.y,
+                }
                 await resolveZoneMovementResistance(
-                    token.actor,
+                    normalToken.actor,
                     {
                         sceneId: scene.id,
                         regionId: region.id,
-                        tokenId: tokenDocument.id,
+                        tokenId: normalTokenDocument.id,
                         applicationId: ownership.applicationId,
                         spellUuid: spell.uuid,
                     },
@@ -140,12 +167,15 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
                 await region.delete()
                 await new Promise((resolve) => setTimeout(resolve, 250))
                 return {
-                    dot: dot && {
-                        type: dot.changes?.[0]?.type,
-                        value: dot.changes?.[0]?.value,
-                        damageType: dot.flags?.ilaris?.dotDamageTypes?.[0]?.damageType,
-                        durationType: dot.system?.ilarisTiming?.durationType,
+                    normalDot: normalDot && {
+                        type: normalDot.changes?.[0]?.type,
+                        value: normalDot.changes?.[0]?.value,
+                        damageType: normalDot.flags?.ilaris?.dotDamageTypes?.[0]?.damageType,
+                        durationType: normalDot.system?.ilarisTiming?.durationType,
                     },
+                    unholyDot: Array.from(unholyToken.actor.effects ?? []).some(
+                        (effect: any) => effect.flags?.ilaris?.zoneRegionId === region.id,
+                    ),
                     marker: marker && {
                         regionId: marker.flags?.ilaris?.zoneRegionId,
                         spellUuid: marker.flags?.ilaris?.spellUuid,
@@ -153,11 +183,11 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
                     },
                     tokenPositionAfterFailure,
                     tokenPositionBeforeFailure: origin,
-                    markerRemaining: Array.from(token.actor.effects ?? []).some(
+                    markerRemaining: Array.from(normalToken.actor.effects ?? []).some(
                         (effect: any) =>
                             effect.flags?.ilaris?.zoneMovementResistanceMarker === true,
                     ),
-                    dotRemaining: Array.from(token.actor.effects ?? []).some(
+                    dotRemaining: Array.from(normalToken.actor.effects ?? []).some(
                         (effect: any) => effect.flags?.ilaris?.zoneRegionId === region.id,
                     ),
                     notices: game.messages.contents.filter((message: any) =>
@@ -169,12 +199,13 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
             { flagKey: FLAG_KEY, packId: SPELL_PACK },
         )
 
-        expect(result.dot).toEqual({
+        expect(result.normalDot).toEqual({
             type: 'dot',
             value: '2W6',
             damageType: 'PROFAN',
             durationType: 'infinite',
         })
+        expect(result.unholyDot).toBe(false)
         expect(result.marker).toEqual({
             regionId: result.regionId,
             spellUuid: expect.stringContaining('veNTD1rnQURhqGjs'),

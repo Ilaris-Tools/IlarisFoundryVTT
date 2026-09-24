@@ -52,6 +52,27 @@ describe('zone profiles', () => {
         ).toMatchObject({ targeting: { includeCaster: true } })
     })
 
+    it('keeps universal eligibility without a filter and normalizes configured filter strings', () => {
+        expect(normalizeZoneProfile({ shape: 'circle', distance: 4 })).not.toHaveProperty(
+            'targetFilter',
+        )
+        expect(
+            normalizeZoneProfile({
+                shape: 'circle',
+                distance: 4,
+                targetFilter: {
+                    excludeItemNames: [' Unheilig ', '', 4],
+                    includeCreatureTypes: [' Daimonid ', ''],
+                },
+            }),
+        ).toMatchObject({
+            targetFilter: {
+                excludeItemNames: ['unheilig'],
+                includeCreatureTypes: ['daimonid'],
+            },
+        })
+    })
+
     it('defaults to triggered effects and accepts passive effects only for persistent Zones', () => {
         expect(normalizeZoneProfile({ shape: 'circle', distance: 4 })).toMatchObject({
             effectMode: 'triggered',
