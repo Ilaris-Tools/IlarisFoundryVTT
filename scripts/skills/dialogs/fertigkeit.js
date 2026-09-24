@@ -7,6 +7,7 @@ import {
 import { resolveIlarisModifiers } from '../../effects/utils/ilaris-modifier-resolver.js'
 import {
     getIlarisSituationTags,
+    IlarisRollSituation,
     IlarisSkillSituationOptions,
 } from '../../effects/utils/ilaris-roll-situations.js'
 
@@ -51,6 +52,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         this.probeType = probeType
         this.fertigkeitKey = options.fertigkeitKey ?? null
         this.fertigkeitName = options.fertigkeitName || ''
+        this.skillCategory = options.skillCategory || ''
         this.pw = options.pw || 0
         this.success_val = options.success_val || null
         this.talentList = options.talentList || {}
@@ -114,6 +116,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             probeType: this.probeType,
             fertigkeitKey: this.fertigkeitKey,
             fertigkeitName: this.fertigkeitName,
+            skillCategory: this.skillCategory,
             pw: this.pw,
             talentList: this.talentList,
             selectedTalentKey: this.initialTalentKey,
@@ -353,6 +356,10 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             probeType: this.probeType,
             fertigkeitKey: this.fertigkeitKey,
             fertigkeitName: this.fertigkeitName,
+            skillCategory: this.skillCategory,
+            physicalExertion:
+                this.skillCategory === 'koerperlich' &&
+                this._getSelectedSituation() === IlarisRollSituation.PhysicalExertion,
             label: modifierState.label,
             basePW: this.pw,
             effectivePW: modifierState.effectivePW,

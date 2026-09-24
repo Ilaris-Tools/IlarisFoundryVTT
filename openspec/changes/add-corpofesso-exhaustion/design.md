@@ -22,7 +22,10 @@ separate spell applications into one shared timer.
 
 ### Store classification in skill data and normalize roll completion
 
-Skill source data gains a stable `körperlich` category where appropriate. The
+Skill source data gains a stable `körperlich` category where appropriate. A
+small compatibility map classifies the established _Athletik_ skill until
+already embedded actor Items have been updated through ordinary character data
+maintenance. The
 skill dialog includes its skill category and any user-declared movement context
 in the completed-roll payload. Every combat dialog publishes the same normalized
 payload with `combat: true`, because fighting is expressly strenuous for this
@@ -90,8 +93,10 @@ qualifying roll; the intervals are low-frequency and the behavior is auditable.
 
 ## Migration Plan
 
-The category and effect metadata are additive. Existing skill data without a
-category remains nonqualifying until authored deliberately. Rollback removes
+The category and effect metadata are additive. Existing embedded _Athletik_
+Items retain their established classification through the compatibility map;
+other skill data without a category remains nonqualifying until authored
+deliberately. Rollback removes
 the event consumer and source effect without changing stored health values that
 were legitimately applied. Repack the changed skill/spell sources before E2E.
 

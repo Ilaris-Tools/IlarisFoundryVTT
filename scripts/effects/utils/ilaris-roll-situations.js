@@ -17,9 +17,15 @@ export const IlarisRollSituation = Object.freeze({
     Kraftlinie2: 'kraftlinie2',
     Kraftlinie3: 'kraftlinie3',
     Kraftlinie4: 'kraftlinie4',
+    PhysicalExertion: 'koerperlicheAnstrengung',
 })
 
 const definitions = Object.freeze([
+    {
+        id: IlarisRollSituation.PhysicalExertion,
+        label: 'Körperliche Anstrengung (z. B. Laufen)',
+        dialogs: ['fertigkeit'],
+    },
     {
         id: IlarisRollSituation.SocialDuel,
         label: 'Rededuell',

@@ -31,6 +31,7 @@ export function createIlarisActiveEffectDataModel(h) {
             schema.ilarisModifiers = h.arrayOfObjects()
             schema.ilarisArmedCombat = h.object({})
             schema.ilarisEnding = h.object({})
+            schema.ilarisPhysicalExertion = h.object({})
             const sourceTiming = h.schema({
                 durationType: h.string(''),
                 expiresOn: h.string(''),

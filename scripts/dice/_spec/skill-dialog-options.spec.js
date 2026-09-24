@@ -32,6 +32,7 @@ describe('skill dialog option builders', () => {
                 name: 'Überreden',
                 system: {
                     pw: 14,
+                    kategorie: 'koerperlich',
                     attribut_0: 'CH',
                     attribut_1: 'IN',
                     attribut_2: 'KL',
@@ -44,10 +45,20 @@ describe('skill dialog option builders', () => {
         expect(options).toEqual(
             expect.objectContaining({
                 fertigkeitKey: 'ueberreden',
+                skillCategory: 'koerperlich',
                 talentList: { 0: 'Diplomatie' },
                 attributeTargets: ['CH', 'IN', 'KL'],
                 situation: 'sozialesDuell',
             }),
         )
+    })
+
+    it('retains Athletik classification for existing embedded skill documents', () => {
+        const options = buildFertigkeitProbeDialogOptions('athletik', {
+            name: 'Athletik',
+            system: { pw: 12, attribut_0: 'GE', attribut_1: 'KK', attribut_2: 'KO' },
+        })
+
+        expect(options.skillCategory).toBe('koerperlich')
     })
 })

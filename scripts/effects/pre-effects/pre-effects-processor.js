@@ -441,6 +441,12 @@ export async function createActiveEffectFromPreEffect(
     const ilarisEnding = preEffect.ilarisEnding?.type
         ? { ...preEffect.ilarisEnding, sourceActorUuid: caster.uuid }
         : {}
+    const ilarisPhysicalExertion = preEffect.physicalExertion?.enabled
+        ? {
+              interval: Math.max(1, Math.floor(Number(targetActor.system?.abgeleitete?.dh) || 1)),
+              progress: 0,
+          }
+        : {}
     const ilarisMarker = preEffect.marker?.enabled === true
     const markerId = ilarisMarker ? preEffect.marker?.id || '' : ''
     const markerLabel = ilarisMarker ? preEffect.marker?.label || '' : ''
@@ -449,6 +455,7 @@ export async function createActiveEffectFromPreEffect(
         ilarisModifiers.length === 0 &&
         !ilarisArmedCombat &&
         !ilarisEnding.type &&
+        Object.keys(ilarisPhysicalExertion).length === 0 &&
         !ilarisMarker
     )
         return
@@ -463,6 +470,7 @@ export async function createActiveEffectFromPreEffect(
             ilarisModifiers,
             ilarisArmedCombat,
             ilarisEnding,
+            ilarisPhysicalExertion,
             ilarisMarker,
             ilarisTiming: {
                 durationType,

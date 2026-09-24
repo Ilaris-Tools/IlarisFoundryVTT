@@ -93,6 +93,30 @@ describe('materializePreEffectValue', () => {
 })
 
 describe('pre-effect processor', () => {
+    it('does not materialize Corpofesso after the target Magieresistenz defeats the cast', async () => {
+        const target = createTargetActor()
+        global.game.actors = { get: jest.fn(() => target) }
+
+        await applyPreEffects(
+            { success: false },
+            {
+                item: {
+                    name: 'Corpofesso Gliederschmerz',
+                    system: {
+                        preEffects: [
+                            { baseDuration: 16, changes: [], physicalExertion: { enabled: true } },
+                        ],
+                    },
+                },
+                actor: { uuid: 'Actor.caster' },
+                selectedActors: [{ actorId: target.id }],
+                speaker: {},
+            },
+        )
+
+        expect(global.ActiveEffect.createDocuments).not.toHaveBeenCalled()
+    })
+
     it('does not process creature summons after a failed cast', async () => {
         const caster = createTargetActor({ id: 'caster-id', uuid: 'Actor.caster' })
         global.fromUuid = jest.fn()
@@ -525,6 +549,38 @@ describe('pre-effect processor', () => {
         )
 
         expect(global.ActiveEffect.createDocuments).not.toHaveBeenCalled()
+    })
+
+    it('materializes an effect-owned Corpofesso interval from the target DH*', async () => {
+        const target = createTargetActor({
+            system: {
+                abgeleitete: { ws: 5, ws_stern: 5, dh: 3 },
+                gesundheit: { wunden: 0, erschoepfung: 0 },
+            },
+        })
+
+        await createActiveEffectFromPreEffect(
+            target,
+            { changes: [], physicalExertion: { enabled: true } },
+            { uuid: 'Actor.caster' },
+            { name: 'Corpofesso Gliederschmerz', uuid: 'Item.corpofesso', system: {} },
+            16,
+            0,
+        )
+
+        expect(global.ActiveEffect.createDocuments).toHaveBeenCalledWith(
+            [
+                expect.objectContaining({
+                    name: 'Corpofesso Gliederschmerz',
+                    changes: [],
+                    duration: { turns: 16 },
+                    system: expect.objectContaining({
+                        ilarisPhysicalExertion: { interval: 3, progress: 0 },
+                    }),
+                }),
+            ],
+            { parent: target },
+        )
     })
 
     it('materializes semantic modifiers and redirects native main attributes to roll-only data', async () => {

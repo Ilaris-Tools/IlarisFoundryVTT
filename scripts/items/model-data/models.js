@@ -23,6 +23,7 @@ export function createItemTypeDataModels(TypeDataModel, h) {
         attribut_1: h.string('KO'),
         attribut_2: h.string('KO'),
         gruppe: h.number(-1),
+        kategorie: h.string(''),
         text: h.string(''),
     })
     const createUebernatuerlichTalentFields = () => ({

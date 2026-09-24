@@ -10,6 +10,8 @@ export function buildAttributeProbeDialogOptions(attribute, systemData, situatio
     }
 }
 
+const LEGACY_SKILL_CATEGORIES = Object.freeze({ Athletik: 'koerperlich' })
+
 /** Build the semantic context for a profane skill probe. */
 export function buildFertigkeitProbeDialogOptions(fertigkeitKey, fertigkeitData, situation) {
     const talentList = {}
@@ -21,6 +23,8 @@ export function buildFertigkeitProbeDialogOptions(fertigkeitKey, fertigkeitData,
         probeType: 'fertigkeit',
         fertigkeitKey,
         fertigkeitName: fertigkeitData.name,
+        skillCategory:
+            fertigkeitData.system.kategorie || LEGACY_SKILL_CATEGORIES[fertigkeitData.name] || '',
         pw: fertigkeitData.system.pw,
         talentList,
         attributeTargets: [

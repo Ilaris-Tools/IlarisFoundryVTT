@@ -314,6 +314,20 @@ describe('reviewed supported spell pre-effect source data', () => {
         ])
     })
 
+    it('configures Corpofesso as a Magieresistenz-gated physical exertion effect', () => {
+        const corpofesso = readSpell('Corpofesso_Gliederschmerz_m7r8nROgB7J1NqgK.json')
+
+        expect(corpofesso.system.magicResistance).toEqual({ enabled: true })
+        expect(corpofesso.system.preEffects).toEqual([
+            expect.objectContaining({
+                baseDuration: 16,
+                instant: false,
+                changes: [],
+                physicalExertion: { enabled: true },
+            }),
+        ])
+    })
+
     it('keeps Tlalucs damage separate from its Zähigkeit-guarded global modifier', () => {
         const preEffects = readSpell('Tlalucs_Odem_Pestgestank_AxZ1uUWFUlGIECDS.json').system
             .preEffects

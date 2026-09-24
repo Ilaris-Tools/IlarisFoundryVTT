@@ -543,4 +543,23 @@ describe('FertigkeitDialog hooks', () => {
             }),
         )
     })
+
+    it('publishes declared physical exertion only for physical skills', () => {
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitName: 'Athletik',
+            skillCategory: 'koerperlich',
+            pw: 10,
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            situation: 'koerperlicheAnstrengung',
+        })
+
+        expect(dialog._buildStatePayload(dialog._calculateModifiers())).toEqual(
+            expect.objectContaining({
+                skillCategory: 'koerperlich',
+                physicalExertion: true,
+            }),
+        )
+    })
 })
