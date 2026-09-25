@@ -1,6 +1,7 @@
 import {
     getIlarisComparisonMagnitude,
     parseIlarisModifierValue,
+    resolveIlarisMultipliers,
     resolveIlarisModifiers,
 } from '../ilaris-modifier-resolver.js'
 import { IlarisModifierTarget } from '../ilaris-modifier-constants.js'
@@ -228,6 +229,52 @@ describe('resolveIlarisModifiers', () => {
     })
 })
 
+describe('resolveIlarisMultipliers', () => {
+    function resolveMultiplier(effects, context = {}) {
+        return resolveIlarisMultipliers({
+            actor: { allApplicableEffects: () => effects },
+            phase: 'prepare',
+            target: 'gs',
+            stackingMode: 'ilaris',
+            ...context,
+        })
+    }
+
+    it('resolves Corpofrigo fractions, combines ordinary factors, and restores GS when it expires', () => {
+        const corpofrigo = effect('Corpofrigo Kälteschock', [
+            {
+                operation: 'multiply',
+                phase: 'prepare',
+                target: 'gs',
+                value: '0.5',
+                stacking: 'strongest-supernatural',
+            },
+        ])
+        const difficultGround = effect(
+            'Schwieriger Boden',
+            [{ operation: 'multiply', phase: 'prepare', target: 'gs', value: '0.5' }],
+            'ordinary',
+        )
+
+        expect(resolveMultiplier([corpofrigo]).factor).toBe(0.5)
+        corpofrigo.system.ilarisModifiers[0].value = '0.25'
+        expect(resolveMultiplier([corpofrigo]).factor).toBe(0.25)
+        corpofrigo.system.ilarisModifiers[0].value = '0.125'
+        expect(resolveMultiplier([corpofrigo, difficultGround]).factor).toBe(0.0625)
+
+        corpofrigo.disabled = true
+        expect(resolveMultiplier([corpofrigo, difficultGround]).factor).toBe(0.5)
+    })
+
+    it('does not treat multiplicative components as additive modifiers', () => {
+        const frozen = effect('Corpofrigo Kälteschock', [
+            { operation: 'multiply', phase: 'prepare', target: 'gs', value: '0.5' },
+        ])
+
+        expect(resolve([frozen], { phase: 'prepare', target: 'gs' }).value).toBe(0)
+    })
+})
+
 describe('getIlarisComparisonMagnitude', () => {
     it('uses expected values for linear W6 formulas and supports explicit comparison values', () => {
         expect(getIlarisComparisonMagnitude({ value: '-2W6+1' })).toBe(6)
@@ -264,6 +311,11 @@ describe('parseIlarisModifierValue', () => {
 })
 
 describe('Ilaris roll situations', () => {
+    it('exposes movement as a distinct skill-dialog situation', () => {
+        expect(getIlarisSituationTags(IlarisRollSituation.Movement)).toEqual([
+            IlarisRollSituation.Movement,
+        ])
+    })
     it('expands a waited social duel to its general social-duel tag', () => {
         expect(getIlarisSituationTags(IlarisRollSituation.SocialDuelWaited)).toEqual([
             IlarisRollSituation.SocialDuelWaited,

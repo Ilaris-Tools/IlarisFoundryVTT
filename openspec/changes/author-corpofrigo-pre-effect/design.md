@@ -3,9 +3,7 @@
 _Corpofrigo Kälteschock_ already uses the target MR workflow, but its real
 ongoing effect cannot be represented by an ordinary numeric Active Effect:
 Geschwindigkeit is derived, the spell repeatedly halves it, and its Athletik
-penalty applies only when the player declares a movement-related check. The
-spell's elemental Erfrieren outcome belongs to the shared configurable damage
-type system, not a Corpofrigo-only branch.
+penalty applies only when the player declares a movement-related check.
 
 ## Goals / Non-Goals
 
@@ -22,12 +20,14 @@ Erfrieren implementation.
 ### Compose speed factors in derived preparation
 
 An effect contributes a semantic GS factor rather than writing a derived field.
-The actor's existing preparation path starts with normal GS and multiplies all
-active factors in a deterministic order. Corpofrigo provides `1/2` at base and
-one additional halving for each applicable Mächtige-Magie increment, yielding
-the agreed `1/2`, `1/4`, `1/8`, … progression. The resolver leaves source GS
-and unrelated derived data untouched and refreshes naturally when the effect
-expires.
+Its component uses `operation: "multiply"`, `value: "0.5"`, and, when
+amplified, `maechtigFactor: "0.5"`. The actor's existing preparation path
+calculates normal GS first and multiplies all active factors in deterministic
+order afterwards. Corpofrigo therefore provides `1/2` at base and one
+additional halving for each applicable Mächtige-Magie increment, yielding the
+agreed `1/2`, `1/4`, `1/8`, … progression. The existing minimum GS of 1 still
+applies. The resolver leaves source GS and unrelated derived data untouched and
+refreshes naturally when the effect expires.
 
 ### Make movement a deliberate roll situation
 
@@ -37,12 +37,14 @@ Athletik modifier selects both `Athletik` and that tag. An ordinary Athletik
 check therefore remains unaffected unless the player/GM marks it as movement;
 combat rolls are not silently relabelled as movement.
 
-### Reuse MR and elemental boundaries
+### Reuse the target-MR boundary
 
 Casting continues to resolve target MR as currently implemented. The authored
-effect is only created after MR allows it. Any Erfrieren side effect uses the
-configured elemental dispatcher once that change is available; it must not be
-encoded as a hidden spell-specific damage hook.
+effect is only created after MR allows it. Corpofrigo has no damage roll, so it
+does not dispatch an elemental side effect. Resolving the target's W20 also
+refreshes the dialog's dedicated casting-summary part: it was initially
+disabled while MR was pending and must regain its cast action once the final
+difficulty is available.
 
 ## API Surface
 
@@ -81,5 +83,4 @@ back by removing the semantic resolver and authored effect.
 
 ## Open Questions
 
-None for the requested slice. The only dependency is the separately planned
-configurable elemental-side-effect dispatcher.
+None for the requested slice.

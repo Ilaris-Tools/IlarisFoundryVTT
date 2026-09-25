@@ -8,7 +8,10 @@ import {
     IlarisModifierPhase,
     IlarisModifierTarget,
 } from '../../effects/utils/ilaris-modifier-constants.js'
-import { resolveIlarisModifiers } from '../../effects/utils/ilaris-modifier-resolver.js'
+import {
+    resolveIlarisModifiers,
+    resolveIlarisMultipliers,
+} from '../../effects/utils/ilaris-modifier-resolver.js'
 import { sortByName, sortByGruppe } from '../../../utils/sort-functions.js'
 import {
     createHeldActorSystemDefaults,
@@ -177,7 +180,12 @@ export class IlarisActor extends Actor {
             phase: IlarisModifierPhase.Prepare,
             target: IlarisModifierTarget.RS,
         })
-        this._ilarisPrepareModifierLedger = { gs, mr, armorProtection }
+        const gsMultiplier = resolveIlarisMultipliers({
+            actor: this,
+            phase: IlarisModifierPhase.Prepare,
+            target: IlarisModifierTarget.GS,
+        })
+        this._ilarisPrepareModifierLedger = { gs, gsMultiplier, mr, armorProtection }
 
         if (gs.value !== 0 && this.system?.abgeleitete) {
             this.system.abgeleitete.gs = Number(this.system.abgeleitete.gs || 0) + gs.value
@@ -185,6 +193,17 @@ export class IlarisActor extends Actor {
         if (mr.value !== 0 && this.system?.abgeleitete) {
             this.system.abgeleitete.mr = Number(this.system.abgeleitete.mr || 0) + mr.value
         }
+    }
+
+    /** Apply GS factors after the concrete actor type has prepared its GS. */
+    _applyIlarisPreparedGsMultiplier() {
+        const factor = Number(this._ilarisPrepareModifierLedger?.gsMultiplier?.factor ?? 1)
+        if (!Number.isFinite(factor) || factor === 1) return
+
+        const gsContainer =
+            this.type === 'kreatur' ? this.system?.kampfwerte : this.system?.abgeleitete
+        if (!gsContainer) return
+        gsContainer.gs = Math.max(1, Number(gsContainer.gs || 0) * factor)
     }
     // Not used?
     // prepareEmbeddedEntities() {

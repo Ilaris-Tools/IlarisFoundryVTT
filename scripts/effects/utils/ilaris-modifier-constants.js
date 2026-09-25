@@ -40,6 +40,12 @@ export const IlarisModifierStacking = Object.freeze({
     StrongestSupernatural: 'strongest-supernatural',
 })
 
+/** The rule operation is independent from the modifier target and phase. */
+export const IlarisModifierOperation = Object.freeze({
+    Add: 'add',
+    Multiply: 'multiply',
+})
+
 export const IlarisSupernaturalStackingMode = Object.freeze({
     Ilaris: 'ilaris',
     Foundry: 'foundry',

@@ -45,6 +45,9 @@ export function applyMagicResistanceResultToDialog(result) {
     if (!accepted) return false
     dialog.magicResistanceChallenge = accepted
     dialog.render?.()
+    // The resolved MR changes whether the casting summary is actionable. Rebuild the
+    // dedicated summaries part so its data-action="angreifen" control is restored.
+    void dialog.updateModifierDisplay?.()
     return true
 }
 

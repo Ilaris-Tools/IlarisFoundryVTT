@@ -46,6 +46,7 @@ export class KreaturActor extends IlarisActor {
         this._calculateUebernatuerlichProbendiag(this)
         this._calculateUebernaturlichTalente(this)
         this._setManoever()
+        this._applyIlarisPreparedGsMultiplier()
         this.system.initiative = this.system.kampfwerte.ini
     }
 

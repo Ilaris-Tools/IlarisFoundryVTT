@@ -120,13 +120,23 @@ export function materializePreEffectValue(change, maechtigeQs, field = 'value') 
 }
 
 function materializeIlarisModifier(modifier, maechtigeQs, armedInputValues = {}) {
-    const baseValue = materializePreEffectValue(modifier, maechtigeQs)
+    const operation = modifier.operation || 'add'
+    let baseValue = materializePreEffectValue(modifier, maechtigeQs)
+    if (operation === 'multiply' && modifier.amplifiedByMaechtigeMagie && maechtigeQs > 0) {
+        const factor = Number(modifier.maechtigFactor)
+        if (!Number.isFinite(factor) || factor <= 0) {
+            throw new TypeError('Multiplikative Mächtigkeitsfaktoren müssen größer als 0 sein.')
+        }
+        const interval = Math.max(1, Math.floor(Number(modifier.maechtigEvery) || 1))
+        baseValue = String(Number(baseValue) * factor ** Math.floor(maechtigeQs / interval))
+    }
     const numericInput = Number(armedInputValues.inputValue)
     const value =
-        modifier.scaleWithInput && Number.isFinite(numericInput)
+        operation !== 'multiply' && modifier.scaleWithInput && Number.isFinite(numericInput)
             ? String(Number(baseValue) * numericInput)
             : baseValue
     return {
+        operation,
         phase: modifier.phase || 'roll',
         target: modifier.target || 'probe',
         value,

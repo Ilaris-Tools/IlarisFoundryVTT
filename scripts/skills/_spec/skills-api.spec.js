@@ -428,6 +428,59 @@ describe('FertigkeitDialog hooks', () => {
         )
     })
 
+    it('applies Corpofrigo only to movement-labelled Athletik rolls', () => {
+        actor.allApplicableEffects = () => [
+            {
+                name: 'Corpofrigo Kälteschock',
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'probe',
+                            value: '-4',
+                            stacking: 'strongest-supernatural',
+                            selector: {
+                                fertigkeit: ['Athletik'],
+                                situation: ['bewegung'],
+                            },
+                        },
+                    ],
+                },
+            },
+        ]
+        const movement = new FertigkeitDialog(actor, {
+            probeType: 'simple',
+            fertigkeitName: 'Athletik',
+            pw: 10,
+        })
+        movement.element = createDialogElement(movement.dialogId, { situation: 'bewegung' })
+        const ordinaryAthletics = new FertigkeitDialog(actor, {
+            probeType: 'simple',
+            fertigkeitName: 'Athletik',
+            pw: 10,
+        })
+        ordinaryAthletics.element = createDialogElement(ordinaryAthletics.dialogId)
+        const movementElsewhere = new FertigkeitDialog(actor, {
+            probeType: 'simple',
+            fertigkeitName: 'Klettern',
+            pw: 10,
+        })
+        movementElsewhere.element = createDialogElement(movementElsewhere.dialogId, {
+            situation: 'bewegung',
+        })
+
+        expect(movement._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: -2, finalPW: 8 }),
+        )
+        expect(ordinaryAthletics._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 2, finalPW: 12 }),
+        )
+        expect(movementElsewhere._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 2, finalPW: 12 }),
+        )
+    })
+
     it('prepares the computed summary context for summaries-only rerenders', async () => {
         const dialog = new FertigkeitDialog(actor, {
             probeType: 'simple',

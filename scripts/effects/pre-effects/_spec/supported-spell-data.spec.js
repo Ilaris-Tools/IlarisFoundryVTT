@@ -350,6 +350,38 @@ describe('reviewed supported spell pre-effect source data', () => {
         ])
     })
 
+    it('configures Corpofrigo as a Magieresistenz-gated GS fraction and movement-only Athletik penalty', () => {
+        const corpofrigo = readSpell('Corpofrigo_K_lteschock_D6ZFRzB3JbvnFmcL.json')
+
+        expect(corpofrigo.system.magicResistance).toEqual({ enabled: true })
+        expect(corpofrigo.system.preEffects).toEqual([
+            expect.objectContaining({
+                baseDuration: 8,
+                instant: false,
+                changes: [],
+                ilarisModifiers: expect.arrayContaining([
+                    expect.objectContaining({
+                        operation: 'multiply',
+                        phase: 'prepare',
+                        target: 'gs',
+                        value: '0.5',
+                        maechtigFactor: '0.5',
+                    }),
+                    expect.objectContaining({
+                        phase: 'roll',
+                        target: 'probe',
+                        value: '-4',
+                        selector: {
+                            fertigkeit: ['Athletik'],
+                            situation: ['bewegung'],
+                        },
+                        maechtigBonus: '-2',
+                    }),
+                ]),
+            }),
+        ])
+    })
+
     it('keeps Tlalucs damage separate from its Zähigkeit-guarded global modifier', () => {
         const preEffects = readSpell('Tlalucs_Odem_Pestgestank_AxZ1uUWFUlGIECDS.json').system
             .preEffects

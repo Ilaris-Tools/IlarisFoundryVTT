@@ -53,6 +53,7 @@ describe('target Magieresistenz chat routing', () => {
                 difficulty: null,
             },
             render: jest.fn(),
+            updateModifierDisplay: jest.fn(),
         }
         window._ilarisCombatDialogs.set('dialog-2', dialog)
 
@@ -66,6 +67,7 @@ describe('target Magieresistenz chat routing', () => {
         ).toBe(true)
         expect(dialog.magicResistanceChallenge).toMatchObject({ d20: 13, difficulty: 19 })
         expect(dialog.render).toHaveBeenCalledTimes(1)
+        expect(dialog.updateModifierDisplay).toHaveBeenCalledTimes(1)
         expect(
             applyMagicResistanceResultToDialog({
                 requestId: 'request-2',

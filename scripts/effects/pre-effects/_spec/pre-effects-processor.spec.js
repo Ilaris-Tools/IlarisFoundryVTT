@@ -146,7 +146,7 @@ describe('pre-effect processor', () => {
         expect(global.ActiveEffect.createDocuments).not.toHaveBeenCalled()
     })
 
-    it('does not materialize Corpofesso after the target Magieresistenz defeats the cast', async () => {
+    it('does not materialize Corpofrigo after the target Magieresistenz defeats the cast', async () => {
         const target = createTargetActor()
         global.game.actors = { get: jest.fn(() => target) }
 
@@ -154,10 +154,21 @@ describe('pre-effect processor', () => {
             { success: false },
             {
                 item: {
-                    name: 'Corpofesso Gliederschmerz',
+                    name: 'Corpofrigo Kälteschock',
                     system: {
                         preEffects: [
-                            { baseDuration: 16, changes: [], physicalExertion: { enabled: true } },
+                            {
+                                baseDuration: 8,
+                                changes: [],
+                                ilarisModifiers: [
+                                    {
+                                        operation: 'multiply',
+                                        phase: 'prepare',
+                                        target: 'gs',
+                                        value: '0.5',
+                                    },
+                                ],
+                            },
                         ],
                     },
                 },
@@ -658,6 +669,15 @@ describe('pre-effect processor', () => {
                         maechtigBonus: '+1',
                         diminishedValue: '1',
                     },
+                    {
+                        operation: 'multiply',
+                        phase: 'prepare',
+                        target: 'gs',
+                        value: '0.5',
+                        stacking: 'strongest-supernatural',
+                        amplifiedByMaechtigeMagie: true,
+                        maechtigFactor: '0.5',
+                    },
                 ],
             },
             { uuid: 'Actor.caster' },
@@ -673,6 +693,11 @@ describe('pre-effect processor', () => {
             ilarisModifiers: expect.arrayContaining([
                 expect.objectContaining({ target: 'ge', value: '2' }),
                 expect.objectContaining({ target: 'at', value: '2+1+1' }),
+                expect.objectContaining({
+                    operation: 'multiply',
+                    target: 'gs',
+                    value: '0.125',
+                }),
             ]),
         })
     })

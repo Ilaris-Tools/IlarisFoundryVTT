@@ -279,4 +279,22 @@ describe('IlarisActor energy helper', () => {
         expect(actor.update).not.toHaveBeenCalled()
         Actor.prototype.prepareData = nativePrepare
     })
+
+    test('applies a semantic GS fraction after normal GS preparation and clamps it to one', () => {
+        const actor = createActorFixture({
+            type: 'held',
+            system: { abgeleitete: { gs: 5 } },
+            _ilarisPrepareModifierLedger: { gsMultiplier: { factor: 0.5 } },
+            update: jest.fn(),
+        })
+
+        actor._applyIlarisPreparedGsMultiplier()
+        expect(actor.system.abgeleitete.gs).toBe(2.5)
+
+        actor.system.abgeleitete.gs = 1
+        actor._ilarisPrepareModifierLedger.gsMultiplier.factor = 0.125
+        actor._applyIlarisPreparedGsMultiplier()
+        expect(actor.system.abgeleitete.gs).toBe(1)
+        expect(actor.update).not.toHaveBeenCalled()
+    })
 })

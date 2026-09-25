@@ -46,6 +46,7 @@ export class HeldActor extends IlarisActor {
         this.system.abgeleitete.ws_kopf = ws_stern
 
         this._calculateAbgeleitete(this)
+        this._applyIlarisPreparedGsMultiplier()
         this._calculateWounds(this.system)
         this._calculateFear(this.system)
         this._calculateModifikatoren(this.system)

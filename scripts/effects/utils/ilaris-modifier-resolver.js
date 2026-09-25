@@ -1,5 +1,6 @@
 import {
     IlarisModifierPhase,
+    IlarisModifierOperation,
     IlarisModifierSource,
     IlarisModifierStacking,
     IlarisSupernaturalStackingMode,
@@ -153,6 +154,7 @@ export function resolveIlarisModifiers(context) {
         if (effect?.disabled || effect?.isSuppressed) continue
         const source = effectSource(effect)
         for (const [index, modifier] of toArray(effect?.system?.ilarisModifiers).entries()) {
+            if (modifier?.operation === IlarisModifierOperation.Multiply) continue
             if (!modifierMatchesContext(modifier, context)) continue
             try {
                 const parsed = parseIlarisModifierValue(modifier.value)
@@ -227,6 +229,104 @@ export function resolveIlarisModifiers(context) {
     return {
         value: numericValue,
         diceFormulas,
+        selected,
+        suppressed,
+        invalid,
+        hasSuppression: suppressed.length > 0,
+        ledger: [
+            ...selected.map((candidate) => ({ ...candidate, status: 'applied' })),
+            ...suppressed.map((candidate) => ({ ...candidate, status: 'suppressed' })),
+            ...invalid.map((candidate) => ({ ...candidate, status: 'invalid' })),
+        ],
+    }
+}
+
+function parseIlarisMultiplierValue(value) {
+    const factor = Number(value)
+    if (!Number.isFinite(factor) || factor <= 0) {
+        throw new TypeError(`Unsupported Ilaris multiplier value: ${value}`)
+    }
+    return factor
+}
+
+function multiplierComparisonMagnitude(factor) {
+    return Math.abs(Math.log(factor))
+}
+
+/**
+ * Resolve semantic multiplicative components without treating fractions as
+ * additive bonuses. Factors are applied to fully prepared derived values by
+ * the Actor data model, never persisted back to the document source.
+ */
+export function resolveIlarisMultipliers(context) {
+    const matching = []
+    const invalid = []
+
+    for (const effect of getEffects(context.actor)) {
+        if (effect?.disabled || effect?.isSuppressed) continue
+        const source = effectSource(effect)
+        for (const [index, modifier] of toArray(effect?.system?.ilarisModifiers).entries()) {
+            if (modifier?.operation !== IlarisModifierOperation.Multiply) continue
+            if (!modifierMatchesContext(modifier, context)) continue
+            try {
+                const factor = parseIlarisMultiplierValue(modifier.value)
+                matching.push({
+                    effect,
+                    modifier,
+                    index,
+                    source,
+                    sourceName: effect.name || effect.label || 'Unbenannter Effekt',
+                    factor,
+                    comparisonMagnitude: multiplierComparisonMagnitude(factor),
+                    stacking:
+                        effectIsVorteil(effect) || source !== IlarisModifierSource.Supernatural
+                            ? IlarisModifierStacking.Add
+                            : modifier.stacking || IlarisModifierStacking.Add,
+                })
+            } catch (error) {
+                invalid.push({ effect, modifier, index, reason: error.message })
+            }
+        }
+    }
+
+    const selected = []
+    const suppressed = []
+    const supernatural = []
+    const mode = readStackingMode(context)
+    for (const candidate of matching) {
+        if (
+            mode === IlarisSupernaturalStackingMode.Ilaris &&
+            candidate.source === IlarisModifierSource.Supernatural &&
+            candidate.stacking === IlarisModifierStacking.StrongestSupernatural
+        ) {
+            supernatural.push(candidate)
+        } else {
+            selected.push(candidate)
+        }
+    }
+
+    if (supernatural.length) {
+        const reductions = supernatural
+            .filter((candidate) => candidate.factor < 1)
+            .sort(compareCandidates)
+        const increases = supernatural
+            .filter((candidate) => candidate.factor >= 1)
+            .sort(compareCandidates)
+        const winners = new Set([reductions[0], increases[0]].filter(Boolean))
+        for (const candidate of supernatural) {
+            if (winners.has(candidate)) {
+                selected.push(candidate)
+            } else {
+                suppressed.push({
+                    ...candidate,
+                    reason: 'Ein stärkerer übernatürlicher Effekt wirkt bereits.',
+                })
+            }
+        }
+    }
+
+    return {
+        factor: selected.reduce((total, candidate) => total * candidate.factor, 1),
         selected,
         suppressed,
         invalid,
