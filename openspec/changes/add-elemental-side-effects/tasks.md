@@ -12,8 +12,11 @@
 - [ ] Extend `scripts/settings/_spec/damage-types.spec.js` for default stable
       ids and an unknown/unset mapping that is a safe no-op.
 - [ ] Extend or create `scripts/effects/_spec/elemental-side-effects.spec.js`
-      for target-owned checks, each attribute/difficulty, no-damage triggering,
-      and the three-wound Erfrieren KO-24 branch.
+      for target-owned checks and each attribute. For every default id, assert
+      damage difficulties at two/three/four wounds (20/24/28) from one attack
+      without counting older wounds; assert no check at zero or one wound.
+- [ ] Test no-damage counterchecks at zero/one/two Mächtige-Magie quality
+      stages (source base/base+4/base+8), with no wound-scaling contribution.
 - [ ] Cover each persistent result: delayed/cleared Nachbrennen, timed
       Ertränken/Fesseln marker, prone result, GM-only Zurückstoßen, and expiry.
 
@@ -24,7 +27,10 @@
 - [ ] Implement target-owned counterchecks for the five missing ids using normal
       Actor exhaustion/effect paths and marker/GM semantics where agreed.
 - [ ] Pass newly inflicted wound count from direct damage and route no-damage
-      sources through the same countercheck boundary.
+      sources through the same target-owned check boundary. Trigger the damage
+      path only from two wounds in one attack and apply +4 per further wound;
+      apply +4 per Mächtige-Magie
+      quality stage only on the no-damage countercheck path.
 - [ ] Add default configuration mappings and update settings/docs while keeping
       every existing GM override.
 

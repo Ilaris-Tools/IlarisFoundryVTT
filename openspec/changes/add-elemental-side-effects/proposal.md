@@ -6,6 +6,7 @@ Only _Nachbrennen_ is resolved from configured damage types. The remaining defau
 
 - Add target-owned countercheck dispatchers for Erfrieren, Ertränken, Fesseln, Niederschmettern, and Zurückstoßen.
 - Bind default damage types to those stable effect ids while retaining GM-configurable mappings.
+- Trigger damage-based side effects from two wounds in one attack and apply +4 per further wound; use +4 per Mächtige-Magie quality stage on a no-damage countercheck instead.
 - Use timed effects/markers and GM notices where combat-action or Token movement automation is unavailable.
 
 ## Capabilities
@@ -24,7 +25,7 @@ Touches [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.
 
 ## Testing Impact
 
-Unit-test each difficulty/outcome and no-op unknown id; add deterministic owner-client E2E coverage for representative effects.
+Unit-test both difficulty-scaling paths, each outcome, and no-op unknown id; add deterministic owner-client E2E coverage for representative effects.
 
 ## Proposal Self-Review
 
@@ -34,13 +35,13 @@ Unit-test each difficulty/outcome and no-op unknown id; add deterministic owner-
   existing _Nachbrennen_; it does not attempt combat action management or
   automatic Token relocation.
 - **Affected requirements:** The new capability defines stable effect ids,
-  target-owned checks, timed markers, and the required damage/no-damage trigger
-  split.
+  target-owned checks, timed markers, the damage/no-damage trigger split, and
+  their distinct difficulty-scaling rules.
 - **API evidence:** Existing ActiveEffects, Actor updates, target roll hooks,
   and direct damage helpers are the integration points; no custom document type
   is needed.
-- **Testing impact:** Each id, difficulty, duration, and unknown-id no-op needs
-  unit coverage; owner-client E2E validates prompts and persistence.
+- **Testing impact:** Each id, both scaling formulas, duration, and unknown-id
+  no-op need unit coverage; owner-client E2E validates prompts and persistence.
 - **Migration and rollback:** The GM-controlled mapping remains authoritative,
   and added ids are additive. Reverting the dispatcher leaves unknown mappings
   harmless rather than corrupting Actors.

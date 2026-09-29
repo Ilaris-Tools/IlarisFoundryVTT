@@ -28,15 +28,21 @@ not a failed damage application.
 
 ### Use target-owned checks for both trigger forms
 
-Damage carries the current number of inflicted wounds into the dispatcher. A
-target rolls the relevant attribute check; a source that causes an elemental
-effect without damage asks the corresponding countercheck instead. This avoids
+Damage carries the number of wounds inflicted by this one attack into the
+dispatcher, not the Actor's accumulated wounds. A damage-based side effect
+triggers only when that attack inflicts at least two wounds. The target then
+rolls the relevant attribute check at difficulty `20 + 4 * (inflictedWounds - 2)`
+for all six default effects (two wounds: 20; three: 24; four: 28). A source that causes an
+elemental effect without damage instead asks the target for a countercheck at
+its source-provided base difficulty plus `4 * maechtigeQs`. These are
+alternative trigger paths; neither scaling is added to the other. This avoids
 the GM client rolling on behalf of a player and matches the rule distinction.
 
 ### Model each default outcome narrowly
 
-- **Erfrieren:** KO 20 causes one Erschöpfung; if a single attack inflicts three
-  wounds, use the KO 24 branch.
+- **Erfrieren:** KO 20 causes one Erschöpfung at two wounds; three wounds
+  from one attack require KO 24, with further wounds following the shared
+  scaling rule.
 - **Ertränken:** GE 20 creates a timed _handlungsunfähig_ marker through the
   overnext initiative phase. It remains a visible rule marker until combat
   action management exists.
@@ -46,8 +52,8 @@ the GM client rolling on behalf of a player and matches the rule distinction.
   available instead of duplicating combat modifiers.
 - **Zurückstoßen:** KK 20 produces an explicit GM movement notice for four
   steps; no Token is moved automatically.
-- **Nachbrennen:** preserves its current KO 20, extinguishable delayed-wound
-  lifecycle behind the common dispatcher.
+- **Nachbrennen:** preserves its extinguishable delayed-wound lifecycle behind
+  the common dispatcher; its KO check follows the shared difficulty scaling.
 
 ## API Surface
 
@@ -62,12 +68,14 @@ the GM client rolling on behalf of a player and matches the rule distinction.
 
 ## Testing Strategy
 
-- Unit-test setting-to-id dispatch, unknown/missing ids, each difficulty and
-  attribute, and the three-wound Erfrieren branch.
+- Unit-test setting-to-id dispatch, unknown/missing ids, each attribute, and
+  the no-trigger boundary below two wounds plus difficulties at two/three/four
+  wounds for all six ids.
 - Test effect duration metadata and marker-only behavior separately from the
   countercheck result.
-- Assert that a no-damage source opens the countercheck path and never assumes a
-  wound count.
+- Assert that a no-damage source opens the countercheck path, uses the
+  source-provided base plus four per Mächtige-Magie quality stage, and never
+  assumes a wound count or adds wound scaling.
 - Add deterministic E2E coverage with a target owner accepting/rolling the
   prompt, plus representative timed-effect cleanup.
 
