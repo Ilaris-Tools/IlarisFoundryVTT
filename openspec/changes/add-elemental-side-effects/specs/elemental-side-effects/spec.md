@@ -40,3 +40,17 @@ The configured side-effect id on a damage application that inflicts at least two
 - **WHEN** a no-damage elemental source specifies no countercheck Fertigkeit, Talent, or Attribut
 - **THEN** the target SHALL use the associated damage type's configured attribute if present
 - **AND** if that attribute or the associated damage type is absent, the target SHALL use the selected effect id's default attribute
+
+#### Scenario: A Pre-Effect explicitly causes a no-damage elemental side effect
+
+- **WHEN** a no-damage Pre-Effect lists a supported id in `elementalSideEffectIds` and has no damage type
+- **THEN** the id SHALL trigger its outcome after one failed target-owned countercheck, using the Pre-Effect's configured check where present
+- **AND** the spell's descriptive text alone SHALL NOT be interpreted as a mechanical side-effect id
+- **AND** an equivalent legacy condition or marker SHALL NOT apply the same outcome a second time
+
+#### Scenario: Several side effects share one Pre-Effect countercheck
+
+- **WHEN** a Pre-Effect lists more than one supported id and its configured countercheck fails
+- **THEN** each listed outcome SHALL apply once from the single check result
+- **AND** a successful check SHALL apply none of those outcomes
+- **AND** ids whose fallback attributes differ SHALL require an explicit source check type rather than choosing one implicitly

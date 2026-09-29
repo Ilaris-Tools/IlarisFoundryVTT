@@ -53,6 +53,27 @@ effect id's default attribute. This no-damage check uses the source-provided
 base difficulty plus `4 * maechtigeQs`. The wound and Mächtige-Magie scaling
 paths are mutually exclusive. In both paths the target owner rolls, not the GM.
 
+### Author no-damage effects explicitly on the Pre-Effect
+
+A no-damage source stores its selected stable ids in
+`preEffect.elementalSideEffectIds`, an array even when only one id is selected.
+It does not need a damage type. The Pre-Effect editor offers the supported ids;
+free-text spell descriptions are never parsed to infer mechanical effects.
+When `avoidTest` is enabled, its one target-owned result gates all listed ids:
+failure applies each outcome once, success applies none, and the dispatcher
+must not request another check. Without a configured check type, the existing
+attribute fallback order applies; an explicit source difficulty remains the
+base for the countercheck. Multiple ids with differing fallback attributes
+require an explicit source check type so one roll remains unambiguous.
+
+_Aeolitus Windgebraus_ is the concrete single-id example: its existing KK-16
+`avoidTest` can carry `niederschmettern`. The _Sturm_ modification applies both
+`niederschmettern` and `zurueckstossen` after the same failed KK-16 check.
+Equivalent existing condition/marker payloads must be removed or reconciled
+when authoring these ids so one spell does not apply the outcome twice. A
+zone-based no-damage effect similarly attaches the Pre-Effect ids to the
+specific zone trigger, not to an unrelated crossing-damage event.
+
 ### Model each default outcome narrowly
 
 - **Erfrieren:** Default KO 20 causes one Erschöpfung at two wounds; three wounds
@@ -90,6 +111,9 @@ paths are mutually exclusive. In both paths the target owner rolls, not the GM.
 - Test a GM-selected damage-type attribute, missing-field fallback for existing
   worlds, and source Fertigkeit/Talent/Attribut precedence over both attribute
   fallbacks on no-damage triggers. Assert a single check per trigger.
+- Test explicit Pre-Effect ids with no damage type, one failed check applying
+  one or several outcomes exactly once, success applying none, and no duplicate
+  outcome from an equivalent legacy condition/marker.
 - Test effect duration metadata and marker-only behavior separately from the
   countercheck result.
 - Assert that a no-damage source opens the countercheck path, uses the

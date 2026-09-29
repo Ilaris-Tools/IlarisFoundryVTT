@@ -22,6 +22,9 @@
       damage-type attribute; absent source selection falls back first to the
       damage-type attribute, then to the effect-id default. Assert one target
       check per trigger and damage checks never use Fertigkeit/Talent.
+- [ ] Test explicit `preEffect.elementalSideEffectIds` without a damage type:
+      one id and several ids, failed/successful checks, no duplicate prompts or
+      outcomes, and validation of differing implicit fallback attributes.
 - [ ] Cover each persistent result: delayed/cleared Nachbrennen, timed
       Ertränken/Fesseln marker, prone result, GM-only Zurückstoßen, and expiry.
 
@@ -42,6 +45,13 @@
 - [ ] Reuse source-defined `avoidTest` Fertigkeit/Talent/Attribut selection for
       no-damage effects where present, without generating a duplicate check;
       otherwise apply the damage-type then effect-id attribute fallbacks.
+- [ ] Add `elementalSideEffectIds` selection to Pre-Effect authoring and route
+      its known ids through the shared dispatcher only after the single
+      countercheck fails; do not infer ids from description text.
+- [ ] Author _Aeolitus Windgebraus_ and its _Sturm_ modification with their
+      explicit ids, replacing equivalent existing condition/marker payloads so
+      the outcomes are not duplicated. Run `npm run pack-all` after changing
+      compendium `_source/` data.
 
 ## 4. E2E Tests
 
@@ -51,6 +61,8 @@
       relocation for Zurückstoßen.
 - [ ] Verify a custom damage-type attribute and a no-damage source-defined
       Fertigkeit/Talent or Attribut produce the correct single target prompt.
+- [ ] Verify the authored _Aeolitus_ base and _Sturm_ forms apply one or two
+      outcomes, respectively, after one failed target-owned KK-16 check.
 
 ## 5. Validation and Handoff
 
