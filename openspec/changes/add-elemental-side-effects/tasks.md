@@ -10,13 +10,18 @@
 ## 2. Unit Tests
 
 - [ ] Extend `scripts/settings/_spec/damage-types.spec.js` for default stable
-      ids and an unknown/unset mapping that is a safe no-op.
+      ids, default/GM-selected side-effect attributes, legacy entries without
+      an attribute, and an unknown/unset mapping that is a safe no-op.
 - [ ] Extend or create `scripts/effects/_spec/elemental-side-effects.spec.js`
       for target-owned checks and each attribute. For every default id, assert
       damage difficulties at two/three/four wounds (20/24/28) from one attack
       without counting older wounds; assert no check at zero or one wound.
 - [ ] Test no-damage counterchecks at zero/one/two Mächtige-Magie quality
       stages (source base/base+4/base+8), with no wound-scaling contribution.
+- [ ] Test no-damage Fertigkeit with optional Talent or Attribut overrides the
+      damage-type attribute; absent source selection falls back first to the
+      damage-type attribute, then to the effect-id default. Assert one target
+      check per trigger and damage checks never use Fertigkeit/Talent.
 - [ ] Cover each persistent result: delayed/cleared Nachbrennen, timed
       Ertränken/Fesseln marker, prone result, GM-only Zurückstoßen, and expiry.
 
@@ -29,10 +34,14 @@
 - [ ] Pass newly inflicted wound count from direct damage and route no-damage
       sources through the same target-owned check boundary. Trigger the damage
       path only from two wounds in one attack and apply +4 per further wound;
-      apply +4 per Mächtige-Magie
-      quality stage only on the no-damage countercheck path.
-- [ ] Add default configuration mappings and update settings/docs while keeping
-      every existing GM override.
+      apply +4 per Mächtige-Magie quality stage only on the no-damage
+      countercheck path.
+- [ ] Add default effect-id and attribute mappings plus an attribute selector
+      in the damage-type settings editor; preserve every existing GM override
+      and fall back by effect id for world entries without the new field.
+- [ ] Reuse source-defined `avoidTest` Fertigkeit/Talent/Attribut selection for
+      no-damage effects where present, without generating a duplicate check;
+      otherwise apply the damage-type then effect-id attribute fallbacks.
 
 ## 4. E2E Tests
 
@@ -40,6 +49,8 @@
       owner/GM checks for Erfrieren, Fesseln, and Zurückstoßen after `Restart`.
 - [ ] Verify player-owned checks, timed-effect expiry, and no automatic Token
       relocation for Zurückstoßen.
+- [ ] Verify a custom damage-type attribute and a no-damage source-defined
+      Fertigkeit/Talent or Attribut produce the correct single target prompt.
 
 ## 5. Validation and Handoff
 

@@ -6,6 +6,7 @@ Only _Nachbrennen_ is resolved from configured damage types. The remaining defau
 
 - Add target-owned countercheck dispatchers for Erfrieren, Ertränken, Fesseln, Niederschmettern, and Zurückstoßen.
 - Bind default damage types to those stable effect ids while retaining GM-configurable mappings.
+- Let each damage type configure the attribute for its damage-triggered side-effect check; let a no-damage source choose its own countercheck before using attribute fallbacks.
 - Trigger damage-based side effects from two wounds in one attack and apply +4 per further wound; use +4 per Mächtige-Magie quality stage on a no-damage countercheck instead.
 - Use timed effects/markers and GM notices where combat-action or Token movement automation is unavailable.
 
@@ -25,7 +26,7 @@ Touches [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.
 
 ## Testing Impact
 
-Unit-test both difficulty-scaling paths, each outcome, and no-op unknown id; add deterministic owner-client E2E coverage for representative effects.
+Unit-test both difficulty-scaling paths, check-selection precedence, each outcome, and no-op unknown id; add deterministic owner-client E2E coverage for representative effects.
 
 ## Proposal Self-Review
 
@@ -36,15 +37,17 @@ Unit-test both difficulty-scaling paths, each outcome, and no-op unknown id; add
   automatic Token relocation.
 - **Affected requirements:** The new capability defines stable effect ids,
   target-owned checks, timed markers, the damage/no-damage trigger split, and
-  their distinct difficulty-scaling rules.
+  their distinct check-selection and difficulty-scaling rules.
 - **API evidence:** Existing ActiveEffects, Actor updates, target roll hooks,
   and direct damage helpers are the integration points; no custom document type
   is needed.
-- **Testing impact:** Each id, both scaling formulas, duration, and unknown-id
-  no-op need unit coverage; owner-client E2E validates prompts and persistence.
+- **Testing impact:** Each id, both scaling formulas, source-vs-setting check
+  precedence, duration, and unknown-id no-op need unit coverage; owner-client
+  E2E validates prompts and persistence.
 - **Migration and rollback:** The GM-controlled mapping remains authoritative,
-  and added ids are additive. Reverting the dispatcher leaves unknown mappings
-  harmless rather than corrupting Actors.
-- **UI ordering:** Prompts follow existing target-owned countercheck ordering;
-  visible action restrictions remain markers, consistent with current combat
-  capabilities.
+  and added ids/attribute fields are additive. Existing world entries without
+  an attribute use effect-id defaults; reverting the dispatcher leaves unknown
+  mappings harmless rather than corrupting Actors.
+- **UI ordering:** The damage-type editor gains an attribute selector beside
+  the side-effect id. Prompts follow existing target-owned countercheck
+  ordering; visible action restrictions remain markers.

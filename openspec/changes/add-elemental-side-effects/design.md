@@ -9,8 +9,9 @@ must use a countercheck rather than silently treating missing damage as success.
 ## Goals / Non-Goals
 
 **Goals:** retain GM-configured mapping, dispatch stable effect ids through one
-target-owned countercheck flow, model durations and exhaustion/conditions, and
-use clear GM notices where the system lacks physical automation.
+target-owned check flow, distinguish damage-type attributes from source-defined
+no-damage counterchecks, model durations and exhaustion/conditions, and use
+clear GM notices where the system lacks physical automation.
 
 **Non-Goals:** action-economy enforcement for _handlungsunfähig_, automatic
 Token relocation for Zurückstoßen, or a hard-coded global mapping that overrides
@@ -26,34 +27,49 @@ water, humus, ore, and air to those ids, but the existing settings remain the
 source of truth. An unset or unknown id is a safe no-op with diagnostic logging,
 not a failed damage application.
 
+Each damage type also stores `behavior.elementalSideEffectAttribute` for its
+damage-triggered check. The six default mappings use KO for fire/ice, GE for
+water/humus, and KK for ore/air. The GM may change this attribute independently
+of the effect id. Existing world entries with no attribute remain valid and use
+the default attribute for the selected effect id as a compatibility fallback.
+
 ### Use target-owned checks for both trigger forms
 
 Damage carries the number of wounds inflicted by this one attack into the
 dispatcher, not the Actor's accumulated wounds. A damage-based side effect
-triggers only when that attack inflicts at least two wounds. The target then
-rolls the relevant attribute check at difficulty `20 + 4 * (inflictedWounds - 2)`
-for all six default effects (two wounds: 20; three: 24; four: 28). A source that causes an
-elemental effect without damage instead asks the target for a countercheck at
-its source-provided base difficulty plus `4 * maechtigeQs`. These are
-alternative trigger paths; neither scaling is added to the other. This avoids
-the GM client rolling on behalf of a player and matches the rule distinction.
+triggers only when that attack inflicts at least two wounds. The target rolls
+the attribute configured on that damage type (or its effect-id fallback), never
+a skill/talent, at difficulty `20 + 4 * (inflictedWounds - 2)` for all six
+default effects (two wounds: 20; three: 24; four: 28).
+
+A source that causes an elemental effect without damage instead asks the
+target for a countercheck. Its explicitly configured Fertigkeit with optional
+Talent, or Attribut, takes precedence over the damage-type setting. The
+existing `avoidTest` selection can supply this source-owned choice; its result
+must not cause a second side-effect check for the same trigger. If the source
+specifies no check type, use the associated damage type's configured attribute;
+if it has no associated damage type or that field is missing, use the selected
+effect id's default attribute. This no-damage check uses the source-provided
+base difficulty plus `4 * maechtigeQs`. The wound and Mächtige-Magie scaling
+paths are mutually exclusive. In both paths the target owner rolls, not the GM.
 
 ### Model each default outcome narrowly
 
-- **Erfrieren:** KO 20 causes one Erschöpfung at two wounds; three wounds
+- **Erfrieren:** Default KO 20 causes one Erschöpfung at two wounds; three wounds
   from one attack require KO 24, with further wounds following the shared
   scaling rule.
-- **Ertränken:** GE 20 creates a timed _handlungsunfähig_ marker through the
+- **Ertränken:** Default GE 20 creates a timed _handlungsunfähig_ marker through the
   overnext initiative phase. It remains a visible rule marker until combat
   action management exists.
-- **Fesseln:** GE 20 applies a four-initiative-phase no-movement effect/marker;
+- **Fesseln:** Default GE 20 applies a four-initiative-phase no-movement effect/marker;
   it does not invent an escape sub-system.
-- **Niederschmettern:** KK 20 applies the existing prone/position outcome when
+- **Niederschmettern:** Default KK 20 applies the existing prone/position outcome when
   available instead of duplicating combat modifiers.
-- **Zurückstoßen:** KK 20 produces an explicit GM movement notice for four
+- **Zurückstoßen:** Default KK 20 produces an explicit GM movement notice for four
   steps; no Token is moved automatically.
 - **Nachbrennen:** preserves its extinguishable delayed-wound lifecycle behind
-  the common dispatcher; its KO check follows the shared difficulty scaling.
+  the common dispatcher; its check defaults to KO and follows the shared
+  difficulty scaling.
 
 ## API Surface
 
@@ -71,6 +87,9 @@ the GM client rolling on behalf of a player and matches the rule distinction.
 - Unit-test setting-to-id dispatch, unknown/missing ids, each attribute, and
   the no-trigger boundary below two wounds plus difficulties at two/three/four
   wounds for all six ids.
+- Test a GM-selected damage-type attribute, missing-field fallback for existing
+  worlds, and source Fertigkeit/Talent/Attribut precedence over both attribute
+  fallbacks on no-damage triggers. Assert a single check per trigger.
 - Test effect duration metadata and marker-only behavior separately from the
   countercheck result.
 - Assert that a no-damage source opens the countercheck path, uses the
@@ -88,10 +107,11 @@ consistent configured damage-type behavior.
 
 ## Migration Plan
 
-No Actor migration is required. Existing world mappings continue to work;
-unsupported values are harmless no-ops. Rollback removes the resolver while
-leaving world settings intact. E2E runs require a Foundry restart after code or
-pack changes.
+No Actor or settings migration is required. Existing world mappings continue to
+work: a missing `elementalSideEffectAttribute` falls back by effect id, whereas
+an explicit GM value remains authoritative. Unsupported effect ids are harmless
+no-ops. Rollback removes the resolver while leaving world settings intact. E2E
+runs require a Foundry restart after code or pack changes.
 
 ## Open Questions
 
