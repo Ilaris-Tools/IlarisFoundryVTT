@@ -30,11 +30,18 @@ const weaponDamageRollSetting = { namespace: 'Ilaris', key: 'expandWeaponDamageM
 
 test.describe('E2E-031 · Damage Type Settings', () => {
     let originalSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+    let runtimeDiagnostics: string[] = []
     let originalWeaponDamageRollSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
+        session.page.on('console', (message) => {
+            if (message.type() === 'error') runtimeDiagnostics.push(`console: ${message.text()}`)
+        })
+        session.page.on('pageerror', (error) =>
+            runtimeDiagnostics.push(`pageerror: ${error.stack || error.message}`),
+        )
     })
 
     test.afterAll(async () => {
@@ -43,6 +50,7 @@ test.describe('E2E-031 · Damage Type Settings', () => {
 
     test.beforeEach(async () => {
         const page = session!.page
+        runtimeDiagnostics = []
         await closeOpenApplications(page).catch(() => {})
         await dismissReloadDialog(page).catch(() => {})
         originalSetting = await page.evaluate(({ namespace, key }) => {
@@ -57,6 +65,7 @@ test.describe('E2E-031 · Damage Type Settings', () => {
         const page = session!.page
         await restoreFoundrySetting(page, originalSetting).catch(() => {})
         await restoreFoundrySetting(page, originalWeaponDamageRollSetting).catch(() => {})
+        expect(runtimeDiagnostics).toEqual([])
     })
 
     test('supports edit, add, delete, behavior persistence, and reopening', async () => {
@@ -83,6 +92,23 @@ test.describe('E2E-031 · Damage Type Settings', () => {
         await expect(editDialog).toBeVisible({ timeout: 10000 })
         await editDialog.locator('input[name="label"]').fill('Profan (bearbeitet)')
         await editDialog.locator('input[name="elementalSideEffect"]').fill('nachbrennen')
+        await expect(
+            editDialog.locator('select[name="elementalSideEffectAttribute"]'),
+        ).toBeVisible()
+        await editDialog.locator('select[name="elementalSideEffectAttribute"]').selectOption('GE')
+        expect(
+            await editDialog.evaluate((dialog) => {
+                const sideEffect = dialog.querySelector('input[name="elementalSideEffect"]')
+                const attribute = dialog.querySelector(
+                    'select[name="elementalSideEffectAttribute"]',
+                )
+                return Boolean(
+                    sideEffect?.compareDocumentPosition(attribute!) &
+                    Node.DOCUMENT_POSITION_FOLLOWING,
+                )
+            }),
+        ).toBe(true)
+        await editDialog.screenshot({ path: 'test-results/elemental-damage-type-attribute.png' })
         await editDialog.locator('button:has-text("Übernehmen")').click()
 
         await expect(settingsDialog.locator('.damage-type-row').first()).toContainText(
@@ -112,7 +138,8 @@ test.describe('E2E-031 · Damage Type Settings', () => {
                 return JSON.parse(game.settings.get(namespace, key)).some(
                     (type: any) =>
                         type.label === 'Profan (bearbeitet)' &&
-                        type.behavior?.elementalSideEffect === 'nachbrennen',
+                        type.behavior?.elementalSideEffect === 'nachbrennen' &&
+                        type.behavior?.elementalSideEffectAttribute === 'GE',
                 )
             },
             damageTypesSetting,
@@ -142,6 +169,9 @@ test.describe('E2E-031 · Damage Type Settings', () => {
         await expect(
             clearSideEffectDialog.locator('input[name="elementalSideEffect"]'),
         ).toHaveValue('nachbrennen')
+        await expect(
+            clearSideEffectDialog.locator('select[name="elementalSideEffectAttribute"]'),
+        ).toHaveValue('GE')
         await clearSideEffectDialog.locator('input[name="elementalSideEffect"]').fill('')
         await clearSideEffectDialog.locator('button:has-text("Übernehmen")').click()
         await reopenedDialog.locator('button[data-action="saveSettings"]').click()

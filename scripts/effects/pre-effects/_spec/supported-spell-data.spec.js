@@ -467,7 +467,7 @@ describe('reviewed supported spell pre-effect source data', () => {
         })
         expect(aeolitus.system.preEffects).toEqual([
             expect.objectContaining({
-                condition: { enabled: true, statusId: 'Position4' },
+                elementalSideEffectIds: ['niederschmettern'],
                 avoidTest: expect.objectContaining({
                     enabled: true,
                     attribut: 'KK',
@@ -475,6 +475,7 @@ describe('reviewed supported spell pre-effect source data', () => {
                 }),
             }),
         ])
+        expect(aeolitus.system.preEffects[0]).not.toHaveProperty('condition')
         expect(aeolitus.system.spellModifications).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({
@@ -493,13 +494,7 @@ describe('reviewed supported spell pre-effect source data', () => {
                     profile: { difficulty: -4 },
                     preEffects: [
                         expect.objectContaining({
-                            resistanceOutcomes: expect.objectContaining({
-                                failure: expect.objectContaining({
-                                    condition: { enabled: true, statusId: 'Position4' },
-                                    marker: expect.objectContaining({ id: 'zurueckgestossen' }),
-                                    tableManagedDisplacement: { enabled: true },
-                                }),
-                            }),
+                            elementalSideEffectIds: ['niederschmettern', 'zurueckstossen'],
                         }),
                     ],
                 }),

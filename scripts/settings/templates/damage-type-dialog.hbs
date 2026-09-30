@@ -22,4 +22,11 @@
     </label>
     <label for="damage-type-elemental-side-effect">Elementarer Nebeneffekt</label>
     <input id="damage-type-elemental-side-effect" name="elementalSideEffect" value="{{behavior.elementalSideEffect}}" />
+    <label for="damage-type-elemental-side-effect-attribute">Prüfattribut</label>
+    <select id="damage-type-elemental-side-effect-attribute" name="elementalSideEffectAttribute">
+        <option value="">— Standard des Nebeneffekts{{#if defaultElementalAttribute}} ({{defaultElementalAttribute}}){{/if}} —</option>
+        {{#each attributeOptions}}
+        <option value="{{value}}" {{#if (ifEq value ../behavior.elementalSideEffectAttribute)}}selected{{/if}}>{{label}}</option>
+        {{/each}}
+    </select>
 </fieldset>

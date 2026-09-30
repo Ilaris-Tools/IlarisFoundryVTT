@@ -329,6 +329,28 @@
             {{/if}}
 
             {{#if capabilities.allowResistance}}
+            <div class="elemental-side-effects-section">
+                <h4>Elementare Nebeneffekte</h4>
+                <p class="hint">Bei misslungener Widerstandsprobe. Ohne Schaden gilt die oben konfigurierte Gegenprobe.</p>
+                <div class="form-group">
+                    <label>Zugeordnete Schadensart (optional):</label>
+                    <select name="{{pathPrefix}}.elementalDamageType">
+                        <option value="">— Keine —</option>
+                        {{#each @root.damageTypeOptions}}
+                        <option value="{{value}}" {{#if (ifEq value ../preEffect.elementalDamageType)}}selected{{/if}}>{{label}}</option>
+                        {{/each}}
+                    </select>
+                </div>
+                <input type="hidden" name="{{pathPrefix}}.elementalSideEffectSelection.__present" value="true" />
+                {{#each preEffect.elementalSideEffectOptions}}
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" name="{{../pathPrefix}}.elementalSideEffectSelection.{{id}}" value="true" {{checked selected}} />
+                        {{label}}
+                    </label>
+                </div>
+                {{/each}}
+            </div>
             {{#if preEffect.avoidTest.enabled}}
             <div class="avoid-test-section">
                 <input type="hidden" name="{{pathPrefix}}.avoidTest.enabled" value="true" />

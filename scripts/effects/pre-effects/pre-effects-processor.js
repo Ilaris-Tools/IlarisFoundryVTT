@@ -1,4 +1,8 @@
-import { resolveTargetActorForDamage } from '../../combat/dialogs/shared-dialog-helpers.js'
+import {
+    getDamageTypeBehavior,
+    resolveTargetActorForDamage,
+} from '../../combat/dialogs/shared-dialog-helpers.js'
+import { resolveNoDamageElementalCheck } from '../elemental-side-effects.js'
 import { IlarisGameSettingNames } from '../../settings/configure-game-settings.model.js'
 import { sendResistPrompt } from './resist-handler.js'
 import {
@@ -261,6 +265,24 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
 
         for (const { preEffectIndex, preEffect } of targetPreEffects) {
             const appliedPreEffect = { ...preEffect, castSkill, concentration }
+            if (Array.isArray(appliedPreEffect.elementalSideEffectIds)) {
+                try {
+                    const elementalCheck = resolveNoDamageElementalCheck({
+                        effectIds: appliedPreEffect.elementalSideEffectIds,
+                        avoidTest: appliedPreEffect.avoidTest,
+                        behavior: appliedPreEffect.elementalDamageType
+                            ? getDamageTypeBehavior(appliedPreEffect.elementalDamageType)
+                            : {},
+                    })
+                    if (elementalCheck) {
+                        appliedPreEffect.elementalSideEffectIds = elementalCheck.effectIds
+                        appliedPreEffect.avoidTest = elementalCheck.avoidTest
+                    }
+                } catch (error) {
+                    ui?.notifications?.warn(error.message)
+                    continue
+                }
+            }
             const avoidTest = appliedPreEffect.avoidTest || {}
             if (avoidTest.enabled) {
                 await sendResistPromptForEffect(

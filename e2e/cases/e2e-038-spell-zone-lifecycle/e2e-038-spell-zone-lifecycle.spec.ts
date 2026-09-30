@@ -43,6 +43,7 @@ async function clearE2EZoneDocuments(page: import('@playwright/test').Page) {
 
 test.describe('E2E-038 · Spell zone lifecycle', () => {
     let templateDeprecations: string[] = []
+    let runtimeDiagnostics: string[] = []
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
     let sessionBrowser: import('@playwright/test').Browser | undefined
 
@@ -52,6 +53,7 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
         // Console listener einmalig pro Session (nicht pro Test, sonst stapeln sie sich).
         session.page.on('console', (message) => {
             const text = message.text()
+            if (message.type() === 'error') runtimeDiagnostics.push(`console: ${text}`)
             if (
                 /MeasuredTemplate|Scene#templates|MEASURED_TEMPLATE_TYPES|core\.gridTemplates/.test(
                     text,
@@ -59,6 +61,9 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
             )
                 templateDeprecations.push(text)
         })
+        session.page.on('pageerror', (error) =>
+            runtimeDiagnostics.push(`pageerror: ${error.stack || error.message}`),
+        )
     })
 
     test.afterAll(() => {
@@ -68,6 +73,7 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
     test.beforeEach(async () => {
         const page = session!.page
         templateDeprecations = []
+        runtimeDiagnostics = []
         await closeOpenApplications(page).catch(() => {})
         // A failed or externally terminated earlier run may not reach afterEach.
         // The isolated E2E world must therefore start without stale Ilaris zones.
@@ -80,6 +86,7 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
         await clearE2EZoneDocuments(page)
         await clearChatLog(page).catch(() => {})
         expect(templateDeprecations).toEqual([])
+        expect(runtimeDiagnostics).toEqual([])
     })
 
     test('resolves the cone, circular form, and non-zone Faxius form', async () => {
@@ -157,7 +164,8 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 return {
                     base: resolveSpellModificationContext(spell, []).zone,
                     langerAtem: langerAtem.zone,
-                    sturmFailure: sturm.preEffects[0]?.resistanceOutcomes?.failure,
+                    sturmSideEffects: sturm.preEffects[0]?.elementalSideEffectIds,
+                    sturmLegacyFailure: sturm.preEffects[0]?.resistanceOutcomes?.failure,
                     casterKO: actor.system.attribute.KO.wert,
                     remaining: zone?.remaining,
                     originalValue: zone?.originalValue,
@@ -180,11 +188,241 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
             remaining: result.casterKO,
             originalValue: result.casterKO,
         })
-        expect(result.sturmFailure).toMatchObject({
-            condition: { enabled: true, statusId: 'Position4' },
-            marker: { enabled: true, id: 'zurueckgestossen' },
-            tableManagedDisplacement: { enabled: true },
+        expect(result.sturmSideEffects).toEqual(['niederschmettern', 'zurueckstossen'])
+        expect(result.sturmLegacyFailure).toBeUndefined()
+    })
+
+    test('Aeolitus base and Sturm resolve explicit ids after one visible failed target check', async () => {
+        const page = session!.page
+        const ids = await page.evaluate(async () => {
+            const scene = canvas.scene as any
+            const target = game.actors?.getName('Testlauf-Held') as any
+            if (!scene || !target) throw new Error('Aeolitus-Testziel fehlt.')
+            const tokens = await scene.createEmbeddedDocuments('Token', [
+                {
+                    name: 'E2E Aeolitus Basisziel',
+                    actorId: target.id,
+                    actorLink: false,
+                    x: canvas.dimensions.sceneX + canvas.grid.size * 5,
+                    y: canvas.dimensions.sceneY + canvas.grid.size * 5,
+                    flags: { Ilaris: { e2eZone: true } },
+                },
+                {
+                    name: 'E2E Aeolitus Sturmziel',
+                    actorId: target.id,
+                    actorLink: false,
+                    x: canvas.dimensions.sceneX + canvas.grid.size * 7,
+                    y: canvas.dimensions.sceneY + canvas.grid.size * 5,
+                    flags: { Ilaris: { e2eZone: true } },
+                },
+            ])
+            for (const token of tokens) await token.actor.update({ 'system.gesundheit.wunden': 6 })
+            return tokens.map((token: any) => token.id)
         })
+        try {
+            for (const [index, formIds] of [[], ['sturm']].entries()) {
+                const promptCountBefore = await page.locator('.chat-message .resist-button').count()
+                await page.evaluate(
+                    async ({ tokenId, selectedForms }) => {
+                        const caster = game.actors?.getName('HatAlles') as any
+                        const token = canvas.tokens?.get(tokenId) as any
+                        const spell = (
+                            await game.packs
+                                ?.get('Ilaris.zauberspruche-und-rituale')
+                                ?.getDocuments()
+                        )?.find((entry: any) => entry.name === 'Aeolitus Windgebraus') as any
+                        if (!caster || !token?.actor || !spell)
+                            throw new Error('Aeolitus-Fixture fehlt.')
+                        const { resolveSpellModificationContext } =
+                            await import('/systems/Ilaris/scripts/items/data/spell-modifications.js')
+                        const { applyPreEffects } =
+                            await import('/systems/Ilaris/scripts/effects/pre-effects/pre-effects-processor.js')
+                        const form = resolveSpellModificationContext(spell, selectedForms)
+                        if (!form.valid) throw new Error(form.errors.join(' '))
+                        await applyPreEffects(
+                            { success: true, roll: { total: 16 } },
+                            {
+                                item: spell,
+                                actor: caster,
+                                speaker: ChatMessage.getSpeaker({ actor: caster }),
+                                maneuverDurationBonus: 0,
+                                maechtigeMagieQs: 0,
+                            },
+                            {},
+                            {
+                                sourceItem: spell,
+                                sourceActor: caster,
+                                preEffects: form.preEffects,
+                                targets: [{ actorId: token.actor.id, tokenId, actorLink: false }],
+                            },
+                        )
+                    },
+                    { tokenId: ids[index], selectedForms: formIds },
+                )
+                await openChatSidebar(page)
+                await expect(page.locator('.chat-message .resist-button')).toHaveCount(
+                    promptCountBefore + 1,
+                )
+                const prompt = page.locator('.chat-message .resist-button').last()
+                await expect(prompt).toBeVisible()
+                const serialized = JSON.parse(
+                    decodeURIComponent((await prompt.getAttribute('data-pre-effect-data')) || '{}'),
+                )
+                expect(serialized.elementalSideEffectIds).toEqual(
+                    index === 0 ? ['niederschmettern'] : ['niederschmettern', 'zurueckstossen'],
+                )
+                expect(serialized.avoidTest).toMatchObject({ attribut: 'KK', resistDifficulty: 16 })
+                await clickResistButton(page)
+                const countercheck = page
+                    .locator('.application, .dialog')
+                    .filter({ hasText: /Widerstandsprobe: .*Aeolitus/ })
+                    .last()
+                await expect(countercheck).toBeVisible()
+                await page.evaluate(() => {
+                    ;(CONFIG.Dice as any).randomUniform = () => 0.99
+                })
+                await countercheck.locator('[data-action="previewClick"]').click()
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            (tokenId) =>
+                                (canvas.tokens?.get(tokenId)?.actor as any)?.effects
+                                    ?.find((effect: any) => effect.statuses?.has?.('Position4'))
+                                    ?.system?.ilarisCondition?.sources?.filter(
+                                        (source: any) => source.type === 'elementalSideEffect',
+                                    ).length ?? 0,
+                            ids[index],
+                        ),
+                    )
+                    .toBe(1)
+                if (index === 1)
+                    await expect(
+                        page
+                            .locator('.chat-message')
+                            .filter({ hasText: '4 Schritt zurückgeworfen' }),
+                    ).toHaveCount(1)
+            }
+            await page
+                .locator('#sidebar')
+                .screenshot({ path: 'test-results/e2e-038-aeolitus-elemental-outcomes.png' })
+        } finally {
+            await page
+                .evaluate(() => {
+                    delete (CONFIG.Dice as any).randomUniform
+                })
+                .catch(() => {})
+            await page
+                .evaluate(async (tokenIds) => {
+                    const existing = tokenIds.filter((id: string) => canvas.scene?.tokens?.has(id))
+                    if (existing.length)
+                        await canvas.scene.deleteEmbeddedDocuments('Token', existing)
+                }, ids)
+                .catch(() => {})
+        }
+    })
+
+    test('the player owner rolls the Aeolitus elemental countercheck', async () => {
+        const page = session!.page
+        const playerContext = await sessionBrowser!.newContext()
+        const playerPage = await playerContext.newPage()
+        let targetTokenId: string | undefined
+        try {
+            await loginAndJoinWorld(playerPage, {
+                ...foundryConfig,
+                username: E2E_BASELINE.users.player,
+            })
+            await openChatSidebar(playerPage)
+            targetTokenId = await page.evaluate(async (targetName) => {
+                const target = game.actors?.getName(targetName) as any
+                if (!target) throw new Error('Aeolitus-Spielerziel fehlt.')
+                const [token] = await canvas.scene.createEmbeddedDocuments('Token', [
+                    {
+                        name: 'E2E Aeolitus Spielerziel',
+                        actorId: target.id,
+                        actorLink: false,
+                        x: canvas.dimensions.sceneX + canvas.grid.size * 9,
+                        y: canvas.dimensions.sceneY + canvas.grid.size * 5,
+                        flags: { Ilaris: { e2eZone: true } },
+                    },
+                ])
+                return token.id
+            }, E2E_BASELINE.ownership.actor)
+            await page.evaluate(async (tokenId) => {
+                const token = canvas.tokens?.get(tokenId) as any
+                const caster = game.actors?.getName('HatAlles') as any
+                const spell = (
+                    await game.packs?.get('Ilaris.zauberspruche-und-rituale')?.getDocuments()
+                )?.find((entry: any) => entry.name === 'Aeolitus Windgebraus') as any
+                if (!token?.actor || !caster || !spell) throw new Error('Aeolitus-Fixture fehlt.')
+                const { applyPreEffects } =
+                    await import('/systems/Ilaris/scripts/effects/pre-effects/pre-effects-processor.js')
+                await applyPreEffects(
+                    { success: true, roll: { total: 16 } },
+                    {
+                        item: spell,
+                        actor: caster,
+                        speaker: ChatMessage.getSpeaker({ actor: caster }),
+                        maneuverDurationBonus: 0,
+                        maechtigeMagieQs: 0,
+                    },
+                    {},
+                    {
+                        sourceItem: spell,
+                        sourceActor: caster,
+                        preEffects: spell.system.preEffects,
+                        targets: [{ actorId: token.actor.id, tokenId: token.id, actorLink: false }],
+                    },
+                )
+            }, targetTokenId)
+            const playerPrompt = playerPage.locator('.chat-message .resist-button').last()
+            await expect(playerPrompt).toBeVisible({ timeout: 15000 })
+            const prompt = JSON.parse(
+                decodeURIComponent(
+                    (await playerPrompt.getAttribute('data-pre-effect-data')) || '{}',
+                ),
+            )
+            expect(prompt.elementalSideEffectIds).toEqual(['niederschmettern'])
+            await clickResistButton(playerPage)
+            const countercheck = playerPage.locator('.application.fertigkeit-dialog').last()
+            await expect(countercheck).toBeVisible()
+            await countercheck.screenshot({
+                path: 'test-results/e2e-038-aeolitus-player-countercheck.png',
+            })
+            await playerPage.evaluate(() => {
+                ;(CONFIG.Dice as any).randomUniform = () => 0.99
+            })
+            await countercheck.locator('[data-action="previewClick"]').click()
+            await expect
+                .poll(() =>
+                    page.evaluate(
+                        (tokenId) =>
+                            (canvas.tokens?.get(tokenId)?.actor as any)?.effects?.some(
+                                (effect: any) =>
+                                    effect.statuses?.has?.('Position4') &&
+                                    effect.system?.ilarisCondition?.sources?.some(
+                                        (source: any) => source.type === 'elementalSideEffect',
+                                    ),
+                            ) ?? false,
+                        targetTokenId,
+                    ),
+                )
+                .toBe(true)
+        } finally {
+            await playerPage
+                .evaluate(() => {
+                    delete (CONFIG.Dice as any).randomUniform
+                })
+                .catch(() => {})
+            await closeOpenApplications(playerPage).catch(() => {})
+            await playerContext.close()
+            if (targetTokenId)
+                await page
+                    .evaluate(async (tokenId) => {
+                        if (canvas.scene?.tokens?.has(tokenId))
+                            await canvas.scene.deleteEmbeddedDocuments('Token', [tokenId])
+                    }, targetTokenId)
+                    .catch(() => {})
+        }
     })
 
     test('renders Aeolitus Zone authoring controls in the concrete sheet order', async () => {

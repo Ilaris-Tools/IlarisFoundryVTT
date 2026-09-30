@@ -9,12 +9,41 @@ global.foundry.applications.sheets = {
 
 const {
     mergePreEffectFormData,
+    normalizePreEffect,
     normalizePreEffectFormData,
     normalizeSpellModificationFormData,
     PreEffectItemSheet,
 } = require('../pre-effect-item.js')
 
 describe('PreEffectItemSheet', () => {
+    it('normalizes selected elemental ids and removes the editor-only checkbox values', () => {
+        expect(
+            normalizePreEffect({
+                elementalSideEffectSelection: {
+                    erfrieren: 'true',
+                    fesseln: 'false',
+                    nachbrennen: 'true',
+                },
+            }),
+        ).toMatchObject({ elementalSideEffectIds: ['nachbrennen', 'erfrieren'] })
+        expect(
+            normalizePreEffect({ elementalSideEffectSelection: { erfrieren: 'false' } })
+                .elementalSideEffectIds,
+        ).toEqual([])
+        expect(
+            normalizePreEffect({ elementalSideEffectIds: ['fesseln'] }).elementalSideEffectIds,
+        ).toEqual(['fesseln'])
+    })
+
+    it('allows all selected elemental ids to be cleared by the editor', () => {
+        expect(
+            mergePreEffectFormData(
+                [{ elementalSideEffectIds: ['erfrieren'] }],
+                [normalizePreEffect({ elementalSideEffectSelection: { erfrieren: 'false' } })],
+            )[0].elementalSideEffectIds,
+        ).toEqual([])
+    })
+
     it('preserves existing nested changes when a partial pre-effect form update omits them', () => {
         const persisted = [
             {

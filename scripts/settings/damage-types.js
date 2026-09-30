@@ -3,6 +3,7 @@ const DEFAULT_BEHAVIOR = {
     targetsErschoepfung: false,
     bypassesArmor: false,
     elementalSideEffect: null,
+    elementalSideEffectAttribute: null,
 }
 
 const DEFAULT_DAMAGE_TYPE_DEFINITIONS = [
@@ -11,12 +12,12 @@ const DEFAULT_DAMAGE_TYPE_DEFINITIONS = [
     ['MAGISCH', 'Magisch'],
     ['GEWEIHT', 'Geweiht'],
     ['DAEMONISCH', 'Dämonisch'],
-    ['FEUER', 'Feuer', { elementalSideEffect: 'nachbrennen' }],
-    ['EIS', 'Eis'],
-    ['ERZ', 'Erz'],
-    ['HUMUS', 'Humus'],
-    ['LUFT', 'Luft'],
-    ['WASSER', 'Wasser'],
+    ['FEUER', 'Feuer', { elementalSideEffect: 'nachbrennen', elementalSideEffectAttribute: 'KO' }],
+    ['EIS', 'Eis', { elementalSideEffect: 'erfrieren', elementalSideEffectAttribute: 'KO' }],
+    ['ERZ', 'Erz', { elementalSideEffect: 'niederschmettern', elementalSideEffectAttribute: 'KK' }],
+    ['HUMUS', 'Humus', { elementalSideEffect: 'fesseln', elementalSideEffectAttribute: 'GE' }],
+    ['LUFT', 'Luft', { elementalSideEffect: 'zurueckstossen', elementalSideEffectAttribute: 'KK' }],
+    ['WASSER', 'Wasser', { elementalSideEffect: 'ertraenken', elementalSideEffectAttribute: 'GE' }],
     ['HEALING_WOUND', 'Heilung (Wunden)', { healing: true }],
     ['HEALING_EXHAUSTION', 'Heilung (Erschöpfung)', { healing: true, targetsErschoepfung: true }],
     ['TRUE_DAMAGE', 'SP-Schaden', { bypassesArmor: true }],
@@ -33,6 +34,7 @@ export const DEFAULT_DAMAGE_TYPES = DEFAULT_DAMAGE_TYPE_DEFINITIONS.map(
 /** Normalize the editor's flat dialog payload into the persisted registry shape. */
 export function normalizeDamageType(type = {}) {
     const sideEffect = type.elementalSideEffect?.trim?.() || null
+    const sideEffectAttribute = type.elementalSideEffectAttribute?.trim?.() || null
     return {
         value: type.value?.trim?.() || '',
         label: type.label?.trim?.() || '',
@@ -42,6 +44,7 @@ export function normalizeDamageType(type = {}) {
                 type.targetsErschoepfung === true || type.targetsErschoepfung === 'on',
             bypassesArmor: type.bypassesArmor === true || type.bypassesArmor === 'on',
             elementalSideEffect: sideEffect,
+            elementalSideEffectAttribute: sideEffectAttribute,
         },
     }
 }

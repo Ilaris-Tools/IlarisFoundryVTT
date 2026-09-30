@@ -32,7 +32,7 @@
         "instant": false,
         "changes": [],
         "ilarisModifiers": [],
-        "condition": { "enabled": true, "statusId": "Position4" },
+        "elementalSideEffectIds": ["niederschmettern"],
         "avoidTest": {
           "enabled": true,
           "fertigkeit": "",
@@ -71,6 +71,7 @@
             "instant": false,
             "changes": [],
             "ilarisModifiers": [],
+            "elementalSideEffectIds": ["niederschmettern", "zurueckstossen"],
             "avoidTest": {
               "enabled": true,
               "fertigkeit": "",
@@ -79,20 +80,6 @@
               "diminishedOnly": false,
               "resistDifficulty": 16,
               "resistDifficultySource": "fixed"
-            },
-            "resistanceOutcomes": {
-              "failure": {
-                "enabled": true,
-                "changes": [],
-                "ilarisModifiers": [],
-                "condition": { "enabled": true, "statusId": "Position4" },
-                "marker": {
-                  "enabled": true,
-                  "id": "zurueckgestossen",
-                  "label": "Zurückgestoßen"
-                },
-                "tableManagedDisplacement": { "enabled": true }
-              }
             }
           }
         ]

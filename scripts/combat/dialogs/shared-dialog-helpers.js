@@ -3,7 +3,7 @@ import {
     ConfigureGameSettingsCategories,
     IlarisGameSettingNames,
 } from '../../settings/configure-game-settings.model.js'
-import { resolveElementalSideEffect } from '../../effects/nachbrennen-effect.js'
+import { requestDamageElementalCheck } from '../../effects/elemental-side-effects.js'
 import { requestConcentrationDisturbance } from '../../effects/concentration-lifecycle.js'
 
 const DEFAULT_DAMAGE_TYPE_BEHAVIOR = {
@@ -11,6 +11,7 @@ const DEFAULT_DAMAGE_TYPE_BEHAVIOR = {
     targetsErschoepfung: false,
     bypassesArmor: false,
     elementalSideEffect: null,
+    elementalSideEffectAttribute: null,
 }
 let cachedDamageTypesRaw
 let cachedDamageTypes = []
@@ -75,6 +76,9 @@ export function resolveDamageType(damageType) {
             elementalSideEffect:
                 effectiveType?.behavior?.elementalSideEffect ??
                 DEFAULT_DAMAGE_TYPE_BEHAVIOR.elementalSideEffect,
+            elementalSideEffectAttribute:
+                effectiveType?.behavior?.elementalSideEffectAttribute ??
+                DEFAULT_DAMAGE_TYPE_BEHAVIOR.elementalSideEffectAttribute,
         },
     }
 }
@@ -555,6 +559,7 @@ export async function _applyDamageDirectly(targetActor, damage, damageType, true
         : damageAmount > ws_stern
           ? Math.floor((damageAmount - 1) / ws_stern)
           : 0
+    const inflictedWounds = woundsToAdd
 
     if (useLepSystem && !behavior.targetsErschoepfung) {
         woundsToAdd = ignoresArmor ? damageAmount : damageAmount - ws_stern
@@ -603,8 +608,13 @@ export async function _applyDamageDirectly(targetActor, damage, damageType, true
         }
     }
 
-    if (damageAmount > 0) {
-        await resolveElementalSideEffect(targetActor, behavior.elementalSideEffect)
+    if (healthKey === 'wunden' && inflictedWounds >= 2) {
+        await requestDamageElementalCheck(targetActor, {
+            effectId: behavior.elementalSideEffect,
+            behavior,
+            woundsInflicted: inflictedWounds,
+            speaker,
+        })
     }
     if (healthKey === 'wunden' && woundsToAdd > 0)
         await requestConcentrationDisturbance(targetActor, woundsToAdd)

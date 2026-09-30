@@ -31,11 +31,18 @@ const SPELL_NAME = 'Ignifaxius Flammenstrahl'
 
 test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
     let snapshot: ActorDefaultSnapshot
+    let runtimeDiagnostics: string[] = []
     let importedItemId: string | null = null
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
+        session.page.on('console', (message) => {
+            if (message.type() === 'error') runtimeDiagnostics.push(`console: ${message.text()}`)
+        })
+        session.page.on('pageerror', (error) =>
+            runtimeDiagnostics.push(`pageerror: ${error.stack || error.message}`),
+        )
     })
 
     test.afterAll(async () => {
@@ -44,6 +51,7 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
 
     test.beforeEach(async () => {
         const page = session!.page
+        runtimeDiagnostics = []
         await loginAndJoinWorld(page, foundryConfig)
         snapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
 
@@ -87,6 +95,7 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
                 .catch(() => {})
         }
         await restoreActorFromDefaultSnapshot(page, snapshot).catch(() => {})
+        expect(runtimeDiagnostics).toEqual([])
     })
 
     async function openImportedSpellSheet(page: import('@playwright/test').Page) {
@@ -189,6 +198,64 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
                 .locator('input[name$=".marker.id"]'),
         ).toBeVisible()
         await itemWindow.screenshot({ path: 'test-results/resistance-outcomes-editor.png' })
+    })
+
+    test('authors multiple elemental ids before the resistance controls and persists them', async () => {
+        const page = session!.page
+        const itemWindow = await openImportedSpellSheet(page)
+        await openPreEffectsTab(itemWindow)
+        await addAutomationFeature(itemWindow, 'resistance')
+
+        const card = itemWindow.locator('.pre-effects-list .pre-effect-card').last()
+        const elemental = card.locator('.elemental-side-effects-section')
+        await expect(elemental).toBeVisible()
+        expect(
+            await elemental.evaluate((section) => {
+                const resistance = section.parentElement?.querySelector('.avoid-test-section')
+                return Boolean(
+                    resistance &&
+                    section.compareDocumentPosition(resistance) & Node.DOCUMENT_POSITION_FOLLOWING,
+                )
+            }),
+        ).toBe(true)
+        await elemental.locator('select[name$="elementalDamageType"]').selectOption('FEUER')
+        await elemental.locator('input[type="checkbox"][name$=".niederschmettern"]').check()
+        await elemental.locator('input[type="checkbox"][name$=".zurueckstossen"]').check()
+
+        await expect
+            .poll(() =>
+                page.evaluate((id) => {
+                    const item = game.items.get(id) as any
+                    const entries = [
+                        ...Object.values(item?.system?.preEffects ?? {}),
+                        ...Object.values(item?.system?.spellModifications ?? {}).flatMap(
+                            (form: any) => Object.values(form?.preEffects ?? {}),
+                        ),
+                    ] as any[]
+                    return entries.map((entry) => ({
+                        damageType: entry?.elementalDamageType,
+                        ids: entry?.elementalSideEffectIds,
+                    }))
+                }, importedItemId),
+            )
+            .toContainEqual({
+                damageType: 'FEUER',
+                ids: ['niederschmettern', 'zurueckstossen'],
+            })
+        await itemWindow.screenshot({ path: 'test-results/elemental-pre-effect-editor.png' })
+        await page.evaluate((id) => game.items.get(id)?.sheet?.close(), importedItemId)
+        const reopened = await openImportedSpellSheet(page)
+        await openPreEffectsTab(reopened)
+        const reopenedElemental = reopened
+            .locator('.pre-effects-list .pre-effect-card')
+            .last()
+            .locator('.elemental-side-effects-section')
+        await expect(
+            reopenedElemental.locator('input[type="checkbox"][name$=".niederschmettern"]'),
+        ).toBeChecked()
+        await expect(
+            reopenedElemental.locator('input[type="checkbox"][name$=".zurueckstossen"]'),
+        ).toBeChecked()
     })
 
     test('outcome panels remain legible in Foundry light and dark application themes', async () => {

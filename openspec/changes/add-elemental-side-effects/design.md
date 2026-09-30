@@ -103,6 +103,24 @@ specific zone trigger, not to an unrelated crossing-damage event.
 - `foundry.utils.randomID` identifies individual pending prompts/effect
   applications without mutating source settings.
 
+## UI Acceptance Contract
+
+- In the existing damage-type editor's **Verhalten** fieldset, keep the current
+  behavior checkboxes and **Elementarer Nebeneffekt** control in place. Put the
+  new **Prüfattribut** selector immediately after that control. It must show
+  the configured value or the default for the selected id without overwriting
+  a GM-edited setting.
+- In each spell Pre-Effect card, put **Elementare Nebeneffekte** immediately
+  before **Widerstands-Probe**. The ids remain visible/editable even when the
+  resistance subsection is disabled. Preserve the existing resistance field
+  order and the existing sheet/tab order for ordinary spells and spell
+  modifications; both use the shared Pre-Effect editor.
+- No new theme colors or CSS treatment are required. Verify rendering in the
+  test world's configured dark theme against the current damage-type dialog
+  and Pre-Effect card, with all controls visible and no clipped or duplicate
+  sections. This theme scope reflects the running E2E world rather than a
+  theme-specific design change.
+
 ## Testing Strategy
 
 - Unit-test setting-to-id dispatch, unknown/missing ids, each attribute, and

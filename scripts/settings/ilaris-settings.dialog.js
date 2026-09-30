@@ -4,6 +4,7 @@ import {
     ConfigureGameSettingsCategories,
 } from './configure-game-settings.model.js'
 import { normalizeDamageType, serializeDefaultDamageTypes } from './damage-types.js'
+import { ELEMENTAL_SIDE_EFFECTS } from '../effects/elemental-side-effects.js'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 const TAB_IDS = {
@@ -174,6 +175,8 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
                     targetsErschoepfung: type.behavior?.targetsErschoepfung === true,
                     bypassesArmor: type.behavior?.bypassesArmor === true,
                     elementalSideEffect: type.behavior?.elementalSideEffect || null,
+                    elementalSideEffectAttribute:
+                        type.behavior?.elementalSideEffectAttribute || null,
                 },
             }))
         } catch (e) {
@@ -274,6 +277,10 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
                 value: existing?.value || '',
                 label: existing?.label || '',
                 behavior: existing?.behavior || {},
+                attributeOptions: CONFIG.ILARIS.attribute || [],
+                defaultElementalAttribute:
+                    ELEMENTAL_SIDE_EFFECTS[existing?.behavior?.elementalSideEffect]?.attribute ||
+                    '',
             },
         )
         const content = document.createElement('div')

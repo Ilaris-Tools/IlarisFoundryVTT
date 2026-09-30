@@ -14,6 +14,7 @@ import {
     IlarisModifierTargetLabels,
 } from '../../effects/utils/ilaris-modifier-constants.js'
 import { IlarisGameSettingNames } from '../../settings/configure-game-settings.model.js'
+import { ELEMENTAL_SIDE_EFFECTS } from '../../effects/elemental-side-effects.js'
 
 /** Normalize Foundry ObjectField data before mutating an indexed form array. */
 export function toPreEffectArray(value) {
@@ -26,6 +27,17 @@ export function toPreEffectArray(value) {
 export function normalizePreEffect(preEffect) {
     if (!preEffect || typeof preEffect !== 'object') return preEffect
 
+    const { elementalSideEffectSelection, ...source } = preEffect
+    const hasElementalSideEffectIds =
+        elementalSideEffectSelection !== undefined || preEffect.elementalSideEffectIds !== undefined
+    const elementalSideEffectIds = elementalSideEffectSelection
+        ? Object.keys(ELEMENTAL_SIDE_EFFECTS).filter(
+              (id) =>
+                  elementalSideEffectSelection[id] === true ||
+                  elementalSideEffectSelection[id] === 'true',
+          )
+        : toPreEffectArray(preEffect.elementalSideEffectIds)
+
     const normalizeOutcome = (outcome) => ({
         ...outcome,
         changes: toPreEffectArray(outcome.changes),
@@ -33,7 +45,8 @@ export function normalizePreEffect(preEffect) {
     })
 
     return {
-        ...preEffect,
+        ...source,
+        ...(hasElementalSideEffectIds ? { elementalSideEffectIds } : {}),
         changes: toPreEffectArray(preEffect.changes),
         ilarisModifiers: toPreEffectArray(preEffect.ilarisModifiers),
         summonItem: preEffect.summonItem && {
@@ -92,6 +105,7 @@ function mergePartialPreEffectValue(persisted, submitted) {
 
     const merged = { ...(persisted || {}), ...submitted }
     for (const [key, value] of Object.entries(submitted)) {
+        if (key === 'elementalSideEffectIds') continue
         const existing = persisted?.[key]
         if (value && typeof value === 'object') {
             merged[key] = mergePartialPreEffectValue(existing, value)
@@ -217,6 +231,13 @@ export class PreEffectItemSheet extends IlarisItemSheet {
         }
         const prepared = {
             ...preEffect,
+            elementalSideEffectOptions: Object.entries(ELEMENTAL_SIDE_EFFECTS).map(
+                ([id, definition]) => ({
+                    id,
+                    label: definition.label,
+                    selected: toPreEffectArray(preEffect.elementalSideEffectIds).includes(id),
+                }),
+            ),
             changes: toPreEffectArray(preEffect.changes),
             ilarisModifiers: toPreEffectArray(preEffect.ilarisModifiers),
             resistanceOutcomes: {

@@ -26,12 +26,19 @@ type Fixture = {
     companionTokenId: string
     combatId?: string
     previousActiveCombatIds?: string[]
+    wasPaused?: boolean
 }
 
 async function cleanup(page: import('@playwright/test').Page, fixture: Fixture | null) {
     await page
         .evaluate(
-            async ({ targetTokenId, companionTokenId, combatId, previousActiveCombatIds }) => {
+            async ({
+                targetTokenId,
+                companionTokenId,
+                combatId,
+                previousActiveCombatIds,
+                wasPaused,
+            }) => {
                 const scene = canvas.scene as any
                 if (combatId && game.combats?.has(combatId))
                     await game.combats.get(combatId)?.delete()
@@ -39,12 +46,13 @@ async function cleanup(page: import('@playwright/test').Page, fixture: Fixture |
                     await Combat.updateDocuments(
                         previousActiveCombatIds.map((id: string) => ({ _id: id, active: true })),
                     )
+                if (wasPaused && !game.paused) await game.togglePause(true)
+                for (const token of game.user.targets ?? [])
+                    token.setTarget(false, { releaseOthers: false })
                 const tokenIds = [targetTokenId, companionTokenId].filter((tokenId) =>
                     scene?.tokens?.has(tokenId),
                 )
                 if (tokenIds.length) await scene.deleteEmbeddedDocuments('Token', tokenIds)
-                for (const token of game.user.targets ?? [])
-                    token.setTarget(false, { releaseOthers: false })
             },
             fixture || {},
         )
@@ -97,17 +105,39 @@ async function createTarget(page: import('@playwright/test').Page): Promise<Fixt
     return fixture
 }
 
+async function showFixtureCombat(page: import('@playwright/test').Page) {
+    await page.locator('#sidebar-tabs [data-tab="combat"]').first().click()
+    const tracker = page.locator('#sidebar .combat-tracker')
+    const combatCount = await page.evaluate(() => game.combats?.size ?? 0)
+    for (let index = 0; index < combatCount; index += 1) {
+        if (await tracker.getByText('E2E Nachbrennen-Ziel').count()) break
+        const previous = await page.locator('#sidebar').innerText()
+        const nextCombat = page.getByRole('button', { name: 'Activate Next Combat' })
+        await expect(nextCombat).toBeEnabled()
+        await nextCombat.click()
+        await expect.poll(() => page.locator('#sidebar').innerText()).not.toBe(previous)
+    }
+    await expect(tracker).toContainText('E2E Nachbrennen-Ziel')
+}
+
 test.describe('E2E-043 · Nachbrennen', () => {
     let fixture: Fixture | null = null
     let casterSnapshot: ActorDefaultSnapshot
     let targetSelectionSetting: Awaited<ReturnType<typeof enableTargetSelectionForTest>>
     let damageTypesSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+    let targetEffectIdsBefore: string[] = []
     let diagnostics: string[] = []
     let manualEffect: { actorId: string; effectId: string } | null = null
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
+        session.page.on('pageerror', (error) =>
+            diagnostics.push(`pageerror: ${error.stack || error.message}`),
+        )
+        session.page.on('console', (message) => {
+            if (message.type() === 'error') diagnostics.push(`console: ${message.text()}`)
+        })
     })
 
     test.afterAll(async () => {
@@ -118,12 +148,6 @@ test.describe('E2E-043 · Nachbrennen', () => {
         const page = session!.page
         await closeOpenApplications(page).catch(() => {})
         diagnostics = []
-        page.on('pageerror', (error) =>
-            diagnostics.push(`pageerror: ${error.stack || error.message}`),
-        )
-        page.on('console', (message) => {
-            if (message.type() === 'error') diagnostics.push(`console: ${message.text()}`)
-        })
         await clearChatLog(page)
         await openChatSidebar(page)
         targetSelectionSetting = await enableTargetSelectionForTest(page)
@@ -149,6 +173,13 @@ test.describe('E2E-043 · Nachbrennen', () => {
             }),
         )
         casterSnapshot = await captureActorDefaultSnapshot(page, CASTER_NAME)
+        targetEffectIdsBefore = await page.evaluate(
+            (actorName) =>
+                Array.from(game.actors.getName(actorName)?.effects ?? [])
+                    .map((effect: any) => effect.id)
+                    .sort(),
+            TARGET_NAME,
+        )
         await page.evaluate(
             async ({ casterName, packId, spellName }) => {
                 const caster = game.actors.getName(casterName) as any
@@ -183,18 +214,45 @@ test.describe('E2E-043 · Nachbrennen', () => {
                 )
                 .catch(() => {})
         manualEffect = null
-        await cleanup(page, fixture)
+        const completedFixture = fixture
+        await cleanup(page, completedFixture)
+        fixture = null
+        if (completedFixture) {
+            const remaining = await page.evaluate(
+                ({ targetTokenId, companionTokenId, combatId }) => ({
+                    target: canvas.scene?.tokens?.has(targetTokenId) ?? false,
+                    companion: canvas.scene?.tokens?.has(companionTokenId) ?? false,
+                    combat: combatId ? (game.combats?.has(combatId) ?? false) : false,
+                }),
+                completedFixture,
+            )
+            expect(remaining).toEqual({ target: false, companion: false, combat: false })
+        }
         await restoreActorFromDefaultSnapshot(page, casterSnapshot).catch(() => {})
         await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
         await restoreFoundrySetting(page, damageTypesSetting).catch(() => {})
         await clearChatLog(page).catch(() => {})
         await page.evaluate(() => delete (CONFIG.Dice as any).randomUniform).catch(() => {})
+        expect(
+            await page.evaluate(
+                (actorName) =>
+                    Array.from(game.actors.getName(actorName)?.effects ?? [])
+                        .map((effect: any) => effect.id)
+                        .sort(),
+                TARGET_NAME,
+            ),
+        ).toEqual(targetEffectIdsBefore)
         expect(diagnostics).toEqual([])
     })
 
-    test('a failed visible KO-20 check creates a four-phase status and resolves once', async () => {
+    test('a failed visible wound-scaled KO check creates a four-phase status and resolves once', async () => {
         const page = session!.page
         fixture = await createTarget(page)
+        const woundsBeforeAttack = await page.evaluate(
+            (tokenId) =>
+                (canvas.tokens?.get(tokenId)?.actor as any)?.system?.gesundheit?.wunden ?? 0,
+            fixture.targetTokenId,
+        )
         const actorSheet = await openActorSheet(page, CASTER_NAME)
         await openSpellDialog(actorSheet, SPELL_NAME)
         const dialog = page.locator('.application.uebernatuerlich-dialog').last()
@@ -208,6 +266,23 @@ test.describe('E2E-043 · Nachbrennen', () => {
         const decline = page.locator('.defend-button[data-weapon-id="no-defense"]').last()
         await expect(decline).toBeVisible({ timeout: 20000 })
         await decline.click()
+
+        const elementalPrompt = page.locator('.chat-message .resist-button').last()
+        await expect(elementalPrompt).toBeVisible({ timeout: 20000 })
+        const promptData = await elementalPrompt.getAttribute('data-pre-effect-data')
+        const elementalData = JSON.parse(decodeURIComponent(promptData || '{}'))
+        const woundsAfterAttack = await page.evaluate(
+            (tokenId) =>
+                (canvas.tokens?.get(tokenId)?.actor as any)?.system?.gesundheit?.wunden ?? 0,
+            fixture.targetTokenId,
+        )
+        const woundsFromAttack = woundsAfterAttack - woundsBeforeAttack
+        expect(woundsFromAttack).toBeGreaterThanOrEqual(2)
+        expect(elementalData.avoidTest).toMatchObject({
+            attribut: 'KO',
+            resistDifficulty: 20 + 4 * (woundsFromAttack - 2),
+        })
+        await elementalPrompt.click()
 
         const countercheck = page
             .locator('.application, .dialog')
@@ -230,6 +305,7 @@ test.describe('E2E-043 · Nachbrennen', () => {
                 }, fixture?.targetTokenId),
             )
             .toBe(4)
+        await closeOpenApplications(page).catch(() => {})
         await page
             .locator('#sidebar')
             .screenshot({ path: 'test-results/e2e-043-nachbrennen-pending.png' })
@@ -270,30 +346,52 @@ test.describe('E2E-043 · Nachbrennen', () => {
             if (!combat) throw new Error('Nachbrennen-Kampf fehlt.')
             const paused = game.paused
             if (paused) await game.togglePause(false)
-            ui.combat.viewed = combat
-            ui.combat.render(true)
             return paused
         }, fixture.combatId)
-        const combatTab = page.locator('#sidebar-tabs [data-tab="combat"]').first()
-        await combatTab.click()
-        const combatControls = page.locator('#sidebar .combat-controls').first()
+        fixture.wasPaused = wasPaused
+        await showFixtureCombat(page)
+        const combatControls = page.locator('#sidebar .combat-controls').last()
         await expect(combatControls.locator('button[data-action="startCombat"]')).toBeVisible()
         await combatControls.locator('button[data-action="startCombat"]').click()
+        await expect
+            .poll(() => page.evaluate((id) => game.combats?.get(id)?.round, fixture?.combatId))
+            .toBe(1)
         const nextTurn = combatControls.locator('button[data-action="nextTurn"]').last()
         await expect(nextTurn).toBeVisible()
         // Four target-owned phases, interleaved with the companion's turns.
-        for (let turn = 0; turn < 8; turn += 1) await nextTurn.click()
+        for (let phase = 1; phase <= 4; phase += 1) {
+            await nextTurn.click()
+            await nextTurn.click()
+            if (phase < 4)
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            (tokenId) =>
+                                (canvas.tokens?.get(tokenId)?.actor as any)?.effects
+                                    ?.find((effect: any) => effect.statuses?.has?.('Nachbrennen'))
+                                    ?.system?.ilarisCondition?.sources?.find(
+                                        (source: any) => source.type === 'nachbrennen',
+                                    )?.timing?.remaining,
+                            fixture?.targetTokenId,
+                        ),
+                    )
+                    .toBe(4 - phase)
+        }
+        await expect
+            .poll(() => page.evaluate((id) => game.combats?.get(id)?.round, fixture?.combatId))
+            .toBe(5)
         if (wasPaused) await page.evaluate(() => game.togglePause(true))
         await expect
             .poll(() =>
                 page.evaluate(
                     ({ tokenId }) => {
                         const actor = canvas.tokens?.get(tokenId)?.actor as any
+                        const effect = actor?.effects?.find((entry: any) =>
+                            entry.statuses?.has?.('Nachbrennen'),
+                        )
                         return {
                             wounds: actor?.system?.gesundheit?.wunden ?? 0,
-                            pending: actor?.effects?.some((effect: any) =>
-                                effect.statuses?.has?.('Nachbrennen'),
-                            ),
+                            pending: Boolean(effect),
                         }
                     },
                     { tokenId: fixture?.targetTokenId },
@@ -308,6 +406,189 @@ test.describe('E2E-043 · Nachbrennen', () => {
             .locator('#sidebar')
             .screenshot({ path: 'test-results/e2e-043-nachbrennen-complete.png' })
     })
+
+    for (const { id, attribute, label } of [
+        { id: 'erfrieren', attribute: 'GE', label: 'Erfrieren' },
+        { id: 'fesseln', attribute: 'GE', label: 'Fesseln' },
+        { id: 'zurueckstossen', attribute: 'KK', label: 'Zurückstoßen' },
+    ])
+        test(`${label} follows one owner prompt and applies the configured outcome`, async () => {
+            const page = session!.page
+            await page.evaluate(
+                async ({ effectId, checkAttribute }) => {
+                    const types = JSON.parse(game.settings.get('Ilaris', 'damageTypes'))
+                    await game.settings.set(
+                        'Ilaris',
+                        'damageTypes',
+                        JSON.stringify(
+                            types.map((type: any) =>
+                                type.value === 'FEUER'
+                                    ? {
+                                          ...type,
+                                          behavior: {
+                                              ...(type.behavior || {}),
+                                              elementalSideEffect: effectId,
+                                              elementalSideEffectAttribute: checkAttribute,
+                                          },
+                                      }
+                                    : type,
+                            ),
+                        ),
+                    )
+                },
+                { effectId: id, checkAttribute: attribute },
+            )
+            fixture = await createTarget(page)
+            const before = await page.evaluate((tokenId) => {
+                const token = canvas.tokens?.get(tokenId) as any
+                return {
+                    x: token?.document?.x,
+                    y: token?.document?.y,
+                    exhaustion: token?.actor?.system?.gesundheit?.erschoepfung ?? 0,
+                }
+            }, fixture.targetTokenId)
+            const actorSheet = await openActorSheet(page, CASTER_NAME)
+            await openSpellDialog(actorSheet, SPELL_NAME)
+            const dialog = page.locator('.application.uebernatuerlich-dialog').last()
+            await expect(dialog).toBeVisible()
+            await actorSheet.getByRole('button', { name: 'Close Window' }).click()
+            await page.evaluate(() => {
+                ;(CONFIG.Dice as any).randomUniform = () => 0.01
+            })
+            await dialog.locator('[data-action="angreifen"]').click()
+            await openChatSidebar(page)
+            const decline = page.locator('.defend-button[data-weapon-id="no-defense"]').last()
+            await expect(decline).toBeVisible({ timeout: 20000 })
+            await decline.click()
+            const prompt = page.locator('.chat-message .resist-button').last()
+            await expect(prompt).toBeVisible({ timeout: 20000 })
+            const encoded = await prompt.getAttribute('data-pre-effect-data')
+            expect(JSON.parse(decodeURIComponent(encoded || '{}'))).toMatchObject({
+                elementalSideEffectIds: [id],
+                avoidTest: { attribut: attribute },
+            })
+            await prompt.click()
+            const countercheck = page
+                .locator('.application, .dialog')
+                .filter({ hasText: new RegExp(`Widerstandsprobe: .*${label}`) })
+                .last()
+            await expect(countercheck).toBeVisible({ timeout: 20000 })
+            await page.evaluate(() => {
+                ;(CONFIG.Dice as any).randomUniform = () => 0.99
+            })
+            await countercheck.locator('[data-action="previewClick"]').click()
+
+            if (id === 'erfrieren') {
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            (tokenId) =>
+                                (canvas.tokens?.get(tokenId)?.actor as any)?.system?.gesundheit
+                                    ?.erschoepfung,
+                            fixture?.targetTokenId,
+                        ),
+                    )
+                    .toBe(before.exhaustion + 1)
+            } else if (id === 'fesseln') {
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            (tokenId) =>
+                                (canvas.tokens?.get(tokenId)?.actor as any)?.effects?.find(
+                                    (effect: any) => effect.flags?.ilaris?.markerId === 'gefesselt',
+                                )?.system?.ilarisTiming?.remaining,
+                            fixture?.targetTokenId,
+                        ),
+                    )
+                    .toBe(4)
+                const combatState = await page.evaluate(
+                    async ({ tokenId, companionTokenId }) => {
+                        const previousActiveCombatIds = Array.from(game.combats ?? [])
+                            .filter((entry: any) => entry.active)
+                            .map((entry: any) => entry.id)
+                        if (previousActiveCombatIds.length)
+                            await Combat.updateDocuments(
+                                previousActiveCombatIds.map((combatId) => ({
+                                    _id: combatId,
+                                    active: false,
+                                })),
+                            )
+                        const combat = await Combat.create({
+                            name: 'E2E Fesseln-Phasen',
+                            scene: canvas.scene?.id,
+                            active: true,
+                            round: 0,
+                            turn: null,
+                            flags: { Ilaris: { e2eNachbrennen: true } },
+                        })
+                        await combat.createEmbeddedDocuments('Combatant', [
+                            { tokenId, initiative: 20 },
+                            { tokenId: companionTokenId, initiative: 10 },
+                        ])
+                        return { combatId: combat.id, previousActiveCombatIds }
+                    },
+                    { tokenId: fixture.targetTokenId, companionTokenId: fixture.companionTokenId },
+                )
+                fixture.combatId = combatState.combatId
+                fixture.previousActiveCombatIds = combatState.previousActiveCombatIds
+                const wasPaused = await page.evaluate(async () => {
+                    const paused = game.paused
+                    if (paused) await game.togglePause(false)
+                    return paused
+                })
+                fixture.wasPaused = wasPaused
+                await showFixtureCombat(page)
+                const combatControls = page.locator('#sidebar .combat-controls').last()
+                await combatControls.locator('button[data-action="startCombat"]').click()
+                const nextTurn = combatControls.locator('button[data-action="nextTurn"]').last()
+                await expect(nextTurn).toBeVisible()
+                for (let phase = 1; phase <= 4; phase += 1) {
+                    await nextTurn.click()
+                    await nextTurn.click()
+                    if (phase < 4)
+                        await expect
+                            .poll(() =>
+                                page.evaluate(
+                                    (tokenId) =>
+                                        (canvas.tokens?.get(tokenId)?.actor as any)?.effects?.find(
+                                            (effect: any) =>
+                                                effect.flags?.ilaris?.markerId === 'gefesselt',
+                                        )?.system?.ilarisTiming?.remaining,
+                                    fixture?.targetTokenId,
+                                ),
+                            )
+                            .toBe(4 - phase)
+                }
+                if (wasPaused) await page.evaluate(() => game.togglePause(true))
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            (tokenId) =>
+                                (canvas.tokens?.get(tokenId)?.actor as any)?.effects?.some(
+                                    (effect: any) => effect.flags?.ilaris?.markerId === 'gefesselt',
+                                ) ?? false,
+                            fixture.targetTokenId,
+                        ),
+                    )
+                    .toBe(false)
+            } else {
+                await expect(
+                    page
+                        .locator('.chat-message')
+                        .filter({ hasText: '4 Schritt zurückgeworfen' })
+                        .last(),
+                ).toBeVisible()
+                const after = await page.evaluate((tokenId) => {
+                    const token = canvas.tokens?.get(tokenId) as any
+                    return { x: token?.document?.x, y: token?.document?.y }
+                }, fixture.targetTokenId)
+                expect(after).toEqual({ x: before.x, y: before.y })
+            }
+            await closeOpenApplications(page).catch(() => {})
+            await page
+                .locator('#sidebar')
+                .screenshot({ path: `test-results/e2e-043-${id}-outcome.png` })
+        })
 
     test('the existing effect-row delete control extinguishes only Nachbrennen', async () => {
         const page = session!.page

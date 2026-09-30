@@ -87,12 +87,24 @@ function toFiniteNumber(value) {
 /** Resolve the immutable difficulty of a resistance prompt. */
 export function resolveResistDifficulty(preEffectData) {
     const avoidTest = preEffectData?.avoidTest || {}
+    const elementalMagicBonus =
+        Array.isArray(preEffectData?.elementalSideEffectIds) &&
+        preEffectData.elementalSideEffectIds.length > 0 &&
+        preEffectData.elementalSource !== 'damage'
+            ? (toFiniteNumber(preEffectData?.maechtigeQs) ?? 0) * 4
+            : 0
     if (avoidTest.resistDifficultySource === 'triggeringRoll') {
         const triggeringRollTotal = toFiniteNumber(preEffectData?.triggeringRollTotal)
         if (triggeringRollTotal !== null) {
-            return { difficulty: triggeringRollTotal, missingTriggeringRoll: false }
+            return {
+                difficulty: triggeringRollTotal + elementalMagicBonus,
+                missingTriggeringRoll: false,
+            }
         }
-        return { difficulty: DEFAULT_RESIST_DIFFICULTY, missingTriggeringRoll: true }
+        return {
+            difficulty: DEFAULT_RESIST_DIFFICULTY + elementalMagicBonus,
+            missingTriggeringRoll: true,
+        }
     }
 
     const baseDifficulty = toFiniteNumber(avoidTest.resistDifficulty) ?? DEFAULT_RESIST_DIFFICULTY
@@ -273,6 +285,22 @@ async function processResistResult(dialog, payload, preEffectData) {
             resistSuccess,
         )
         return
+    }
+
+    if (Array.isArray(preEffectData?.elementalSideEffectIds)) {
+        if (!resistSuccess) {
+            const targetActor = await resolveResistTargetActor(preEffectData)
+            const { applyElementalSideEffectOutcomes } =
+                await import('../elemental-side-effects.js')
+            await applyElementalSideEffectOutcomes(
+                targetActor,
+                preEffectData.elementalSideEffectIds,
+                {
+                    sourceId: preEffectData.eventId,
+                },
+            )
+        }
+        if (preEffectData.elementalSource === 'damage') return
     }
 
     if (resistSuccess && hasResistanceOutcome(preEffectData, 'success')) {

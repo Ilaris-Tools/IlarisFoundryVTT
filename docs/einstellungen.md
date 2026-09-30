@@ -13,6 +13,16 @@ für Spielerinnen garnicht auf. Sie lassen sich über den letzten Tab in der Sei
 - **Hexagonale Token-Bilder**: Wenn aktiviert, werden Charakterbilder auf Hexfeld-Karten als Hexagone zugeschnitten. Dies verbessert die visuelle Darstellung von Token auf Karten mit Hexfeld-Gittern, indem die Token-Bilder an die Form der Hexfelder angepasst werden.
 - **Charakter-Synchronisation Button ausblenden**: Als Option, wenn man seinen Charakter nicht über den Sync-Button updaten will. Wenn aktiviert, wird der Button "Charakter mit Kompendium-Vorteilen Synchronisieren" auf dem Heldensheet ausgeblendet.
 
+## Elementare Nebeneffekte
+
+In den Schadensarten kann die Spielleitung einen elementaren Nebeneffekt und sein Prüfattribut einstellen. Die Voreinstellungen sind Nachbrennen (Feuer, KO), Erfrieren (Eis, KO), Ertränken (Wasser, GE), Fesseln (Humus, GE), Niederschmettern (Erz, KK) und Zurückstoßen (Luft, KK). Eine eigene Einstellung der Spielleitung hat Vorrang.
+
+Verursacht ein einzelner Angriff mindestens zwei Wunden, würfelt die betroffene Person selbst eine Attributsprobe gegen 20. Jede weitere Wunde aus demselben Angriff erhöht die Schwierigkeit um 4. Ältere Wunden zählen nicht mit.
+
+Bei Wirkungen ohne Schaden werden die gewünschten Nebeneffekte direkt im Pre-Effect ausgewählt. Die dort angegebene Gegenprobe (Fertigkeit mit optionalem Talent oder Attribut) gilt für alle ausgewählten Nebeneffekte gemeinsam. Ihre Schwierigkeit steigt um 4 je Stufe Mächtige Magie. Fehlt die Probenart, gilt das Prüfattribut der optional zugeordneten Schadensart oder der Standard des Nebeneffekts. Sind mehrere Nebeneffekte mit unterschiedlichen Standardattributen ausgewählt, muss die Probenart ausdrücklich angegeben werden.
+
+Handlungsunfähigkeit und Festhalten bleiben derzeit sichtbare Marker; Zurückstoßen meldet die Verschiebung an Spielleitung und Zielbesitzende. Token werden dadurch nicht automatisch versetzt.
+
 ## Ilaris-Modifikatoren auf Active Effects
 
 Die Welteinstellung **Übernatürliche Effekte stapeln** steuert die Auflösung: `Ilaris` (Voreinstellung) wählt für jeden passenden Wert getrennt den stärksten positiven und den stärksten negativen übernatürlichen Modifikator. `Foundry` addiert alle Ilaris-Modifikatoren; bestehende Effekte müssen dafür nicht neu angelegt werden.

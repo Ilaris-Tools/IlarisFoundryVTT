@@ -899,8 +899,8 @@ describe('applyOperator', () => {
 // @spec openspec/changes/add-pre-effect-unit-tests/specs/pre-effect-unit-tests/spec.md
 // ---------------------------------------------------------------
 
-import * as nachbrennenEffect from '../../effects/nachbrennen-effect.js'
-import { resolveElementalSideEffect } from '../../effects/nachbrennen-effect.js'
+import * as elementalSideEffects from '../../effects/elemental-side-effects.js'
+import { requestDamageElementalCheck } from '../../effects/elemental-side-effects.js'
 import { _applyDamageDirectly, getDamageTypeBehavior } from '../dialogs/shared-dialog-helpers.js'
 
 const defaultDamageTypes = JSON.stringify([
@@ -943,6 +943,7 @@ describe('getDamageTypeBehavior', () => {
             targetsErschoepfung: true,
             bypassesArmor: false,
             elementalSideEffect: null,
+            elementalSideEffectAttribute: null,
         })
     })
 
@@ -952,6 +953,7 @@ describe('getDamageTypeBehavior', () => {
             targetsErschoepfung: false,
             bypassesArmor: false,
             elementalSideEffect: null,
+            elementalSideEffectAttribute: null,
         })
         expect(global.ui.notifications.warn).toHaveBeenCalledTimes(1)
 
@@ -970,6 +972,7 @@ describe('getDamageTypeBehavior', () => {
             targetsErschoepfung: false,
             bypassesArmor: false,
             elementalSideEffect: null,
+            elementalSideEffectAttribute: null,
         })
         expect(global.ui.notifications.warn).toHaveBeenCalledTimes(1)
     })
@@ -985,6 +988,7 @@ describe('getDamageTypeBehavior', () => {
             targetsErschoepfung: false,
             bypassesArmor: false,
             elementalSideEffect: null,
+            elementalSideEffectAttribute: null,
         })
     })
 
@@ -999,6 +1003,7 @@ describe('getDamageTypeBehavior', () => {
             targetsErschoepfung: false,
             bypassesArmor: false,
             elementalSideEffect: null,
+            elementalSideEffectAttribute: null,
         })
     })
 
@@ -1062,7 +1067,7 @@ describe('_applyDamageDirectly — Healing', () => {
             return undefined
         })
 
-        jest.spyOn(nachbrennenEffect, 'resolveElementalSideEffect').mockResolvedValue(undefined)
+        jest.spyOn(elementalSideEffects, 'requestDamageElementalCheck').mockResolvedValue(undefined)
     })
 
     function createTargetActor({
@@ -1273,23 +1278,51 @@ describe('_applyDamageDirectly — Healing', () => {
         expect(mockUpdate).not.toHaveBeenCalled()
     })
 
-    it('dispatches a configured side effect after resolving direct damage', async () => {
-        resolveElementalSideEffect.mockClear()
+    it('dispatches a configured side effect only after two wounds from one damage application', async () => {
+        requestDamageElementalCheck.mockClear()
         ChatMessage.create.mockClear()
         global.game.settings.get.mockImplementation((_namespace, key) => {
             if (key === 'lepSystem') return false
             if (key === 'damageTypes') {
-                return '[{"value":"FEUER","label":"Feuer","behavior":{"elementalSideEffect":"nachbrennen"}}]'
+                return '[{"value":"FEUER","label":"Feuer","behavior":{"elementalSideEffect":"nachbrennen","elementalSideEffectAttribute":"GE"}}]'
             }
             return undefined
         })
         targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
 
         await _applyDamageDirectly(targetActor, 6, 'FEUER', false, {})
+        expect(requestDamageElementalCheck).not.toHaveBeenCalled()
 
-        expect(resolveElementalSideEffect).toHaveBeenCalledWith(targetActor, 'nachbrennen')
-        expect(resolveElementalSideEffect.mock.invocationCallOrder[0]).toBeGreaterThan(
+        await _applyDamageDirectly(targetActor, 11, 'FEUER', false, {})
+
+        expect(requestDamageElementalCheck).toHaveBeenCalledWith(
+            targetActor,
+            expect.objectContaining({
+                effectId: 'nachbrennen',
+                behavior: expect.objectContaining({ elementalSideEffectAttribute: 'GE' }),
+                woundsInflicted: 2,
+            }),
+        )
+        expect(requestDamageElementalCheck.mock.invocationCallOrder[0]).toBeGreaterThan(
             ChatMessage.create.mock.invocationCallOrder[0],
+        )
+    })
+
+    it('derives the same wound threshold before LeP damage replaces the health increment', async () => {
+        requestDamageElementalCheck.mockClear()
+        global.game.settings.get.mockImplementation((_namespace, key) => {
+            if (key === 'lepSystem') return true
+            if (key === 'damageTypes')
+                return '[{"value":"FEUER","label":"Feuer","behavior":{"elementalSideEffect":"nachbrennen"}}]'
+            return undefined
+        })
+        targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+        await _applyDamageDirectly(targetActor, 11, 'FEUER', false, {})
+
+        expect(requestDamageElementalCheck).toHaveBeenCalledWith(
+            targetActor,
+            expect.objectContaining({ effectId: 'nachbrennen', woundsInflicted: 2 }),
         )
     })
 })

@@ -93,6 +93,53 @@ describe('materializePreEffectValue', () => {
 })
 
 describe('pre-effect processor', () => {
+    it('requests one target-owned countercheck for explicit no-damage ids with source skill precedence', async () => {
+        const target = createTargetActor({ testUserPermission: jest.fn().mockReturnValue(true) })
+        global.CONST.DOCUMENT_OWNERSHIP_LEVELS = { OWNER: 3 }
+        global.game.actors = { get: jest.fn(() => target) }
+        global.game.users = [{ id: 'owner-id', active: true, isGM: false }]
+        const dialog = {
+            item: {
+                name: 'Elementarwirkung',
+                uuid: 'Item.elemental',
+                system: {
+                    preEffects: [
+                        {
+                            baseDuration: 0,
+                            instant: false,
+                            changes: [],
+                            elementalSideEffectIds: ['niederschmettern', 'zurueckstossen'],
+                            elementalDamageType: 'FEUER',
+                            avoidTest: {
+                                enabled: true,
+                                fertigkeit: 'Athletik',
+                                talent: 'Klettern',
+                                resistDifficulty: 16,
+                            },
+                        },
+                    ],
+                },
+            },
+            selectedActors: [{ actorId: 'target-id' }],
+            actor: { id: 'caster-id', uuid: 'Actor.caster' },
+            speaker: {},
+            maneuverDurationBonus: 0,
+            maechtigeMagieQs: 2,
+        }
+
+        await applyPreEffects({ success: true }, dialog)
+
+        expect(ChatMessage.create).toHaveBeenCalledTimes(1)
+        const content = ChatMessage.create.mock.calls[0][0].content
+        const encoded = content.match(/data-pre-effect-data="([^"]+)"/)[1]
+        expect(JSON.parse(decodeURIComponent(encoded))).toMatchObject({
+            elementalSideEffectIds: ['niederschmettern', 'zurueckstossen'],
+            avoidTest: { fertigkeit: 'Athletik', talent: 'Klettern', resistDifficulty: 16 },
+            maechtigeQs: 2,
+        })
+        expect(ActiveEffect.createDocuments).not.toHaveBeenCalled()
+    })
+
     it('binds a selected weapon once without creating an Actor effect for every target', async () => {
         const weapon = {
             id: 'sword',

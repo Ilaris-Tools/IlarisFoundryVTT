@@ -57,6 +57,60 @@ beforeEach(() => {
 })
 
 describe('resist result listener', () => {
+    it('applies explicit no-damage elemental outcomes once after one failed check', async () => {
+        const actor = {
+            id: 'target',
+            name: 'Target',
+            system: { gesundheit: { erschoepfung: 0 } },
+            update: jest.fn(),
+            effects: [],
+        }
+        global.game.actors.get.mockReturnValue(actor)
+        registerResistResolutionListener()
+        const dialog = {
+            _resistContext: {
+                preEffectData: preEffect({
+                    changes: [],
+                    elementalSideEffectIds: ['erfrieren', 'fesseln'],
+                    eventId: 'single-check',
+                }),
+            },
+        }
+
+        await hookCallbacks['Ilaris.postSkillRoll'](dialog, { rollResult: { success: false } })
+
+        expect(actor.update).toHaveBeenCalledTimes(1)
+        expect(actor.update).toHaveBeenCalledWith({ 'system.gesundheit.erschoepfung': 1 })
+        expect(effectCreate).toHaveBeenCalledTimes(1)
+        expect(effectCreate).toHaveBeenCalledWith(
+            [
+                expect.objectContaining({
+                    flags: { ilaris: { markerId: 'gefesselt', sourceId: 'single-check:fesseln' } },
+                }),
+            ],
+            { parent: actor },
+        )
+    })
+
+    it('applies no elemental outcome after a successful check', async () => {
+        const actor = {
+            id: 'target',
+            name: 'Target',
+            system: { gesundheit: { erschoepfung: 0 } },
+            update: jest.fn(),
+        }
+        global.game.actors.get.mockReturnValue(actor)
+        registerResistResolutionListener()
+        const dialog = {
+            _resistContext: { preEffectData: preEffect({ elementalSideEffectIds: ['erfrieren'] }) },
+        }
+
+        await hookCallbacks['Ilaris.postSkillRoll'](dialog, { rollResult: { success: true } })
+
+        expect(actor.update).not.toHaveBeenCalled()
+        expect(effectCreate).not.toHaveBeenCalled()
+    })
+
     it('applies a full non-instant effect when the resist roll fails', async () => {
         registerResistResolutionListener()
         const dialog = {
@@ -657,6 +711,30 @@ describe('resolveInitialResistTalent', () => {
 })
 
 describe('resolveResistDifficulty', () => {
+    it.each([0, 1, 2])(
+        'adds no-damage elemental Mächtige Magie stage %i to the source base',
+        (maechtigeQs) => {
+            expect(
+                resolveResistDifficulty({
+                    elementalSideEffectIds: ['niederschmettern'],
+                    avoidTest: { resistDifficultySource: 'fixed', resistDifficulty: 16 },
+                    maechtigeQs,
+                }),
+            ).toEqual({ difficulty: 16 + 4 * maechtigeQs, missingTriggeringRoll: false })
+        },
+    )
+
+    it('adds no-damage elemental stages to a triggering roll without changing ordinary rolls', () => {
+        expect(
+            resolveResistDifficulty({
+                elementalSideEffectIds: ['niederschmettern'],
+                avoidTest: { resistDifficultySource: 'triggeringRoll' },
+                triggeringRollTotal: 17,
+                maechtigeQs: 2,
+            }),
+        ).toEqual({ difficulty: 25, missingTriggeringRoll: false })
+    })
+
     it('defaults a fixed difficulty to 12 and applies Mächtige Magie quality stages', () => {
         expect(
             resolveResistDifficulty({
