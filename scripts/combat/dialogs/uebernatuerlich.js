@@ -25,7 +25,7 @@ import {
     resolveSpellModificationContext,
 } from '../../items/data/spell-modifications.js'
 import { getCasterToken, placeZonePreview } from '../zones/zone-region-adapter.js'
-import { resolvePersistentZoneDuration } from '../zones/zone-profile.js'
+import { materializeZoneGeometry, resolvePersistentZoneDuration } from '../zones/zone-profile.js'
 import {
     createPersistentZone,
     createZoneDraftRegion,
@@ -707,6 +707,14 @@ export class UebernatuerlichDialog extends CombatDialog {
     }
 
     async _requireZonePlacement() {
+        if (
+            this._hasZoneDraft() &&
+            this.zonePlacement.maechtigeMagieQs !== undefined &&
+            this.zonePlacement.maechtigeMagieQs !== (this.maechtigeMagieQs || 0)
+        ) {
+            ui.notifications.warn('Die Zonengröße hat sich geändert. Platziere die Zone erneut.')
+            return false
+        }
         if (!this._isZonePlacementMissing()) return true
         ui.notifications.warn('Platziere zuerst die Zone.')
         return false
@@ -715,7 +723,10 @@ export class UebernatuerlichDialog extends CombatDialog {
     async _placeZone() {
         if ((await this.manoeverAuswaehlen()) === false) return
         await this.updateManoeverMods()
-        const zone = this.getEffectiveSpellModificationContext().zone
+        const zone = materializeZoneGeometry(
+            this.getEffectiveSpellModificationContext().zone,
+            this.maechtigeMagieQs,
+        )
         if (!this._isZoneAutomationEnabled() || !zone) return
 
         await this._discardZoneDraft()
@@ -740,7 +751,7 @@ export class UebernatuerlichDialog extends CombatDialog {
             globalThis.foundry?.utils?.randomID?.(16) ||
             globalThis.crypto?.randomUUID?.() ||
             `${Date.now()}`
-        this.zonePlacement = { ...placement, draftId }
+        this.zonePlacement = { ...placement, draftId, maechtigeMagieQs: this.maechtigeMagieQs || 0 }
         this.zoneCasterTokenId = casterToken.id
         const draftRequest = {
             sceneId: canvas.scene.id,
@@ -802,7 +813,10 @@ export class UebernatuerlichDialog extends CombatDialog {
         }
 
         if (context.zone.lifecycle === 'persistent') {
-            const zone = resolvePersistentZoneDuration(context.zone, this.actor)
+            const zone = resolvePersistentZoneDuration(
+                materializeZoneGeometry(context.zone, this.maechtigeMagieQs),
+                this.actor,
+            )
             if (!zone) {
                 ui.notifications.error('Die Dauerquelle der Zone konnte nicht aufgelöst werden.')
                 return

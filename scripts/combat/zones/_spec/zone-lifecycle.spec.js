@@ -54,6 +54,7 @@ describe('persistent zone duration', () => {
 
         expect(classifyZoneTraversalMovement(region, token, movement)).toEqual({
             window: 'wall-region:target-token:movement-1',
+            entered: true,
         })
         expect(token.segmentizeRegionMovementPath).toHaveBeenCalledWith(region, [
             movement.origin,
@@ -170,6 +171,7 @@ describe('persistent zone duration', () => {
 
         expect(classifyZoneTraversalMovement(region, token, movement)).toEqual({
             window: 'wall-region:target-token:movement-exit',
+            entered: false,
         })
     })
 
@@ -244,6 +246,77 @@ describe('persistent zone duration', () => {
         expect(global.ChatMessage.create.mock.calls[0][0].content).toContain(
             'Widerstand leisten (GE)',
         )
+    })
+
+    test('requests one separate KO-12 Nachbrennen check on entry and never blocks movement', async () => {
+        global.CONST = {
+            REGION_MOVEMENT_SEGMENTS: { ENTER: 1, MOVE: 0, EXIT: -1 },
+            DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 },
+        }
+        global.ChatMessage.create = jest.fn().mockResolvedValue(undefined)
+        const actor = {
+            id: 'target-actor',
+            name: 'Target',
+            uuid: 'Actor.target',
+            isToken: true,
+            testUserPermission: jest.fn(() => true),
+        }
+        const token = {
+            id: 'target-token',
+            actor,
+            actorLink: false,
+            update: jest.fn(),
+            segmentizeRegionMovementPath: jest.fn(() => [
+                { type: 1, action: 'walk' },
+                { type: -1, action: 'walk' },
+            ]),
+        }
+        const zone = {
+            applicationId: 'cast-fire',
+            spellUuid: 'Item.fire',
+            casterUuid: 'Actor.caster',
+            maechtigeMagieQs: 0,
+            profile: {
+                shape: 'rectangle',
+                lifecycle: 'persistent',
+                effectMode: 'triggered',
+                trigger: { onTraverse: true, onEnter: false },
+                traversal: { avoidTest: { enabled: false } },
+                proximity: {
+                    enabled: true,
+                    avoidTest: { enabled: true, attribut: 'KO', resistDifficulty: 12 },
+                    elementalSideEffectIds: ['nachbrennen'],
+                },
+            },
+            preEffects: [],
+        }
+        const scene = { id: 'scene-a', regions: [] }
+        scene.regions = [{ id: 'fire-region', parent: scene, flags: { Ilaris: { zone } } }]
+        token.parent = scene
+        global.canvas.tokens.get = jest.fn(() => ({ actor }))
+        global.foundry.utils.fromUuid.mockImplementation((uuid) =>
+            uuid === 'Item.fire'
+                ? { uuid, name: 'Wand aus Flammen' }
+                : uuid === 'Actor.caster'
+                  ? { uuid, id: 'caster', name: 'Caster' }
+                  : null,
+        )
+        const movement = {
+            id: 'movement-1',
+            origin: { x: 0, y: 0 },
+            passed: { waypoints: [{ x: 100, y: 0, action: 'walk' }] },
+        }
+        await Promise.all([
+            dispatchPersistentZoneTraversal(token, movement),
+            dispatchPersistentZoneTraversal(token, movement),
+        ])
+        expect(global.ChatMessage.create).toHaveBeenCalledTimes(1)
+        const prompt = global.ChatMessage.create.mock.calls[0][0]
+        const encoded = prompt.content.match(/data-pre-effect-data="([^"]+)"/)?.[1]
+        const check = JSON.parse(decodeURIComponent(encoded))
+        expect(check.avoidTest).toMatchObject({ attribut: 'KO', resistDifficulty: 12 })
+        expect(check.elementalSideEffectIds).toEqual(['nachbrennen'])
+        expect(token.update).not.toHaveBeenCalled()
     })
 
     test('skips an ineligible target for both direct traversal and movement-resistance dispatch', async () => {

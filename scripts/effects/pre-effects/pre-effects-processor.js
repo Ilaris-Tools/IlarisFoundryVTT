@@ -429,6 +429,7 @@ export async function applyInstantPreEffect(targetActor, preEffect, maechtigeQs,
             change.damageType || 'PROFAN',
             false,
             speaker,
+            { suppressElementalSideEffect: change.suppressElementalSideEffect === true },
         )
     }
 }

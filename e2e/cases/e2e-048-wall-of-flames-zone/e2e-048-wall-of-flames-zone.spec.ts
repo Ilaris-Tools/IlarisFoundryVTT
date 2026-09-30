@@ -1,0 +1,280 @@
+/** E2E-048 – rotated Wand aus Flammen traversal and target-owned Nachbrennen. */
+import { expect, test } from '@playwright/test'
+import {
+    clickResistButton,
+    createE2ESession,
+    foundryConfig,
+    loginAndJoinWorld,
+    openChatSidebar,
+} from '../../shared/fixtures/foundry'
+
+test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrennen', async ({
+    browser,
+}) => {
+    test.setTimeout(180000)
+    const session = await createE2ESession(browser)
+    const gm = session.page
+    const playerContext = await browser.newContext()
+    const player = await playerContext.newPage()
+    const diagnostics: string[] = []
+    for (const page of [gm, player]) {
+        page.on('pageerror', (error) => diagnostics.push(`pageerror: ${error.message}`))
+        page.on('console', (message) => {
+            if (message.type() === 'error') diagnostics.push(`console: ${message.text()}`)
+        })
+    }
+    let fixture: {
+        regionId: string
+        tokenId: string
+        combatId: string
+        activeCombatIds: string[]
+        start: { x: number; y: number }
+        end: { x: number; y: number }
+        messageIds: string[]
+        paused: boolean
+    } | null = null
+    try {
+        await loginAndJoinWorld(player, { ...foundryConfig, username: 'e2e-player' })
+        await openChatSidebar(gm)
+        await openChatSidebar(player)
+        fixture = await gm.evaluate(async () => {
+            const scene = canvas.scene as any
+            const caster = game.actors?.getName('HatAlles') as any
+            const targetActor = game.actors?.getName('Testlauf-Held') as any
+            const playerUser = game.users?.getName('e2e-player') as any
+            const spell = (
+                await game.packs?.get('Ilaris.zauberspruche-und-rituale')?.getDocuments()
+            )?.find((item: any) => item.name === 'Wand aus Flammen') as any
+            if (!scene || !caster || !targetActor || !playerUser || !spell?.system?.zone)
+                throw new Error('Flammenwand-Testdaten fehlen.')
+            const paused = game.paused
+            const cleanup = {
+                regionId: '',
+                tokenId: '',
+                combatId: '',
+                activeCombatIds: [] as string[],
+                messageIds: game.messages.contents.map((message: any) => message.id),
+                paused,
+            }
+            ;(window as any).__e2eFlameCleanup = cleanup
+            if (paused) await game.togglePause(false)
+            const grid = canvas.grid.size
+            const origin = {
+                x: canvas.dimensions.sceneX + grid * 10,
+                y: canvas.dimensions.sceneY + grid * 10,
+            }
+            const [token] = await scene.createEmbeddedDocuments('Token', [
+                {
+                    name: 'E2E Flammen-Ziel',
+                    actorId: targetActor.id,
+                    actorLink: false,
+                    ownership: {
+                        default: 0,
+                        [playerUser.id]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER,
+                    },
+                    x: origin.x,
+                    y: origin.y,
+                },
+            ])
+            cleanup.tokenId = token.id
+            const { materializeZoneGeometry } =
+                await import('/systems/Ilaris/scripts/combat/zones/zone-profile.js')
+            const { createZoneRegionData } =
+                await import('/systems/Ilaris/scripts/combat/zones/zone-region-adapter.js')
+            const { createPersistentZone } =
+                await import('/systems/Ilaris/scripts/combat/zones/zone-lifecycle.js')
+            const zone = materializeZoneGeometry(spell.system.zone, 1)
+            const start = { x: origin.x + grid / 2, y: origin.y + grid / 2 }
+            const placement = { x: start.x + grid * 2, y: start.y - grid, direction: 90 }
+            const region = (await createPersistentZone({
+                scene,
+                regionData: createZoneRegionData(zone, placement),
+                dialog: {
+                    item: spell,
+                    actor: caster,
+                    zoneCasterTokenId: '',
+                    armedInputValues: {},
+                    maneuverDurationBonus: 0,
+                    maechtigeMagieQs: 1,
+                    getSelectedSpellModificationId: () => '',
+                },
+                zone,
+                preEffects: spell.system.preEffects,
+            })) as any
+            if (!region) throw new Error('Flammenwand-Region konnte nicht erzeugt werden.')
+            cleanup.regionId = region.id
+            const activeCombatIds = Array.from(game.combats ?? [])
+                .filter((entry: any) => entry.active)
+                .map((entry: any) => entry.id)
+            cleanup.activeCombatIds = activeCombatIds
+            if (activeCombatIds.length)
+                await Combat.updateDocuments(
+                    activeCombatIds.map((id) => ({ _id: id, active: false })),
+                )
+            const combat = (await Combat.create({
+                name: 'E2E Flammenwand-Kampf',
+                scene: scene.id,
+                active: true,
+                round: 0,
+                turn: null,
+            })) as any
+            cleanup.combatId = combat.id
+            await combat.createEmbeddedDocuments('Combatant', [
+                { tokenId: token.id, initiative: 10 },
+            ])
+            await canvas.animatePan({ x: start.x + grid * 2, y: start.y })
+            return {
+                regionId: region.id,
+                tokenId: token.id,
+                combatId: combat.id,
+                activeCombatIds,
+                start,
+                end: { x: start.x + grid * 4, y: start.y },
+                messageIds: cleanup.messageIds,
+                paused,
+            }
+        })
+        await player.evaluate(async ({ start }) => {
+            if (game.paused) await game.togglePause(false)
+            await canvas.animatePan({ x: start.x + canvas.grid.size * 2, y: start.y })
+        }, fixture)
+        const shape = await gm.evaluate((regionId) => {
+            const region = canvas.scene?.regions.get(regionId) as any
+            return {
+                shape: region?.shapes?.[0]?.toObject(),
+                profile: region?.flags?.Ilaris?.zone?.profile,
+                distancePixels: canvas.dimensions.distancePixels,
+            }
+        }, fixture.regionId)
+        expect(shape.shape).toMatchObject({ type: 'rectangle', rotation: 90 })
+        expect(shape.profile).toMatchObject({ distance: 6, width: 1, height: 4 })
+        expect(shape.shape.width).toBeCloseTo(6 * shape.distancePixels, 0)
+        const points = await player.evaluate(({ tokenId, end }) => {
+            const token = canvas.tokens?.get(tokenId) as any
+            if (!token) throw new Error('Flammen-Ziel ist nicht sichtbar.')
+            const transform = canvas.stage.worldTransform
+            const from = transform.apply(token.center)
+            const to = transform.apply(end)
+            return { from, to }
+        }, fixture)
+        await player.mouse.move(points.from.x, points.from.y)
+        await player.mouse.down()
+        await player.mouse.move(points.to.x, points.to.y, { steps: 12 })
+        await player.mouse.up()
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    ({ tokenId, start }) => (canvas.scene?.tokens.get(tokenId)?.x ?? 0) > start.x,
+                    fixture!,
+                ),
+            )
+            .toBe(true)
+        const prompt = player.locator('.chat-message .resist-button').last()
+        await expect(prompt).toBeVisible({ timeout: 20000 })
+        const data = JSON.parse(
+            decodeURIComponent((await prompt.getAttribute('data-pre-effect-data')) || '{}'),
+        )
+        expect(data.elementalSideEffectIds).toEqual(['nachbrennen'])
+        expect(data.avoidTest).toMatchObject({ attribut: 'KO', resistDifficulty: 12 })
+        expect(data.maechtigeQs).toBe(1)
+        expect(
+            await gm.evaluate(
+                (messageIds) =>
+                    game.messages.contents.filter(
+                        (message: any) =>
+                            !messageIds.includes(message.id) && message.flags?.ilaris?.resistPrompt,
+                    ).length,
+                fixture.messageIds,
+            ),
+        ).toBe(1)
+        await expect
+            .poll(() =>
+                gm.evaluate(({ tokenId, messageIds }) => {
+                    const actor = canvas.tokens?.get(tokenId)?.actor as any
+                    const damageMessages = game.messages.contents.filter(
+                        (message: any) =>
+                            !messageIds.includes(message.id) &&
+                            message.content.includes(`${actor?.name} erleidet`) &&
+                            message.content.includes('Schaden'),
+                    )
+                    return {
+                        wounds: actor?.system?.gesundheit?.wunden ?? 0,
+                        messages: damageMessages.length,
+                    }
+                }, fixture!),
+            )
+            .toEqual(expect.objectContaining({ messages: 1 }))
+        await clickResistButton(player)
+        const countercheck = player.locator('.application.fertigkeit-dialog').last()
+        await expect(countercheck).toBeVisible()
+        await player.evaluate(() => {
+            ;(CONFIG.Dice as any).randomUniform = () => 0.99
+        })
+        await countercheck.locator('[data-action="previewClick"]').click()
+        await expect
+            .poll(() =>
+                gm.evaluate((tokenId) => {
+                    const actor = canvas.tokens?.get(tokenId)?.actor as any
+                    return Array.from(actor?.effects ?? []).some((effect: any) =>
+                        effect.statuses?.has?.('Nachbrennen'),
+                    )
+                }, fixture!.tokenId),
+            )
+            .toBe(true)
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    ({ tokenId, start }) => (canvas.scene?.tokens.get(tokenId)?.x ?? 0) > start.x,
+                    fixture!,
+                ),
+            )
+            .toBe(true)
+        await player.screenshot({ path: 'test-results/e2e-048-wall-of-flames.png' })
+        expect(diagnostics).toEqual([])
+    } finally {
+        await player
+            .evaluate(() => {
+                delete (CONFIG.Dice as any).randomUniform
+            })
+            .catch(() => {})
+        try {
+            await gm.evaluate(async () => {
+                const cleanup = (window as any).__e2eFlameCleanup
+                if (!cleanup) return
+                const { regionId, tokenId, combatId, activeCombatIds, messageIds, paused } = cleanup
+                try {
+                    const scene = canvas.scene as any
+                    if (combatId && game.combats?.get(combatId))
+                        await Combat.deleteDocuments([combatId])
+                    if (activeCombatIds.length)
+                        await Combat.updateDocuments(
+                            activeCombatIds.map((id) => ({ _id: id, active: true })),
+                        )
+                    if (regionId && scene?.regions.get(regionId))
+                        await scene.deleteEmbeddedDocuments('Region', [regionId])
+                    if (tokenId && scene?.tokens.get(tokenId))
+                        await scene.deleteEmbeddedDocuments('Token', [tokenId])
+                    const createdMessages = game.messages.contents
+                        .filter((message: any) => !messageIds.includes(message.id))
+                        .map((message: any) => message.id)
+                    if (createdMessages.length) await ChatMessage.deleteDocuments(createdMessages)
+                    if (paused && !game.paused) await game.togglePause(true, { broadcast: true })
+                    if (
+                        (regionId && scene?.regions.get(regionId)) ||
+                        (tokenId && scene?.tokens.get(tokenId)) ||
+                        (combatId && game.combats?.get(combatId)) ||
+                        createdMessages.some((id: string) => game.messages.get(id))
+                    )
+                        throw new Error(
+                            'Flammenwand-E2E konnte Fixture-Dokumente nicht bereinigen.',
+                        )
+                } finally {
+                    delete (window as any).__e2eFlameCleanup
+                }
+            })
+        } finally {
+            await playerContext.close()
+            await session.close()
+        }
+    }
+})

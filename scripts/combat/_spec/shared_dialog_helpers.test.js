@@ -902,6 +902,7 @@ describe('applyOperator', () => {
 import * as elementalSideEffects from '../../effects/elemental-side-effects.js'
 import { requestDamageElementalCheck } from '../../effects/elemental-side-effects.js'
 import { _applyDamageDirectly, getDamageTypeBehavior } from '../dialogs/shared-dialog-helpers.js'
+import { applyInstantPreEffect } from '../../effects/pre-effects/pre-effects-processor.js'
 
 const defaultDamageTypes = JSON.stringify([
     { value: 'PROFAN', label: 'Profan (Wunden)', behavior: {} },
@@ -1306,6 +1307,48 @@ describe('_applyDamageDirectly — Healing', () => {
         expect(requestDamageElementalCheck.mock.invocationCallOrder[0]).toBeGreaterThan(
             ChatMessage.create.mock.invocationCallOrder[0],
         )
+    })
+
+    it('lets an explicit spell trigger suppress a duplicate damage-type side effect', async () => {
+        requestDamageElementalCheck.mockClear()
+        global.game.settings.get.mockImplementation((_namespace, key) => {
+            if (key === 'lepSystem') return false
+            if (key === 'damageTypes')
+                return '[{"value":"TRUE_DAMAGE","label":"Wahrer Schaden","behavior":{"elementalSideEffect":"nachbrennen"}}]'
+            return undefined
+        })
+        targetActor = createTargetActor({ ws: 5 })
+
+        const previousRoll = global.Roll
+        global.Roll = class {
+            constructor() {
+                this.total = 24
+            }
+            async evaluate() {
+                return this
+            }
+        }
+        try {
+            await applyInstantPreEffect(
+                targetActor,
+                {
+                    changes: [
+                        {
+                            value: '4W6',
+                            damageType: 'TRUE_DAMAGE',
+                            suppressElementalSideEffect: true,
+                        },
+                    ],
+                },
+                0,
+                {},
+            )
+        } finally {
+            global.Roll = previousRoll
+        }
+
+        expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 4 })
+        expect(requestDamageElementalCheck).not.toHaveBeenCalled()
     })
 
     it('derives the same wound threshold before LeP damage replaces the health increment', async () => {

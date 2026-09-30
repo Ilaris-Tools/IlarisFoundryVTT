@@ -17,6 +17,22 @@
     "erlernen": "Dru, Geo 16; Mag 18",
     "pw": 0,
     "gruppe": 0,
+    "zone": {
+      "shape": "rectangle",
+      "distance": 4,
+      "width": 1,
+      "height": 3,
+      "scaling": { "distancePerQs": 2, "widthPerQs": 0, "heightPerQs": 1 },
+      "placement": { "anchor": "free", "range": 8, "pivot": "topLeft" },
+      "lifecycle": "persistent",
+      "duration": { "remaining": 256, "originalValue": 256 },
+      "trigger": { "triggerOnCreate": false, "onEnter": false, "onTraverse": true },
+      "proximity": {
+        "enabled": true,
+        "avoidTest": { "attribut": "KO", "resistDifficulty": 12 },
+        "elementalSideEffectIds": ["nachbrennen"]
+      }
+    },
     "preEffects": [
       {
         "baseDuration": 0,
@@ -29,6 +45,7 @@
             "amplifiedByMaechtigeMagie": true,
             "maechtigBonus": "+2W6",
             "damageType": "TRUE_DAMAGE",
+            "suppressElementalSideEffect": true,
             "diminishedValue": "",
             "diminishedMaechtigBonus": "",
             "priority": null

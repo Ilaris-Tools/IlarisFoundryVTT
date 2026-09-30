@@ -480,7 +480,14 @@ export async function routeDamageToOwner(
  * This is called either directly if user has permission, or by GM via socket
  * Exported so it can be called by the socket handler in hooks.js
  */
-export async function _applyDamageDirectly(targetActor, damage, damageType, trueDamage, speaker) {
+export async function _applyDamageDirectly(
+    targetActor,
+    damage,
+    damageType,
+    trueDamage,
+    speaker,
+    { suppressElementalSideEffect = false } = {},
+) {
     const resolvedDamageType = resolveDamageType(damageType)
     const behavior = resolvedDamageType.behavior
     const healthKey = behavior.targetsErschoepfung ? 'erschoepfung' : 'wunden'
@@ -608,7 +615,8 @@ export async function _applyDamageDirectly(targetActor, damage, damageType, true
         }
     }
 
-    if (healthKey === 'wunden' && inflictedWounds >= 2) {
+    // Some spells specify their own side-effect check independently of damage.
+    if (healthKey === 'wunden' && inflictedWounds >= 2 && !suppressElementalSideEffect) {
         await requestDamageElementalCheck(targetActor, {
             effectId: behavior.elementalSideEffect,
             behavior,

@@ -4,6 +4,7 @@ import {
     validateZonePlacement,
 } from '../zone-region-adapter.js'
 import { resolveZoneTargets } from '../zone-targets.js'
+import { materializeZoneGeometry } from '../zone-profile.js'
 
 describe('zone Region adapter', () => {
     beforeEach(() => {
@@ -22,6 +23,30 @@ describe('zone Region adapter', () => {
             restriction: { enabled: false },
             shapes: [{ type: 'rectangle', width: 400, height: 100, rotation: 90 }],
         })
+    })
+
+    test('places scaled and rotated Wall geometry while retaining height only as profile metadata', () => {
+        const profile = materializeZoneGeometry(
+            {
+                shape: 'rectangle',
+                distance: 4,
+                width: 1,
+                height: 3,
+                scaling: { distancePerQs: 2, heightPerQs: 1 },
+            },
+            2,
+        )
+        const region = createZoneRegionData(profile, { x: 100, y: 200, direction: 45 })
+        expect(region.shapes).toEqual([
+            expect.objectContaining({
+                type: 'rectangle',
+                width: 800,
+                height: 100,
+                rotation: 45,
+            }),
+        ])
+        expect(region.shapes[0]).not.toHaveProperty('depth')
+        expect(profile.height).toBe(5)
     })
 
     test('measures free placement from the caster centre and includes maneuver range', () => {

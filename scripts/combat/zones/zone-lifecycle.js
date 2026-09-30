@@ -144,7 +144,12 @@ export function classifyZoneTraversalMovement(region, token, movement) {
         )
     )
         return null
-    return { window: [region.id, token.id, movement.id].join(':') }
+    return {
+        window: [region.id, token.id, movement.id].join(':'),
+        entered: segments.some(
+            (segment) => segment?.type === enter && !isTeleportAction(segment?.action),
+        ),
+    }
 }
 
 /** Classify normal in/through/out movement for an opt-in Zone resistance. */
@@ -415,11 +420,11 @@ async function dispatchZoneTrigger(region, trigger, targets) {
     )
 }
 
-async function dispatchZoneTraversal(region, token, window) {
+async function dispatchZoneTraversal(region, token, attempt) {
     const zone = await hydrateZoneState(zoneState(region))
     const target = selectedTargetForToken(token)
     if (!zone || !target || !isZoneTargetEligible(token, zone.profile?.targetFilter)) return
-    const applicationId = `${zone.applicationId}:traverse:${window}`
+    const applicationId = `${zone.applicationId}:traverse:${attempt.window}`
     const unconditionalPreEffects = (zone.preEffects || []).filter(
         (preEffect) => preEffect?.instant === true && !preEffect?.avoidTest?.enabled,
     )
@@ -437,6 +442,28 @@ async function dispatchZoneTraversal(region, token, window) {
             },
         )
     }
+    if (attempt.entered && zone.profile.proximity?.enabled) {
+        await applyPreEffects(
+            { success: true },
+            zoneDialog(zone, [target]),
+            zone.armedInputValues || {},
+            {
+                preEffects: [
+                    {
+                        baseDuration: 0,
+                        instant: true,
+                        changes: [],
+                        avoidTest: zone.profile.proximity.avoidTest,
+                        elementalSideEffectIds: zone.profile.proximity.elementalSideEffectIds,
+                    },
+                ],
+                applicationId: `${zone.applicationId}:proximity:${attempt.window}`,
+                zoneRegionId: region.id,
+            },
+        )
+    }
+    if (!zone.profile.traversal?.avoidTest || zone.profile.traversal.avoidTest.enabled === false)
+        return
     await sendResistPrompt(
         token.actor,
         {
@@ -532,7 +559,7 @@ export async function dispatchPersistentZoneTraversal(token, movement) {
             await pending
             continue
         }
-        const dispatch = dispatchZoneTraversal(region, token, attempt.window)
+        const dispatch = dispatchZoneTraversal(region, token, attempt)
         pendingTraversalDispatches.set(attempt.window, dispatch)
         try {
             await dispatch

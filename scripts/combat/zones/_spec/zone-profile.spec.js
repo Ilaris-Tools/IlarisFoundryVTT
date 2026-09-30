@@ -1,10 +1,48 @@
 import {
     normalizeZoneProfile,
+    materializeZoneGeometry,
     resolvePersistentZoneDuration,
     resolveZoneProfile,
 } from '../zone-profile.js'
 
 describe('zone profiles', () => {
+    it('materializes rectangular Wall dimensions per Mächtige Magie QS without changing the source', () => {
+        const source = normalizeZoneProfile({
+            shape: 'rectangle',
+            distance: 4,
+            width: 1,
+            height: 3,
+            scaling: { distancePerQs: 2, heightPerQs: 1 },
+            lifecycle: 'persistent',
+            duration: { remaining: 256 },
+            trigger: { triggerOnCreate: false, onTraverse: true },
+            proximity: {
+                enabled: true,
+                avoidTest: { attribut: 'KO', resistDifficulty: 12 },
+                elementalSideEffectIds: ['nachbrennen'],
+            },
+        })
+        expect(source.proximity).toMatchObject({
+            avoidTest: { attribut: 'KO', resistDifficulty: 12 },
+            elementalSideEffectIds: ['nachbrennen'],
+        })
+        expect(source.traversal.avoidTest.enabled).toBe(false)
+        expect(materializeZoneGeometry(source, 0)).toMatchObject({
+            distance: 4,
+            width: 1,
+            height: 3,
+            resolvedMaechtigeMagieQs: 0,
+        })
+        expect(materializeZoneGeometry(source, 2)).toMatchObject({
+            distance: 8,
+            width: 1,
+            height: 5,
+            resolvedMaechtigeMagieQs: 2,
+        })
+        expect(source.distance).toBe(4)
+        expect(source.height).toBe(3)
+    })
+
     it('normalizes persistent profiles with scene-round timing and creation triggers', () => {
         expect(
             normalizeZoneProfile({

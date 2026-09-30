@@ -595,7 +595,7 @@ describe('reviewed supported spell pre-effect source data', () => {
         )
     })
 
-    it('keeps one-time-only damage approximations for the accepted contact spells', () => {
+    it('keeps direct damage for the accepted contact spells', () => {
         expectDamageChange(readSpell('Seelenfeuer_QkRPoYl037LeA7Pi.json').system.preEffects?.[0], {
             value: '2W6',
             damageType: 'TRUE_DAMAGE',
@@ -605,6 +605,32 @@ describe('reviewed supported spell pre-effect source data', () => {
             readSpell('Wand_aus_Flammen_cwYNL2OTHHn8HGmA.json').system.preEffects?.[0],
             { value: '4W6', damageType: 'TRUE_DAMAGE', maechtigBonus: '+2W6' },
         )
+    })
+
+    it('authors Wand aus Flammen as a scaled, persistent traversal wall with a separate KO-12 trigger', () => {
+        const spell = readSpell('Wand_aus_Flammen_cwYNL2OTHHn8HGmA.json').system
+        expect(spell.zone).toMatchObject({
+            shape: 'rectangle',
+            distance: 4,
+            width: 1,
+            height: 3,
+            scaling: { distancePerQs: 2, heightPerQs: 1 },
+            placement: { anchor: 'free', range: 8 },
+            lifecycle: 'persistent',
+            duration: { remaining: 256 },
+            trigger: { triggerOnCreate: false, onEnter: false, onTraverse: true },
+            proximity: {
+                enabled: true,
+                avoidTest: { attribut: 'KO', resistDifficulty: 12 },
+                elementalSideEffectIds: ['nachbrennen'],
+            },
+        })
+        expect(spell.preEffects[0].changes[0]).toMatchObject({
+            value: '4W6',
+            maechtigBonus: '+2W6',
+            damageType: 'TRUE_DAMAGE',
+            suppressElementalSideEffect: true,
+        })
     })
 
     it('configures Pandämonium as a passive Zone DOT with GE 16 movement resistance', () => {

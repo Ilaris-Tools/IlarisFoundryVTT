@@ -72,7 +72,7 @@ function normalizeTraversal(source = {}) {
     const avoidTest = source.avoidTest || {}
     const attribut = typeof avoidTest.attribut === 'string' ? avoidTest.attribut : ''
     const fertigkeit = typeof avoidTest.fertigkeit === 'string' ? avoidTest.fertigkeit : ''
-    if (!attribut && !fertigkeit) return null
+    if (!attribut && !fertigkeit) return { avoidTest: { enabled: false } }
     return {
         avoidTest: {
             enabled: true,
@@ -108,6 +108,43 @@ function normalizeMovementResistance(source = {}) {
     }
 }
 
+function normalizeProximity(source = {}) {
+    if (source?.enabled !== true) return null
+    const avoidTest = source.avoidTest || {}
+    const attribut = typeof avoidTest.attribut === 'string' ? avoidTest.attribut : ''
+    const fertigkeit = typeof avoidTest.fertigkeit === 'string' ? avoidTest.fertigkeit : ''
+    const elementalSideEffectIds = normalizeStringList(source.elementalSideEffectIds)
+    if ((!MAIN_ATTRIBUTES.has(attribut) && !fertigkeit) || !elementalSideEffectIds.length)
+        return null
+    return {
+        enabled: true,
+        avoidTest: {
+            enabled: true,
+            attribut,
+            fertigkeit,
+            talent: typeof avoidTest.talent === 'string' ? avoidTest.talent : '',
+            resistDifficulty: numeric(avoidTest.resistDifficulty, 12),
+            resistDifficultySource: 'fixed',
+        },
+        elementalSideEffectIds,
+    }
+}
+
+/** Materialize source dimensions once for the cast; the resulting profile owns final geometry. */
+export function materializeZoneGeometry(profile, maechtigeMagieQs = 0) {
+    if (!profile) return null
+    const resolved = clone(profile)
+    const qs = Math.max(0, Math.floor(numeric(maechtigeMagieQs)))
+    const scaling = resolved.scaling || {}
+    for (const dimension of ['distance', 'width', 'height']) {
+        if (resolved[dimension] === undefined) continue
+        resolved[dimension] =
+            numeric(resolved[dimension]) + qs * numeric(scaling[`${dimension}PerQs`])
+    }
+    resolved.resolvedMaechtigeMagieQs = qs
+    return resolved
+}
+
 export function normalizeZoneProfile(source) {
     if (!source || typeof source !== 'object') return null
     const shape = SHAPES.has(source.shape) ? source.shape : null
@@ -121,6 +158,8 @@ export function normalizeZoneProfile(source) {
     const distance = numeric(source.distance)
     const angle = numeric(source.angle, 45)
     const width = numeric(source.width, 1)
+    const height = source.height === undefined ? null : numeric(source.height)
+    const scaling = source.scaling || {}
     if (distance <= 0 || (shape === 'cone' && angle <= 0) || (shape === 'rectangle' && width <= 0))
         return null
     if (lifecycle === 'persistent' && !duration) return null
@@ -142,14 +181,18 @@ export function normalizeZoneProfile(source) {
     const traversal = onTraverse ? normalizeTraversal(source.traversal) : null
     if (onTraverse && !traversal) return null
     const movementResistance = normalizeMovementResistance(source.movementResistance)
+    const proximity = normalizeProximity(source.proximity)
     const targetFilter = normalizeTargetFilter(source.targetFilter)
     if (source.movementResistance?.enabled === true && !movementResistance) return null
+    if (source.proximity?.enabled === true && (!onTraverse || !proximity)) return null
+    if (height !== null && height <= 0) return null
 
     const profile = {
         shape,
         distance,
         ...(shape === 'cone' ? { angle } : {}),
         ...(shape === 'rectangle' ? { width } : {}),
+        ...(height !== null ? { height } : {}),
         placement: {
             anchor: placement.anchor || 'caster',
             range: numeric(placement.range),
@@ -180,6 +223,13 @@ export function normalizeZoneProfile(source) {
     }
     if (traversal) profile.traversal = traversal
     if (movementResistance) profile.movementResistance = movementResistance
+    if (proximity) profile.proximity = proximity
+    if (source.scaling && typeof source.scaling === 'object')
+        profile.scaling = {
+            distancePerQs: numeric(scaling.distancePerQs),
+            widthPerQs: numeric(scaling.widthPerQs),
+            heightPerQs: numeric(scaling.heightPerQs),
+        }
     if (targetFilter) profile.targetFilter = targetFilter
     return profile
 }
@@ -201,6 +251,10 @@ export function resolveZoneProfile(baseProfile, modificationProfile) {
             ...(base.movementResistance || {}),
             ...(modification.movementResistance || {}),
         },
+        proximity: { ...(base.proximity || {}), ...(modification.proximity || {}) },
+        ...(base.scaling || modification.scaling
+            ? { scaling: { ...(base.scaling || {}), ...(modification.scaling || {}) } }
+            : {}),
         targetFilter: { ...(base.targetFilter || {}), ...(modification.targetFilter || {}) },
     })
 }
