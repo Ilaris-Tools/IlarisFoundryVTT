@@ -8,6 +8,8 @@ Pre-effect configurations authored on spells in the `zauberspruche-und-rituale` 
 
 Direct damage spells (elemental rays, single-target projectiles) in the `zauberspruche-und-rituale` compendium SHALL include pre-effect configurations that apply instant damage to the target's wounds. A spell whose rule text declares it ballistic SHALL also author the normalized ballistic source marker; that marker SHALL cause no elemental side effect by itself. A configured elemental side effect SHALL be resolved only through the damage type after direct damage succeeds.
 
+Sphere spell source data SHALL declare a structured detonatable sphere and its authored damage profile rather than representing the delayed explosion as immediate target damage.
+
 #### Scenario: Ignifaxius applies 4W6 fire damage
 
 - **WHEN** a GM casts Ignifaxius and the spell succeeds against an undefended visible target
@@ -28,6 +30,11 @@ Direct damage spells (elemental rays, single-target projectiles) in the `zaubers
 
 - **WHEN** Ignifaxius or another reviewed ballistic source is examined
 - **THEN** it SHALL declare the ballistic marker without encoding a spell-name-specific resolution branch
+
+#### Scenario: Ignisphaero authors a detonatable sphere
+
+- **WHEN** Ignisphaero is examined
+- **THEN** it SHALL reference the reviewed caster-owned sphere and radial damage profile
 
 ### Requirement: Heal spells have instant pre-effects
 
@@ -62,6 +69,8 @@ Rule-aware bonuses SHALL use semantic `ilarisModifiers` where a raw actor path
 cannot express their scope or their non-stacking behavior; classical Foundry
 changes remain available for ordinary path changes. During the reviewed duration-aware iteration, every source Item named in the selected-coverage scenario SHALL be migrated in its `_source/` data to the appropriate native change or semantic Ilaris modifier representation.
 
+Buff source data SHALL use the rule-aware armor-protection component where a raw Actor path cannot represent RS, and the structured weapon-enchantment representation for selected existing weapons.
+
 #### Scenario: Axxeleratus creates rule-aware GS, AT, and VT modifiers
 
 - **WHEN** a GM casts Axxeleratus and the spell succeeds
@@ -91,6 +100,16 @@ changes remain available for ordinary path changes. During the reviewed duration
 - **WHEN** the duration-aware iteration is prepared for packing
 - **THEN** `Tanz der Schwerter`, `Adlerauge Luchsenohr`, `Adlerauge Luchsenohr (Tiergeist)`, `Innere Ruhe`, `Mondsilberzunge`, `Rahjas Wohlgefallen`, `Psychostabilis`, `Psychostabilis (Tiergeist)`, and `Tanz des Ungehorsams` SHALL each have the reviewed `_source/` pre-effect representation
 
+#### Scenario: Armatrutz authors semantic RS
+
+- **WHEN** Armatrutz is examined
+- **THEN** it SHALL use the armor-protection component rather than a raw RS path
+
+#### Scenario: Bannschwert authoring uses a weapon enchantment
+
+- **WHEN** Bannschwert is examined
+- **THEN** it SHALL define the reviewed selected-weapon persistent effect and range scaling
+
 #### Known key path mappings
 
 | Concept              | Representation                                                                     |
@@ -100,7 +119,7 @@ changes remain available for ordinary path changes. During the reviewed duration
 | GS (Geschwindigkeit) | Ilaris prepare modifier targeting GS                                               |
 | MR (Magieresistenz)  | Ilaris prepare modifier targeting MR                                               |
 | INI (Initiative)     | `system.abgeleitete.ini`                                                           |
-| RS (Rüstungsschutz)  | ❌ Derived from armor, no direct field                                             |
+| RS (Rüstungsschutz)  | Rule-aware armor-protection component; no direct derived Actor field               |
 | Elemental resist     | ❌ No resistance field exists                                                      |
 | Attribut bonus       | Ilaris roll modifier matched to the tested attribute; never changes derived values |
 
@@ -112,6 +131,8 @@ documents with Ilaris turn timing through the established
 [Actor embedded-document API](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html#creatembeddeddocuments).
 Avoid/resist tests are deferred — they depend on whether the spell text
 describes the effect as avoidable, not on `system.schwierigkeit`.
+
+Activity-driven debuffs SHALL use the structured physical-exertion representation. Movement-aware debuffs SHALL use structured speed and roll-context components rather than a global Athletik modifier.
 
 #### Scenario: Blitz dich find applies its reviewed timed malus
 
@@ -138,6 +159,21 @@ describes the effect as avoidable, not on `system.schwierigkeit`.
 - **WHEN** _Blitz dich find_ or _Fesselranken_ has
   `wirkungsdauer: "4 Initiativphasen"`
 - **THEN** its Pre-Effect `baseDuration` SHALL be `4`
+
+#### Scenario: Corpofesso uses physical exertion data
+
+- **WHEN** Corpofesso is examined
+- **THEN** it SHALL author the reviewed effect-owned DH\* exhaustion behavior
+
+#### Scenario: Corpofrigo is movement-scoped
+
+- **WHEN** Corpofrigo is examined
+- **THEN** it SHALL retain target MR and author the reviewed eight-phase GS multiplier and movement-only Athletik malus
+
+#### Scenario: Target MR enables the resolved cast action
+
+- **WHEN** the target owner returns Corpofrigo's MR W20
+- **THEN** the caster dialog SHALL refresh its casting summary so the cast action is available with the resolved difficulty
 
 ### Requirement: Krähenruf and Skelettarius author reviewed Actor summon data
 
