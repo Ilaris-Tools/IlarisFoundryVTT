@@ -12,6 +12,7 @@ import {
 import { materializeArmedCombat } from './armed-combat-effects.js'
 import { summonItemFromPreEffect } from './summoned-items.js'
 import { summonCreatureFromPreEffect } from './summoned-creatures.js'
+import { createSpellSphereFromPreEffect } from './spell-spheres.js'
 import { applyWeaponEnchantment } from './weapon-enchantments.js'
 import { addConditionSource } from '../status-conditions.js'
 import { isPassiveZoneEffect } from '../zone-effect-ownership.js'
@@ -252,6 +253,7 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
         explicitTargets ||
         (dialog.selectedActors?.length ? dialog.selectedActors : [{ actorId: caster.id }])
     const summonedCreaturePreEffects = new Set()
+    const summonedSpherePreEffects = new Set()
     for (const target of targets) {
         const { targetActor } = resolveTargetActorForDamage(target)
         if (!targetActor) continue
@@ -334,6 +336,18 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
                     maechtigeQs,
                     spellItem: item,
                     preEffectIndex,
+                    applicationId,
+                    concentration,
+                })
+            } else if (appliedPreEffect.spellSphere?.enabled) {
+                if (summonedSpherePreEffects.has(preEffectIndex)) continue
+                summonedSpherePreEffects.add(preEffectIndex)
+                await createSpellSphereFromPreEffect({
+                    caster,
+                    spellItem: item,
+                    preEffect: appliedPreEffect,
+                    preEffectIndex,
+                    maechtigeQs,
                     applicationId,
                     concentration,
                 })

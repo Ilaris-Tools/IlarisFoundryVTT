@@ -447,6 +447,18 @@ export class PreEffectItemSheet extends IlarisItemSheet {
                     ...base,
                     summonCreature: { ...this._defaultSummonCreature(), enabled: true },
                 }
+            case 'spellSphere':
+                return {
+                    ...base,
+                    spellSphere: {
+                        enabled: true,
+                        baseDice: 4,
+                        dicePerQs: 1,
+                        stepDistance: 1,
+                        durationTurns: 2,
+                        damageType: 'FEUER',
+                    },
+                }
             case 'armedCombat':
                 return { ...base, armedCombat: { ...base.armedCombat, enabled: true } }
             default:

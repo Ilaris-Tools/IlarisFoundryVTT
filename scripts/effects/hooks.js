@@ -19,6 +19,10 @@ import {
     registerSummonDominationResolutionListener,
     releaseSummonedCreatureBoundResource,
 } from './pre-effects/summoned-creatures.js'
+import {
+    cleanupSpellSphereActor,
+    registerSpellSphereDetonation,
+} from './pre-effects/spell-spheres.js'
 
 // A completed token deletion needs no persistent marker: the released
 // TokenDocument stays available to this hook while its Actor reservation is
@@ -27,8 +31,9 @@ import {
 Hooks.on('deleteToken', async (tokenDocument) => {
     try {
         await releaseSummonedCreatureBoundResource(tokenDocument)
+        await cleanupSpellSphereActor(tokenDocument)
     } catch (error) {
-        console.error('Ilaris | Failed to release a summoned creature resource:', error)
+        console.error('Ilaris | Failed to clean up a summoned Token resource:', error)
     }
 })
 
@@ -43,4 +48,5 @@ Hooks.once('init', () => {
     registerZoneLifecycleHooks()
     registerZoneAdministrationHooks()
     registerSummonDominationResolutionListener()
+    registerSpellSphereDetonation()
 })

@@ -633,6 +633,25 @@ describe('reviewed supported spell pre-effect source data', () => {
         })
     })
 
+    it('authors Ignisphaero as a concentrated, caster-owned detonation with radial fire falloff', () => {
+        const spell = readSpell('Ignisphaero_ZnouAzs7EYK1n6GY.json').system
+        expect(spell.requiresConcentration).toBe(true)
+        expect(spell.zone).toBeUndefined()
+        expect(spell.preEffects).toEqual([
+            expect.objectContaining({
+                instant: false,
+                spellSphere: {
+                    enabled: true,
+                    baseDice: 4,
+                    dicePerQs: 1,
+                    stepDistance: 1,
+                    durationTurns: 2,
+                    damageType: 'FEUER',
+                },
+            }),
+        ])
+    })
+
     it('configures Pandämonium as a passive Zone DOT with GE 16 movement resistance', () => {
         const pandemonium = readSpell('Pand_monium_veNTD1rnQURhqGjs.json').system
         expect(pandemonium.zone).toMatchObject({

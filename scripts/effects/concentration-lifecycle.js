@@ -48,6 +48,7 @@ function matchingApplicationIds(casterUuid) {
             ids.add(provenance.applicationId)
     }
     for (const actor of allActors()) {
+        if (actor.flags?.ilaris?.spellSphere) collect(artifactProvenance(actor))
         for (const effect of entries(actor?.effects)) collect(artifactProvenance(effect))
         for (const effect of entries(actor?.effects))
             for (const source of getConditionSources(effect)) collect(source?.concentration)

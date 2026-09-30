@@ -1,4 +1,8 @@
 import { IlarisActorSheet } from './actor.js'
+import {
+    detonateSpellSphere,
+    isSpellSphereAuthority,
+} from '../../effects/pre-effects/spell-spheres.js'
 
 export class KreaturSheet extends IlarisActorSheet {
     /** @override */
@@ -9,8 +13,20 @@ export class KreaturSheet extends IlarisActorSheet {
         },
         actions: {
             addVorteilInfo: KreaturSheet.addVorteilInfo,
+            detonateSphere: KreaturSheet.detonateSphere,
         },
         dragDrop: [{ dragSelector: '[data-drag]', dropSelector: null }],
+    }
+
+    static async detonateSphere() {
+        const sphereActorId = this.actor?.id
+        if (!sphereActorId || !this.actor?.flags?.ilaris?.spellSphere || !this.actor.isOwner) return
+        const request = { sphereActorId, userId: game.user.id }
+        if (isSpellSphereAuthority()) await detonateSpellSphere(request)
+        else
+            await this.actor.update({
+                'flags.ilaris.spellSphere.detonationRequestId': foundry.utils.randomID(),
+            })
     }
 
     /** @override */

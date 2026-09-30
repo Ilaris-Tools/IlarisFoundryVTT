@@ -289,6 +289,20 @@
             {{/if}}
             {{/if}}
 
+            {{#if capabilities.allowSpellSphere}}
+            {{#if preEffect.spellSphere.enabled}}
+            <div class="spell-sphere-section">
+                <input type="hidden" name="{{pathPrefix}}.spellSphere.enabled" value="true" />
+                <h4>Detonierbare Kugel</h4>
+                <div class="form-group"><label>Schadenswürfel:</label><input type="number" min="1" name="{{pathPrefix}}.spellSphere.baseDice" value="{{preEffect.spellSphere.baseDice}}" /></div>
+                <div class="form-group"><label>Zusätzliche Würfel je Mächtige Magie:</label><input type="number" min="0" name="{{pathPrefix}}.spellSphere.dicePerQs" value="{{preEffect.spellSphere.dicePerQs}}" /></div>
+                <div class="form-group"><label>Entfernung je entferntem niedrigstem Würfel (Schritt):</label><input type="number" min="0.1" step="0.1" name="{{pathPrefix}}.spellSphere.stepDistance" value="{{preEffect.spellSphere.stepDistance}}" /></div>
+                <div class="form-group"><label>Wirkungsdauer (Initiativphasen):</label><input type="number" min="1" name="{{pathPrefix}}.spellSphere.durationTurns" value="{{preEffect.spellSphere.durationTurns}}" /></div>
+                <div class="form-group"><label>Schadenstyp:</label><input type="text" name="{{pathPrefix}}.spellSphere.damageType" value="{{preEffect.spellSphere.damageType}}" placeholder="FEUER" /></div>
+            </div>
+            {{/if}}
+            {{/if}}
+
             {{#if capabilities.allowArmedCombat}}
             {{#if preEffect.armedCombat.enabled}}
             <details class="armed-combat-section" open>

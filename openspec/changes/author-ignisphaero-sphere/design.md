@@ -21,19 +21,23 @@ sight, movement prevention/pushback, or a hand-written fire side-effect path.
 
 The pre-effect creates the sphere as an Actor/Token with caster and application
 provenance and an embedded `Detonieren` action. Only the caster's authorized
-owner (and GM) can invoke it. This follows the existing summon model and makes
+owner (and GM) can invoke it. A player requests detonation by updating the owned
+Actor; the GM resolves Foundry v14's `updateActor` Hook with its authenticated
+`userId`, then checks caster ownership. The action does not trust a client-supplied
+socket identity. This follows the existing summon model and makes
 the controlled object visible, placeable, and removable without inventing an
 invisible projectile state.
 
 ### Detonate once into a circular source zone
 
-The action atomically marks the sphere spent, materializes a round zone centered
-on its Token, selects contained targets, and passes each target's planar
+The action atomically marks the sphere spent, materializes a non-persistent
+round Region centered on its Token, selects contained targets, and passes each target's planar
 distance from the center to the spell's declarative damage-falloff resolver.
 The resolver produces the specified reduced formula/band at greater distance;
-it does not infer distance from target order. The sphere and temporary zone are
-then cleaned up according to the authored lifecycle, so a second click cannot
-deal damage twice.
+it does not infer distance from target order. The Region is ephemeral so no
+asynchronous Region membership update can race sphere deletion. The sphere is
+cleaned up according to the authored lifecycle, so a second click cannot deal
+damage twice.
 
 ### Reuse common lifecycle and elemental handling
 
@@ -53,6 +57,17 @@ not a fake automated check.
   represents the materialized circular detonation area where appropriate.
 - Existing controlled Item/action, zone, and direct-damage helpers remain the
   execution boundaries; `foundry.utils.deepClone` copies source templates.
+- [updateActor](https://foundryvtt.com/api/v14/functions/hookEvents.updateDocument.html)
+  supplies the authenticated updater's `userId` for player detonation.
+
+## UI Acceptance Contract
+
+The sphere uses the existing Kreatur sheet. Its ordinary name/image header remains first;
+the single `Detonieren` button appears immediately below that header and before the
+normal creature status block. It is disabled once spent. Ordinary Kreatur sheets
+show no button. No theme-sensitive styling is added, so the current world theme
+is sufficient for visual verification. The embedded `Detonieren` Item documents
+the action; the sheet button executes it without a spell roll.
 
 ## Testing Strategy
 

@@ -600,6 +600,12 @@ function setupIlarisSocket() {
                 await createPersistentZoneFromRequest(data.data)
                 break
             }
+            case 'createSpellSphere': {
+                const { createSpellSphereFromRequest } =
+                    await import('../effects/pre-effects/spell-spheres.js')
+                await createSpellSphereFromRequest(data.data)
+                break
+            }
             case 'createZoneDraft': {
                 const { createZoneDraftRegionFromRequest } =
                     await import('../combat/zones/zone-lifecycle.js')

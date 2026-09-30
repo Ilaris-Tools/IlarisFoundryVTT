@@ -12,6 +12,11 @@
     <div></div>
 
     <div class="sheet-body">
+        {{#if actor.flags.ilaris.spellSphere}}
+        <div class="spell-sphere-action">
+            <button type="button" data-action="detonateSphere" {{#if actor.flags.ilaris.spellSphere.spent}}disabled{{/if}}>Detonieren</button>
+        </div>
+        {{/if}}
         <div class="status statblockreihe">
             <div class="flexrow">
                 <div class="flexcol">

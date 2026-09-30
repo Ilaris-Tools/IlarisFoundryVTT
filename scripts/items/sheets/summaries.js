@@ -148,5 +148,6 @@ export function summarizePreEffect(preEffect, labels = {}) {
     }
     if (preEffect.summonItem?.enabled) parts.push('Gegenstand beschwören')
     if (preEffect.summonCreature?.enabled) parts.push('Kreatur beschwören')
+    if (preEffect.spellSphere?.enabled) parts.push('Detonierbare Kugel')
     return parts.length ? parts.join(' · ') : FALLBACK
 }
