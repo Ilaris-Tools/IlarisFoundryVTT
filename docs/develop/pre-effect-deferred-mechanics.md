@@ -1,6 +1,6 @@
 # Deferred pre-effect mechanics
 
-This note records spell and liturgy effects that are intentionally outside the current `preEffects` scope. It is a design boundary, not an implementation plan.
+This note records spell and liturgy effects that are intentionally outside the current `preEffects` scope. It is a design boundary, not an implementation plan. For the current spell-family comparison and beta limits, see [pre-effect-family-audit.md](pre-effect-family-audit.md).
 
 ## Reviewed numeric coverage
 
@@ -18,17 +18,17 @@ Pre-Effects now support optional explicit success and failure payloads. `Fluch d
 
 ## Other deferred mechanics
 
-The current model also intentionally does not automate moving or persistent zones, delayed triggers, contact/crossing triggers, per-Initiativephase repetition, distance-based formulas, target-category filters, resource drains, or generic next-roll-only consumption. These are documented as deferred in the spell/liturgy effect inventory. Charged next-eligible weapon attacks are the deliberate exception: `Falkenauge Meisterschuss` and `Neun Streiche in einem` use the structured `armedCombat` pre-effect payload, which consumes one charge for every matching attack and adds damage only on a confirmed hit.
+The model now supports persistent and crossing-triggered Zones, non-round geometry, radial spell-sphere damage, target-category filters, owner-turn repetition, and configured elemental side effects. That does **not** imply automatic Token blocking, autonomous sphere movement, hard barriers, arbitrary contact rules, resource drains, or generic next-roll-only consumption. `Falkenauge Meisterschuss` and `Neun Streiche in einem` are the narrow charged-weapon-attack exception: their `armedCombat` payload consumes one charge for every matching attack and adds damage only on a confirmed hit.
 
 ## Deferred entries and rationale
 
-- **Aquasphaero, Archosphaero, Frigisphaero, Humosphaero, Ignisphaero, and Orcanosphaero** require a controlled moving sphere, delayed detonation, and distance-sensitive damage.
+- **Ignisphaero** already uses an owned sphere, deliberate detonation, distance-sensitive damage and Nachbrennen. Natural duration-end detonation is planned separately; movement, Blickkontakt and _Vorgegebene Bewegung_ remain manual for beta. **Aquasphaero, Archosphaero, Frigisphaero, Humosphaero, and Orcanosphaero** are un-authored variants of that same runtime profile, not missing sphere-engine capabilities.
 - **Auge des Limbus, Mahlstrom, and Sumpfstrudel** require a persistent area that makes distance-adjusted counter-rolls and moves targets before applying a centre outcome.
 - **Kulminatio Kugelblitz** needs a delayed projectile that advances each Initiativephase before it can hit.
 - **Windhose** is a moving, persistent contact zone with repeated damage, knockback, and a concentration requirement.
 - **Igniplano Flächenbrand** and **Lodernder Zorn** combine area damage with Nachbrennen, terrain/fire interaction, immunity, or distance-sensitive damage.
 - **Fluch der Verwirrung** and **Melodie der Verwirrung** require a Magieresistenz counter-check, which the current numeric pre-effect avoid-test flow does not initiate. **Große Verwirrung** also needs an attribute-conditional modifier rather than a global modifier.
 - The nine **Mirakel** apply to the next relevant roll only; the current timed ActiveEffect model cannot consume an effect after that one roll.
-- **Zerschmetternder Bannstrahl** requires target-category filtering and an Astralenergie drain in addition to its damage.
+- **Zerschmetternder Bannstrahl** still needs an Astralenergie drain and its own targeting/source-data review; a generic target-category filter now exists.
 
-These entries remain source data for future work. They are not removed from the compendium; marker and outcome-payload support no longer blocks reviewed spells, while their other listed mechanics remain manual.
+These entries remain in the compendium. A family name or shared geometry does not by itself prove that every rule effect is automated; see the family audit for the current split between authored base effects, planned data work, and manual beta rules.

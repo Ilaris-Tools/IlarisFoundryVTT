@@ -12,10 +12,10 @@ This inventory contains the compendium entries whose currently supported behavio
 - **Humofaxius** — `4W6` HUMUS damage
 - **Ignifaxius Flammenstrahl** — `4W6` FEUER damage
 - **Orcanofaxius** — `4W6` LUFT damage
-- **Pandämonium** — persistent passive Zone: `2W6` PROFAN DOT at the affected actor's turn end; Mächtige Magie `+1W6`; GE 16 movement resistance. _Unheilig_ remains a table-managed exception.
+- **Pandämonium** — persistent passive Zone: `2W6` PROFAN DOT at the affected actor's turn end; Mächtige Magie `+1W6`; GE 16 movement resistance and _Unheilig_ source filter. The `+4 Schritt` radius per QS is planned in `scale-pandemonium-radius`; failed movement still needs GM adjudication.
 - **Seelenfeuer** — `2W6` TRUE_DAMAGE; Mächtige Magie `+4`; one-time approximation only
 - **Tlalucs Odem Pestgestank** — `2W6` TRUE_DAMAGE; Mächtige Magie `+1W6`; separate timed global `-4` after failed Zähigkeit resistance
-- **Wand aus Flammen** — `4W6` TRUE_DAMAGE; Mächtige Magie `+2W6`; one-time approximation only
+- **Wand aus Flammen** — persistent rectangular Zone; crossing causes `4W6` SP (`+2W6` per Mächtige-Magie QS). Entering is the beta interpretation of „Annähern“ and requests KO 12, with Nachbrennen on failure. No automatic Token blockade.
 - **Zorn der Elemente** — `2W6` PROFAN damage
 
 ## Structured simple buffs and debuffs
@@ -34,6 +34,10 @@ This inventory contains the compendium entries whose currently supported behavio
 
 ## Structured persistent zone markers
 
+- **Wand aus Dornen** — persistent rectangular Zone with a GE-16 traversal check and failure marker. Size scaling, hardness, regeneration, prolonged entrapment, and repeated exit attempts are not yet fully authored.
+- **Schutzkreis gegen Daimonide, Dämonen, Elementare und Untote** — four persistent Zone markers with a `system.kreaturentyp` filter. Beschwörungsschwierigkeit, actual entry prohibition, and the _Bannkreis_ modification stay manual for beta.
+- **Ignisphaero** — caster-owned sphere Actor with deliberate detonation, distance-reduced FEUER damage, and the configured Nachbrennen side effect. Automatic detonation on regular duration expiry is only planned; movement, Blickkontakt, and _Vorgegebene Bewegung_ are manual.
+
 - **Aeolitus Windgebraus** — instant 16-step, 45-degree caster cone. Each non-caster target receives KK 16; a failed resistance applies the canonical `Position4` condition. **Langer Atem** changes this into a persistent cone for the caster's KO captured as Scene rounds and triggers on creation, entry, and round start; concentration remains a GM-managed early dismissal. **Sturm** additionally creates a traceable `Zurückgestoßen` marker and private manual-reposition instruction after a failed resistance. **Winde der anderen Art** is a narrative `-4` form.
 
 - **Dunkelheit** — stationary 4-step circle for 64 Initiativephasen; applies a visible, marker-only Active Effect to non-caster occupants. It does not alter Foundry scene lighting or token vision. The moving _Begleiter_ variant remains manual.
@@ -48,13 +52,13 @@ This inventory contains the compendium entries whose currently supported behavio
 
 ## Intentional approximation and deferral boundaries
 
-Seelenfeuer and Wand aus Flammen deliberately apply their configured damage once only. Their zone, contact, crossing, repeated-damage, and other trigger rules still require manual handling. Pandämonium is the reviewed exception: its passive DOT ticks once at the affected actor's turn end while that token remains in the Zone.
+_Seelenfeuer_ remains a one-time damage approximation. _Wand aus Flammen_ and _Pandämonium_ have authored persistent Zone behavior; their separate manual beta boundaries are listed above and in the [family audit](pre-effect-family-audit.md).
 
-The reviewed numeric effects above deliberately do not extend coverage to Armatrutz, Rondras Rüstung, Attributo, Krötenkuss, Entzug von Travias Gaben, Warzen sprießen, Sensattaco, Ackersegen, or Feuersegen. They require derived armor protection, direct main-attribute behavior, contact/condition mechanics, or an ambiguous/manual rules interpretation.
+This is a historical selection of reviewed spells, not an exhaustive list of all currently authored Pre-Effects. In particular, _Armatrutz_, _Bannschwert_, _Corpofrigo_, _Corpofesso_, _Krähenruf_, and _Skelettarius_ now have source data; their exact residual rules and the remaining clone families are tracked in the [family audit](pre-effect-family-audit.md).
 
 The following entries are deliberately absent from this active inventory. Their `_source` JSON remains unchanged; the unsupported mechanics and future design direction are documented in [pre-effect deferred mechanics](pre-effect-deferred-mechanics.md):
 
-- Aquasphaero, Archosphaero, Frigisphaero, Humosphaero, Ignisphaero, and Orcanosphaero
+- Aquasphaero, Archosphaero, Frigisphaero, Humosphaero, and Orcanosphaero (not yet source-authored; Ignisphaero is listed above)
 - Auge des Limbus, Kulminatio Kugelblitz, Mahlstrom, Sumpfstrudel, Windhose, Igniplano Flächenbrand, and Lodernder Zorn
 - Fluch der Verwirrung, Große Verwirrung, and Melodie der Verwirrung
 - Mirakel: CH, FF, GE, IN, KK, KL, KO, MR, and MU
