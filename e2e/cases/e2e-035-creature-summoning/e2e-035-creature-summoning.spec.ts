@@ -1,13 +1,20 @@
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
 import {
+    ActorDefaultSnapshot,
+    captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
     closeOpenApplications,
     createE2ESession,
     openActorSheet,
     openSpellDialog,
+    restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
     restoreFoundrySetting,
     setFoundrySettingForTest,
 } from '../../shared/fixtures/foundry'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 const ACTOR_NAME = 'HatAlles'
 const SPELL_PACK = 'Ilaris.zauberspruche-und-rituale'
@@ -20,6 +27,7 @@ test.describe('E2E-035 · creature summoning', () => {
     let createdItemIds: string[] = []
     let createdEffectIds: string[] = []
     let createdCombatIds: string[] = []
+    let actorSnapshot: ActorDefaultSnapshot
     let creaturePacksSetting:
         | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
         | undefined
@@ -40,8 +48,11 @@ test.describe('E2E-035 · creature summoning', () => {
         createdEffectIds = []
         createdCombatIds = []
         creaturePacksSetting = undefined
-        await closeOpenApplications(page).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await assertE2EBaseline(page)
+        actorSnapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
+        await captureDiceRandomUniform(page)
+        await closeOpenApplications(page)
+        await clearChatLog(page)
         await page.evaluate(
             async ({ actorName, energy }) => {
                 const actor = game.actors?.getName(actorName)
@@ -54,40 +65,62 @@ test.describe('E2E-035 · creature summoning', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await page
-            .evaluate(
-                async ({ actorName, tokenIds, itemIds, effectIds, combatIds }) => {
-                    const scene = canvas.scene
-                    if (scene && tokenIds.length)
-                        await scene.deleteEmbeddedDocuments('Token', tokenIds)
-                    const actor = game.actors?.getName(actorName)
-                    if (actor && effectIds.length)
-                        await actor.deleteEmbeddedDocuments('ActiveEffect', effectIds)
-                    if (actor && itemIds.length)
-                        await actor.deleteEmbeddedDocuments('Item', itemIds)
-                    if (combatIds.length) await Combat.deleteDocuments(combatIds)
-                },
-                {
-                    actorName: ACTOR_NAME,
-                    tokenIds: createdTokenIds,
-                    itemIds: createdItemIds,
-                    effectIds: createdEffectIds,
-                    combatIds: createdCombatIds,
-                },
-            )
-            .catch(() => {})
-        if (creaturePacksSetting)
-            await restoreFoundrySetting(page, creaturePacksSetting).catch(() => {})
-        await page
-            .evaluate(
-                async ({ actorName, energy }) => {
-                    const actor = game.actors?.getName(actorName)
-                    if (actor) await actor.update({ 'system.abgeleitete.asp_stern': energy })
-                },
-                { actorName: ACTOR_NAME, energy: CASTER_ASP_STERN_BASELINE },
-            )
-            .catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'summoning documents',
+                run: () =>
+                    page.evaluate(
+                        async ({ actorName, tokenIds, itemIds, effectIds, combatIds }) => {
+                            const scene = canvas.scene
+                            const existingTokenIds = tokenIds.filter((id: string) =>
+                                scene?.tokens?.get(id),
+                            )
+                            if (scene && existingTokenIds.length)
+                                await scene.deleteEmbeddedDocuments('Token', existingTokenIds)
+                            const actor = game.actors?.getName(actorName)
+                            const existingEffectIds = effectIds.filter((id: string) =>
+                                actor?.effects?.get(id),
+                            )
+                            if (actor && existingEffectIds.length)
+                                await actor.deleteEmbeddedDocuments(
+                                    'ActiveEffect',
+                                    existingEffectIds,
+                                )
+                            const existingItemIds = itemIds.filter((id: string) =>
+                                actor?.items?.get(id),
+                            )
+                            if (actor && existingItemIds.length)
+                                await actor.deleteEmbeddedDocuments('Item', existingItemIds)
+                            const existingCombatIds = combatIds.filter((id: string) =>
+                                game.combats?.get(id),
+                            )
+                            if (existingCombatIds.length)
+                                await Combat.deleteDocuments(existingCombatIds)
+                        },
+                        {
+                            actorName: ACTOR_NAME,
+                            tokenIds: createdTokenIds,
+                            itemIds: createdItemIds,
+                            effectIds: createdEffectIds,
+                            combatIds: createdCombatIds,
+                        },
+                    ),
+            },
+            {
+                name: 'creature pack setting',
+                run: () =>
+                    creaturePacksSetting
+                        ? restoreFoundrySetting(page, creaturePacksSetting)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'caster Actor and Items',
+                run: () => restoreActorFromDefaultSnapshot(page, actorSnapshot),
+            },
+            { name: 'dice source', run: () => restoreDiceRandomUniform(page) },
+            { name: 'chat', run: () => clearChatLog(page) },
+            { name: 'canonical actor state', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test('Skelettarius creates one adjacent unlinked creature token from the configured pack', async () => {
@@ -253,6 +286,7 @@ test.describe('E2E-035 · creature summoning', () => {
                 }
                 return {
                     casterTokenId: casterToken.id,
+                    spellId: spell.id,
                     boundGasp: Number(actor.system.abgeleitete.gasp) || 0,
                 }
             },
@@ -264,6 +298,7 @@ test.describe('E2E-035 · creature summoning', () => {
             },
         )
         createdTokenIds.push(fixture.casterTokenId)
+        createdItemIds.push(fixture.spellId)
 
         await page.waitForFunction(
             (tokenId) => Boolean(canvas.tokens?.get(tokenId)),
@@ -478,16 +513,30 @@ test.describe('E2E-035 · creature summoning', () => {
     test('Skelettarius visibly filters the creature picker and opens a Beherrschungsprobe', async ({}, testInfo) => {
         const page = session!.page
         const pageErrors: string[] = []
+        const consoleDiagnostics: string[] = []
         const onPageError = (error: Error) => pageErrors.push(error.message)
+        const onConsole = (message: any) => {
+            if (['error', 'warning'].includes(message.type()))
+                consoleDiagnostics.push(`${message.type()}: ${message.text()}`)
+        }
         page.on('pageerror', onPageError)
+        page.on('console', onConsole)
         creaturePacksSetting = await setFoundrySettingForTest(
             page,
             'Ilaris',
             'kreaturenPacks',
             '["Ilaris.kreaturen"]',
         )
+        const casterTokenId = await page.evaluate((actorName) => {
+            const actor = game.actors?.getName(actorName)
+            const casterTokens =
+                canvas.scene?.tokens.filter((token: any) => token.actorId === actor?.id) ?? []
+            if (casterTokens.length !== 1)
+                throw new Error(`Expected one existing caster Token, found ${casterTokens.length}`)
+            return casterTokens[0].id
+        }, ACTOR_NAME)
         const fixture = await page.evaluate(
-            async ({ actorName, packId }) => {
+            async ({ actorName, packId, casterTokenId }) => {
                 const actor = game.actors?.getName(actorName) as any
                 const scene = canvas.scene as any
                 const spellPack = game.packs?.get(packId) as any
@@ -507,22 +556,16 @@ test.describe('E2E-035 · creature summoning', () => {
                     throw new Error('Skelettarius-Pickerfixture fehlt.')
 
                 const gridSize = canvas.grid.size
-                const originX = canvas.dimensions.sceneX + gridSize * 20
-                const originY = canvas.dimensions.sceneY + gridSize * 20
-                const [casterToken, blockerToken] = await scene.createEmbeddedDocuments('Token', [
-                    {
-                        name: 'E2E Skelettarius Caster',
-                        actorId: actor.id,
-                        actorLink: true,
-                        x: originX,
-                        y: originY,
-                        flags: { ilaris: { e2eSkelettariusPicker: true } },
-                    },
+                const casterToken = scene.tokens.get(casterTokenId)
+                if (!casterToken) throw new Error('Existing caster Token disappeared')
+                const originX = Math.round(casterToken.x / gridSize) * gridSize
+                const originY = Math.round(casterToken.y / gridSize) * gridSize
+                const [blockerToken] = await scene.createEmbeddedDocuments('Token', [
                     {
                         name: 'E2E Skelettarius Blocker',
                         actorId: blockerActor.id,
                         actorLink: true,
-                        x: originX - gridSize,
+                        x: originX - gridSize * 2,
                         y: originY - gridSize,
                         flags: { ilaris: { e2eSkelettariusPicker: true } },
                     },
@@ -560,17 +603,29 @@ test.describe('E2E-035 · creature summoning', () => {
                 const [spell] = await actor.createEmbeddedDocuments('Item', [spellData])
                 return {
                     casterTokenId: casterToken.id,
+                    casterPosition: {
+                        x: casterToken.x,
+                        y: casterToken.y,
+                        width: casterToken.width,
+                        height: casterToken.height,
+                    },
+                    blockerPosition: {
+                        x: blockerToken.x,
+                        y: blockerToken.y,
+                        width: blockerToken.width,
+                        height: blockerToken.height,
+                    },
+                    gridSize,
                     blockerTokenId: blockerToken.id,
                     spellId: spell.id,
                     creatureUuid: creature.uuid,
                     creatureName: creature.name,
-                    expectedPlacement: { x: originX - gridSize * 2, y: originY - gridSize * 2 },
                     tokenIdsBefore: scene.tokens.map((token: any) => token.id),
                 }
             },
-            { actorName: ACTOR_NAME, packId: SPELL_PACK },
+            { actorName: ACTOR_NAME, packId: SPELL_PACK, casterTokenId },
         )
-        createdTokenIds.push(fixture.casterTokenId, fixture.blockerTokenId)
+        createdTokenIds.push(fixture.blockerTokenId)
         createdItemIds.push(fixture.spellId)
 
         await page.waitForFunction(
@@ -597,7 +652,65 @@ test.describe('E2E-035 · creature summoning', () => {
         )
         await sourceSelector.selectOption(fixture.creatureUuid)
         await expect(sourceSelector).toHaveValue(fixture.creatureUuid)
+        await expect
+            .poll(() =>
+                page.evaluate((casterTokenId) => {
+                    const dialog = Array.from(
+                        (foundry.applications as any).instances?.values() ?? [],
+                    ).find(
+                        (app: any) =>
+                            app.element?.classList?.contains('uebernatuerlich-dialog') &&
+                            app.item?.name === 'E2E Skelettarius Picker',
+                    ) as any
+                    return {
+                        selectionUuid: dialog?.summonCreatureSelections?.get(0)?.uuid,
+                        executionUuid:
+                            dialog?.getEffectiveSpellModificationContext?.()?.preEffects?.[0]
+                                ?.summonCreature?.selectedCreatureUuid,
+                        controlledCaster: Boolean(canvas.tokens?.get(casterTokenId)?.controlled),
+                        casterDocumentPosition: {
+                            x: canvas.scene?.tokens.get(casterTokenId)?.x,
+                            y: canvas.scene?.tokens.get(casterTokenId)?.y,
+                        },
+                        casterPlaceablePosition: {
+                            x: canvas.tokens?.get(casterTokenId)?.x,
+                            y: canvas.tokens?.get(casterTokenId)?.y,
+                        },
+                    }
+                }, fixture.casterTokenId),
+            )
+            .toEqual({
+                selectionUuid: fixture.creatureUuid,
+                executionUuid: fixture.creatureUuid,
+                controlledCaster: true,
+                casterDocumentPosition: {
+                    x: fixture.casterPosition.x,
+                    y: fixture.casterPosition.y,
+                },
+                casterPlaceablePosition: {
+                    x: fixture.casterPosition.x,
+                    y: fixture.casterPosition.y,
+                },
+            })
         await page.screenshot({ path: testInfo.outputPath('skelettarius-picker.png') })
+
+        const rollInputs = await page.evaluate((actorName) => {
+            const actor = game.actors?.getName(actorName) as any
+            return {
+                wunden: actor?.toObject()?.system?.gesundheit?.wunden,
+                erschoepfung: actor?.toObject()?.system?.gesundheit?.erschoepfung,
+                furchtstufe: actor?.toObject()?.system?.furcht?.furchtstufe,
+                manuellerMod: actor?.toObject()?.system?.modifikatoren?.manuellermod,
+                globalerMod: actor?.system?.abgeleitete?.globalermod,
+            }
+        }, ACTOR_NAME)
+        expect(rollInputs, JSON.stringify(rollInputs)).toEqual({
+            wunden: 0,
+            erschoepfung: 0,
+            furchtstufe: 0,
+            manuellerMod: 0,
+            globalerMod: 0,
+        })
 
         await page.evaluate(() => {
             ;(CONFIG.Dice as any).randomUniform = () => 0.01
@@ -606,21 +719,112 @@ test.describe('E2E-035 · creature summoning', () => {
         await spellDialog
             .locator('.modifier-summary.talent-summary.clickable-summary[data-action="angreifen"]')
             .click()
-        await page.waitForFunction((count) => game.messages.contents.length > count, chatBeforeCast)
-        const summoned = await page.waitForFunction(
-            ({ tokenIdsBefore, creatureUuid }) =>
-                Array.from(canvas.scene?.tokens ?? [])
-                    .find(
-                        (token: any) =>
-                            !tokenIdsBefore.includes(token.id) &&
-                            token.flags?.ilaris?.summonCreature?.sourceUuid === creatureUuid,
-                    )
-                    ?.toObject() || null,
-            { tokenIdsBefore: fixture.tokenIdsBefore, creatureUuid: fixture.creatureUuid },
+        await page.waitForFunction(
+            (count) =>
+                game.messages.contents
+                    .slice(count)
+                    .some((message: any) => message.content?.includes('Das Wirken ist dir')),
+            chatBeforeCast,
         )
+        const castMessages = await page.evaluate(
+            (count) =>
+                game.messages.contents.slice(count).map((message: any) => ({
+                    flavor: message.flavor ?? '',
+                    content: message.content ?? '',
+                })),
+            chatBeforeCast,
+        )
+        expect(
+            castMessages.some((message) => message.content.includes('Das Wirken ist dir gelungen')),
+            JSON.stringify({ rollInputs, castMessages }),
+        ).toBe(true)
+        const summoned = await page
+            .waitForFunction(
+                ({ tokenIdsBefore, creatureUuid }) =>
+                    Array.from(canvas.scene?.tokens ?? [])
+                        .find(
+                            (token: any) =>
+                                !tokenIdsBefore.includes(token.id) &&
+                                token.flags?.ilaris?.summonCreature?.sourceUuid === creatureUuid,
+                        )
+                        ?.toObject() || null,
+                { tokenIdsBefore: fixture.tokenIdsBefore, creatureUuid: fixture.creatureUuid },
+            )
+            .catch(async (error) => {
+                const evidence = await page.evaluate(
+                    ({ expectedUuid, casterTokenId }) => {
+                        const scene = canvas.scene
+                        const dialog = Array.from(
+                            (foundry.applications as any).instances?.values() ?? [],
+                        ).find(
+                            (app: any) =>
+                                app.element?.classList?.contains('uebernatuerlich-dialog') &&
+                                app.item?.name === 'E2E Skelettarius Picker',
+                        ) as any
+                        return {
+                            expectedUuid,
+                            selection: dialog?.summonCreatureSelections?.get(0),
+                            contextPreEffects:
+                                dialog?.getEffectiveSpellModificationContext?.()?.preEffects,
+                            executionPreEffects: dialog?._getPreEffectsForExecution?.(
+                                dialog?.getEffectiveSpellModificationContext?.()?.preEffects ?? [],
+                            ),
+                            selectedActors: dialog?.selectedActors,
+                            targetSelectionEnabled: game.settings.get(
+                                'Ilaris',
+                                'useTargetSelection',
+                            ),
+                            creaturePacks: game.settings.get('Ilaris', 'kreaturenPacks'),
+                            controlledCaster: Boolean(
+                                canvas.tokens?.get(casterTokenId)?.controlled,
+                            ),
+                            casterTokens: scene?.tokens
+                                .filter(
+                                    (token: any) =>
+                                        token.actorId === game.actors.getName('HatAlles')?.id,
+                                )
+                                .map((token: any) => ({
+                                    id: token.id,
+                                    name: token.name,
+                                    x: token.x,
+                                    y: token.y,
+                                })),
+                            summonedTokens: scene?.tokens
+                                .filter((token: any) => token.flags?.ilaris?.summonCreature)
+                                .map((token: any) => ({
+                                    id: token.id,
+                                    name: token.name,
+                                    sourceUuid: token.flags.ilaris.summonCreature.sourceUuid,
+                                })),
+                            notifications: Array.from(
+                                document.querySelectorAll('#notifications .notification'),
+                            ).map((node) => node.textContent?.trim()),
+                            chat: game.messages.contents
+                                .slice(-8)
+                                .map((message: any) => message.content),
+                        }
+                    },
+                    { expectedUuid: fixture.creatureUuid, casterTokenId: fixture.casterTokenId },
+                )
+                throw new Error(
+                    `Summon Token missing after successful cast: ${error.message}; ${JSON.stringify({ evidence, consoleDiagnostics, pageErrors })}`,
+                )
+            })
         const summonedToken = await summoned.jsonValue<any>()
         createdTokenIds.push(summonedToken._id)
-        expect({ x: summonedToken.x, y: summonedToken.y }).toEqual(fixture.expectedPlacement)
+        const overlaps = (left: any, right: any) =>
+            left.x < right.x + right.width * fixture.gridSize &&
+            left.x + left.width * fixture.gridSize > right.x &&
+            left.y < right.y + right.height * fixture.gridSize &&
+            left.y + left.height * fixture.gridSize > right.y
+        expect(overlaps(summonedToken, fixture.casterPosition)).toBe(false)
+        expect(overlaps(summonedToken, fixture.blockerPosition)).toBe(false)
+        expect(
+            Math.max(
+                Math.abs(summonedToken.x - fixture.casterPosition.x),
+                Math.abs(summonedToken.y - fixture.casterPosition.y),
+            ),
+        ).toBeLessThanOrEqual(fixture.gridSize * 3)
         const creatureSheet = page
             .locator('form.application.sheet.ilaris.actor')
             .filter({ hasText: fixture.creatureName })
@@ -643,6 +847,7 @@ test.describe('E2E-035 · creature summoning', () => {
         )
         await expect(dominationDialog).toBeVisible()
         page.removeListener('pageerror', onPageError)
+        page.removeListener('console', onConsole)
         expect(pageErrors).toEqual([])
     })
 

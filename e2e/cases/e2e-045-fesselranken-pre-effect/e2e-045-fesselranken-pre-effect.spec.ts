@@ -6,16 +6,20 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 import {
     clearChatLog,
     closeOpenApplications,
     createE2ESession,
+    captureDiceRandomUniform,
     enableTargetSelectionForTest,
     openActorSheet,
     openChatSidebar,
     openSpellDialog,
     restoreFoundrySetting,
+    restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
 import { E2E_BASELINE } from '../../shared/baseline'
 
@@ -23,6 +27,77 @@ const CASTER_NAME = E2E_BASELINE.actors.allCapabilities
 const TARGET_NAME = E2E_BASELINE.actors.hero
 const SPELL_NAME = 'E2E Fesselranken'
 const SPELL_PACK = 'Ilaris.zauberspruche-und-rituale'
+
+async function cleanupCase(
+    page: import('@playwright/test').Page,
+    {
+        effectId,
+        itemId,
+        targetSelectionSetting,
+        wounds,
+    }: {
+        effectId: string
+        itemId: string
+        targetSelectionSetting: Awaited<ReturnType<typeof enableTargetSelectionForTest>> | null
+        wounds?: number
+    },
+) {
+    await runE2ECleanups([
+        {
+            name: 'remove target effect',
+            run: () =>
+                effectId
+                    ? page.evaluate(
+                          async ({ actorName, id }) => {
+                              const actor = game.actors?.getName(actorName) as any
+                              if (!actor) throw new Error(`Missing target ${actorName}`)
+                              if (actor.effects.get(id))
+                                  await actor.deleteEmbeddedDocuments('ActiveEffect', [id])
+                          },
+                          { actorName: TARGET_NAME, id: effectId },
+                      )
+                    : Promise.resolve(),
+        },
+        {
+            name: 'restore target wounds',
+            run: () =>
+                wounds === undefined
+                    ? Promise.resolve()
+                    : page.evaluate(
+                          ({ actorName, value }) => {
+                              const actor = game.actors?.getName(actorName) as any
+                              if (!actor) throw new Error(`Missing target ${actorName}`)
+                              return actor.update({ 'system.gesundheit.wunden': value })
+                          },
+                          { actorName: TARGET_NAME, value: wounds },
+                      ),
+        },
+        {
+            name: 'remove caster item',
+            run: () =>
+                itemId
+                    ? page.evaluate(
+                          async ({ actorName, id }) => {
+                              const actor = game.actors?.getName(actorName) as any
+                              if (!actor) throw new Error(`Missing caster ${actorName}`)
+                              if (actor.items.get(id))
+                                  await actor.deleteEmbeddedDocuments('Item', [id])
+                          },
+                          { actorName: CASTER_NAME, id: itemId },
+                      )
+                    : Promise.resolve(),
+        },
+        {
+            name: 'restore target selection',
+            run: () =>
+                targetSelectionSetting
+                    ? restoreFoundrySetting(page, targetSelectionSetting)
+                    : Promise.resolve(),
+        },
+        { name: 'clear chat', run: () => clearChatLog(page) },
+        { name: 'close applications', run: () => closeOpenApplications(page) },
+    ])
+}
 
 async function createCaseSpell(page: import('@playwright/test').Page): Promise<string> {
     return page.evaluate(
@@ -145,7 +220,7 @@ async function resolveCountercheck(
 test.describe('E2E-045 · Fesselranken Pre-Effect', () => {
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
     let browserDiagnostics: string[] = []
-    let casterAspBefore = 0
+    let casterAspBefore: number | null = null
 
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
@@ -160,7 +235,10 @@ test.describe('E2E-045 · Fesselranken Pre-Effect', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         browserDiagnostics = []
+        casterAspBefore = null
+        await captureDiceRandomUniform(session!.page)
         casterAspBefore = await session!.page.evaluate(async (actorName) => {
             const actor = game.actors?.getName(actorName) as any
             if (!actor) throw new Error(`${actorName} fehlt.`)
@@ -171,16 +249,34 @@ test.describe('E2E-045 · Fesselranken Pre-Effect', () => {
     })
 
     test.afterEach(async () => {
-        await session!.page.evaluate(
-            ({ actorName, asp }) =>
-                (game.actors?.getName(actorName) as any)?.update({
-                    'system.abgeleitete.asp_stern': asp,
-                }),
-            { actorName: CASTER_NAME, asp: casterAspBefore },
-        )
-        expect(
-            browserDiagnostics.filter((message) => !message.startsWith('Nicht genug Ressourcen!')),
-        ).toEqual([])
+        const page = session!.page
+        await runE2ECleanups([
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            {
+                name: 'restore caster energy',
+                run: () =>
+                    casterAspBefore === null
+                        ? Promise.resolve()
+                        : page.evaluate(
+                              ({ actorName, asp }) => {
+                                  const actor = game.actors?.getName(actorName) as any
+                                  if (!actor) throw new Error(`Missing caster ${actorName}`)
+                                  return actor.update({ 'system.abgeleitete.asp_stern': asp })
+                              },
+                              { actorName: CASTER_NAME, asp: casterAspBefore },
+                          ),
+            },
+            {
+                name: 'runtime diagnostics',
+                run: () =>
+                    expect(
+                        browserDiagnostics.filter(
+                            (message) => !message.startsWith('Nicht genug Ressourcen!'),
+                        ),
+                    ).toEqual([]),
+            },
+            { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test('a successful cast creates the agreed timed Umklammern effect', async () => {
@@ -310,29 +406,11 @@ test.describe('E2E-045 · Fesselranken Pre-Effect', () => {
             await expect(escapeControl).toBeVisible({ timeout: 10000 })
             await expect(escapeControl).toContainText('Befreiungsprobe')
         } finally {
-            await page
-                .evaluate(
-                    async ({ actorName, effectId, casterName, itemId }) => {
-                        delete (CONFIG.Dice as any).randomUniform
-                        const target = game.actors?.getName(actorName) as any
-                        if (target && effectId)
-                            await target.deleteEmbeddedDocuments('ActiveEffect', [effectId])
-                        const caster = game.actors?.getName(casterName) as any
-                        if (caster && itemId) await caster.deleteEmbeddedDocuments('Item', [itemId])
-                    },
-                    {
-                        actorName: TARGET_NAME,
-                        effectId: createdEffectId,
-                        casterName: CASTER_NAME,
-                        itemId: createdItemId,
-                    },
-                )
-                .catch(() => {})
-            if (targetSelectionSetting) {
-                await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-            }
-            await clearChatLog(page).catch(() => {})
-            await closeOpenApplications(page).catch(() => {})
+            await cleanupCase(page, {
+                effectId: createdEffectId,
+                itemId: createdItemId,
+                targetSelectionSetting,
+            })
         }
     })
 
@@ -398,30 +476,12 @@ test.describe('E2E-045 · Fesselranken Pre-Effect', () => {
             expect(result.effectExists).toBe(true)
             expect(result.wounds - baselineWounds).toBe(2)
         } finally {
-            await page
-                .evaluate(
-                    async ({ targetName, casterName, effectId, itemId, wounds }) => {
-                        delete (CONFIG.Dice as any).randomUniform
-                        const target = game.actors?.getName(targetName) as any
-                        if (target && effectId && target.effects?.get(effectId))
-                            await target.deleteEmbeddedDocuments('ActiveEffect', [effectId])
-                        if (target) await target.update({ 'system.gesundheit.wunden': wounds })
-                        const caster = game.actors?.getName(casterName) as any
-                        if (caster && itemId) await caster.deleteEmbeddedDocuments('Item', [itemId])
-                    },
-                    {
-                        targetName: TARGET_NAME,
-                        casterName: CASTER_NAME,
-                        effectId: createdEffectId,
-                        itemId: createdItemId,
-                        wounds: baselineWounds,
-                    },
-                )
-                .catch(() => {})
-            if (targetSelectionSetting)
-                await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-            await clearChatLog(page).catch(() => {})
-            await closeOpenApplications(page).catch(() => {})
+            await cleanupCase(page, {
+                effectId: createdEffectId,
+                itemId: createdItemId,
+                targetSelectionSetting,
+                wounds: baselineWounds,
+            })
         }
     })
 
@@ -473,30 +533,12 @@ test.describe('E2E-045 · Fesselranken Pre-Effect', () => {
             expect(result.wounds).toBe(baselineWounds)
             expect(result.damageMessages).toBe(0)
         } finally {
-            await page
-                .evaluate(
-                    async ({ targetName, casterName, effectId, itemId, wounds }) => {
-                        delete (CONFIG.Dice as any).randomUniform
-                        const target = game.actors?.getName(targetName) as any
-                        if (target && effectId && target.effects?.get(effectId))
-                            await target.deleteEmbeddedDocuments('ActiveEffect', [effectId])
-                        if (target) await target.update({ 'system.gesundheit.wunden': wounds })
-                        const caster = game.actors?.getName(casterName) as any
-                        if (caster && itemId) await caster.deleteEmbeddedDocuments('Item', [itemId])
-                    },
-                    {
-                        targetName: TARGET_NAME,
-                        casterName: CASTER_NAME,
-                        effectId: createdEffectId,
-                        itemId: createdItemId,
-                        wounds: baselineWounds,
-                    },
-                )
-                .catch(() => {})
-            if (targetSelectionSetting)
-                await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-            await clearChatLog(page).catch(() => {})
-            await closeOpenApplications(page).catch(() => {})
+            await cleanupCase(page, {
+                effectId: createdEffectId,
+                itemId: createdItemId,
+                targetSelectionSetting,
+                wounds: baselineWounds,
+            })
         }
     })
 })

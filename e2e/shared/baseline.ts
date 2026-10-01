@@ -1,3 +1,5 @@
+import { assertCanonicalSubset } from './isolation.js'
+
 export const E2E_BASELINE = {
     revision: 'r1',
     world: {
@@ -32,10 +34,68 @@ export const E2E_BASELINE = {
         creatureLabel: 'kreatur',
         spellLabel: 'zauberspruch',
     },
+    mutableActorFields: {
+        allCapabilities: {
+            system: {
+                gesundheit: { wunden: 0, erschoepfung: 0 },
+                furcht: { furchtstufe: 0 },
+                modifikatoren: { manuellermod: 0 },
+                abgeleitete: { asp_stern: 0, kap_stern: 0 },
+            },
+            activeEffectIds: [],
+            globalermod: 0,
+            itemCount: 555,
+            itemIdSha256: 'e9af63b33747f1635d5abf3d8f4dc5b6cfcc46b45753df8473a734ca2ec69305',
+        },
+        hero: {
+            system: {
+                gesundheit: { wunden: 0, erschoepfung: 0 },
+                furcht: { furchtstufe: 0 },
+                modifikatoren: { manuellermod: 0 },
+                abgeleitete: { asp_stern: 16, kap_stern: 0 },
+            },
+            activeEffectIds: [
+                '2Df9uUERGUqGVZiK',
+                '2kGcq1spSGzp6F3L',
+                '4cnqELmVv8moVXFl',
+                '7L4XxJio09eLpKFK',
+                'NzOODh0fDAhzDH58',
+                'ODjnbhv0H6P413Qf',
+                'QG7ZeQTRCucgkYOo',
+                'u5qNDEwGmZQBzizM',
+                'zLfXRcdHNkjl6UHO',
+            ],
+            itemCount: 85,
+            itemIdSha256: 'c8b47926375d21ce1d13988b07eff6ae2d921bc0b6ec703f6f93f8eaec8f81c6',
+        },
+        npc: {
+            system: {
+                gesundheit: { wunden: 0, erschoepfung: 0 },
+                furcht: { furchtstufe: 0 },
+                modifikatoren: { manuellermod: 0 },
+                abgeleitete: { asp_stern: 0, kap_stern: 0 },
+            },
+            activeEffectIds: [],
+            itemCount: 27,
+            itemIdSha256: '6709a1c033b68967487c13e85c46baa9c51187d83cdb6669ff8bfd7cb05dfca3',
+        },
+    },
+    mutableSettings: {
+        useTargetSelection: false,
+        lepSystem: false,
+    },
 } as const
 
-export async function assertE2EBaseline(page: import('@playwright/test').Page): Promise<void> {
-    const missing = await page.evaluate((baseline) => {
+type BaselineActorKey = keyof typeof E2E_BASELINE.mutableActorFields
+
+export async function assertE2EBaseline(
+    page: import('@playwright/test').Page,
+    {
+        includeSettings = true,
+        actorKeys = ['allCapabilities', 'hero', 'npc'],
+    }: { includeSettings?: boolean; actorKeys?: BaselineActorKey[] } = {},
+): Promise<void> {
+    const state = await page.evaluate(async (baseline) => {
         const missingDependencies: string[] = []
 
         if (game.world?.id !== baseline.world.id)
@@ -63,13 +123,52 @@ export async function assertE2EBaseline(page: import('@playwright/test').Page): 
 
         if (!canvas?.scene && !game.scenes?.active) missingDependencies.push('scene:active')
 
-        return missingDependencies
+        const actorState = async (name: string) => {
+            const actor = game.actors?.getName(name)
+            if (!actor) return null
+            const itemIds = actor.items.map((item: any) => item.id).sort()
+            const hash = await crypto.subtle.digest(
+                'SHA-256',
+                new TextEncoder().encode(itemIds.join('\n')),
+            )
+            return actor
+                ? {
+                      system: actor.toObject().system,
+                      activeEffectIds: actor.effects.map((effect: any) => effect.id).sort(),
+                      globalermod: actor.system?.abgeleitete?.globalermod,
+                      itemCount: itemIds.length,
+                      itemIdSha256: Array.from(new Uint8Array(hash))
+                          .map((byte) => byte.toString(16).padStart(2, '0'))
+                          .join(''),
+                  }
+                : null
+        }
+        return {
+            missing: missingDependencies,
+            actors: {
+                allCapabilities: await actorState(baseline.actors.allCapabilities),
+                hero: await actorState(baseline.actors.hero),
+                npc: await actorState(baseline.actors.npc),
+            },
+            settings: {
+                useTargetSelection: game.settings.get('Ilaris', 'useTargetSelection'),
+                lepSystem: game.settings.get('Ilaris', 'lepSystem'),
+            },
+        }
     }, E2E_BASELINE)
 
-    if (missing.length > 0) {
+    if (state.missing.length > 0) {
         throw new Error(
-            `E2E baseline ${E2E_BASELINE.revision} is incomplete: ${missing.join(', ')}. ` +
+            `E2E baseline ${E2E_BASELINE.revision} is incomplete: ${state.missing.join(', ')}. ` +
                 'Use the published baseline archive or an isolated server with the same baseline.',
         )
     }
+    for (const key of actorKeys)
+        assertCanonicalSubset(
+            E2E_BASELINE.actors[key],
+            state.actors[key],
+            E2E_BASELINE.mutableActorFields[key],
+        )
+    if (includeSettings)
+        assertCanonicalSubset('Ilaris settings', state.settings, E2E_BASELINE.mutableSettings)
 }

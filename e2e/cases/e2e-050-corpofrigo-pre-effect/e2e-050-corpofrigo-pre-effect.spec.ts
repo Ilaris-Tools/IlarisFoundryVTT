@@ -6,19 +6,25 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
 
 import {
     clearChatLog,
     closeOpenApplications,
+    captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     createE2ESession,
     enableTargetSelectionForTest,
     foundryConfig,
     loginAndJoinWorld,
     openActorSheet,
     openSpellDialog,
+    restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
     restoreFoundrySetting,
 } from '../../shared/fixtures/foundry'
 import { E2E_BASELINE } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 const CASTER_NAME = E2E_BASELINE.actors.allCapabilities
 const TARGET_NAME = E2E_BASELINE.actors.hero
@@ -51,6 +57,7 @@ test.describe('E2E-050 · Corpofrigo Kälteschock', () => {
         null
     let createdItemId = ''
     let createdEffectIds: string[] = []
+    let casterSnapshot: Awaited<ReturnType<typeof captureActorDefaultSnapshot>>
 
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
@@ -67,6 +74,7 @@ test.describe('E2E-050 · Corpofrigo Kälteschock', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
         createdItemId = ''
         createdEffectIds = []
@@ -75,32 +83,55 @@ test.describe('E2E-050 · Corpofrigo Kälteschock', () => {
         await clearChatLog(page)
         await playerPage?.waitForFunction(() => game.messages.contents.length === 0)
         targetSelectionSetting = await enableTargetSelectionForTest(page)
+        casterSnapshot = await captureActorDefaultSnapshot(page, CASTER_NAME)
+        await captureDiceRandomUniform(page)
+        await page.evaluate(async (actorName) => {
+            const caster = game.actors?.getName(actorName) as any
+            await caster.update({ 'system.abgeleitete.asp_stern': 20 })
+            if (Number(caster.system.abgeleitete.asp_stern) !== 20)
+                throw new Error('Corpofrigo caster energy was not prepared for this test.')
+        }, CASTER_NAME)
     })
 
     test.afterEach(async () => {
         const page = session!.page
-        await page
-            .evaluate(
-                async ({ effectIds, itemId, targetName, casterName }) => {
-                    delete (CONFIG.Dice as any).randomUniform
-                    const target = game.actors?.getName(targetName) as any
-                    const caster = game.actors?.getName(casterName) as any
-                    if (target && effectIds.length)
-                        await target.deleteEmbeddedDocuments('ActiveEffect', effectIds)
-                    if (caster && itemId) await caster.deleteEmbeddedDocuments('Item', [itemId])
-                    target?.prepareData()
-                },
-                {
-                    effectIds: createdEffectIds,
-                    itemId: createdItemId,
-                    targetName: TARGET_NAME,
-                    casterName: CASTER_NAME,
-                },
-            )
-            .catch(() => {})
-        if (targetSelectionSetting)
-            await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'Corpofrigo effect and Item',
+                run: () =>
+                    page.evaluate(
+                        async ({ effectIds, itemId, targetName, casterName }) => {
+                            const target = game.actors?.getName(targetName) as any
+                            const caster = game.actors?.getName(casterName) as any
+                            if (target && effectIds.length)
+                                await target.deleteEmbeddedDocuments('ActiveEffect', effectIds)
+                            if (caster && itemId)
+                                await caster.deleteEmbeddedDocuments('Item', [itemId])
+                            target?.prepareData()
+                        },
+                        {
+                            effectIds: createdEffectIds,
+                            itemId: createdItemId,
+                            targetName: TARGET_NAME,
+                            casterName: CASTER_NAME,
+                        },
+                    ),
+            },
+            {
+                name: 'caster Actor',
+                run: () => restoreActorFromDefaultSnapshot(page, casterSnapshot),
+            },
+            {
+                name: 'target selection setting',
+                run: () =>
+                    targetSelectionSetting
+                        ? restoreFoundrySetting(page, targetSelectionSetting)
+                        : Promise.resolve(),
+            },
+            { name: 'chat log', run: () => clearChatLog(page) },
+            { name: 'dice source', run: () => restoreDiceRandomUniform(page) },
+            { name: 'canonical E2E baseline', run: () => assertE2EBaseline(page) },
+        ])
         expect(browserDiagnostics).toEqual([])
     })
 

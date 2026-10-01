@@ -1,15 +1,20 @@
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
+    ActorDefaultSnapshot,
+    captureActorDefaultSnapshot,
     clearChatLog,
     closeOpenApplications,
     createE2ESession,
+    restoreActorFromDefaultSnapshot,
 } from '../../shared/fixtures/foundry'
 
 const ACTOR_NAME = 'HatAlles'
 
 test.describe('E2E-033 · armed combat effects', () => {
-    let createdEffectIds: string[] = []
-    let createdItemIds: string[] = []
+    let actorSnapshot: ActorDefaultSnapshot
+    let originalEffectIds: string[] = []
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -21,29 +26,43 @@ test.describe('E2E-033 · armed combat effects', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
         await closeOpenApplications(page).catch(() => {})
-        createdEffectIds = []
-        createdItemIds = []
+        actorSnapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
+        originalEffectIds = await page.evaluate(
+            (name) => game.actors.getName(name)?.effects.map((effect: any) => effect.id) ?? [],
+            ACTOR_NAME,
+        )
         await clearChatLog(page)
     })
 
     test.afterEach(async () => {
         const page = session!.page
-        await page
-            .evaluate(
-                async ({ actorName, effectIds, itemIds }) => {
-                    const actor = game.actors?.getName(actorName)
-                    if (actor && effectIds.length) {
-                        await actor.deleteEmbeddedDocuments('ActiveEffect', effectIds)
-                    }
-                    if (actor && itemIds.length)
-                        await actor.deleteEmbeddedDocuments('Item', itemIds)
-                },
-                { actorName: ACTOR_NAME, effectIds: createdEffectIds, itemIds: createdItemIds },
-            )
-            .catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'armed-combat Active Effects',
+                run: () =>
+                    page.evaluate(
+                        async ({ actorName, baselineIds }) => {
+                            const actor = game.actors?.getName(actorName)
+                            if (!actor) throw new Error(`Actor not found: ${actorName}`)
+                            const createdIds = actor.effects
+                                .map((effect: any) => effect.id)
+                                .filter((id: string) => !baselineIds.includes(id))
+                            if (createdIds.length)
+                                await actor.deleteEmbeddedDocuments('ActiveEffect', createdIds)
+                        },
+                        { actorName: ACTOR_NAME, baselineIds: originalEffectIds },
+                    ),
+            },
+            {
+                name: 'armed-combat Actor and Items',
+                run: () => restoreActorFromDefaultSnapshot(page, actorSnapshot),
+            },
+            { name: 'chat log', run: () => clearChatLog(page) },
+            { name: 'canonical E2E baseline', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test('Neun Streiche stores a bounded count, consumes on a hit, and keeps snapshot damage', async () => {
@@ -52,14 +71,12 @@ test.describe('E2E-033 · armed combat effects', () => {
             const actor = game.actors?.getName(actorName) as any
             if (!actor) throw new Error('HatAlles wurde nicht gefunden.')
             let spell = actor.items.find((item: any) => item.name === 'Neun Streiche in einem')
-            let createdItemId = ''
             if (!spell) {
                 const source = (
                     await game.packs?.get('Ilaris.liturgien-und-mirakel')?.getDocuments()
                 )?.find((item: any) => item.name === 'Neun Streiche in einem')
                 if (!source) throw new Error('Neun Streiche in einem fehlt im Kompendium.')
                 ;[spell] = await actor.createEmbeddedDocuments('Item', [source.toObject()])
-                createdItemId = spell.id
             }
 
             const processor =
@@ -89,11 +106,8 @@ test.describe('E2E-033 · armed combat effects', () => {
                 storedHits: effect?.system.ilarisArmedCombat?.inputs?.previousHits,
                 damage,
                 removed: !actor.effects.get(effect?.id),
-                createdItemId,
             }
         }, ACTOR_NAME)
-        createdEffectIds.push(result.effectId)
-        if (result.createdItemId) createdItemIds.push(result.createdItemId)
 
         expect(result.storedHits).toBe(8)
         expect(result.damage).toBe('8W6')
@@ -106,14 +120,12 @@ test.describe('E2E-033 · armed combat effects', () => {
             const actor = game.actors?.getName(actorName) as any
             if (!actor) throw new Error('HatAlles wurde nicht gefunden.')
             let spell = actor.items.find((item: any) => item.name === 'Falkenauge Meisterschuss')
-            let createdItemId = ''
             if (!spell) {
                 const source = (
                     await game.packs?.get('Ilaris.zauberspruche-und-rituale')?.getDocuments()
                 )?.find((item: any) => item.name === 'Falkenauge Meisterschuss')
                 if (!source) throw new Error('Falkenauge Meisterschuss fehlt im Kompendium.')
                 ;[spell] = await actor.createEmbeddedDocuments('Item', [source.toObject()])
-                createdItemId = spell.id
             }
 
             const processor =
@@ -138,11 +150,8 @@ test.describe('E2E-033 · armed combat effects', () => {
                 meleeCount: melee.effects.length,
                 rangedBonus: armed.getArmedAttackBonus(ranged),
                 removed: !actor.effects.get(effect?.id),
-                createdItemId,
             }
         }, ACTOR_NAME)
-        createdEffectIds.push(result.effectId)
-        if (result.createdItemId) createdItemIds.push(result.createdItemId)
 
         expect(result.meleeCount).toBe(0)
         expect(result.rangedBonus).toBe(4)

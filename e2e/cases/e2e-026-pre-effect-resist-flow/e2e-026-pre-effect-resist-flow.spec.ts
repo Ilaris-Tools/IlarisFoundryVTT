@@ -17,9 +17,12 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
     clickResistButton,
     closeOpenApplications,
@@ -29,6 +32,7 @@ import {
     openChatSidebar,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
     restoreFoundrySetting,
 } from '../../shared/fixtures/foundry'
 
@@ -131,9 +135,11 @@ async function resolveResist(page: any, success: boolean) {
 }
 
 test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
-    let snapshot: ActorDefaultSnapshot
-    let targetSelectionSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
-    let initialEffectIds: string[]
+    let snapshot: ActorDefaultSnapshot | undefined
+    let targetSelectionSetting:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
+    let initialEffectIds: string[] | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -145,7 +151,12 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
+        snapshot = undefined
+        targetSelectionSetting = undefined
+        initialEffectIds = undefined
+        await captureDiceRandomUniform(page)
         await closeOpenApplications(page).catch(() => {})
         targetSelectionSetting = await enableTargetSelectionForTest(page)
         snapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
@@ -265,28 +276,43 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await page
-            .evaluate(() => {
-                delete CONFIG.Dice.randomUniform
-            })
-            .catch(() => {})
-        await restoreActorFromDefaultSnapshot(page, snapshot).catch(() => {})
-        await page
-            .evaluate(
-                async ({ name, effectIds }) => {
-                    const actor = game.actors.getName(name)
-                    const createdEffectIds = Array.from(actor?.effects ?? [])
-                        .filter((effect: any) => !effectIds.includes(effect.id))
-                        .map((effect: any) => effect.id)
-                    if (createdEffectIds.length > 0) {
-                        await actor?.deleteEmbeddedDocuments('ActiveEffect', createdEffectIds)
-                    }
-                },
-                { name: ACTOR_NAME, effectIds: initialEffectIds },
-            )
-            .catch(() => {})
-        await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            {
+                name: 'restore actor',
+                run: () =>
+                    snapshot ? restoreActorFromDefaultSnapshot(page, snapshot) : Promise.resolve(),
+            },
+            {
+                name: 'remove test effects',
+                run: () =>
+                    initialEffectIds
+                        ? page.evaluate(
+                              async ({ name, effectIds }) => {
+                                  const actor = game.actors.getName(name)
+                                  const createdEffectIds = Array.from(actor?.effects ?? [])
+                                      .filter((effect: any) => !effectIds.includes(effect.id))
+                                      .map((effect: any) => effect.id)
+                                  if (createdEffectIds.length > 0) {
+                                      await actor?.deleteEmbeddedDocuments(
+                                          'ActiveEffect',
+                                          createdEffectIds,
+                                      )
+                                  }
+                              },
+                              { name: ACTOR_NAME, effectIds: initialEffectIds },
+                          )
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore target selection',
+                run: () =>
+                    targetSelectionSetting
+                        ? restoreFoundrySetting(page, targetSelectionSetting)
+                        : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+        ])
     })
 
     test('Resist whisper is sent and FertigkeitDialog opens with correct parameters', async () => {

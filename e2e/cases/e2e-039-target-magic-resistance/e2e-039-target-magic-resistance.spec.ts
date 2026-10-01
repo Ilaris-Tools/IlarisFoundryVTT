@@ -1,15 +1,18 @@
 import { expect, test } from '@playwright/test'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 import {
     clearChatLog,
+    captureDiceRandomUniform,
     enableTargetSelectionForTest,
     foundryConfig,
     loginAndJoinWorld,
     openActorSheet,
     openSpellDialog,
     restoreFoundrySetting,
+    restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
-import { E2E_BASELINE } from '../../shared/baseline'
+import { E2E_BASELINE, assertE2EBaseline } from '../../shared/baseline'
 
 const CASTER_NAME = E2E_BASELINE.actors.allCapabilities
 const TARGET_NAME = E2E_BASELINE.actors.hero
@@ -35,6 +38,7 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
         try {
             await loginAndJoinWorld(gmPage, foundryConfig)
             await loginAndJoinWorld(playerPage, playerConfig)
+            await captureDiceRandomUniform(gmPage)
             targetSelectionSetting = await enableTargetSelectionForTest(gmPage)
             await clearChatLog(gmPage)
             await playerPage.waitForFunction(() => game.messages.contents.length === 0)
@@ -223,40 +227,58 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
                     })
                 }
             } finally {
-                await gmPage
-                    .evaluate(
-                        (config) => game.settings.set('core', 'uiConfig', config),
-                        savedUiConfig,
-                    )
-                    .catch(() => {})
+                await gmPage.evaluate(
+                    (config) => game.settings.set('core', 'uiConfig', config),
+                    savedUiConfig,
+                )
             }
         } finally {
-            await gmPage
-                .evaluate(
-                    async ({ actorName, effectId }) => {
-                        delete (CONFIG.Dice as any).randomUniform
-                        const actor = game.actors?.getName(actorName) as any
-                        if (actor && effectId)
-                            await actor.deleteEmbeddedDocuments('ActiveEffect', [effectId])
-                    },
-                    { actorName: TARGET_NAME, effectId: createdEffectId },
-                )
-                .catch(() => {})
-            await gmPage
-                .evaluate(
-                    async ({ actorName, itemId }) => {
-                        const actor = game.actors?.getName(actorName) as any
-                        if (actor && itemId) await actor.deleteEmbeddedDocuments('Item', [itemId])
-                    },
-                    { actorName: CASTER_NAME, itemId: createdItemId },
-                )
-                .catch(() => {})
-            if (targetSelectionSetting) {
-                await restoreFoundrySetting(gmPage, targetSelectionSetting).catch(() => {})
-            }
-            await clearChatLog(gmPage).catch(() => {})
-            await playerContext.close()
-            await gmContext.close()
+            await runE2ECleanups([
+                {
+                    name: 'remove MR test effect',
+                    run: () =>
+                        createdEffectId
+                            ? gmPage.evaluate(
+                                  async ({ actorName, effectId }) => {
+                                      const actor = game.actors?.getName(actorName) as any
+                                      if (!actor) throw new Error(`Missing actor ${actorName}`)
+                                      if (actor.effects.get(effectId))
+                                          await actor.deleteEmbeddedDocuments('ActiveEffect', [
+                                              effectId,
+                                          ])
+                                  },
+                                  { actorName: TARGET_NAME, effectId: createdEffectId },
+                              )
+                            : Promise.resolve(),
+                },
+                {
+                    name: 'remove MR test item',
+                    run: () =>
+                        createdItemId
+                            ? gmPage.evaluate(
+                                  async ({ actorName, itemId }) => {
+                                      const actor = game.actors?.getName(actorName) as any
+                                      if (!actor) throw new Error(`Missing actor ${actorName}`)
+                                      if (actor.items.get(itemId))
+                                          await actor.deleteEmbeddedDocuments('Item', [itemId])
+                                  },
+                                  { actorName: CASTER_NAME, itemId: createdItemId },
+                              )
+                            : Promise.resolve(),
+                },
+                { name: 'restore dice source', run: () => restoreDiceRandomUniform(gmPage) },
+                {
+                    name: 'restore target selection',
+                    run: () =>
+                        targetSelectionSetting
+                            ? restoreFoundrySetting(gmPage, targetSelectionSetting)
+                            : Promise.resolve(),
+                },
+                { name: 'clear chat', run: () => clearChatLog(gmPage) },
+                { name: 'verify published baseline', run: () => assertE2EBaseline(gmPage) },
+                { name: 'close player context', run: () => playerContext.close() },
+                { name: 'close GM context', run: () => gmContext.close() },
+            ])
         }
     })
 
@@ -288,15 +310,17 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
             await expect(dialog.locator('.magic-resistance-section')).toHaveCount(0)
             await expect(dialog.locator('.clickable-summary.energie-erfolg')).toBeVisible()
         } finally {
-            await page
-                .evaluate(
+            if (createdItemId) {
+                await page.evaluate(
                     async ({ actorName, itemId }) => {
                         const actor = game.actors?.getName(actorName) as any
-                        if (actor && itemId) await actor.deleteEmbeddedDocuments('Item', [itemId])
+                        if (!actor) throw new Error(`Missing actor ${actorName}`)
+                        if (actor.items.get(itemId))
+                            await actor.deleteEmbeddedDocuments('Item', [itemId])
                     },
                     { actorName: CASTER_NAME, itemId: createdItemId },
                 )
-                .catch(() => {})
+            }
         }
     })
 
@@ -314,6 +338,7 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
         try {
             await loginAndJoinWorld(gmPage, foundryConfig)
             await loginAndJoinWorld(playerPage, playerConfig)
+            await captureDiceRandomUniform(gmPage)
             targetSelectionSetting = await enableTargetSelectionForTest(gmPage)
             await clearChatLog(gmPage)
             await playerPage.waitForFunction(() => game.messages.contents.length === 0)
@@ -373,22 +398,35 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
             }, TARGET_NAME)
             expect(afterEffects).toBe(before.effects)
         } finally {
-            await gmPage
-                .evaluate(
-                    async ({ itemId, mr }) => {
-                        delete (CONFIG.Dice as any).randomUniform
-                        const caster = game.actors?.getName('HatAlles') as any
-                        if (caster && itemId) await caster.deleteEmbeddedDocuments('Item', [itemId])
-                    },
-                    { itemId: createdItemId },
-                )
-                .catch(() => {})
-            if (targetSelectionSetting) {
-                await restoreFoundrySetting(gmPage, targetSelectionSetting).catch(() => {})
-            }
-            await clearChatLog(gmPage).catch(() => {})
-            await playerContext.close()
-            await gmContext.close()
+            await runE2ECleanups([
+                {
+                    name: 'remove failed-cast test item',
+                    run: () =>
+                        createdItemId
+                            ? gmPage.evaluate(
+                                  async ({ actorName, itemId }) => {
+                                      const caster = game.actors?.getName(actorName) as any
+                                      if (!caster) throw new Error(`Missing caster ${actorName}`)
+                                      if (caster.items.get(itemId))
+                                          await caster.deleteEmbeddedDocuments('Item', [itemId])
+                                  },
+                                  { actorName: CASTER_NAME, itemId: createdItemId },
+                              )
+                            : Promise.resolve(),
+                },
+                { name: 'restore dice source', run: () => restoreDiceRandomUniform(gmPage) },
+                {
+                    name: 'restore target selection',
+                    run: () =>
+                        targetSelectionSetting
+                            ? restoreFoundrySetting(gmPage, targetSelectionSetting)
+                            : Promise.resolve(),
+                },
+                { name: 'clear chat', run: () => clearChatLog(gmPage) },
+                { name: 'verify published baseline', run: () => assertE2EBaseline(gmPage) },
+                { name: 'close player context', run: () => playerContext.close() },
+                { name: 'close GM context', run: () => gmContext.close() },
+            ])
         }
     })
 })

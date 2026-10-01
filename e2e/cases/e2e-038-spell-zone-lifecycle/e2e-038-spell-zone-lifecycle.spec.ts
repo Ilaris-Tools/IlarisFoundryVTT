@@ -1,9 +1,12 @@
 /** E2E-038 - Structured spell-zone resolution and persistent scene duration. */
 import { expect, test } from '@playwright/test'
-import { E2E_BASELINE } from '../../shared/baseline'
+import { assertE2EBaseline, E2E_BASELINE } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
+    captureDiceRandomUniform,
     clickResistButton,
     clearChatLog,
+    clearTestOwnedSceneDocuments,
     closeOpenApplications,
     createE2ESession,
     enableTargetSelectionForTest,
@@ -13,32 +16,36 @@ import {
     openChatSidebar,
     openSpellDialog,
     restoreFoundrySetting,
+    restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
 
 const ACTOR_NAME = 'HatAlles'
 const SPELL_PACK = 'Ilaris.zauberspruche-und-rituale'
 
 async function clearE2EZoneDocuments(page: import('@playwright/test').Page) {
-    await page
-        .evaluate(async () => {
-            const scene = canvas.scene as any
-            const regionIds = Array.from(scene?.regions ?? [])
-                .filter((region: any) => {
-                    const flags = region.flags?.Ilaris ?? {}
-                    return Boolean(flags.e2eZone)
-                })
-                .map((region: any) => region.id)
-            if (regionIds.length) await scene.deleteEmbeddedDocuments('Region', regionIds)
-            const tokenIds = Array.from(scene?.tokens ?? [])
-                .filter((token: any) => token.flags?.Ilaris?.e2eZone)
-                .map((token: any) => token.id)
-            if (tokenIds.length) await scene.deleteEmbeddedDocuments('Token', tokenIds)
-            const combatIds = Array.from(game.combats ?? [])
-                .filter((combat: any) => combat.flags?.Ilaris?.e2eZone)
-                .map((combat: any) => combat.id)
-            if (combatIds.length) await Combat.deleteDocuments(combatIds)
-        })
-        .catch(() => {})
+    await clearTestOwnedSceneDocuments(page, 'Ilaris', 'e2eZone')
+}
+
+async function deleteTemporaryWorldItem(page: import('@playwright/test').Page, id: string) {
+    await runE2ECleanups([
+        {
+            name: `close item ${id}`,
+            run: () =>
+                page.evaluate(async (itemId) => {
+                    await game.items.get(itemId)?.sheet?.close()
+                }, id),
+        },
+        {
+            name: `delete item ${id}`,
+            run: () =>
+                page.evaluate(async (itemId) => {
+                    const item = game.items.get(itemId)
+                    if (item) await item.delete()
+                    if (game.items.has(itemId))
+                        throw new Error(`Item ${itemId} remains after cleanup`)
+                }, id),
+        },
+    ])
 }
 
 test.describe('E2E-038 · Spell zone lifecycle', () => {
@@ -72,21 +79,27 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
 
     test.beforeEach(async () => {
         const page = session!.page
+        await assertE2EBaseline(page)
         templateDeprecations = []
         runtimeDiagnostics = []
+        await captureDiceRandomUniform(page)
         await closeOpenApplications(page).catch(() => {})
         // A failed or externally terminated earlier run may not reach afterEach.
         // The isolated E2E world must therefore start without stale Ilaris zones.
         await clearE2EZoneDocuments(page)
-        await clearChatLog(page).catch(() => {})
+        await clearChatLog(page)
     })
 
     test.afterEach(async () => {
         const page = session!.page
-        await clearE2EZoneDocuments(page)
-        await clearChatLog(page).catch(() => {})
-        expect(templateDeprecations).toEqual([])
-        expect(runtimeDiagnostics).toEqual([])
+        await runE2ECleanups([
+            { name: 'remove zone documents', run: () => clearE2EZoneDocuments(page) },
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+            { name: 'template deprecations', run: () => expect(templateDeprecations).toEqual([]) },
+            { name: 'runtime diagnostics', run: () => expect(runtimeDiagnostics).toEqual([]) },
+            { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test('resolves the cone, circular form, and non-zone Faxius form', async () => {
@@ -306,18 +319,10 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 .locator('#sidebar')
                 .screenshot({ path: 'test-results/e2e-038-aeolitus-elemental-outcomes.png' })
         } finally {
-            await page
-                .evaluate(() => {
-                    delete (CONFIG.Dice as any).randomUniform
-                })
-                .catch(() => {})
-            await page
-                .evaluate(async (tokenIds) => {
-                    const existing = tokenIds.filter((id: string) => canvas.scene?.tokens?.has(id))
-                    if (existing.length)
-                        await canvas.scene.deleteEmbeddedDocuments('Token', existing)
-                }, ids)
-                .catch(() => {})
+            await page.evaluate(async (tokenIds) => {
+                const existing = tokenIds.filter((id: string) => canvas.scene?.tokens?.has(id))
+                if (existing.length) await canvas.scene.deleteEmbeddedDocuments('Token', existing)
+            }, ids)
         }
     })
 
@@ -331,6 +336,7 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 ...foundryConfig,
                 username: E2E_BASELINE.users.player,
             })
+            await captureDiceRandomUniform(playerPage)
             await openChatSidebar(playerPage)
             targetTokenId = await page.evaluate(async (targetName) => {
                 const target = game.actors?.getName(targetName) as any
@@ -408,20 +414,24 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 )
                 .toBe(true)
         } finally {
-            await playerPage
-                .evaluate(() => {
-                    delete (CONFIG.Dice as any).randomUniform
-                })
-                .catch(() => {})
-            await closeOpenApplications(playerPage).catch(() => {})
-            await playerContext.close()
-            if (targetTokenId)
-                await page
-                    .evaluate(async (tokenId) => {
-                        if (canvas.scene?.tokens?.has(tokenId))
-                            await canvas.scene.deleteEmbeddedDocuments('Token', [tokenId])
-                    }, targetTokenId)
-                    .catch(() => {})
+            await runE2ECleanups([
+                {
+                    name: 'restore player dice source',
+                    run: () => restoreDiceRandomUniform(playerPage),
+                },
+                { name: 'close player applications', run: () => closeOpenApplications(playerPage) },
+                { name: 'close player context', run: () => playerContext.close() },
+                {
+                    name: 'remove target token',
+                    run: () =>
+                        targetTokenId
+                            ? page.evaluate(async (tokenId) => {
+                                  if (canvas.scene?.tokens?.has(tokenId))
+                                      await canvas.scene.deleteEmbeddedDocuments('Token', [tokenId])
+                              }, targetTokenId)
+                            : Promise.resolve(),
+                },
+            ])
         }
     })
 
@@ -491,13 +501,7 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 )
             }
         } finally {
-            await page
-                .evaluate(async (id) => {
-                    const item = game.items.get(id)
-                    await item?.sheet?.close()
-                    await item?.delete()
-                }, itemId)
-                .catch(() => {})
+            await deleteTemporaryWorldItem(page, itemId)
         }
     })
 
@@ -551,21 +555,20 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 { timeout: 10000 },
             )
         } finally {
-            await page
-                .evaluate(async (id) => {
-                    const item = game.items.get(id)
-                    await item?.sheet?.close()
-                    await item?.delete()
-                }, itemId)
-                .catch(() => {})
+            await deleteTemporaryWorldItem(page, itemId)
         }
     })
 
     test('resolves a placed Pestgestank cone against only its contained token', async () => {
         const page = session!.page
-        let created: { regionId: string; tokenIds: string[] } | null = null
+        let created: {
+            regionId: string
+            tokenIds: string[]
+            insideId: string
+            outsideId: string
+        } | null = null
         try {
-            const result = await page.evaluate(async (actorName) => {
+            created = await page.evaluate(async (actorName) => {
                 const actor = game.actors?.getName(actorName) as any
                 const scene = canvas.scene as any
                 const gridSize = canvas.grid.size
@@ -574,7 +577,7 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                     x: canvas.dimensions.sceneX + gridSize * 6,
                     y: canvas.dimensions.sceneY + gridSize * 6,
                 }
-                const [inside, outside] = await scene.createEmbeddedDocuments('Token', [
+                const createdTokens = await scene.createEmbeddedDocuments('Token', [
                     {
                         name: 'E2E Zonen-Ziel innen',
                         actorId: actor.id,
@@ -590,10 +593,16 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                         flags: { Ilaris: { e2eZone: true } },
                     },
                 ])
+                const inside = createdTokens.find(
+                    (token: any) => token.name === 'E2E Zonen-Ziel innen',
+                )
+                const outside = createdTokens.find(
+                    (token: any) => token.name === 'E2E Zonen-Ziel außen',
+                )
+                if (!inside || !outside)
+                    throw new Error('Die beiden Pestgestank-Testziele wurden nicht erzeugt.')
                 const { createZoneRegionData } =
                     await import('/systems/Ilaris/scripts/combat/zones/zone-region-adapter.js')
-                const { resolveZoneTargets } =
-                    await import('/systems/Ilaris/scripts/combat/zones/zone-targets.js')
                 const [region] = await scene.createEmbeddedDocuments('Region', [
                     createZoneRegionData(
                         {
@@ -608,23 +617,67 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                     ),
                 ])
                 if (!region) throw new Error('Pestgestank-Region wurde nicht erzeugt.')
-                await new Promise((resolve) => setTimeout(resolve, 250))
                 return {
                     insideId: inside.id,
                     outsideId: outside.id,
                     regionId: region.id,
                     tokenIds: [inside.id, outside.id],
-                    targetIds: resolveZoneTargets(region).map((target: any) => target.tokenId),
                 }
             }, ACTOR_NAME)
-            created = { regionId: result.regionId, tokenIds: result.tokenIds }
+            await expect
+                .poll(() =>
+                    page.evaluate(
+                        ({ regionId, tokenIds }) => ({
+                            regionReady: Boolean(canvas.scene?.regions?.get(regionId)),
+                            tokenPlaceablesReady: tokenIds.every((id) =>
+                                Boolean(canvas.tokens?.get(id)),
+                            ),
+                        }),
+                        created!,
+                    ),
+                )
+                .toEqual({ regionReady: true, tokenPlaceablesReady: true })
+            const result = await page.evaluate(async ({ regionId, insideId, outsideId }) => {
+                const scene = canvas.scene as any
+                const region = scene.regions.get(regionId)
+                const inside = scene.tokens.get(insideId)
+                const outside = scene.tokens.get(outsideId)
+                const { resolveZoneTargets } =
+                    await import('/systems/Ilaris/scripts/combat/zones/zone-targets.js')
+                return {
+                    targetIds: resolveZoneTargets(region).map((target: any) => target.tokenId),
+                    diagnostics: {
+                        sceneId: scene.id,
+                        canvasSceneId: canvas.scene?.id,
+                        sceneTokenIds: scene.tokens.map((token: any) => token.id),
+                        placeableTokenIds: (canvas.tokens?.placeables ?? []).map(
+                            (token: any) => token.id,
+                        ),
+                        regionTokenIds: Array.from(region.tokens ?? []).map(
+                            (token: any) => token.id,
+                        ),
+                        shape: region.shapes?.[0]?.toObject?.(),
+                        gridSize: canvas.grid.size,
+                        distancePixels: canvas.dimensions.distancePixels,
+                        insidePosition: { x: inside.x, y: inside.y },
+                        outsidePosition: { x: outside.x, y: outside.y },
+                        insideGeometry: inside.testInsideRegion(region),
+                        outsideGeometry: outside.testInsideRegion(region),
+                    },
+                }
+            }, created)
 
-            expect(result.targetIds).toContain(result.insideId)
-            expect(result.targetIds).not.toContain(result.outsideId)
+            expect(result.diagnostics.insideGeometry, JSON.stringify(result.diagnostics)).toBe(true)
+            expect(result.diagnostics.outsideGeometry, JSON.stringify(result.diagnostics)).toBe(
+                false,
+            )
+            expect(result.targetIds, JSON.stringify(result.diagnostics)).toContain(created.insideId)
+            expect(result.targetIds, JSON.stringify(result.diagnostics)).not.toContain(
+                created.outsideId,
+            )
         } finally {
-            if (!created) return
-            await page
-                .evaluate(async ({ regionId, tokenIds }) => {
+            if (created)
+                await page.evaluate(async ({ regionId, tokenIds }) => {
                     const scene = canvas.scene as any
                     if (scene?.regions?.has(regionId))
                         await scene.deleteEmbeddedDocuments('Region', [regionId])
@@ -632,7 +685,6 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                     if (ownedTokenIds.length)
                         await scene.deleteEmbeddedDocuments('Token', ownedTokenIds)
                 }, created)
-                .catch(() => {})
         }
     })
 
@@ -727,6 +779,7 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
         const playerContext = await browser.newContext()
         const playerPage = await playerContext.newPage()
         let targetSetting: Awaited<ReturnType<typeof enableTargetSelectionForTest>> | null = null
+        let casterAspBefore: number | null = null
         let created: {
             itemId: string
             itemUuid: string
@@ -744,6 +797,15 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
             })
             await openChatSidebar(playerPage)
             targetSetting = await enableTargetSelectionForTest(page)
+            casterAspBefore = await page.evaluate(async (actorName) => {
+                const caster = game.actors?.getName(actorName) as any
+                if (!caster) throw new Error('E2E turn-start caster is missing.')
+                const previous = Number(caster.toObject().system.abgeleitete.asp_stern)
+                await caster.update({ 'system.abgeleitete.asp_stern': 20 })
+                if (Number(caster.system.abgeleitete.asp_stern) !== 20)
+                    throw new Error('E2E turn-start caster energy was not prepared.')
+                return previous
+            }, ACTOR_NAME)
             created = await page.evaluate(
                 async ({ actorName, packId, targetActorName }) => {
                     const actor = game.actors?.getName(actorName) as any
@@ -995,6 +1057,40 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
             await expect
                 .poll(() => playerPage.locator('.resist-button').count(), { timeout: 15000 })
                 .toBe(promptsBeforeTurn + 3)
+            const promptTimeline: Array<Record<string, unknown>> = []
+            const recordPromptState = async (stage: string) => {
+                const player = await playerPage.evaluate(() => ({
+                    promptIds: (game.messages?.contents ?? [])
+                        .filter((message: any) => message.flags?.ilaris?.resistPrompt)
+                        .map((message: any) => message.id),
+                    visibleCount: document.querySelectorAll('.resist-button').length,
+                }))
+                const gm = await page.evaluate(
+                    ({ combatId, regionId, tokenId }) => {
+                        const combat = game.combats?.get(combatId)
+                        const region = canvas.scene?.regions?.get(regionId)
+                        const token = canvas.scene?.tokens?.get(tokenId)
+                        return {
+                            round: combat?.round,
+                            turn: combat?.turn,
+                            tokenX: token?.x,
+                            tokenY: token?.y,
+                            regionMembers: Array.from(region?.tokens ?? []).map(
+                                (entry: any) => entry.id,
+                            ),
+                            lastRoundStartWindow: region?.flags?.Ilaris?.zone?.lastRoundStartWindow,
+                            lastTurnStartWindow: region?.flags?.Ilaris?.zone?.lastTurnStartWindow,
+                        }
+                    },
+                    {
+                        combatId: created!.combatId,
+                        regionId: created!.regionId,
+                        tokenId: created!.targetTokenId,
+                    },
+                )
+                promptTimeline.push({ stage, player, gm })
+            }
+            await recordPromptState('after-round-2-target-turn')
 
             // Move the target out through the visible canvas before its next
             // turn. Its next turn must not dispatch a new Zone prompt.
@@ -1040,6 +1136,7 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 { tokenId: created.targetTokenId, regionId: created.regionId },
                 { timeout: 15000 },
             )
+            await recordPromptState('after-moving-target-outside')
             await combatControls.locator('button[data-action="nextTurn"]').last().click()
             await page.waitForFunction(
                 (combatId) => {
@@ -1049,6 +1146,7 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 created.combatId,
                 { timeout: 15000 },
             )
+            await recordPromptState('after-round-3-start')
             await combatControls.locator('button[data-action="nextTurn"]').last().click()
             await page.waitForFunction(
                 (combatId) => {
@@ -1058,6 +1156,7 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 created.combatId,
                 { timeout: 15000 },
             )
+            await recordPromptState('after-round-3-target-turn')
             const finalTurnState = await page.evaluate(
                 async ({ combatId, tokenId, regionId }) => {
                     const { resolveZoneTargets } =
@@ -1090,78 +1189,117 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 lastRoundStartWindow: expect.stringContaining(':3:'),
             })
             await expect
-                .poll(() => playerPage.locator('.resist-button').count(), { timeout: 5000 })
+                .poll(() => playerPage.locator('.resist-button').count(), {
+                    timeout: 5000,
+                    message: JSON.stringify(promptTimeline),
+                })
                 .toBe(promptsBeforeTurn + 3)
         } finally {
-            const teardownResult = await page
-                .evaluate(async (state) => {
-                    if ((window as any).__e2eZoneRandom) {
-                        CONFIG.Dice.randomUniform = (window as any).__e2eZoneRandom
-                        delete (window as any).__e2eZoneRandom
-                    }
-                    if (!state) return null
-                    const scene = canvas.scene as any
-                    const actor = game.actors?.getName('HatAlles') as any
-                    if (game.combats?.get(state.combatId))
-                        await Combat.deleteDocuments([state.combatId])
-                    const activeCombatIds = state.activeCombatIds.filter((id) =>
-                        game.combats?.has(id),
-                    )
-                    if (activeCombatIds.length)
-                        await Combat.updateDocuments(
-                            activeCombatIds.map((id) => ({ _id: id, active: true })),
-                        )
-                    if (state.regionId && scene?.regions?.has(state.regionId))
-                        await scene.deleteEmbeddedDocuments('Region', [state.regionId])
-                    const tokenIds = [state.targetTokenId].filter((id) => scene?.tokens?.has(id))
-                    if (tokenIds.length) await scene.deleteEmbeddedDocuments('Token', tokenIds)
-                    if (actor?.items?.get(state.itemId))
-                        await actor.deleteEmbeddedDocuments('Item', [state.itemId])
-                    const chatMessageIds = (game.messages?.contents || [])
-                        .map((message: any) => message.id)
-                        .filter((id: string) => !state.messageIdsAtStart.includes(id))
-                    if (chatMessageIds.length) await ChatMessage.deleteDocuments(chatMessageIds)
-                    return {
-                        combatRemoved: !game.combats?.has(state.combatId),
-                        regionRemoved: !scene?.regions?.has(state.regionId),
-                        tokenRemoved: !scene?.tokens?.has(state.targetTokenId),
-                        itemRemoved: !actor?.items?.has(state.itemId),
-                        chatMessagesRemoved: chatMessageIds.every(
-                            (id: string) => !game.messages?.get(id),
-                        ),
-                        originalCombatsRestored: state.activeCombatIds.every(
-                            (id) => !game.combats?.has(id) || game.combats.get(id)?.active,
-                        ),
-                    }
-                }, created)
-                .catch(() => {})
-            if (created)
-                expect(teardownResult).toEqual({
-                    combatRemoved: true,
-                    regionRemoved: true,
-                    tokenRemoved: true,
-                    itemRemoved: true,
-                    chatMessagesRemoved: true,
-                    originalCombatsRestored: true,
-                })
-            if (wasPaused)
-                await page
-                    .evaluate(async () => {
-                        if (!game.paused) await game.togglePause(true)
-                    })
-                    .catch(() => {})
-            if (targetSetting) {
-                await restoreFoundrySetting(page, targetSetting).catch(() => {})
-                await expect
-                    .poll(() =>
-                        page.evaluate(
-                            ({ namespace, key }) => game.settings.get(namespace, key),
-                            targetSetting,
-                        ),
-                    )
-                    .toBe(targetSetting.value)
-            }
-            await playerContext.close()
+            await runE2ECleanups([
+                {
+                    name: 'turn-start Zone documents and dice',
+                    run: async () => {
+                        const teardownResult = await page.evaluate(async (state) => {
+                            if ((window as any).__e2eZoneRandom) {
+                                CONFIG.Dice.randomUniform = (window as any).__e2eZoneRandom
+                                delete (window as any).__e2eZoneRandom
+                            }
+                            if (!state) return null
+                            const scene = canvas.scene as any
+                            const actor = game.actors?.getName('HatAlles') as any
+                            if (game.combats?.get(state.combatId))
+                                await Combat.deleteDocuments([state.combatId])
+                            const activeCombatIds = state.activeCombatIds.filter((id) =>
+                                game.combats?.has(id),
+                            )
+                            if (activeCombatIds.length)
+                                await Combat.updateDocuments(
+                                    activeCombatIds.map((id) => ({ _id: id, active: true })),
+                                )
+                            if (state.regionId && scene?.regions?.has(state.regionId))
+                                await scene.deleteEmbeddedDocuments('Region', [state.regionId])
+                            const tokenIds = [state.targetTokenId].filter((id) =>
+                                scene?.tokens?.has(id),
+                            )
+                            if (tokenIds.length)
+                                await scene.deleteEmbeddedDocuments('Token', tokenIds)
+                            if (actor?.items?.get(state.itemId))
+                                await actor.deleteEmbeddedDocuments('Item', [state.itemId])
+                            const chatMessageIds = (game.messages?.contents || [])
+                                .map((message: any) => message.id)
+                                .filter((id: string) => !state.messageIdsAtStart.includes(id))
+                            if (chatMessageIds.length)
+                                await ChatMessage.deleteDocuments(chatMessageIds)
+                            return {
+                                combatRemoved: !game.combats?.has(state.combatId),
+                                regionRemoved: !scene?.regions?.has(state.regionId),
+                                tokenRemoved: !scene?.tokens?.has(state.targetTokenId),
+                                itemRemoved: !actor?.items?.has(state.itemId),
+                                chatMessagesRemoved: chatMessageIds.every(
+                                    (id: string) => !game.messages?.get(id),
+                                ),
+                                originalCombatsRestored: state.activeCombatIds.every(
+                                    (id) => !game.combats?.has(id) || game.combats.get(id)?.active,
+                                ),
+                            }
+                        }, created)
+                        if (created)
+                            expect(teardownResult).toEqual({
+                                combatRemoved: true,
+                                regionRemoved: true,
+                                tokenRemoved: true,
+                                itemRemoved: true,
+                                chatMessagesRemoved: true,
+                                originalCombatsRestored: true,
+                            })
+                    },
+                },
+                {
+                    name: 'caster AsP',
+                    run: () =>
+                        casterAspBefore === null
+                            ? Promise.resolve()
+                            : page.evaluate(
+                                  async ({ actorName, value }) => {
+                                      const caster = game.actors?.getName(actorName) as any
+                                      await caster.update({ 'system.abgeleitete.asp_stern': value })
+                                      if (
+                                          Number(caster.toObject().system.abgeleitete.asp_stern) !==
+                                          value
+                                      )
+                                          throw new Error(
+                                              'E2E turn-start caster energy was not restored.',
+                                          )
+                                  },
+                                  { actorName: ACTOR_NAME, value: casterAspBefore },
+                              ),
+                },
+                {
+                    name: 'pause state',
+                    run: () =>
+                        wasPaused
+                            ? page.evaluate(async () => {
+                                  if (!game.paused) await game.togglePause(true)
+                              })
+                            : Promise.resolve(),
+                },
+                {
+                    name: 'target selection setting',
+                    run: async () => {
+                        if (!targetSetting) return
+                        await restoreFoundrySetting(page, targetSetting)
+                        await expect
+                            .poll(() =>
+                                page.evaluate(
+                                    ({ namespace, key }) => game.settings.get(namespace, key),
+                                    targetSetting,
+                                ),
+                            )
+                            .toBe(targetSetting.value)
+                    },
+                },
+                { name: 'player browser context', run: () => playerContext.close() },
+            ])
         }
     })
 

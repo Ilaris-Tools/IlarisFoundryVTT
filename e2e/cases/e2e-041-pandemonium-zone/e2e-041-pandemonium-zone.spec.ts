@@ -1,36 +1,35 @@
 /** E2E-041 - Pandämonium passive Zone ownership and movement marker lifecycle. */
 import { expect, test } from '@playwright/test'
 import { clearChatLog, foundryConfig, loginAndJoinWorld } from '../../shared/fixtures/foundry'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 const FLAG_KEY = 'e2ePandemoniumZone'
 const SPELL_PACK = 'Ilaris.zauberspruche-und-rituale'
 
 async function cleanup(page: import('@playwright/test').Page) {
-    await page
-        .evaluate(async (flagKey) => {
-            const scene = canvas.scene as any
-            const regionIds = Array.from(scene?.regions ?? [])
-                .filter((region: any) => region.flags?.Ilaris?.[flagKey] === true)
-                .map((region: any) => region.id)
-            if (regionIds.length) await scene.deleteEmbeddedDocuments('Region', regionIds)
-            for (const actor of game.actors ?? []) {
-                const effectIds = Array.from(actor.effects ?? [])
-                    .filter((effect: any) => effect.flags?.Ilaris?.[flagKey] === true)
-                    .map((effect: any) => effect.id)
-                if (effectIds.length) await actor.deleteEmbeddedDocuments('ActiveEffect', effectIds)
-            }
-            const tokenIds = Array.from(scene?.tokens ?? [])
-                .filter((token: any) => token.flags?.Ilaris?.[flagKey] === true)
-                .map((token: any) => token.id)
-            if (tokenIds.length) await scene.deleteEmbeddedDocuments('Token', tokenIds)
-            for (const actor of game.actors ?? []) {
-                const itemIds = Array.from(actor.items ?? [])
-                    .filter((item: any) => item.flags?.Ilaris?.[flagKey] === true)
-                    .map((item: any) => item.id)
-                if (itemIds.length) await actor.deleteEmbeddedDocuments('Item', itemIds)
-            }
-        }, FLAG_KEY)
-        .catch(() => {})
+    await page.evaluate(async (flagKey) => {
+        const scene = canvas.scene as any
+        const regionIds = Array.from(scene?.regions ?? [])
+            .filter((region: any) => region.flags?.Ilaris?.[flagKey] === true)
+            .map((region: any) => region.id)
+        if (regionIds.length) await scene.deleteEmbeddedDocuments('Region', regionIds)
+        for (const actor of game.actors ?? []) {
+            const effectIds = Array.from(actor.effects ?? [])
+                .filter((effect: any) => effect.flags?.Ilaris?.[flagKey] === true)
+                .map((effect: any) => effect.id)
+            if (effectIds.length) await actor.deleteEmbeddedDocuments('ActiveEffect', effectIds)
+        }
+        const tokenIds = Array.from(scene?.tokens ?? [])
+            .filter((token: any) => token.flags?.Ilaris?.[flagKey] === true)
+            .map((token: any) => token.id)
+        if (tokenIds.length) await scene.deleteEmbeddedDocuments('Token', tokenIds)
+        for (const actor of game.actors ?? []) {
+            const itemIds = Array.from(actor.items ?? [])
+                .filter((item: any) => item.flags?.Ilaris?.[flagKey] === true)
+                .map((item: any) => item.id)
+            if (itemIds.length) await actor.deleteEmbeddedDocuments('Item', itemIds)
+        }
+    }, FLAG_KEY)
 }
 
 test.describe('E2E-041 · Pandämonium passive Zone', () => {
@@ -48,8 +47,10 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
     })
 
     test.afterEach(async ({ page }) => {
-        await cleanup(page)
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            { name: 'Pandämonium documents', run: () => cleanup(page) },
+            { name: 'chat', run: () => clearChatLog(page) },
+        ])
         expect(diagnostics).toEqual([])
     })
 
@@ -78,23 +79,30 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
                         flags: { Ilaris: { [flagKey]: true } },
                     },
                 ])
-                const [normalTokenDocument, unholyTokenDocument] =
-                    await scene.createEmbeddedDocuments('Token', [
-                        {
-                            name: 'E2E Pandämonium normales Ziel',
-                            actorId: normalActor.id,
-                            x: origin.x,
-                            y: origin.y,
-                            flags: { Ilaris: { [flagKey]: true } },
-                        },
-                        {
-                            name: 'E2E Pandämonium Unheilig',
-                            actorId: unholyActor.id,
-                            x: origin.x,
-                            y: origin.y,
-                            flags: { Ilaris: { [flagKey]: true } },
-                        },
-                    ])
+                const createdTokens = await scene.createEmbeddedDocuments('Token', [
+                    {
+                        name: 'E2E Pandämonium normales Ziel',
+                        actorId: normalActor.id,
+                        x: origin.x,
+                        y: origin.y,
+                        flags: { Ilaris: { [flagKey]: true } },
+                    },
+                    {
+                        name: 'E2E Pandämonium Unheilig',
+                        actorId: unholyActor.id,
+                        x: origin.x,
+                        y: origin.y,
+                        flags: { Ilaris: { [flagKey]: true } },
+                    },
+                ])
+                const normalTokenDocument = createdTokens.find(
+                    (token: any) => token.name === 'E2E Pandämonium normales Ziel',
+                )
+                const unholyTokenDocument = createdTokens.find(
+                    (token: any) => token.name === 'E2E Pandämonium Unheilig',
+                )
+                if (!normalTokenDocument || !unholyTokenDocument)
+                    throw new Error('Pandämonium-Ziel-Token wurden nicht erzeugt.')
                 await new Promise((resolve) => setTimeout(resolve, 250))
                 const normalToken = canvas.tokens?.get(normalTokenDocument.id) as any
                 const unholyToken = canvas.tokens?.get(unholyTokenDocument.id) as any

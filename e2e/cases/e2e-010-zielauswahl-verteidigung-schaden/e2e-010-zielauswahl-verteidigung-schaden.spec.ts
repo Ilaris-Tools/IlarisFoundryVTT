@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 import {
     ActorDefaultSnapshot,
+    captureDiceRandomUniform,
     captureActorDefaultSnapshot,
     clearChatLog,
     foundryConfig,
@@ -10,6 +12,7 @@ import {
     openActorSheet,
     openMeleeAttackDialogForWeapon,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
     restoreFoundrySetting,
 } from '../../shared/fixtures/foundry'
 
@@ -60,17 +63,14 @@ async function waitForNewMessages(
 
 test.describe('E2E-010 Zielauswahl, Verteidigung und Schaden', () => {
     test.afterEach(async ({ page }) => {
-        await page
-            .evaluate(() => {
-                delete CONFIG.Dice.randomUniform
-            })
-            .catch(() => {})
+        await restoreDiceRandomUniform(page)
     })
 
     test('Angriff sendet Defense-Prompt, Ziel verteidigt, Ergebnis und Wundwert passen', async ({
         page,
     }) => {
         await loginAndJoinWorld(page, foundryConfig)
+        await captureDiceRandomUniform(page)
         await clearChatLog(page)
 
         const attackerWeapon = await page.evaluate((attackerName: string) => {
@@ -362,13 +362,23 @@ test.describe('E2E-010 Zielauswahl, Verteidigung und Schaden', () => {
                 expect(deltaWunden).toBe(expectedIncrement)
             }
         } finally {
-            if (defenderDefaultSnapshot) {
-                await restoreActorFromDefaultSnapshot(page, defenderDefaultSnapshot).catch(() => {})
-            }
-            if (targetSelectionSetting) {
-                await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-            }
-            await clearChatLog(page).catch(() => {})
+            await runE2ECleanups([
+                {
+                    name: 'restore defender',
+                    run: () =>
+                        defenderDefaultSnapshot
+                            ? restoreActorFromDefaultSnapshot(page, defenderDefaultSnapshot)
+                            : Promise.resolve(),
+                },
+                {
+                    name: 'restore target selection',
+                    run: () =>
+                        targetSelectionSetting
+                            ? restoreFoundrySetting(page, targetSelectionSetting)
+                            : Promise.resolve(),
+                },
+                { name: 'clear chat', run: () => clearChatLog(page) },
+            ])
         }
     })
 })

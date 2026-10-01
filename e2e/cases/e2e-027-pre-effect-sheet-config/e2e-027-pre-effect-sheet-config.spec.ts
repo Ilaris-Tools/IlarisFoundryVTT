@@ -16,6 +16,8 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
@@ -30,7 +32,7 @@ const ACTOR_NAME = 'HatAlles'
 const SPELL_NAME = 'Ignifaxius Flammenstrahl'
 
 test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
-    let snapshot: ActorDefaultSnapshot
+    let snapshot: ActorDefaultSnapshot | undefined
     let runtimeDiagnostics: string[] = []
     let importedItemId: string | null = null
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
@@ -50,8 +52,11 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
         runtimeDiagnostics = []
+        importedItemId = null
+        snapshot = undefined
         await loginAndJoinWorld(page, foundryConfig)
         snapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
 
@@ -86,16 +91,24 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        if (importedItemId) {
-            await page
-                .evaluate((id) => {
-                    const item = game.items.get(id)
-                    if (item) return item.delete()
-                }, importedItemId)
-                .catch(() => {})
-        }
-        await restoreActorFromDefaultSnapshot(page, snapshot).catch(() => {})
-        expect(runtimeDiagnostics).toEqual([])
+        await runE2ECleanups([
+            {
+                name: 'remove imported spell',
+                run: () =>
+                    importedItemId
+                        ? page.evaluate((id) => {
+                              const item = game.items.get(id)
+                              return item?.delete()
+                          }, importedItemId)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore actor',
+                run: () =>
+                    snapshot ? restoreActorFromDefaultSnapshot(page, snapshot) : Promise.resolve(),
+            },
+            { name: 'runtime diagnostics', run: () => expect(runtimeDiagnostics).toEqual([]) },
+        ])
     })
 
     async function openImportedSpellSheet(page: import('@playwright/test').Page) {

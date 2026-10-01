@@ -13,6 +13,8 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     captureActorDefaultSnapshot,
     createE2ESession,
@@ -42,23 +44,40 @@ test.describe('E2E-044 · Edit-Sheet Information Architecture', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
+        importedItemId = null
+        snapshot = undefined
         await loginAndJoinWorld(page, foundryConfig)
         snapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
     })
 
     test.afterEach(async () => {
         const page = session!.page
-        if (importedItemId) {
-            await page
-                .evaluate((id) => {
-                    const item = game.items.get(id)
-                    if (item) return item.delete()
-                }, importedItemId)
-                .catch(() => {})
+        try {
+            await runE2ECleanups([
+                {
+                    name: 'remove imported item',
+                    run: () =>
+                        importedItemId
+                            ? page.evaluate((id) => {
+                                  const item = game.items.get(id)
+                                  return item?.delete()
+                              }, importedItemId)
+                            : Promise.resolve(),
+                },
+                {
+                    name: 'restore actor',
+                    run: () =>
+                        snapshot
+                            ? restoreActorFromDefaultSnapshot(page, snapshot)
+                            : Promise.resolve(),
+                },
+                { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+            ])
+        } finally {
             importedItemId = null
         }
-        await restoreActorFromDefaultSnapshot(page, snapshot).catch(() => {})
     })
 
     async function importCompendiumItem(

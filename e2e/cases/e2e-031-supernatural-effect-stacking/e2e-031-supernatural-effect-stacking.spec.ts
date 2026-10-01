@@ -7,6 +7,8 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     foundryConfig,
     loginAndJoinWorld,
@@ -59,17 +61,28 @@ test.describe('E2E-031 - Supernatural effect stacking', () => {
     })
 
     test.afterEach(async ({ page }) => {
-        await page
-            .evaluate(
-                async ({ actorName, ids }) => {
-                    const actor = game.actors.getName(actorName)
-                    if (actor && ids.length)
-                        await actor.deleteEmbeddedDocuments('ActiveEffect', ids)
-                },
-                { actorName: ACTOR_NAME, ids: effectIds },
-            )
-            .catch(() => {})
-        await restoreFoundrySetting(page, stackingSetting).catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'temporary supernatural effects',
+                run: () =>
+                    page.evaluate(
+                        async ({ actorName, ids }) => {
+                            const actor = game.actors.getName(actorName)
+                            if (!actor) throw new Error(`Actor not found: ${actorName}`)
+                            if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids)
+                        },
+                        { actorName: ACTOR_NAME, ids: effectIds },
+                    ),
+            },
+            {
+                name: 'supernatural stacking setting',
+                run: () => restoreFoundrySetting(page, stackingSetting),
+            },
+            {
+                name: 'canonical E2E baseline',
+                run: () => assertE2EBaseline(page),
+            },
+        ])
     })
 
     async function readCombatContext(page: import('@playwright/test').Page) {

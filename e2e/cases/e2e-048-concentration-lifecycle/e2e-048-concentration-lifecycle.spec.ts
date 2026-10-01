@@ -6,9 +6,12 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
     closeOpenApplications,
     createE2ESession,
@@ -16,6 +19,7 @@ import {
     openActorSheet,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
     restoreFoundrySetting,
 } from '../../shared/fixtures/foundry'
 
@@ -253,9 +257,11 @@ async function matchingArtifactCount(
 
 test.describe('E2E-048 · Konzentrationslebenszyklus', () => {
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
-    let snapshot: ActorDefaultSnapshot
-    let initialEffectIds: string[]
-    let targetSelectionSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+    let snapshot: ActorDefaultSnapshot | undefined
+    let initialEffectIds: string[] | undefined
+    let targetSelectionSetting:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
     let concentrationSpellName: string
 
     test.beforeAll(async ({ browser }) => {
@@ -263,7 +269,12 @@ test.describe('E2E-048 · Konzentrationslebenszyklus', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
+        snapshot = undefined
+        initialEffectIds = undefined
+        targetSelectionSetting = undefined
+        await captureDiceRandomUniform(page)
         await closeOpenApplications(page)
         targetSelectionSetting = await enableTargetSelectionForTest(page)
         snapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
@@ -280,32 +291,57 @@ test.describe('E2E-048 · Konzentrationslebenszyklus', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await page
-            .evaluate(
-                async ({ actorName, flagKey, initialEffectIds }) => {
-                    const actor = game.actors?.getName(actorName) as any
-                    const scene = canvas.scene as any
-                    const effectIds = Array.from(actor?.effects ?? [])
-                        .filter((effect: any) => !initialEffectIds.includes(effect.id))
-                        .map((effect: any) => effect.id)
-                    if (effectIds.length)
-                        await actor.deleteEmbeddedDocuments('ActiveEffect', effectIds)
-                    const tokenIds = Array.from(scene?.tokens ?? [])
-                        .filter((token: any) => token.flags?.Ilaris?.[flagKey])
-                        .map((token: any) => token.id)
-                    if (tokenIds.length) await scene.deleteEmbeddedDocuments('Token', tokenIds)
-                    const regionIds = Array.from(scene?.regions ?? [])
-                        .filter((region: any) => region.flags?.Ilaris?.[flagKey])
-                        .map((region: any) => region.id)
-                    if (regionIds.length) await scene.deleteEmbeddedDocuments('Region', regionIds)
-                    delete CONFIG.Dice.randomUniform
-                },
-                { actorName: ACTOR_NAME, flagKey: FLAG_KEY, initialEffectIds },
-            )
-            .catch(() => {})
-        await restoreActorFromDefaultSnapshot(page, snapshot).catch(() => {})
-        await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'remove concentration artifacts',
+                run: () =>
+                    initialEffectIds
+                        ? page.evaluate(
+                              async ({ actorName, flagKey, initialEffectIds }) => {
+                                  const actor = game.actors?.getName(actorName) as any
+                                  const scene = canvas.scene as any
+                                  if (!actor || !scene)
+                                      throw new Error(
+                                          'Missing concentration fixture Actor or Scene',
+                                      )
+                                  const effectIds = Array.from(actor?.effects ?? [])
+                                      .filter(
+                                          (effect: any) => !initialEffectIds.includes(effect.id),
+                                      )
+                                      .map((effect: any) => effect.id)
+                                  if (effectIds.length)
+                                      await actor.deleteEmbeddedDocuments('ActiveEffect', effectIds)
+                                  const tokenIds = Array.from(scene?.tokens ?? [])
+                                      .filter((token: any) => token.flags?.Ilaris?.[flagKey])
+                                      .map((token: any) => token.id)
+                                  if (tokenIds.length)
+                                      await scene.deleteEmbeddedDocuments('Token', tokenIds)
+                                  const regionIds = Array.from(scene?.regions ?? [])
+                                      .filter((region: any) => region.flags?.Ilaris?.[flagKey])
+                                      .map((region: any) => region.id)
+                                  if (regionIds.length)
+                                      await scene.deleteEmbeddedDocuments('Region', regionIds)
+                              },
+                              { actorName: ACTOR_NAME, flagKey: FLAG_KEY, initialEffectIds },
+                          )
+                        : Promise.resolve(),
+            },
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            {
+                name: 'restore actor',
+                run: () =>
+                    snapshot ? restoreActorFromDefaultSnapshot(page, snapshot) : Promise.resolve(),
+            },
+            {
+                name: 'restore target selection',
+                run: () =>
+                    targetSelectionSetting
+                        ? restoreFoundrySetting(page, targetSelectionSetting)
+                        : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+            { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test.afterAll(() => session?.close())

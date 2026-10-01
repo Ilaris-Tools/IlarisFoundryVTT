@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     clearChatLog,
     closeOpenApplications,
@@ -24,30 +26,51 @@ test.describe('E2E-034 · summoned items', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
         createdItemIds = []
         createdEffectIds = []
         stackingSetting = undefined
         await closeOpenApplications(page).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await clearChatLog(page)
     })
 
     test.afterEach(async () => {
         const page = session!.page
-        await page
-            .evaluate(
-                async ({ actorName, itemIds, effectIds }) => {
-                    const actor = game.actors?.getName(actorName)
-                    if (!actor) return
-                    if (effectIds.length)
-                        await actor.deleteEmbeddedDocuments('ActiveEffect', effectIds)
-                    if (itemIds.length) await actor.deleteEmbeddedDocuments('Item', itemIds)
-                },
-                { actorName: ACTOR_NAME, itemIds: createdItemIds, effectIds: createdEffectIds },
-            )
-            .catch(() => {})
-        await clearChatLog(page).catch(() => {})
-        if (stackingSetting) await restoreFoundrySetting(page, stackingSetting).catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'remove summoned documents',
+                run: () =>
+                    page.evaluate(
+                        async ({ actorName, itemIds, effectIds }) => {
+                            const actor = game.actors?.getName(actorName)
+                            if (!actor) throw new Error(`Missing actor ${actorName}`)
+                            const presentEffects = effectIds.filter((id: string) =>
+                                actor.effects.get(id),
+                            )
+                            const presentItems = itemIds.filter((id: string) => actor.items.get(id))
+                            if (presentEffects.length)
+                                await actor.deleteEmbeddedDocuments('ActiveEffect', presentEffects)
+                            if (presentItems.length)
+                                await actor.deleteEmbeddedDocuments('Item', presentItems)
+                        },
+                        {
+                            actorName: ACTOR_NAME,
+                            itemIds: createdItemIds,
+                            effectIds: createdEffectIds,
+                        },
+                    ),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+            {
+                name: 'restore stacking setting',
+                run: () =>
+                    stackingSetting
+                        ? restoreFoundrySetting(page, stackingSetting)
+                        : Promise.resolve(),
+            },
+            { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test('Segen der Heiligen Ardare summons Armalion into the selected target inventory', async () => {

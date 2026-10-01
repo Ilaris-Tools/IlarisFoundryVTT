@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
     closeOpenApplications,
     createE2ESession,
@@ -10,6 +13,7 @@ import {
     openChatSidebar,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
     restoreFoundrySetting,
 } from '../../shared/fixtures/foundry'
 
@@ -112,8 +116,8 @@ async function createTarget(page: import('@playwright/test').Page) {
 }
 
 test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
-    let casterSnapshot: ActorDefaultSnapshot
-    let targetSelectionSetting: Awaited<ReturnType<typeof enableTargetSelectionForTest>>
+    let casterSnapshot: ActorDefaultSnapshot | undefined
+    let targetSelectionSetting: Awaited<ReturnType<typeof enableTargetSelectionForTest>> | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -125,7 +129,11 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
+        casterSnapshot = undefined
+        targetSelectionSetting = undefined
+        await captureDiceRandomUniform(page)
         await closeOpenApplications(page).catch(() => {})
         await removeBallisticFixtures(page)
         await clearChatLog(page)
@@ -153,11 +161,26 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await removeBallisticFixtures(page).catch(() => {})
-        await restoreActorFromDefaultSnapshot(page, casterSnapshot).catch(() => {})
-        await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-        await clearChatLog(page).catch(() => {})
-        await page.evaluate(() => delete (CONFIG.Dice as any).randomUniform).catch(() => {})
+        await runE2ECleanups([
+            { name: 'remove ballistic fixtures', run: () => removeBallisticFixtures(page) },
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            {
+                name: 'restore caster',
+                run: () =>
+                    casterSnapshot
+                        ? restoreActorFromDefaultSnapshot(page, casterSnapshot)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore target selection',
+                run: () =>
+                    targetSelectionSetting
+                        ? restoreFoundrySetting(page, targetSelectionSetting)
+                        : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+            { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test('visible target gets one Pre-Effect only after the rendered Nicht-verteidigen outcome', async () => {

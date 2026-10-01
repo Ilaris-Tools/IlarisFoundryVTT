@@ -9,15 +9,16 @@ function qualifies(event) {
     )
 }
 
-/** Advance each Corpofesso effect independently for one qualifying activity. */
+/** Advance each explicitly configured physical-exertion effect for one qualifying activity. */
 export async function resolvePhysicalExertion(actor, event) {
     if (!actor || !qualifies(event)) return
 
     for (const effect of actorEffects(actor)) {
         if (effect.disabled || effect.isSuppressed) continue
-        const data = effect.system?.ilarisPhysicalExertion || {}
-        const interval = Math.max(1, Math.floor(Number(data.interval) || 0))
-        if (!interval) continue
+        const data = effect.system?.ilarisPhysicalExertion
+        const configuredInterval = Number(data?.interval)
+        if (!data || !Number.isFinite(configuredInterval) || configuredInterval <= 0) continue
+        const interval = Math.max(1, Math.floor(configuredInterval))
 
         const progress = Math.max(0, Math.floor(Number(data.progress) || 0)) + 1
         if (progress < interval) {

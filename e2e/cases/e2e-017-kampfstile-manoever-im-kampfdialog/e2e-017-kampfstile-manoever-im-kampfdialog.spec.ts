@@ -1,4 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 import {
     ActorDefaultSnapshot,
@@ -447,17 +449,25 @@ test.describe('E2E-017 Kampfstile und Stil-Manöver im Kampfdialog', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
         await closeOpenApplications(page).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await clearChatLog(page)
     })
 
     test.afterEach(async () => {
         const page = session!.page
-        if (!actorDefaultSnapshot) return
-
         try {
-            await restoreActorFromDefaultSnapshot(page, actorDefaultSnapshot)
+            await runE2ECleanups([
+                {
+                    name: 'restore actor',
+                    run: () =>
+                        actorDefaultSnapshot
+                            ? restoreActorFromDefaultSnapshot(page, actorDefaultSnapshot)
+                            : Promise.resolve(),
+                },
+                { name: 'clear chat', run: () => clearChatLog(page) },
+            ])
         } finally {
             actorDefaultSnapshot = null
         }

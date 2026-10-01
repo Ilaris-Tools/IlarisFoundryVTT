@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 import {
     ActorDefaultSnapshot,
@@ -16,10 +17,17 @@ test.describe('E2E-003 Manoever-Kombination: Wuchtschlag + Gezielter Schlag + Sc
     let heldSnapshot: ActorDefaultSnapshot | undefined
 
     test.afterEach(async ({ page }) => {
-        if (heldSnapshot) {
-            await restoreActorFromDefaultSnapshot(page, heldSnapshot).catch(() => {})
-        }
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'restore held',
+                run: () =>
+                    heldSnapshot
+                        ? restoreActorFromDefaultSnapshot(page, heldSnapshot)
+                        : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+        ])
+        heldSnapshot = undefined
     })
 
     test('Manoever setzen, AT-Modifikatoren validieren, Angriff- und Schaden-Chat pruefen', async ({

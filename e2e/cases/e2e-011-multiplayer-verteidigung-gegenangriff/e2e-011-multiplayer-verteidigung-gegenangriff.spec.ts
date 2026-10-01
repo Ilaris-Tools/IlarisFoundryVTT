@@ -12,7 +12,8 @@ import {
     restoreActorFromDefaultSnapshot,
     restoreFoundrySetting,
 } from '../../shared/fixtures/foundry'
-import { E2E_BASELINE } from '../../shared/baseline'
+import { assertE2EBaseline, E2E_BASELINE } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 const ATTACKER_NAME = E2E_BASELINE.actors.allCapabilities
 const DEFENDER_NAME = E2E_BASELINE.actors.hero
@@ -103,17 +104,6 @@ async function waitForDefensePromptMessage(
 // ── Test ─────────────────────────────────────────────────────────────────────
 
 test.describe('E2E-011 Multiplayer: Verteidigung und Gegenangriff', () => {
-    // Note: afterEach uses the default Playwright page fixture which is unrelated
-    // to gmPage/player3Page (those are created inside the test). Dice cleanup for
-    // those contexts happens inside the test's finally block via context.close().
-    test.afterEach(async ({ page }) => {
-        await page
-            .evaluate(() => {
-                delete CONFIG.Dice.randomUniform
-            })
-            .catch(() => {})
-    })
-
     test('GM greift an → Player3 verteidigt und greift zurück → beide Wundwerte korrekt', async ({
         browser,
     }) => {
@@ -615,35 +605,33 @@ test.describe('E2E-011 Multiplayer: Verteidigung und Gegenangriff', () => {
             const deltaWunden2 = attackerAfter.wunden - attackerBefore!.wunden
             expect(deltaWunden2).toBe(expectedIncrement2)
         } finally {
-            // ── Cleanup: remove dice overrides from both contexts ─────────
-            await gmPage
-                .evaluate(() => {
-                    delete CONFIG.Dice.randomUniform
-                })
-                .catch(() => {})
-            await player3Page
-                .evaluate(() => {
-                    delete CONFIG.Dice.randomUniform
-                })
-                .catch(() => {})
-
-            // ── Cleanup: reset both actors ────────────────────────────────
-            if (defenderDefaultSnapshot) {
-                await restoreActorFromDefaultSnapshot(gmPage, defenderDefaultSnapshot).catch(
-                    () => {},
-                )
-            }
-            if (attackerDefaultSnapshot) {
-                await restoreActorFromDefaultSnapshot(gmPage, attackerDefaultSnapshot).catch(
-                    () => {},
-                )
-            }
-            if (targetSelectionSetting) {
-                await restoreFoundrySetting(gmPage, targetSelectionSetting).catch(() => {})
-            }
-            await clearChatLog(gmPage).catch(() => {})
-            await gmContext.close().catch(() => {})
-            await player3Context.close().catch(() => {})
+            await runE2ECleanups([
+                {
+                    name: 'defender Actor',
+                    run: () =>
+                        defenderDefaultSnapshot
+                            ? restoreActorFromDefaultSnapshot(gmPage, defenderDefaultSnapshot)
+                            : Promise.resolve(),
+                },
+                {
+                    name: 'attacker Actor',
+                    run: () =>
+                        attackerDefaultSnapshot
+                            ? restoreActorFromDefaultSnapshot(gmPage, attackerDefaultSnapshot)
+                            : Promise.resolve(),
+                },
+                {
+                    name: 'target-selection setting',
+                    run: () =>
+                        targetSelectionSetting
+                            ? restoreFoundrySetting(gmPage, targetSelectionSetting)
+                            : Promise.resolve(),
+                },
+                { name: 'chat', run: () => clearChatLog(gmPage) },
+                { name: 'canonical baseline', run: () => assertE2EBaseline(gmPage) },
+                { name: 'GM browser context', run: () => gmContext.close() },
+                { name: 'player browser context', run: () => player3Context.close() },
+            ])
         }
     })
 })

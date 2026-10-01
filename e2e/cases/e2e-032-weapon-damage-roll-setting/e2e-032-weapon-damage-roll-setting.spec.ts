@@ -7,6 +7,7 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
 import {
     closeOpenApplications,
     createE2ESession,
@@ -18,7 +19,7 @@ const weaponDamageRollSetting = { namespace: 'Ilaris', key: 'expandWeaponDamageM
 const hammerschlagId = '90GXiYXQQTvML5gA'
 
 test.describe('E2E-032 · Weapon Damage Roll Setting', () => {
-    let originalSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+    let originalSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -30,7 +31,9 @@ test.describe('E2E-032 · Weapon Damage Roll Setting', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
+        originalSetting = undefined
         await closeOpenApplications(page).catch(() => {})
         originalSetting = await setFoundrySettingForTest(
             page,
@@ -42,7 +45,7 @@ test.describe('E2E-032 · Weapon Damage Roll Setting', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await restoreFoundrySetting(page, originalSetting).catch(() => {})
+        if (originalSetting) await restoreFoundrySetting(page, originalSetting)
     })
 
     async function getHammerschlagDamageRoll(page: import('@playwright/test').Page) {

@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 import {
     captureActorDefaultSnapshot,
@@ -13,8 +15,10 @@ const TARGET_ACTOR_NAME = 'HatAlles'
 const damageTypesSetting = { namespace: 'Ilaris', key: 'damageTypes' }
 
 test.describe('E2E-036 · maneuver damage types', () => {
-    let actorSnapshot: import('../../shared/fixtures/foundry').ActorDefaultSnapshot
-    let damageTypesSnapshot: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+    let actorSnapshot: import('../../shared/fixtures/foundry').ActorDefaultSnapshot | undefined
+    let damageTypesSnapshot:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -26,7 +30,10 @@ test.describe('E2E-036 · maneuver damage types', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
+        actorSnapshot = undefined
+        damageTypesSnapshot = undefined
         await closeOpenApplications(page).catch(() => {})
         actorSnapshot = await captureActorDefaultSnapshot(page, TARGET_ACTOR_NAME)
         damageTypesSnapshot = await page.evaluate(({ namespace, key }) => {
@@ -37,9 +44,24 @@ test.describe('E2E-036 · maneuver damage types', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await restoreFoundrySetting(page, damageTypesSnapshot).catch(() => {})
-        await restoreActorFromDefaultSnapshot(page, actorSnapshot).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'restore damage types',
+                run: () =>
+                    damageTypesSnapshot
+                        ? restoreFoundrySetting(page, damageTypesSnapshot)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore actor',
+                run: () =>
+                    actorSnapshot
+                        ? restoreActorFromDefaultSnapshot(page, actorSnapshot)
+                        : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+            { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test('Stumpfer Schlag applies STUMPF exhaustion through the maneuver modification path', async () => {

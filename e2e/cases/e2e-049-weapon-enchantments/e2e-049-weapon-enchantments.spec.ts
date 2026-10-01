@@ -5,16 +5,20 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
     closeOpenApplications,
     createE2ESession,
     openActorSheet,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
 
 const ACTOR_NAME = 'HatAlles'
@@ -73,7 +77,7 @@ async function castBannschwert(
 
 test.describe('E2E-049 · weapon enchantments', () => {
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
-    let snapshot: ActorDefaultSnapshot
+    let snapshot: ActorDefaultSnapshot | undefined
     let setup: Setup
     let diagnostics: string[] = []
 
@@ -87,7 +91,10 @@ test.describe('E2E-049 · weapon enchantments', () => {
 
     test.beforeEach(async () => {
         const page = session!.page
+        await assertE2EBaseline(page)
         diagnostics = []
+        snapshot = undefined
+        await captureDiceRandomUniform(page)
         await closeOpenApplications(page)
         snapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
         setup = await page.evaluate(
@@ -135,13 +142,16 @@ test.describe('E2E-049 · weapon enchantments', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await restoreActorFromDefaultSnapshot(page, snapshot).catch(() => {})
-        await clearChatLog(page).catch(() => {})
-        await page
-            .evaluate(() => {
-                delete (CONFIG.Dice as any).randomUniform
-            })
-            .catch(() => {})
+        await runE2ECleanups([
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            {
+                name: 'restore actor',
+                run: () =>
+                    snapshot ? restoreActorFromDefaultSnapshot(page, snapshot) : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+            { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test.afterAll(async () => {

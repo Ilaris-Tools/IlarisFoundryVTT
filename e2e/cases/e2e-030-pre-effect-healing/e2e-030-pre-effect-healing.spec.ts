@@ -6,9 +6,11 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
     enableTargetSelectionForTest,
     foundryConfig,
@@ -17,6 +19,7 @@ import {
     openActorSheet,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
     restoreFoundrySetting,
     setFoundrySettingForTest,
 } from '../../shared/fixtures/foundry'
@@ -25,13 +28,18 @@ const ACTOR_NAME = 'HatAlles'
 const SPELL_NAME = 'Balsam Salabunde'
 
 test.describe('E2E-030 · Pre-Effect Instant Healing', () => {
-    let snapshot: ActorDefaultSnapshot
-    let targetSelectionSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
-    let damageTypesSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+    let snapshot: ActorDefaultSnapshot | undefined
+    let targetSelectionSetting:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
+    let damageTypesSetting:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
     let importedItemId: string | null = null
 
     test.beforeEach(async ({ page }) => {
         await loginAndJoinWorld(page, foundryConfig)
+        await captureDiceRandomUniform(page)
         targetSelectionSetting = await enableTargetSelectionForTest(page)
         snapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
 
@@ -105,15 +113,29 @@ test.describe('E2E-030 · Pre-Effect Instant Healing', () => {
     })
 
     test.afterEach(async ({ page }) => {
-        await page
-            .evaluate(() => {
-                delete CONFIG.Dice.randomUniform
-            })
-            .catch(() => {})
-        await restoreActorFromDefaultSnapshot(page, snapshot).catch(() => {})
-        await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-        await restoreFoundrySetting(page, damageTypesSetting).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            {
+                name: 'restore actor',
+                run: () =>
+                    snapshot ? restoreActorFromDefaultSnapshot(page, snapshot) : Promise.resolve(),
+            },
+            {
+                name: 'restore target selection',
+                run: () =>
+                    targetSelectionSetting
+                        ? restoreFoundrySetting(page, targetSelectionSetting)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore damage types',
+                run: () =>
+                    damageTypesSetting
+                        ? restoreFoundrySetting(page, damageTypesSetting)
+                        : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+        ])
     })
 
     test('Balsam heals wounds with HEALING_WOUND and a positive formula', async ({ page }) => {

@@ -1,6 +1,7 @@
 import { expect, Locator, Page, type Browser } from '@playwright/test'
 
 import { assertE2EBaseline, E2E_BASELINE } from '../baseline'
+import { getOwnedDocumentIds } from '../isolation.js'
 
 export type FoundryCredentials = {
     url: string
@@ -69,6 +70,7 @@ export async function loginAndJoinWorld(page: Page, config: FoundryCredentials =
     // Foundry keeps WebSockets open, so networkidle is never a readiness signal.
     if (page.url().includes('/game') && (await isWorldUiVisible(page))) {
         await waitForWorldReady(page)
+        await assertE2EBaseline(page)
         return
     }
 
@@ -80,6 +82,7 @@ export async function loginAndJoinWorld(page: Page, config: FoundryCredentials =
     // Redirect landed in the active world
     if (page.url().includes('/game') && (await isWorldUiVisible(page))) {
         await waitForWorldReady(page)
+        await assertE2EBaseline(page)
         return
     }
 
@@ -239,44 +242,84 @@ export async function dismissBreakingChangeDialogIfPresent(page: Page): Promise<
 }
 
 export async function clearChatLog(page: Page) {
-    const clearButtons = page.locator(
-        '#chat-controls a[title*="Leeren"], #chat-controls a[title*="Clear"], [data-action="flush"], .chat-control-icon .fa-trash',
-    )
-
-    const hasVisibleUiClear =
-        (await clearButtons.count()) > 0 &&
-        (await clearButtons
-            .first()
-            .isVisible()
-            .catch(() => false))
-
-    if (hasVisibleUiClear) {
-        await clearButtons.first().click()
-        // The confirmation dialog can appear asynchronously after the click
-        // (especially with reused sessions). Wait for it briefly and click it
-        // when present; the chat-empty predicate below is the real signal, so
-        // an absent confirm does not burn the full wait.
-        const confirm = page
-            .locator('button:has-text("Ja"), button:has-text("Yes"), .dialog .yes')
-            .first()
-        const appeared = await confirm
-            .waitFor({ state: 'visible', timeout: 2000 })
-            .then(() => true)
-            .catch(() => false)
-        if (appeared) await confirm.click().catch(() => {})
-        await page
-            .waitForFunction(() => (game.messages?.contents?.length ?? 0) === 0, undefined, {
-                timeout: 3000,
-            })
-            .catch(() => {})
-        return
-    }
-
-    // Fallback when chat controls are not visible (e.g. chat sidebar collapsed): clear via Foundry API.
+    // Chat belongs to the dedicated E2E world. Document deletion is independent
+    // of the sidebar's current tab and does not leave a confirmation dialog open.
     await page.evaluate(async () => {
         const ids = (game.messages?.contents ?? []).map((m: any) => m.id)
         if (ids.length > 0) await ChatMessage.deleteDocuments(ids)
     })
+    await page.waitForFunction(() => (game.messages?.contents?.length ?? 0) === 0)
+}
+
+/** Preserve the real Foundry RNG function across tests sharing one page. */
+export async function captureDiceRandomUniform(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const owner = window as any
+        if (owner.__e2eDiceRandomUniformSnapshot)
+            throw new Error('Previous E2E dice override was not restored.')
+        owner.__e2eDiceRandomUniformSnapshot = {
+            hadOwnProperty: Object.prototype.hasOwnProperty.call(CONFIG.Dice, 'randomUniform'),
+            value: CONFIG.Dice.randomUniform,
+        }
+    })
+}
+
+export async function restoreDiceRandomUniform(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const owner = window as any
+        const snapshot = owner.__e2eDiceRandomUniformSnapshot
+        if (!snapshot) return
+        if (snapshot.hadOwnProperty) CONFIG.Dice.randomUniform = snapshot.value
+        else delete CONFIG.Dice.randomUniform
+        delete owner.__e2eDiceRandomUniformSnapshot
+    })
+}
+
+/** Remove only explicitly marked Scene Tokens, Regions and Combats. */
+export async function clearTestOwnedSceneDocuments(
+    page: Page,
+    namespace: string,
+    flag: string,
+): Promise<void> {
+    async function listDocuments() {
+        return page.evaluate(() => {
+            const scene = canvas.scene
+            const describe = (documents: any) =>
+                Array.from(documents ?? []).map((document: any) => ({
+                    id: document.id,
+                    flags: document.flags,
+                }))
+            return {
+                regions: describe(scene?.regions),
+                tokens: describe(scene?.tokens),
+                combats: describe(game.combats),
+            }
+        })
+    }
+
+    const documents = await listDocuments()
+    const ids = {
+        regions: getOwnedDocumentIds(documents.regions, namespace, flag),
+        tokens: getOwnedDocumentIds(documents.tokens, namespace, flag),
+        combats: getOwnedDocumentIds(documents.combats, namespace, flag),
+    }
+    await page.evaluate(async (owned) => {
+        const scene = canvas.scene
+        if (owned.regions.length && scene)
+            await scene.deleteEmbeddedDocuments('Region', owned.regions)
+        if (owned.tokens.length && scene) await scene.deleteEmbeddedDocuments('Token', owned.tokens)
+        if (owned.combats.length) await Combat.deleteDocuments(owned.combats)
+    }, ids)
+
+    const remaining = await listDocuments()
+    const leftoverIds = {
+        regions: getOwnedDocumentIds(remaining.regions, namespace, flag),
+        tokens: getOwnedDocumentIds(remaining.tokens, namespace, flag),
+        combats: getOwnedDocumentIds(remaining.combats, namespace, flag),
+    }
+    if (Object.values(leftoverIds).some((entries) => entries.length > 0)) {
+        throw new Error(`Test-owned Foundry documents remain: ${JSON.stringify(leftoverIds)}`)
+    }
 }
 
 /**
@@ -457,12 +500,17 @@ export async function openSpellDialog(actorWindow: Locator, spellName?: string) 
 
 /**
  * Captures the current default state of an actor so tests can safely restore it in cleanup.
- * Snapshot includes actor.system and all embedded item systems.
+ * Snapshot includes the persisted Actor system source and all embedded Item sources.
  */
 export async function captureActorDefaultSnapshot(
     page: Page,
     actorName: string,
 ): Promise<ActorDefaultSnapshot> {
+    if (actorName === E2E_BASELINE.actors.allCapabilities)
+        await assertE2EBaseline(page, {
+            includeSettings: false,
+            actorKeys: ['allCapabilities'],
+        })
     const snapshot = await page.evaluate((name) => {
         const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
         const actor = game.actors?.getName(name)
@@ -471,7 +519,7 @@ export async function captureActorDefaultSnapshot(
         return {
             actorId: actor.id,
             actorName: actor.name,
-            system: clone(actor.system),
+            system: clone(actor.toObject().system),
             items: actor.items.map((item: any) => ({
                 id: item.id,
                 source: clone(item.toObject()),
@@ -506,13 +554,12 @@ export async function restoreActorFromDefaultSnapshot(page: Page, snapshot: Acto
 
         const toCreate = state.items
             .filter((saved) => !actor.items.get(saved.id))
-            .map((saved) => {
-                const data = clone(saved.source)
-                delete data._id
-                return data
-            })
+            .map((saved) => clone(saved.source))
         if (toCreate.length > 0) {
-            await actor.createEmbeddedDocuments('Item', toCreate)
+            await actor.createEmbeddedDocuments('Item', toCreate, {
+                keepId: true,
+                keepEmbeddedIds: true,
+            })
         }
 
         const updates = state.items
@@ -527,6 +574,24 @@ export async function restoreActorFromDefaultSnapshot(page: Page, snapshot: Acto
 
         if (updates.length > 0) {
             await actor.updateEmbeddedDocuments('Item', updates)
+        }
+
+        const currentSource = actor.toObject().system
+        const difference = foundry.utils.diffObject(state.system, currentSource, {
+            bidirectional: true,
+        })
+        if (Object.keys(difference).length > 0) {
+            throw new Error(
+                `Actor source was not restored for ${state.actorName}: ${JSON.stringify(difference)}`,
+            )
+        }
+        const currentItemIds = actor.items.map((item: any) => item.id).sort()
+        const expectedItemIds = state.items.map((item) => item.id).sort()
+        if (!foundry.utils.equals(currentItemIds, expectedItemIds)) {
+            throw new Error(
+                `Embedded Item IDs were not restored for ${state.actorName}: ` +
+                    `expected ${JSON.stringify(expectedItemIds)}, received ${JSON.stringify(currentItemIds)}`,
+            )
         }
     }, snapshot)
 }

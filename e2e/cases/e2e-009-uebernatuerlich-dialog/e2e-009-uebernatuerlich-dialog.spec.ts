@@ -11,21 +11,26 @@
  *   G – Energy Override = 0: kein AsP-Abzug, keine Fehlermeldung
  *   H – Energiemangel: Fehlermeldung erwartet
  *
- * Alle Szenarien laufen in einer gemeinsamen Browser-Session.
- * AsP/KaP/Wunden werden nur in afterAll wiederhergestellt.
+ * Alle Szenarien laufen in einer gemeinsamen Browser-Session, aber mit
+ * wiederhergestelltem Actor- und Würfelzustand zwischen den Fällen.
  */
 
 import { expect, Page, Locator } from '@playwright/test'
 import { test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
+    closeOpenApplications,
     foundryConfig,
     loginAndJoinWorld,
     openActorSheet,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
 
 const ACTOR_NAME = 'HatAlles'
@@ -147,19 +152,6 @@ test.describe('E2E-009 · UebernatuerlichDialog — Übernatürliche Fertigkeit'
 
         s.actorDefaultSnapshot = await captureActorDefaultSnapshot(s.page, ACTOR_NAME)
 
-        // Auf bekannte Startwerte setzen – unabhängig vom vorherigen Zustand
-        await s.page.evaluate((name: string) => {
-            const actor = game.actors.getName(name) as any
-            return actor?.update({
-                'system.abgeleitete.asp_stern': 50,
-                'system.abgeleitete.kap_stern': 32,
-                'system.gesundheit.wunden': 0,
-            })
-        }, ACTOR_NAME)
-
-        await clearChatLog(s.page)
-        s.actorWindow = await openActorSheet(s.page, ACTOR_NAME)
-
         // Erster Zauber über items.find ermitteln (robuster als actor.uebernatuerlich)
         s.firstSpellName = await s.page.evaluate((name: string) => {
             const actor = game.actors.getName(name) as any
@@ -167,45 +159,69 @@ test.describe('E2E-009 · UebernatuerlichDialog — Übernatürliche Fertigkeit'
         }, ACTOR_NAME)
     })
 
+    test.beforeEach(async () => {
+        await assertE2EBaseline(s.page)
+        await captureDiceRandomUniform(s.page)
+        await clearChatLog(s.page)
+        await s.page.evaluate((name: string) => {
+            const actor = game.actors.getName(name) as any
+            if (!actor) throw new Error(`Missing actor ${name}`)
+            return actor.update({
+                'system.abgeleitete.asp_stern': 50,
+                'system.abgeleitete.kap_stern': 32,
+                'system.gesundheit.wunden': 0,
+            })
+        }, ACTOR_NAME)
+        s.actorWindow = await openActorSheet(s.page, ACTOR_NAME)
+    })
+
     test.afterAll(async () => {
         if (!s.page) return
-        if (s.actorDefaultSnapshot) {
-            await restoreActorFromDefaultSnapshot(s.page, s.actorDefaultSnapshot).catch(() => {})
-        }
         await s.page.close()
     })
 
     test.afterEach(async () => {
-        // CONFIG.Dice.randomUniform zurücksetzen
-        await s.page
-            .evaluate(() => {
-                delete (CONFIG.Dice as any).randomUniform
-            })
-            .catch(() => {})
-        // Item-Manöver-State zurücksetzen:
-        // item.system.manoever auf null setzen, damit beim nächsten Dialog-Öffnen
-        // alle Eingaben (Blutmagie, VP, Override, Mod) frisch vom Standardtemplate
-        // initialisiert werden.
-        await s.page
-            .evaluate((name: string) => {
-                const actor = game.actors.getName(name) as any
-                actor?.items
-                    .filter((i: any) => i.type === 'zauber' || i.type === 'liturgie')
-                    .forEach((item: any) => {
-                        item.system.manoever = null
-                    })
-            }, ACTOR_NAME)
-            .catch(() => {})
-        // Alle offenen UebernatuerlichDialoge schließen
-        await s.page
-            .evaluate(() => {
-                document
-                    .querySelectorAll(
-                        '.application.uebernatuerlich-dialog button[data-action="close"]',
-                    )
-                    .forEach((b) => (b as HTMLElement).click())
-            })
-            .catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'restore notification override',
+                run: () =>
+                    s.page.evaluate(() => {
+                        const owner = window as any
+                        owner.__energyErrorObserver?.disconnect()
+                        delete owner.__energyErrorObserver
+                        const proto = Object.getPrototypeOf(ui.notifications) as any
+                        if (owner.__origNotifError) proto.error = owner.__origNotifError
+                        delete owner.__origNotifError
+                        delete owner.__hadEnergyError
+                    }),
+            },
+            {
+                name: 'clear runtime maneuver inputs',
+                run: () =>
+                    s.page.evaluate((name: string) => {
+                        const actor = game.actors.getName(name) as any
+                        if (!actor) throw new Error(`Missing actor ${name}`)
+                        actor.items
+                            .filter(
+                                (item: any) => item.type === 'zauber' || item.type === 'liturgie',
+                            )
+                            .forEach((item: any) => {
+                                item.system.manoever = null
+                            })
+                    }, ACTOR_NAME),
+            },
+            { name: 'close applications', run: () => closeOpenApplications(s.page) },
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(s.page) },
+            {
+                name: 'restore actor',
+                run: () =>
+                    s.actorDefaultSnapshot
+                        ? restoreActorFromDefaultSnapshot(s.page, s.actorDefaultSnapshot)
+                        : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(s.page) },
+            { name: 'verify published baseline', run: () => assertE2EBaseline(s.page) },
+        ])
     })
 
     // ------------------------------------------------------------------ //
@@ -490,6 +506,12 @@ test.describe('E2E-009 · UebernatuerlichDialog — Übernatürliche Fertigkeit'
     // ------------------------------------------------------------------ //
 
     test('H: Energiemangel – Fehlermeldung bei unzureichenden AsP', async () => {
+        await s.page.evaluate((name: string) => {
+            const actor = game.actors.getName(name) as any
+            if (!actor) throw new Error(`Missing actor ${name}`)
+            return actor.update({ 'system.abgeleitete.asp_stern': 1 })
+        }, ACTOR_NAME)
+        await expect.poll(() => getAsp(s.page)).toBe(1)
         await openSpellDialog(s.actorWindow, s.firstSpellName)
 
         const spellDialog = s.page.locator('.application.uebernatuerlich-dialog').last()
@@ -503,13 +525,10 @@ test.describe('E2E-009 · UebernatuerlichDialog — Übernatürliche Fertigkeit'
         await overrideInput.fill('100')
         await overrideInput.dispatchEvent('change')
 
-        // Blutmagie explizit auf 0 zurücksetzen – verhindert Übertrag aus Test F
-        // (item.system.manoever.blutmagie.value = 100 bleibt als JS-Laufzeit-Property im Objekt)
+        // Each case starts with restored maneuver inputs; Blutmagie must be neutral.
         const blutmagieInputH = spellDialog.locator('input#blutmagie')
         if (await blutmagieInputH.isVisible().catch(() => false)) {
-            await blutmagieInputH.fill('0')
-            await blutmagieInputH.dispatchEvent('change')
-            await s.page.waitForTimeout(400) // Debounce abwarten
+            await expect(blutmagieInputH).toHaveValue('0')
         }
 
         await s.page.evaluate(() => {
@@ -555,18 +574,6 @@ test.describe('E2E-009 · UebernatuerlichDialog — Übernatürliche Fertigkeit'
         const hadError: boolean = await s.page.evaluate(
             () => (window as any).__hadEnergyError ?? false,
         )
-
-        // Cleanup
-        await s.page
-            .evaluate(() => {
-                ;(window as any).__energyErrorObserver?.disconnect()
-                const proto = Object.getPrototypeOf(ui.notifications) as any
-                if ((window as any).__origNotifError) {
-                    proto.error = (window as any).__origNotifError
-                    delete (window as any).__origNotifError
-                }
-            })
-            .catch(() => {})
 
         expect(hadError).toBe(true)
     })

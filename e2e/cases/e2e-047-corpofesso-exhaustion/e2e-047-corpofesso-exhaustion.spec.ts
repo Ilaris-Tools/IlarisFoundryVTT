@@ -6,14 +6,21 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 import {
+    ActorDefaultSnapshot,
+    captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
     closeOpenApplications,
     createE2ESession,
     enableTargetSelectionForTest,
     openActorSheet,
     openSpellDialog,
+    restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
     restoreFoundrySetting,
 } from '../../shared/fixtures/foundry'
 import { E2E_BASELINE } from '../../shared/baseline'
@@ -50,10 +57,11 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
     let targetSelectionSetting: Awaited<ReturnType<typeof enableTargetSelectionForTest>> | null =
         null
-    let createdItemId = ''
-    let createdEffectIds: string[] = []
     let exhaustionBefore = 0
     let caseSpellName = ''
+    let casterSnapshot: ActorDefaultSnapshot
+    let targetSnapshot: ActorDefaultSnapshot
+    let targetEffectIdsBefore: string[] = []
 
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
@@ -64,12 +72,18 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
-        createdItemId = ''
-        createdEffectIds = []
         caseSpellName = `${SPELL_NAME} ${Date.now()}`
         await closeOpenApplications(page)
         await clearChatLog(page)
+        casterSnapshot = await captureActorDefaultSnapshot(page, CASTER_NAME)
+        targetSnapshot = await captureActorDefaultSnapshot(page, TARGET_NAME)
+        targetEffectIdsBefore = await page.evaluate(
+            (name) => game.actors.getName(name)?.effects.map((effect: any) => effect.id) ?? [],
+            TARGET_NAME,
+        )
+        await captureDiceRandomUniform(page)
         targetSelectionSetting = await enableTargetSelectionForTest(page)
         exhaustionBefore = await page.evaluate((actorName) => {
             const actor = game.actors?.getName(actorName) as any
@@ -82,33 +96,47 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await page
-            .evaluate(
-                async ({ effectIds, itemId, exhaustion }) => {
-                    const target = game.actors?.getName(TARGET_NAME) as any
-                    const caster = game.actors?.getName(CASTER_NAME) as any
-                    if (target && effectIds.length)
-                        await target.deleteEmbeddedDocuments('ActiveEffect', effectIds)
-                    if (target)
-                        await target.update({ 'system.gesundheit.erschoepfung': exhaustion })
-                    if (caster && itemId) await caster.deleteEmbeddedDocuments('Item', [itemId])
-                    delete (CONFIG.Dice as any).randomUniform
-                },
-                {
-                    effectIds: createdEffectIds,
-                    itemId: createdItemId,
-                    exhaustion: exhaustionBefore,
-                },
-            )
-            .catch(() => {})
-        if (targetSelectionSetting)
-            await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'Corpofesso Active Effects',
+                run: () =>
+                    page.evaluate(
+                        async ({ name, baselineIds }) => {
+                            const actor = game.actors?.getName(name)
+                            if (!actor) throw new Error(`Actor not found: ${name}`)
+                            const createdIds = actor.effects
+                                .map((effect: any) => effect.id)
+                                .filter((id: string) => !baselineIds.includes(id))
+                            if (createdIds.length)
+                                await actor.deleteEmbeddedDocuments('ActiveEffect', createdIds)
+                        },
+                        { name: TARGET_NAME, baselineIds: targetEffectIdsBefore },
+                    ),
+            },
+            {
+                name: 'Corpofesso target Actor',
+                run: () => restoreActorFromDefaultSnapshot(page, targetSnapshot),
+            },
+            {
+                name: 'Corpofesso caster Actor and Items',
+                run: () => restoreActorFromDefaultSnapshot(page, casterSnapshot),
+            },
+            {
+                name: 'target selection setting',
+                run: () =>
+                    targetSelectionSetting
+                        ? restoreFoundrySetting(page, targetSelectionSetting)
+                        : Promise.resolve(),
+            },
+            { name: 'dice source', run: () => restoreDiceRandomUniform(page) },
+            { name: 'chat log', run: () => clearChatLog(page) },
+            { name: 'canonical E2E baseline', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test('a successful Corpofesso effect advances only on labelled movement or combat', async () => {
         const page = session!.page
-        createdItemId = await page.evaluate(
+        await page.evaluate(
             async ({ actorName, packId, spellName }) => {
                 const actor = game.actors?.getName(actorName) as any
                 const source = (await game.packs?.get(packId)?.getDocuments())?.find(
@@ -120,8 +148,7 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
                 itemSource.name = spellName
                 // MR routing is covered by E2E-039. This case exercises the post-MR effect path.
                 delete itemSource.system.magicResistance
-                const [item] = await actor.createEmbeddedDocuments('Item', [itemSource])
-                return item.id as string
+                await actor.createEmbeddedDocuments('Item', [itemSource])
             },
             { actorName: CASTER_NAME, packId: SPELL_PACK, spellName: caseSpellName },
         )
@@ -168,7 +195,6 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
             },
             { actorName: TARGET_NAME, spellName: caseSpellName },
         )
-        createdEffectIds.push(effect.id)
         expect(effect).toMatchObject({
             id: expect.any(String),
             physicalExertion: { interval: 2, progress: 0 },
@@ -250,9 +276,12 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
                     system: { ilarisPhysicalExertion: { interval: 3, progress: 1 } },
                 },
             ])
-            return created.map((effect: any) => effect.id)
+            return ['E2E Corpofesso A', 'E2E Corpofesso B'].map((name) => {
+                const effect = created.find((entry: any) => entry.name === name)
+                if (!effect) throw new Error(`Created Corpofesso effect not found: ${name}`)
+                return effect.id
+            })
         }, TARGET_NAME)
-        createdEffectIds.push(...effects)
 
         await page.evaluate((actorName) => {
             const actor = game.actors?.getName(actorName) as any

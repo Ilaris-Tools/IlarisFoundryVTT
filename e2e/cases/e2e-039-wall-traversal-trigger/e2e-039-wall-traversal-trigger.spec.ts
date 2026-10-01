@@ -1,5 +1,7 @@
 /** E2E-039 - Wand aus Dornen traversal through a real canvas token drag. */
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     clearChatLog,
     clickResistButton,
@@ -14,20 +16,28 @@ const TARGET_ACTOR_NAME = 'Testlauf-Held'
 const SPELL_PACK = 'Ilaris.zauberspruche-und-rituale'
 
 async function clearWallTraversalDocuments(page: import('@playwright/test').Page) {
-    await page
-        .evaluate(async () => {
-            const scene = canvas.scene as any
-            const regionIds = Array.from(scene?.regions ?? [])
-                .filter((region: any) => region.flags?.Ilaris?.e2eWallTraversal)
-                .map((region: any) => region.id)
-            if (regionIds.length) await scene.deleteEmbeddedDocuments('Region', regionIds)
-            const tokenIds = Array.from(scene?.tokens ?? [])
-                .filter((token: any) => token.flags?.Ilaris?.e2eWallTraversal)
-                .map((token: any) => token.id)
-            if (tokenIds.length) await scene.deleteEmbeddedDocuments('Token', tokenIds)
-            await new Promise((resolve) => setTimeout(resolve, 250))
-        })
-        .catch(() => {})
+    await page.evaluate(async () => {
+        const scene = canvas.scene as any
+        const regionIds = Array.from(scene?.regions ?? [])
+            .filter((region: any) => region.flags?.Ilaris?.e2eWallTraversal)
+            .map((region: any) => region.id)
+        if (regionIds.length) await scene.deleteEmbeddedDocuments('Region', regionIds)
+        const tokenIds = Array.from(scene?.tokens ?? [])
+            .filter((token: any) => token.flags?.Ilaris?.e2eWallTraversal)
+            .map((token: any) => token.id)
+        if (tokenIds.length) await scene.deleteEmbeddedDocuments('Token', tokenIds)
+    })
+    await page.waitForFunction(() => {
+        const owned = (document: any) => document.flags?.Ilaris?.e2eWallTraversal
+        return (
+            !Array.from(canvas.scene?.regions ?? []).some(owned) &&
+            !Array.from(canvas.scene?.tokens ?? []).some(owned) &&
+            !Array.from(canvas.regions?.placeables ?? []).some((region: any) =>
+                owned(region.document),
+            ) &&
+            !Array.from(canvas.tokens?.placeables ?? []).some((token: any) => owned(token.document))
+        )
+    })
 }
 
 async function dragTokenAcrossWall(
@@ -79,6 +89,7 @@ test.describe('E2E-039 · Wand aus Dornen traversal trigger', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
         runtimeDiagnostics = []
         page.on('pageerror', (error) => runtimeDiagnostics.push(`pageerror: ${error.message}`))
@@ -99,13 +110,24 @@ test.describe('E2E-039 · Wand aus Dornen traversal trigger', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await clearWallTraversalDocuments(page)
-        await clearChatLog(page).catch(() => {})
-        if (wasPaused)
-            await page.evaluate(async () => {
-                if (!game.paused) await game.togglePause(true, { broadcast: true })
-            })
-        expect(runtimeDiagnostics).toEqual([])
+        await runE2ECleanups([
+            {
+                name: 'remove wall traversal documents',
+                run: () => clearWallTraversalDocuments(page),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+            {
+                name: 'restore pause state',
+                run: () =>
+                    wasPaused
+                        ? page.evaluate(async () => {
+                              if (!game.paused) await game.togglePause(true, { broadcast: true })
+                          })
+                        : Promise.resolve(),
+            },
+            { name: 'runtime diagnostics', run: () => expect(runtimeDiagnostics).toEqual([]) },
+            { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test('damages every normal traversal and retains then clears the failure marker', async ({

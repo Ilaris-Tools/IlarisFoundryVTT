@@ -1,5 +1,7 @@
 /** E2E-043 – Ignifaxius creates and resolves the reusable Nachbrennen lifecycle. */
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
@@ -30,33 +32,30 @@ type Fixture = {
 }
 
 async function cleanup(page: import('@playwright/test').Page, fixture: Fixture | null) {
-    await page
-        .evaluate(
-            async ({
-                targetTokenId,
-                companionTokenId,
-                combatId,
-                previousActiveCombatIds,
-                wasPaused,
-            }) => {
-                const scene = canvas.scene as any
-                if (combatId && game.combats?.has(combatId))
-                    await game.combats.get(combatId)?.delete()
-                if (previousActiveCombatIds?.length)
-                    await Combat.updateDocuments(
-                        previousActiveCombatIds.map((id: string) => ({ _id: id, active: true })),
-                    )
-                if (wasPaused && !game.paused) await game.togglePause(true)
-                for (const token of game.user.targets ?? [])
-                    token.setTarget(false, { releaseOthers: false })
-                const tokenIds = [targetTokenId, companionTokenId].filter((tokenId) =>
-                    scene?.tokens?.has(tokenId),
+    await page.evaluate(
+        async ({
+            targetTokenId,
+            companionTokenId,
+            combatId,
+            previousActiveCombatIds,
+            wasPaused,
+        }) => {
+            const scene = canvas.scene as any
+            if (combatId && game.combats?.has(combatId)) await game.combats.get(combatId)?.delete()
+            if (previousActiveCombatIds?.length)
+                await Combat.updateDocuments(
+                    previousActiveCombatIds.map((id: string) => ({ _id: id, active: true })),
                 )
-                if (tokenIds.length) await scene.deleteEmbeddedDocuments('Token', tokenIds)
-            },
-            fixture || {},
-        )
-        .catch(() => {})
+            if (wasPaused && !game.paused) await game.togglePause(true)
+            for (const token of game.user.targets ?? [])
+                token.setTarget(false, { releaseOthers: false })
+            const tokenIds = [targetTokenId, companionTokenId].filter((tokenId) =>
+                scene?.tokens?.has(tokenId),
+            )
+            if (tokenIds.length) await scene.deleteEmbeddedDocuments('Token', tokenIds)
+        },
+        fixture || {},
+    )
 }
 
 async function createTarget(page: import('@playwright/test').Page): Promise<Fixture> {
@@ -73,7 +72,7 @@ async function createTarget(page: import('@playwright/test').Page): Promise<Fixt
                 throw new Error('Nachbrennen-E2E fehlt.')
 
             const grid = canvas.grid.size
-            const [target, companion] = await scene.createEmbeddedDocuments('Token', [
+            const createdTokens = await scene.createEmbeddedDocuments('Token', [
                 {
                     name: 'E2E Nachbrennen-Ziel',
                     actorId: targetActor.id,
@@ -91,6 +90,12 @@ async function createTarget(page: import('@playwright/test').Page): Promise<Fixt
                     flags: { Ilaris: { e2eNachbrennen: true } },
                 },
             ])
+            const target = createdTokens.find((token: any) => token.name === 'E2E Nachbrennen-Ziel')
+            const companion = createdTokens.find(
+                (token: any) => token.name === 'E2E Nachbrennen-Begleiter',
+            )
+            if (!target || !companion)
+                throw new Error('Nachbrennen-Ziel-Token wurden nicht erzeugt.')
             return { targetTokenId: target.id, companionTokenId: companion.id }
         },
         { casterName: CASTER_NAME, targetName: TARGET_NAME, companionName: COMPANION_NAME },
@@ -123,6 +128,7 @@ async function showFixtureCombat(page: import('@playwright/test').Page) {
 test.describe('E2E-043 · Nachbrennen', () => {
     let fixture: Fixture | null = null
     let casterSnapshot: ActorDefaultSnapshot
+    let companionSnapshot: ActorDefaultSnapshot
     let targetSelectionSetting: Awaited<ReturnType<typeof enableTargetSelectionForTest>>
     let damageTypesSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
     let targetEffectIdsBefore: string[] = []
@@ -145,6 +151,7 @@ test.describe('E2E-043 · Nachbrennen', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
         await closeOpenApplications(page).catch(() => {})
         diagnostics = []
@@ -173,6 +180,7 @@ test.describe('E2E-043 · Nachbrennen', () => {
             }),
         )
         casterSnapshot = await captureActorDefaultSnapshot(page, CASTER_NAME)
+        companionSnapshot = await captureActorDefaultSnapshot(page, COMPANION_NAME)
         targetEffectIdsBefore = await page.evaluate(
             (actorName) =>
                 Array.from(game.actors.getName(actorName)?.effects ?? [])
@@ -189,9 +197,11 @@ test.describe('E2E-043 · Nachbrennen', () => {
                 )
                 if (!spell || !source)
                     throw new Error('Ignifaxius fehlt im E2E-Akteur oder Kompendium.')
-                // The shared caster fixture can legitimately have less energy than Ignifaxius costs.
-                // Raise it only for this test; the captured actor snapshot restores the original value.
-                await caster.update({ 'system.energien.asp.value': 20 })
+                // Held spells spend asp_stern, not the Kreatur-only energien.asp.value.
+                // Restore the published value through the captured Actor snapshot afterward.
+                await caster.update({ 'system.abgeleitete.asp_stern': 20 })
+                if (Number(caster.system.abgeleitete.asp_stern) !== 20)
+                    throw new Error('Ignifaxius caster energy was not prepared for this test.')
                 await spell.update({
                     'system.ballistic': foundry.utils.deepClone(source.system.ballistic),
                     'system.preEffects': foundry.utils.deepClone(source.system.preEffects),
@@ -203,36 +213,61 @@ test.describe('E2E-043 · Nachbrennen', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        if (manualEffect)
-            await page
-                .evaluate(
-                    ({ actorId, effectId }) =>
-                        game.actors
-                            ?.get(actorId)
-                            ?.deleteEmbeddedDocuments('ActiveEffect', [effectId]),
-                    manualEffect,
-                )
-                .catch(() => {})
+        const completedManualEffect = manualEffect
         manualEffect = null
         const completedFixture = fixture
-        await cleanup(page, completedFixture)
         fixture = null
-        if (completedFixture) {
-            const remaining = await page.evaluate(
-                ({ targetTokenId, companionTokenId, combatId }) => ({
-                    target: canvas.scene?.tokens?.has(targetTokenId) ?? false,
-                    companion: canvas.scene?.tokens?.has(companionTokenId) ?? false,
-                    combat: combatId ? (game.combats?.has(combatId) ?? false) : false,
-                }),
-                completedFixture,
-            )
-            expect(remaining).toEqual({ target: false, companion: false, combat: false })
-        }
-        await restoreActorFromDefaultSnapshot(page, casterSnapshot).catch(() => {})
-        await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-        await restoreFoundrySetting(page, damageTypesSetting).catch(() => {})
-        await clearChatLog(page).catch(() => {})
-        await page.evaluate(() => delete (CONFIG.Dice as any).randomUniform).catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'manual elemental effect',
+                run: () =>
+                    completedManualEffect
+                        ? page.evaluate(async ({ actorId, effectId }) => {
+                              const actor = game.actors?.get(actorId)
+                              if (actor?.effects.get(effectId))
+                                  await actor.deleteEmbeddedDocuments('ActiveEffect', [effectId])
+                          }, completedManualEffect)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'Nachbrennen fixture documents',
+                run: async () => {
+                    await cleanup(page, completedFixture)
+                    if (!completedFixture) return
+                    const remaining = await page.evaluate(
+                        ({ targetTokenId, companionTokenId, combatId }) => ({
+                            target: canvas.scene?.tokens?.has(targetTokenId) ?? false,
+                            companion: canvas.scene?.tokens?.has(companionTokenId) ?? false,
+                            combat: combatId ? (game.combats?.has(combatId) ?? false) : false,
+                        }),
+                        completedFixture,
+                    )
+                    expect(remaining).toEqual({ target: false, companion: false, combat: false })
+                },
+            },
+            {
+                name: 'caster Actor and Items',
+                run: () => restoreActorFromDefaultSnapshot(page, casterSnapshot),
+            },
+            {
+                name: 'linked companion Actor',
+                run: () => restoreActorFromDefaultSnapshot(page, companionSnapshot),
+            },
+            {
+                name: 'target selection setting',
+                run: () => restoreFoundrySetting(page, targetSelectionSetting),
+            },
+            {
+                name: 'damage types setting',
+                run: () => restoreFoundrySetting(page, damageTypesSetting),
+            },
+            { name: 'chat log', run: () => clearChatLog(page) },
+            {
+                name: 'dice source',
+                run: () => page.evaluate(() => delete (CONFIG.Dice as any).randomUniform),
+            },
+            { name: 'canonical E2E baseline', run: () => assertE2EBaseline(page) },
+        ])
         expect(
             await page.evaluate(
                 (actorName) =>

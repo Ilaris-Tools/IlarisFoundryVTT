@@ -15,9 +15,12 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
     closeOpenApplications,
     createE2ESession,
@@ -26,6 +29,7 @@ import {
     openActorSheet,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
     restoreFoundrySetting,
 } from '../../shared/fixtures/foundry'
 
@@ -34,8 +38,10 @@ const SPELL_NAME = 'Fulminictus Donnerkeil'
 const SPELL_PACK = 'Ilaris.zauberspruche-und-rituale'
 
 test.describe('E2E-025 · Pre-Effect Instant Damage', () => {
-    let snapshot: ActorDefaultSnapshot
-    let targetSelectionSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+    let snapshot: ActorDefaultSnapshot | undefined
+    let targetSelectionSetting:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -47,7 +53,11 @@ test.describe('E2E-025 · Pre-Effect Instant Damage', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
+        snapshot = undefined
+        targetSelectionSetting = undefined
+        await captureDiceRandomUniform(page)
         await closeOpenApplications(page).catch(() => {})
         targetSelectionSetting = await enableTargetSelectionForTest(page)
         snapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
@@ -85,14 +95,22 @@ test.describe('E2E-025 · Pre-Effect Instant Damage', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await page
-            .evaluate(() => {
-                delete CONFIG.Dice.randomUniform
-            })
-            .catch(() => {})
-        await restoreActorFromDefaultSnapshot(page, snapshot).catch(() => {})
-        await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            {
+                name: 'restore actor',
+                run: () =>
+                    snapshot ? restoreActorFromDefaultSnapshot(page, snapshot) : Promise.resolve(),
+            },
+            {
+                name: 'restore target selection',
+                run: () =>
+                    targetSelectionSetting
+                        ? restoreFoundrySetting(page, targetSelectionSetting)
+                        : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+        ])
     })
 
     test('Cast instant-damage spell updates target wounds', async () => {

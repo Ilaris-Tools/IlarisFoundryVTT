@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test'
 import { E2E_BASELINE } from '../../shared/baseline'
 import { foundryConfig, loginAndJoinWorld } from '../../shared/fixtures/foundry'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 const FLAG_KEY = 'e2eZoneAdministration'
 
@@ -19,44 +20,41 @@ async function cleanupZoneAdministrationFixture(
     page: import('@playwright/test').Page,
     fixture: ZoneFixture | null = null,
 ) {
-    await page
-        .evaluate(
-            async ({ flagKey, owned }) => {
-                const scene = canvas.scene as any
-                // Remove fixture effects before Regions: Region deletion invokes the
-                // normal cleanup hook, so this order avoids racing it with a second
-                // direct ActiveEffect deletion during failure recovery.
-                for (const actor of game.actors ?? []) {
-                    const effectIds = Array.from(actor.effects ?? [])
-                        .filter((effect: any) =>
-                            owned
-                                ? owned.effectIds.includes(effect.id)
-                                : effect.flags?.Ilaris?.[flagKey] === true,
-                        )
-                        .map((effect: any) => effect.id)
-                    if (effectIds.length)
-                        await actor.deleteEmbeddedDocuments('ActiveEffect', effectIds)
-                }
-                const regionIds = owned
-                    ? owned.regionIds.filter((id: string) => scene?.regions?.has(id))
-                    : Array.from(scene?.regions ?? [])
-                          .filter((region: any) => region.flags?.Ilaris?.[flagKey] === true)
-                          .map((region: any) => region.id)
-                if (regionIds.length) await scene.deleteEmbeddedDocuments('Region', regionIds)
+    await page.evaluate(
+        async ({ flagKey, owned }) => {
+            const scene = canvas.scene as any
+            // Remove fixture effects before Regions: Region deletion invokes the
+            // normal cleanup hook, so this order avoids racing it with a second
+            // direct ActiveEffect deletion during failure recovery.
+            for (const actor of game.actors ?? []) {
+                const effectIds = Array.from(actor.effects ?? [])
+                    .filter((effect: any) =>
+                        owned
+                            ? owned.effectIds.includes(effect.id)
+                            : effect.flags?.Ilaris?.[flagKey] === true,
+                    )
+                    .map((effect: any) => effect.id)
+                if (effectIds.length) await actor.deleteEmbeddedDocuments('ActiveEffect', effectIds)
+            }
+            const regionIds = owned
+                ? owned.regionIds.filter((id: string) => scene?.regions?.has(id))
+                : Array.from(scene?.regions ?? [])
+                      .filter((region: any) => region.flags?.Ilaris?.[flagKey] === true)
+                      .map((region: any) => region.id)
+            if (regionIds.length) await scene.deleteEmbeddedDocuments('Region', regionIds)
+        },
+        {
+            flagKey: FLAG_KEY,
+            owned: fixture && {
+                effectIds: [fixture.targetEffectId, fixture.comparisonEffectId],
+                regionIds: [
+                    fixture.targetRegionId,
+                    fixture.comparisonRegionId,
+                    fixture.malformedRegionId,
+                ],
             },
-            {
-                flagKey: FLAG_KEY,
-                owned: fixture && {
-                    effectIds: [fixture.targetEffectId, fixture.comparisonEffectId],
-                    regionIds: [
-                        fixture.targetRegionId,
-                        fixture.comparisonRegionId,
-                        fixture.malformedRegionId,
-                    ],
-                },
-            },
-        )
-        .catch(() => {})
+        },
+    )
 }
 
 async function createZoneAdministrationFixture(
@@ -157,13 +155,18 @@ async function createZoneAdministrationFixture(
                     },
                 },
             })
-            const [targetEffect, comparisonEffect] = await actor.createEmbeddedDocuments(
-                'ActiveEffect',
-                [
-                    effectData(target, 'e2e-admin-target'),
-                    effectData(comparison, 'e2e-admin-comparison'),
-                ],
+            const createdEffects = await actor.createEmbeddedDocuments('ActiveEffect', [
+                effectData(target, 'e2e-admin-target'),
+                effectData(comparison, 'e2e-admin-comparison'),
+            ])
+            const targetEffect = createdEffects.find(
+                (effect: any) => effect.flags?.ilaris?.zoneRegionId === target.id,
             )
+            const comparisonEffect = createdEffects.find(
+                (effect: any) => effect.flags?.ilaris?.zoneRegionId === comparison.id,
+            )
+            if (!targetEffect || !comparisonEffect)
+                throw new Error('E2E Zone administration effects could not be identified.')
             return {
                 targetRegionId: target.id,
                 comparisonRegionId: comparison.id,
@@ -197,11 +200,22 @@ test.describe('E2E-040 · Zone administration', () => {
     })
 
     test.afterEach(async ({ page }) => {
-        await cleanupZoneAdministrationFixture(page, fixture)
-        if (savedUiConfig)
-            await page
-                .evaluate((config) => game.settings.set('core', 'uiConfig', config), savedUiConfig)
-                .catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'Zone administration documents',
+                run: () => cleanupZoneAdministrationFixture(page, fixture),
+            },
+            {
+                name: 'core UI setting',
+                run: () =>
+                    savedUiConfig
+                        ? page.evaluate(
+                              (config) => game.settings.set('core', 'uiConfig', config),
+                              savedUiConfig,
+                          )
+                        : Promise.resolve(),
+            },
+        ])
         expect(diagnostics).toEqual([])
     })
 

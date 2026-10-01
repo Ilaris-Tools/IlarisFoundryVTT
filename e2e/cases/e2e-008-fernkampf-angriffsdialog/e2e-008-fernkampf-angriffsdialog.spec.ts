@@ -1,11 +1,14 @@
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
 
 import {
+    captureDiceRandomUniform,
     clearChatLog,
     closeOpenApplications,
     createE2ESession,
     openActorSheet,
     openRangedAttackDialogForWeapon,
+    restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
 
 const ACTOR_NAME = 'HatAlles'
@@ -110,9 +113,14 @@ test.describe('E2E-008 Fernkampf-Angriffsdialog', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
         await closeOpenApplications(page).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await clearChatLog(page)
+    })
+
+    test.afterEach(async () => {
+        await clearChatLog(session!.page)
     })
 
     // ------------------------------------------------------------------ //
@@ -297,15 +305,12 @@ test.describe('E2E-008 Fernkampf-Angriffsdialog', () => {
     // Szenario E: Patzer / Triumph (analog E2E-005)
     // ------------------------------------------------------------------ //
     test.describe('E: Patzer/Triumph-Szenarien', () => {
+        test.beforeEach(async () => {
+            await captureDiceRandomUniform(session!.page)
+        })
+
         test.afterEach(async () => {
-            const page = session!.page
-            // CONFIG.Dice.randomUniform nach jedem Test zuruecksetzen,
-            // auch wenn der Test fehlschlaegt.
-            await page
-                .evaluate(() => {
-                    delete CONFIG.Dice.randomUniform
-                })
-                .catch(() => {})
+            await restoreDiceRandomUniform(session!.page)
         })
 
         test('Vier Wuerfe: 0.99→Patzer, 0.01→Triumph, 0.95 und 0.05→Normalwurf', async () => {

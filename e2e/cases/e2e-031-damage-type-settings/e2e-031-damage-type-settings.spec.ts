@@ -7,6 +7,8 @@
  */
 
 import { expect, test, type Page } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     closeOpenApplications,
     createE2ESession,
@@ -29,9 +31,11 @@ const damageTypesSetting = { namespace: 'Ilaris', key: 'damageTypes' }
 const weaponDamageRollSetting = { namespace: 'Ilaris', key: 'expandWeaponDamageMultipliers' }
 
 test.describe('E2E-031 · Damage Type Settings', () => {
-    let originalSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+    let originalSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot | undefined
     let runtimeDiagnostics: string[] = []
-    let originalWeaponDamageRollSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+    let originalWeaponDamageRollSetting:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -49,8 +53,11 @@ test.describe('E2E-031 · Damage Type Settings', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
         runtimeDiagnostics = []
+        originalSetting = undefined
+        originalWeaponDamageRollSetting = undefined
         await closeOpenApplications(page).catch(() => {})
         await dismissReloadDialog(page).catch(() => {})
         originalSetting = await page.evaluate(({ namespace, key }) => {
@@ -63,9 +70,23 @@ test.describe('E2E-031 · Damage Type Settings', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await restoreFoundrySetting(page, originalSetting).catch(() => {})
-        await restoreFoundrySetting(page, originalWeaponDamageRollSetting).catch(() => {})
-        expect(runtimeDiagnostics).toEqual([])
+        await runE2ECleanups([
+            {
+                name: 'restore damage types',
+                run: () =>
+                    originalSetting
+                        ? restoreFoundrySetting(page, originalSetting)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore weapon damage roll',
+                run: () =>
+                    originalWeaponDamageRollSetting
+                        ? restoreFoundrySetting(page, originalWeaponDamageRollSetting)
+                        : Promise.resolve(),
+            },
+            { name: 'runtime diagnostics', run: () => expect(runtimeDiagnostics).toEqual([]) },
+        ])
     })
 
     test('supports edit, add, delete, behavior persistence, and reopening', async () => {

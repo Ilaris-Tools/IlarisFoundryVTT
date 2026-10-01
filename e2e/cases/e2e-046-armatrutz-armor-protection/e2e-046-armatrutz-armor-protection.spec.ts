@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
     closeOpenApplications,
     createE2ESession,
@@ -10,6 +13,7 @@ import {
     openActorSheet,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
     restoreFoundrySetting,
     setFoundrySettingForTest,
 } from '../../shared/fixtures/foundry'
@@ -21,11 +25,13 @@ const ARMATRUTZ_UUID = 'Compendium.Ilaris.zauberspruche-und-rituale.Item.Eeh413B
 
 test.describe('E2E-046 · Armatrutz armor protection', () => {
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
-    let casterSnapshot: ActorDefaultSnapshot
-    let targetSnapshot: ActorDefaultSnapshot
-    let targetSelectionSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
-    let lepSystemSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
-    let initialTargetEffectIds: string[]
+    let casterSnapshot: ActorDefaultSnapshot | undefined
+    let targetSnapshot: ActorDefaultSnapshot | undefined
+    let targetSelectionSetting:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
+    let lepSystemSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot | undefined
+    let initialTargetEffectIds: string[] | undefined
 
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
@@ -36,7 +42,14 @@ test.describe('E2E-046 · Armatrutz armor protection', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
+        casterSnapshot = undefined
+        targetSnapshot = undefined
+        targetSelectionSetting = undefined
+        lepSystemSetting = undefined
+        initialTargetEffectIds = undefined
+        await captureDiceRandomUniform(page)
         await closeOpenApplications(page)
         targetSelectionSetting = await enableTargetSelectionForTest(page)
         lepSystemSetting = await setFoundrySettingForTest(page, 'Ilaris', 'lepSystem', false)
@@ -66,29 +79,60 @@ test.describe('E2E-046 · Armatrutz armor protection', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await page
-            .evaluate(
-                async ({ name, effectIds }) => {
-                    const actor = game.actors.getName(name)
-                    const createdIds = Array.from(actor?.effects ?? [])
-                        .filter((effect: any) => !effectIds.includes(effect.id))
-                        .map((effect: any) => effect.id)
-                    if (createdIds.length)
-                        await actor?.deleteEmbeddedDocuments('ActiveEffect', createdIds)
-                },
-                { name: TARGET_NAME, effectIds: initialTargetEffectIds },
-            )
-            .catch(() => {})
-        await restoreActorFromDefaultSnapshot(page, casterSnapshot).catch(() => {})
-        await restoreActorFromDefaultSnapshot(page, targetSnapshot).catch(() => {})
-        await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-        await restoreFoundrySetting(page, lepSystemSetting).catch(() => {})
-        await clearChatLog(page).catch(() => {})
-        await page
-            .evaluate(() => {
-                delete CONFIG.Dice.randomUniform
-            })
-            .catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'remove target effects',
+                run: () =>
+                    initialTargetEffectIds
+                        ? page.evaluate(
+                              async ({ name, effectIds }) => {
+                                  const actor = game.actors.getName(name)
+                                  if (!actor) throw new Error(`Missing target actor ${name}`)
+                                  const createdIds = Array.from(actor?.effects ?? [])
+                                      .filter((effect: any) => !effectIds.includes(effect.id))
+                                      .map((effect: any) => effect.id)
+                                  if (createdIds.length)
+                                      await actor?.deleteEmbeddedDocuments(
+                                          'ActiveEffect',
+                                          createdIds,
+                                      )
+                              },
+                              { name: TARGET_NAME, effectIds: initialTargetEffectIds },
+                          )
+                        : Promise.resolve(),
+            },
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            {
+                name: 'restore caster',
+                run: () =>
+                    casterSnapshot
+                        ? restoreActorFromDefaultSnapshot(page, casterSnapshot)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore target',
+                run: () =>
+                    targetSnapshot
+                        ? restoreActorFromDefaultSnapshot(page, targetSnapshot)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore target selection',
+                run: () =>
+                    targetSelectionSetting
+                        ? restoreFoundrySetting(page, targetSelectionSetting)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore lep system',
+                run: () =>
+                    lepSystemSetting
+                        ? restoreFoundrySetting(page, lepSystemSetting)
+                        : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+            { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test('casts Armatrutz through the dialog, raises WS*, and removes only its effect', async () => {

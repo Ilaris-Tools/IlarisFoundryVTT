@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     captureActorDefaultSnapshot,
     clearChatLog,
@@ -11,7 +13,7 @@ const ACTOR_NAME = 'HatAlles'
 const SOURCE_ACTOR_NAME = 'Testlauf-Npc'
 
 test.describe('E2E-035 · maneuver pre-effects', () => {
-    let actorSnapshot: import('../../shared/fixtures/foundry').ActorDefaultSnapshot
+    let actorSnapshot: import('../../shared/fixtures/foundry').ActorDefaultSnapshot | undefined
     let createdEffectIds: string[] = []
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
@@ -24,27 +26,44 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
         createdEffectIds = []
+        actorSnapshot = undefined
         await closeOpenApplications(page).catch(() => {})
         actorSnapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
-        await clearChatLog(page).catch(() => {})
+        await clearChatLog(page)
     })
 
     test.afterEach(async () => {
         const page = session!.page
-        await page
-            .evaluate(
-                async ({ actorName, effectIds }) => {
-                    const actor = game.actors?.getName(actorName)
-                    if (actor && effectIds.length)
-                        await actor.deleteEmbeddedDocuments('ActiveEffect', effectIds)
-                },
-                { actorName: ACTOR_NAME, effectIds: createdEffectIds },
-            )
-            .catch(() => {})
-        await restoreActorFromDefaultSnapshot(page, actorSnapshot).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            {
+                name: 'remove created effects',
+                run: () =>
+                    page.evaluate(
+                        async ({ actorName, effectIds }) => {
+                            const actor = game.actors?.getName(actorName)
+                            if (!actor) throw new Error(`Missing actor ${actorName}`)
+                            const presentIds = effectIds.filter((id: string) =>
+                                actor.effects.get(id),
+                            )
+                            if (presentIds.length)
+                                await actor.deleteEmbeddedDocuments('ActiveEffect', presentIds)
+                        },
+                        { actorName: ACTOR_NAME, effectIds: createdEffectIds },
+                    ),
+            },
+            {
+                name: 'restore actor',
+                run: () =>
+                    actorSnapshot
+                        ? restoreActorFromDefaultSnapshot(page, actorSnapshot)
+                        : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+            { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+        ])
     })
 
     test('Binden penalizes the attacker and expires at the end of that actor’s phase', async () => {

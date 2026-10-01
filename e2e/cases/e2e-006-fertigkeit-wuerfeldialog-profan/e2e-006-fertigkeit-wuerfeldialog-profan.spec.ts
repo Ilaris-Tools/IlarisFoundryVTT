@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
 
 import {
     ActorDefaultSnapshot,
@@ -50,7 +51,12 @@ test.describe('E2E-006 Fertigkeit Wuerfeldialog Profan', () => {
         await session?.close()
     })
 
+    test.afterEach(async () => {
+        await clearChatLog(session!.page)
+    })
+
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         await closeOpenApplications(session!.page).catch(() => {})
     })
 

@@ -24,8 +24,10 @@
 
 ## State and cleanup
 
+- Assert published baseline fields before capturing a per-test snapshot; a snapshot of already-polluted Actor or setting state only carries the failure into later tests. Report the exact drifted field and use the dedicated-world baseline for recovery, not a newly captured dirty value.
 - Snapshot the precise world state that a case changes. Track document IDs created by the case; never delete by broad name, type, pack, or collection scans.
-- Use `try`/`finally` for cleanup. Restore settings, user targets, tokens, Regions/templates, Active Effects, temporary items, and chat messages on success, failure, and interrupted execution.
+- Use `try`/`finally` for cleanup on success and ordinary failure. A killed process cannot execute `finally`, so the next run must detect or recover identifiable test-owned leftovers. Restore settings, user targets, tokens, Regions/templates, Active Effects, temporary items, and chat messages; never swallow a restoration error.
+- Identify embedded documents returned from a batch creation by a stable ID, flag, or unique name. Foundry does not guarantee that the return array matches the input order; a reversed result can look like a geometry or targeting flake.
 - Assert exact message/document deltas where appropriate rather than loose existence checks.
 - For token-deletion cleanup, read the system-owned provenance already present in `document.flags`; do not add a flag during deletion merely to mark cleanup complete. A `Document#getFlag`/`setFlag` scope must match the manifest system id exactly, while legacy raw flag namespaces may not.
 

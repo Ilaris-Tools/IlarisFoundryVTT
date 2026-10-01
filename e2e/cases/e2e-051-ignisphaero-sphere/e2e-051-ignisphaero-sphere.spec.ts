@@ -1,11 +1,18 @@
 /** E2E-051 – Ignisphaero's visible sphere action, radial fire damage, and concentration loss. */
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
+    ActorDefaultSnapshot,
+    captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     closeOpenApplications,
     createE2ESession,
     foundryConfig,
     loginAndJoinWorld,
     openActorSheet,
+    restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
 
 test('Ignisphaero detonates as owner and concentration removes an undetonated sphere', async ({
@@ -26,8 +33,11 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
         })
     }
     let fixture: any = null
+    let casterSnapshot: ActorDefaultSnapshot | null = null
     try {
         await loginAndJoinWorld(player, { ...foundryConfig, username: 'e2e-player' })
+        casterSnapshot = await captureActorDefaultSnapshot(gm, 'HatAlles')
+        await captureDiceRandomUniform(gm)
         fixture = await gm.evaluate(async () => {
             const scene = canvas.scene as any
             const caster = game.actors?.getName('HatAlles') as any
@@ -322,49 +332,79 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
             .toBe(false)
         expect(diagnostics, JSON.stringify(secondSphere)).toEqual([])
     } finally {
-        await gm.evaluate(async () => {
-            const baseline = (window as any).__ignisphaeroBaseline
-            if (!baseline) return
-            const scene = canvas.scene as any
-            const caster = game.actors?.getName('HatAlles') as any
-            try {
-                delete (CONFIG.Dice as any).randomUniform
-                const messageIds = game.messages.contents
-                    .filter((entry: any) => !baseline.messageIds.includes(entry.id))
-                    .map((entry: any) => entry.id)
-                if (messageIds.length) await ChatMessage.deleteDocuments(messageIds)
-                const created = baseline.created
-                if (created.combatId && game.combats.get(created.combatId))
-                    await Combat.deleteDocuments([created.combatId])
-                if (baseline.activeCombatIds.length)
-                    await Combat.updateDocuments(
-                        baseline.activeCombatIds.map((id: string) => ({ _id: id, active: true })),
-                    )
-                const tokenIds = created.tokenIds.filter((id: string) => scene.tokens.get(id))
-                if (tokenIds.length) await scene.deleteEmbeddedDocuments('Token', tokenIds)
-                const actorIds = created.actorIds.filter((id: string) => game.actors.get(id))
-                if (actorIds.length) await Actor.deleteDocuments(actorIds)
-                const effectIds = created.effectIds.filter((id: string) => caster.effects.get(id))
-                if (effectIds.length)
-                    await caster.deleteEmbeddedDocuments('ActiveEffect', effectIds)
-                const itemIds = created.itemIds.filter((id: string) => caster.items.get(id))
-                if (itemIds.length) await caster.deleteEmbeddedDocuments('Item', itemIds)
-                await caster.update({ ownership: baseline.ownership })
-                if (baseline.paused && !game.paused)
-                    await game.togglePause(true, { broadcast: true })
-                if (
-                    created.tokenIds.some((id: string) => scene.tokens.get(id)) ||
-                    created.actorIds.some((id: string) => game.actors.get(id)) ||
-                    created.itemIds.some((id: string) => caster.items.get(id)) ||
-                    created.effectIds.some((id: string) => caster.effects.get(id)) ||
-                    (created.combatId && game.combats.get(created.combatId))
-                )
-                    throw new Error('Ignisphaero-E2E konnte Fixture-Dokumente nicht bereinigen.')
-            } finally {
-                delete (window as any).__ignisphaeroBaseline
-            }
-        })
-        await playerContext.close()
-        await session.close()
+        await runE2ECleanups([
+            {
+                name: 'Ignisphaero fixture documents',
+                run: () =>
+                    gm.evaluate(async () => {
+                        const baseline = (window as any).__ignisphaeroBaseline
+                        if (!baseline) return
+                        const scene = canvas.scene as any
+                        const caster = game.actors?.getName('HatAlles') as any
+                        try {
+                            delete (CONFIG.Dice as any).randomUniform
+                            const messageIds = game.messages.contents
+                                .filter((entry: any) => !baseline.messageIds.includes(entry.id))
+                                .map((entry: any) => entry.id)
+                            if (messageIds.length) await ChatMessage.deleteDocuments(messageIds)
+                            const created = baseline.created
+                            if (created.combatId && game.combats.get(created.combatId))
+                                await Combat.deleteDocuments([created.combatId])
+                            if (baseline.activeCombatIds.length)
+                                await Combat.updateDocuments(
+                                    baseline.activeCombatIds.map((id: string) => ({
+                                        _id: id,
+                                        active: true,
+                                    })),
+                                )
+                            const tokenIds = created.tokenIds.filter((id: string) =>
+                                scene.tokens.get(id),
+                            )
+                            if (tokenIds.length)
+                                await scene.deleteEmbeddedDocuments('Token', tokenIds)
+                            const actorIds = created.actorIds.filter((id: string) =>
+                                game.actors.get(id),
+                            )
+                            if (actorIds.length) await Actor.deleteDocuments(actorIds)
+                            const effectIds = created.effectIds.filter((id: string) =>
+                                caster.effects.get(id),
+                            )
+                            if (effectIds.length)
+                                await caster.deleteEmbeddedDocuments('ActiveEffect', effectIds)
+                            const itemIds = created.itemIds.filter((id: string) =>
+                                caster.items.get(id),
+                            )
+                            if (itemIds.length)
+                                await caster.deleteEmbeddedDocuments('Item', itemIds)
+                            await caster.update({ ownership: baseline.ownership })
+                            if (baseline.paused && !game.paused)
+                                await game.togglePause(true, { broadcast: true })
+                            if (
+                                created.tokenIds.some((id: string) => scene.tokens.get(id)) ||
+                                created.actorIds.some((id: string) => game.actors.get(id)) ||
+                                created.itemIds.some((id: string) => caster.items.get(id)) ||
+                                created.effectIds.some((id: string) => caster.effects.get(id)) ||
+                                (created.combatId && game.combats.get(created.combatId))
+                            )
+                                throw new Error(
+                                    'Ignisphaero-E2E konnte Fixture-Dokumente nicht bereinigen.',
+                                )
+                        } finally {
+                            delete (window as any).__ignisphaeroBaseline
+                        }
+                    }),
+            },
+            {
+                name: 'Ignisphaero caster Actor and Items',
+                run: () =>
+                    casterSnapshot
+                        ? restoreActorFromDefaultSnapshot(gm, casterSnapshot)
+                        : Promise.resolve(),
+            },
+            { name: 'dice source', run: () => restoreDiceRandomUniform(gm) },
+            { name: 'canonical E2E baseline', run: () => assertE2EBaseline(gm) },
+            { name: 'player context', run: () => playerContext.close() },
+            { name: 'GM session', run: () => session.close() },
+        ])
     }
 })

@@ -5,15 +5,19 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
     closeOpenApplications,
     createE2ESession,
     openActorSheet,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
 
 const ACTOR_NAME = 'HatAlles'
@@ -51,7 +55,7 @@ async function rollSkillAndReadFormula(
 }
 
 test.describe('E2E-032 · Situative Vorteil-Modifikatoren', () => {
-    let snapshot: ActorDefaultSnapshot
+    let snapshot: ActorDefaultSnapshot | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -63,7 +67,10 @@ test.describe('E2E-032 · Situative Vorteil-Modifikatoren', () => {
     })
 
     test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
         const page = session!.page
+        snapshot = undefined
+        await captureDiceRandomUniform(page)
         await closeOpenApplications(page).catch(() => {})
         snapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
         await clearChatLog(page)
@@ -71,13 +78,15 @@ test.describe('E2E-032 · Situative Vorteil-Modifikatoren', () => {
 
     test.afterEach(async () => {
         const page = session!.page
-        await page
-            .evaluate(() => {
-                delete (CONFIG.Dice as any).randomUniform
-            })
-            .catch(() => {})
-        await restoreActorFromDefaultSnapshot(page, snapshot).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+        await runE2ECleanups([
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            {
+                name: 'restore actor',
+                run: () =>
+                    snapshot ? restoreActorFromDefaultSnapshot(page, snapshot) : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+        ])
     })
 
     test('skill situation shows Zerstörerisch I and includes it in the deterministic roll', async () => {

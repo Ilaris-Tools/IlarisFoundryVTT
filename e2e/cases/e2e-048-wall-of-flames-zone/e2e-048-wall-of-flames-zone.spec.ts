@@ -1,11 +1,15 @@
 /** E2E-048 – rotated Wand aus Flammen traversal and target-owned Nachbrennen. */
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
+    captureDiceRandomUniform,
     clickResistButton,
     createE2ESession,
     foundryConfig,
     loginAndJoinWorld,
     openChatSidebar,
+    restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
 
 test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrennen', async ({
@@ -35,6 +39,7 @@ test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrenn
     } | null = null
     try {
         await loginAndJoinWorld(player, { ...foundryConfig, username: 'e2e-player' })
+        await captureDiceRandomUniform(player)
         await openChatSidebar(gm)
         await openChatSidebar(player)
         fixture = await gm.evaluate(async () => {
@@ -232,49 +237,52 @@ test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrenn
         await player.screenshot({ path: 'test-results/e2e-048-wall-of-flames.png' })
         expect(diagnostics).toEqual([])
     } finally {
-        await player
-            .evaluate(() => {
-                delete (CONFIG.Dice as any).randomUniform
-            })
-            .catch(() => {})
-        try {
-            await gm.evaluate(async () => {
-                const cleanup = (window as any).__e2eFlameCleanup
-                if (!cleanup) return
-                const { regionId, tokenId, combatId, activeCombatIds, messageIds, paused } = cleanup
-                try {
-                    const scene = canvas.scene as any
-                    if (combatId && game.combats?.get(combatId))
-                        await Combat.deleteDocuments([combatId])
-                    if (activeCombatIds.length)
-                        await Combat.updateDocuments(
-                            activeCombatIds.map((id) => ({ _id: id, active: true })),
-                        )
-                    if (regionId && scene?.regions.get(regionId))
-                        await scene.deleteEmbeddedDocuments('Region', [regionId])
-                    if (tokenId && scene?.tokens.get(tokenId))
-                        await scene.deleteEmbeddedDocuments('Token', [tokenId])
-                    const createdMessages = game.messages.contents
-                        .filter((message: any) => !messageIds.includes(message.id))
-                        .map((message: any) => message.id)
-                    if (createdMessages.length) await ChatMessage.deleteDocuments(createdMessages)
-                    if (paused && !game.paused) await game.togglePause(true, { broadcast: true })
-                    if (
-                        (regionId && scene?.regions.get(regionId)) ||
-                        (tokenId && scene?.tokens.get(tokenId)) ||
-                        (combatId && game.combats?.get(combatId)) ||
-                        createdMessages.some((id: string) => game.messages.get(id))
-                    )
-                        throw new Error(
-                            'Flammenwand-E2E konnte Fixture-Dokumente nicht bereinigen.',
-                        )
-                } finally {
-                    delete (window as any).__e2eFlameCleanup
-                }
-            })
-        } finally {
-            await playerContext.close()
-            await session.close()
-        }
+        await runE2ECleanups([
+            { name: 'restore player dice source', run: () => restoreDiceRandomUniform(player) },
+            {
+                name: 'remove wall-of-flames documents',
+                run: () =>
+                    gm.evaluate(async () => {
+                        const cleanup = (window as any).__e2eFlameCleanup
+                        if (!cleanup) return
+                        const { regionId, tokenId, combatId, activeCombatIds, messageIds, paused } =
+                            cleanup
+                        try {
+                            const scene = canvas.scene as any
+                            if (combatId && game.combats?.get(combatId))
+                                await Combat.deleteDocuments([combatId])
+                            if (activeCombatIds.length)
+                                await Combat.updateDocuments(
+                                    activeCombatIds.map((id) => ({ _id: id, active: true })),
+                                )
+                            if (regionId && scene?.regions.get(regionId))
+                                await scene.deleteEmbeddedDocuments('Region', [regionId])
+                            if (tokenId && scene?.tokens.get(tokenId))
+                                await scene.deleteEmbeddedDocuments('Token', [tokenId])
+                            const createdMessages = game.messages.contents
+                                .filter((message: any) => !messageIds.includes(message.id))
+                                .map((message: any) => message.id)
+                            if (createdMessages.length)
+                                await ChatMessage.deleteDocuments(createdMessages)
+                            if (paused && !game.paused)
+                                await game.togglePause(true, { broadcast: true })
+                            if (
+                                (regionId && scene?.regions.get(regionId)) ||
+                                (tokenId && scene?.tokens.get(tokenId)) ||
+                                (combatId && game.combats?.get(combatId)) ||
+                                createdMessages.some((id: string) => game.messages.get(id))
+                            )
+                                throw new Error(
+                                    'Flammenwand-E2E konnte Fixture-Dokumente nicht bereinigen.',
+                                )
+                        } finally {
+                            delete (window as any).__e2eFlameCleanup
+                        }
+                    }),
+            },
+            { name: 'verify published baseline', run: () => assertE2EBaseline(gm) },
+            { name: 'close player context', run: () => playerContext.close() },
+            { name: 'close GM session', run: () => session.close() },
+        ])
     }
 })

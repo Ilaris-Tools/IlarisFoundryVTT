@@ -72,6 +72,23 @@ describe('physical exertion effects', () => {
         expect(held.update).not.toHaveBeenCalled()
     })
 
+    it('ignores ordinary effects without a positive exertion interval', async () => {
+        const ordinary = { system: {}, update: jest.fn() }
+        const unconfigured = { system: { ilarisPhysicalExertion: {} }, update: jest.fn() }
+        const damageOverTime = {
+            system: {},
+            changes: [{ key: 'dot', type: 'dot', value: '1' }],
+            update: jest.fn(),
+        }
+        const invalid = effect(0)
+        const held = actor([ordinary, unconfigured, damageOverTime, invalid])
+
+        await resolvePhysicalExertion(held, { combat: true })
+
+        expect(held.update).not.toHaveBeenCalled()
+        for (const effect of held.effects) expect(effect.update).not.toHaveBeenCalled()
+    })
+
     it('supports the Foundry embedded-effect collection interface', async () => {
         const active = effect(1)
         const held = actor([])
