@@ -8,14 +8,16 @@
 
 ## Applicability
 
-This changes the observable combat duration and radial damage of a spell sphere.
+This changes the observable combat duration and concentration-loss behavior of a spell sphere. Duration-end and deliberate detonation passed in the first phase; the corrected concentration-loss paths now have live evidence.
 
 ## API and call-path audit
 
 - [Foundry v14 `combatTurn`](https://foundryvtt.com/api/v14/functions/hookEvents.combatTurn.html) and [`combatRound`](https://foundryvtt.com/api/v14/functions/hookEvents.combatRound.html) receive `(combat, updateData, updateOptions)` before the database update on the initiating client. The [typed document update hook](https://foundryvtt.com/api/v14/functions/hookEvents.updateDocument.html) receives `(document, changed, options, userId)` after update on all connected clients; this covers `updateCombat` and `updateActor`.
 - The [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html), [Scene](https://foundryvtt.com/api/v14/classes/foundry.documents.Scene.html), and [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) v14 APIs expose the existing `update`, `delete`, and embedded-document methods used here. The [utility namespace](https://foundryvtt.com/api/modules/foundry.utils.html) and [community API guide](https://foundryvtt.wiki/en/development/api) were checked; the existing `getProperty`, `deepClone`, and `randomID` use suffices.
 - Natural owner-turn expiry: `combatTurn`/`combatRound` calls `reduceEffectDurationForCombatant`, which sets `_pendingExpiry` for `turnEnd` effects. The GM-only `updateCombat` hook later sees the flag and calls `expireEffect`. Only this owner-turn path will pass explicit natural-expiry intent.
-- Concentration interruption: `interruptConcentration` deletes matching ActiveEffects and Tokens directly. Token deletion calls `cleanupSpellSphereActor`, which removes the sphere Actor and any surviving timer. It never goes through the owner-turn expiry callback.
+- [Foundry v14 typed document update Hook](https://foundryvtt.com/api/v14/functions/hookEvents.updateDocument.html): `updateActor(actor, changed, options, userId)` fires on connected clients after an Actor update; `userId` is supplied by Foundry for the user who triggered that update. The documented [Actor methods](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) include `update`, `deleteEmbeddedDocuments`, and `testUserPermission`. The [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html), [Scene](https://foundryvtt.com/api/v14/classes/foundry.documents.Scene.html), and [TokenDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.TokenDocument.html) document APIs cover the existing cleanup operations. The [v14 utility namespace](https://foundryvtt.com/api/modules/foundry.utils.html) and [community API guide](https://foundryvtt.wiki/en/development/api) were rechecked; the existing `getProperty`, `deepClone`, and `randomID` helpers suffice.
+- Concentration entry points: `Ilaris.postSkillRoll` invokes `interruptCasterConcentration` after an ordinary skill roll; a failed Willenskraft disturbance invokes `interruptConcentration` for its captured application IDs. New spell casts also call `interruptCasterConcentration`. The concentration identity is the exact `flags.ilaris.concentration.{casterUuid,applicationId}` on sphere Actor, marker, and Token, which can differ from `spellSphere.applicationId`.
+- Implemented interruption: on a player client, the caster Actor receives a unique interruption nonce; the active GM receives the authenticated `updateActor` Hook and owns the interruption. The GM resolves each matching live sphere through `detonateSpellSphere` before deleting remaining provenance-matched effects, items, Tokens, or Regions. The existing spent/in-flight guard preserves one-blast behavior. Ordinary-skill, new-cast, and failed-disturbance paths share this implementation.
 
 ## Traceability
 
@@ -23,7 +25,9 @@ This changes the observable combat duration and radial damage of a spell sphere.
 | ----- | -------------------------------- | ------------------------------------------------------------------------------------- |
 | RV-01 | Normal duration end; 4.1         | Sphere explodes after its caster's second owner turn; damage and cleanup are visible. |
 | RV-02 | Prior deliberate detonation; 4.2 | Detonieren produces one explosion and no later duplicate.                             |
-| RV-03 | Concentration interruption; 4.2  | A failed/interrupting concentration action removes a sphere without a blast.          |
+| RV-03 | Concentration loss; 9.1          | A visible ordinary skill roll detonates the sphere once before cleanup.               |
+| RV-04 | Player-owned caster; 9.1         | A player-originated interruption reaches the GM and causes one blast.                 |
+| RV-05 | Failed Willenskraft; 9.2         | A failed disturbance check detonates the matching sphere once.                        |
 
 ## Preconditions and baseline
 
@@ -69,30 +73,60 @@ Not applicable; this change adds no rendered UI surface or control.
 - **Cleanup:** exact test-owned IDs in `finally`.
 - **Result / unverified boundary:** Passed; no duplicate blast after the deliberate action.
 
-### RV-03 — Concentration cleanup
+### RV-03 — Concentration loss detonates once
 
-- **Trace:** concentration interruption; task 4.2.
+- **Trace:** concentration-loss scenario; task 9.1.
 - **Status:** pass.
-- **Fixture/setup:** E2E-051 second sphere.
-- **Visible player path:** submit ordinary skill roll on caster sheet.
-- **Expected visible result:** sphere disappears without explosion.
+- **Fixture/setup:** E2E-051 caster-owned second sphere, exact linked marker/Token IDs, center/edge/outside target Tokens, and pre-roll chat/health baseline.
+- **Visible player path:** submit an ordinary skill roll on the caster sheet.
+- **Expected visible result:** one radial blast at the sphere Token's current location, center damage greater than edge damage, no damage outside the radius, then sphere disappearance.
 - **Visual assertion:** existing skill dialog remains visible and usable.
-- **State corroboration:** no linked sphere Actor, Token, marker, or new blast chat; sentinel target wounds unchanged.
+- **State corroboration:** exact new damage chat and wound deltas; no linked sphere Actor, Token, or marker; no duplicate blast after a later timer callback.
 - **`page.evaluate` use:** fixture setup, inspection, and cleanup only.
-- **Console/page errors:** no unexpected diagnostics in the passing run.
-- **Evidence:** E2E-051's visible skill-roll path removed the second sphere before detonation. The final run asserted exact linked Actor, Token, and marker absence, zero new blast chat messages, and unchanged sentinel target wounds.
+- **Console/page errors:** none in the passing run.
+- **Evidence:** E2E-051 passed on 2026-10-02 in 1.2 minutes. The visible GM skill dialog submitted the roll after the sphere Token moved. The fixture asserted the Token reached its requested position and the damage sentinel was at its new center. Exactly one new sentinel damage message appeared, parsed damage was positive, and wounds increased. Sphere Actor, Token, and marker were absent; zero explosion Regions remained.
 - **Cleanup:** exact test-owned IDs in `finally`.
-- **Result / unverified boundary:** Passed for ordinary skill-roll interruption with explicit live no-blast assertions.
+- **Result / unverified boundary:** Passed for Ignisphaero. The unit suite covers exact application cleanup and one-blast race behavior.
+
+### RV-04 — Player-originated concentration loss
+
+- **Trace:** concentration-loss scenario; tasks 8.1 and 9.1.
+- **Status:** pass.
+- **Fixture/setup:** player-owned caster and one linked sphere in the dedicated world; preserve the existing GM session.
+- **Visible player path:** submit the ordinary skill roll as the caster owner.
+- **Expected visible result:** one GM-authoritative radial blast before the Token disappears.
+- **Visual assertion:** no new UI surface; retain the existing player skill dialog.
+- **State corroboration:** exact blast chat/damage delta and linked Actor/Token/marker removal on both clients; no duplicate after a competing request.
+- **`page.evaluate` use:** fixture setup, inspection, and cleanup only.
+- **Console/page errors:** none in the passing run.
+- **Evidence:** In the same E2E-051 pass, the player-owned caster submitted the visible skill dialog. The GM observed exactly one new sentinel damage message and increased wounds; the linked sphere Actor, Token, and marker were absent. The player's request reached the active GM via the authenticated Actor update path.
+- **Cleanup:** exact test-owned IDs in `finally`.
+- **Result / unverified boundary:** Passed for the player-owned caster in the dedicated world.
+
+### RV-05 — Failed Willenskraft disturbance
+
+- **Trace:** concentration-loss scenario; task 9.2.
+- **Status:** pass.
+- **Fixture/setup:** caster with a concentrated sphere, a target sentinel at the sphere center, and an induced wound threshold that opens the existing Willenskraft disturbance dialog. The test sets a failing modifier and deterministic dice source.
+- **Visible player path:** resolve the Willenskraft disturbance check as a failure.
+- **Expected visible result:** one blast, then removal of matching application artifacts.
+- **Visual assertion:** no new UI surface; existing disturbance dialog remains usable.
+- **State corroboration:** exactly one sentinel blast damage message and increased wounds; sphere Actor, Token, and marker removed. The unit test checks preservation of unrelated applications.
+- **`page.evaluate` use:** fixture setup, inspection, and cleanup only.
+- **Console/page errors:** none in the passing run.
+- **Evidence:** E2E-051 submitted the visible Willenskraft disturbance dialog with a failing result. Exactly one new sentinel damage message appeared and wounds increased; the linked sphere Actor, Token, and marker were absent.
+- **Cleanup:** exact test-owned IDs in `finally`.
+- **Result / unverified boundary:** Passed for Ignisphaero in the dedicated world.
 
 ## Teardown record
 
-- **Created IDs removed:** E2E-051 records each created Actor, Token, ActiveEffect, Item, and Combat ID in `__ignisphaeroBaseline.created`; the passing teardown asserted all recorded IDs absent.
-- **Settings, targets, documents, chat, map objects, and effects restored:** caster Actor snapshot and ownership, active combats, pause state, dice random source, and test-created ChatMessages restored or removed in `finally`; canonical baseline assertion passed.
-- **Termination/failure cleanup verified:** `finally` uses exact recorded IDs and checks for survivors; recovery after a killed process was not exercised.
+- **Created IDs removed:** E2E-051 records each created Actor, Token, ActiveEffect, Item, and Combat ID in `__ignisphaeroBaseline.created` and asserts them absent, including the GM, player, and Willenskraft concentration fixtures.
+- **Settings, targets, documents, chat, map objects, and effects restored:** caster snapshot, ownership, active combats, pause state, dice source, and created ChatMessages restored in `finally`.
+- **Termination/failure cleanup verified:** `finally` checks recorded IDs on success and failed attempts. Recovery after a killed process was not exercised.
 
 ## Final assessment
 
-- **Passed cases:** RV-01, RV-02, RV-03.
-- **Failed / blocked / not-run cases:** none.
-- **Unexpected console diagnostics and disposition:** none in the passing E2E run.
-- **Runtime validation conclusion:** `Restart` and `Status` ready; E2E-051 passed (1 test, final run 44.8 s). Unit validation passed (78 suites, 980 tests) and lint exited 0. An earlier diagnostic E2E exposed a provenance comparison bug: sphere creation has a separate application ID from concentration provenance. The fix compares marker and sphere concentration flags; the final E2E and distinct-ID unit regression passed.
+- **Passed cases:** RV-01 through RV-05. The final E2E-051 run passed 1/1 in 1.2 minutes, including deliberate, GM and player concentration-loss, duration-end, and failed Willenskraft paths. Existing E2E-048 concentration lifecycle passed 2/2.
+- **Failed / blocked / not-run cases:** none required for this change.
+- **Unexpected console diagnostics and disposition:** none in the final E2E run.
+- **Runtime validation conclusion:** Concentration loss detonates the linked sphere once before cleanup in both GM and player paths. After the blast-error cleanup correction, the full unit suite passed 987/987, lint passed, and the restarted Foundry world passed E2E-051 (1/1) and E2E-048 (2/2). The earlier no-blast observation is superseded by the authored spell rule and retained only as evidence of the original gap.

@@ -15,7 +15,7 @@ import {
     restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
 
-test('Ignisphaero detonates as owner and concentration removes an undetonated sphere', async ({
+test('Ignisphaero detonates by owner action, concentration loss, and duration expiry', async ({
     browser,
 }) => {
     test.setTimeout(180000)
@@ -226,8 +226,8 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
         const ordinaryCreature = await openActorSheet(gm, 'Testlauf-Npc')
         await expect(ordinaryCreature.locator('[data-action="detonateSphere"]')).toHaveCount(0)
 
-        // A second sphere uses the same authored spell, then a visible ordinary
-        // skill roll interrupts its concentration before any detonation.
+        // A second sphere uses the same authored spell. A visible ordinary
+        // skill roll interrupts concentration and detonates it where it moved.
         const secondSphere = await gm.evaluate(async ({ casterId, ownedSpellId }) => {
             const scene = canvas.scene as any
             const caster = game.actors?.get(casterId) as any
@@ -262,21 +262,23 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
                 )
             }
             if (!sphereToken) throw new Error('Konzentrations-Kugel-Token fehlt.')
-            const target = game.actors?.getName('Testlauf-Held') as any
-            const center = sphereToken.getCenterPoint()
             const grid = canvas.grid.size
-            const [sentinel] = await scene.createEmbeddedDocuments('Token', [
-                {
-                    name: 'E2E Ignisphaero Konzentration',
-                    actorId: target.id,
-                    actorLink: false,
-                    x: center.x - grid / 2,
-                    y: center.y - grid / 2,
-                    width: 1,
-                    height: 1,
-                },
-            ])
-            cleanup.tokenIds.push(sentinel.id)
+            const initialPosition = { x: sphereToken.x, y: sphereToken.y }
+            const initialCenter = sphereToken.getCenterPoint()
+            const requestedPosition = {
+                x: initialPosition.x - grid * 6,
+                y: initialPosition.y - grid * 6,
+            }
+            const sceneRect = canvas.dimensions.sceneRect
+            if (
+                requestedPosition.x < sceneRect.x ||
+                requestedPosition.y < sceneRect.y ||
+                requestedPosition.x + grid > sceneRect.x + sceneRect.width ||
+                requestedPosition.y + grid > sceneRect.y + sceneRect.height
+            )
+                throw new Error('Zielposition der Konzentrations-Kugel liegt außerhalb der Szene.')
+            const updatedToken = await sphereToken.update(requestedPosition)
+            const currentToken = scene.tokens.get(sphereToken.id)
             return {
                 actorId: sphere?.id,
                 tokenId: sphere?.flags?.ilaris?.spellSphere?.tokenId,
@@ -285,12 +287,90 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
                         (effect: any) => effect.flags?.ilaris?.sourceType === 'spellSphereMarker',
                     )
                     .map((effect: any) => effect.id),
-                messageIdsBefore: game.messages.contents.map((message: any) => message.id),
-                sentinelId: sentinel.id,
-                sentinelWoundsBefore: sentinel.actor.system.gesundheit.wunden,
+                messageIdsBefore: [] as string[],
+                sentinelId: '',
+                sentinelWoundsBefore: 0,
+                initialPosition,
+                initialCenter,
+                movedPosition: { x: currentToken.x, y: currentToken.y },
+                movementEvidence: {
+                    grid,
+                    sceneRect: {
+                        x: sceneRect.x,
+                        y: sceneRect.y,
+                        width: sceneRect.width,
+                        height: sceneRect.height,
+                    },
+                    requestedPosition,
+                    updatedPosition: { x: updatedToken?.x, y: updatedToken?.y },
+                },
             }
         }, fixture)
         expect(secondSphere.actorId).toBeTruthy()
+        expect({
+            x: secondSphere.movementEvidence.requestedPosition.x,
+            y: secondSphere.movementEvidence.requestedPosition.y,
+        }).not.toEqual(secondSphere.initialPosition)
+        await expect
+            .poll(() =>
+                gm.evaluate((tokenId) => {
+                    const token = (canvas.scene as any).tokens.get(tokenId)
+                    return { x: token?.x, y: token?.y }
+                }, secondSphere.tokenId),
+            )
+            .toEqual({
+                x: secondSphere.movementEvidence.requestedPosition.x,
+                y: secondSphere.movementEvidence.requestedPosition.y,
+            })
+        await expect
+            .poll(() =>
+                gm.evaluate(({ tokenId, initialCenter }) => {
+                    const center = (canvas.scene as any).tokens.get(tokenId)?.getCenterPoint()
+                    return (
+                        center && Math.hypot(center.x - initialCenter.x, center.y - initialCenter.y)
+                    )
+                }, secondSphere),
+            )
+            .toBeGreaterThan(1)
+        Object.assign(
+            secondSphere,
+            await gm.evaluate(async ({ tokenId }) => {
+                const scene = canvas.scene as any
+                const center = scene.tokens.get(tokenId).getCenterPoint()
+                const grid = canvas.grid.size
+                const target = game.actors?.getName('Testlauf-Held') as any
+                const [sentinel] = await scene.createEmbeddedDocuments('Token', [
+                    {
+                        name: 'E2E Ignisphaero Konzentration',
+                        actorId: target.id,
+                        actorLink: false,
+                        x: center.x - grid / 2,
+                        y: center.y - grid / 2,
+                        width: 1,
+                        height: 1,
+                    },
+                ])
+                ;(window as any).__ignisphaeroBaseline.created.tokenIds.push(sentinel.id)
+                return {
+                    sentinelId: sentinel.id,
+                    sentinelWoundsBefore: sentinel.actor.system.gesundheit.wunden,
+                    messageIdsBefore: game.messages.contents.map((message: any) => message.id),
+                }
+            }, secondSphere),
+        )
+        await expect
+            .poll(() =>
+                gm.evaluate(({ tokenId, sentinelId }) => {
+                    const scene = canvas.scene as any
+                    const center = scene.tokens.get(tokenId)?.getCenterPoint()
+                    const sentinelCenter = scene.tokens.get(sentinelId)?.getCenterPoint()
+                    return center && sentinelCenter
+                        ? Math.hypot(sentinelCenter.x - center.x, sentinelCenter.y - center.y) /
+                              canvas.dimensions.distancePixels
+                        : Infinity
+                }, secondSphere),
+            )
+            .toBeLessThan(0.5)
         await closeOpenApplications(gm)
         const casterSheet = await openActorSheet(gm, 'HatAlles')
         await casterSheet.locator('nav [data-tab="fertigkeiten"]').click()
@@ -302,10 +382,69 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
             .click()
         const skillDialog = gm.locator('.application.ilaris.fertigkeit-dialog').last()
         await expect(skillDialog).toBeVisible()
+        const concentrationBeforeRoll = await gm.evaluate(
+            ({ actorId, tokenId, markerIds, sentinelId, casterId }) => {
+                const scene = canvas.scene as any
+                const caster = game.actors?.get(casterId) as any
+                const sphere = game.actors?.get(actorId) as any
+                const token = scene.tokens.get(tokenId)
+                const marker = markerIds.map((id: string) => caster.effects.get(id)).filter(Boolean)
+                const sentinel = scene.tokens.get(sentinelId)
+                const center = token?.getCenterPoint()
+                const sentinelCenter = sentinel?.getCenterPoint()
+                return {
+                    activeGM: game.users?.find((user: any) => user.isGM && user.active)?.id,
+                    currentUserId: game.user.id,
+                    casterUuid: caster?.uuid,
+                    sphere: {
+                        id: sphere?.id,
+                        actorState: sphere?.flags?.ilaris?.spellSphere,
+                        concentration: sphere?.flags?.ilaris?.concentration,
+                    },
+                    token: {
+                        id: token?.id,
+                        actorId: token?.actorId,
+                        spellSphere: token?.flags?.ilaris?.spellSphere,
+                        concentration: token?.flags?.ilaris?.concentration,
+                        center,
+                    },
+                    marker: marker.map((effect: any) => ({
+                        id: effect.id,
+                        sourceType: effect.flags?.ilaris?.sourceType,
+                        summonedTokenId: effect.flags?.ilaris?.summonedTokenId,
+                        concentration: effect.flags?.ilaris?.concentration,
+                    })),
+                    sentinel: {
+                        id: sentinel?.id,
+                        center: sentinelCenter,
+                        distance:
+                            center && sentinelCenter
+                                ? Math.hypot(
+                                      sentinelCenter.x - center.x,
+                                      sentinelCenter.y - center.y,
+                                  ) / canvas.dimensions.distancePixels
+                                : null,
+                    },
+                }
+            },
+            { ...secondSphere, casterId: fixture.casterId },
+        )
         await skillDialog.locator('[data-action="previewClick"]').click()
         await expect
-            .poll(() => gm.evaluate((id) => Boolean(game.actors?.get(id)), secondSphere.actorId))
-            .toBe(false)
+            .poll(() =>
+                gm.evaluate(
+                    ({ actorId, tokenId, markerIds, casterId }) => {
+                        const caster = game.actors?.get(casterId) as any
+                        return {
+                            actor: Boolean(game.actors?.get(actorId)),
+                            token: Boolean((canvas.scene as any).tokens.get(tokenId)),
+                            markers: markerIds.filter((id: string) => caster.effects.get(id)),
+                        }
+                    },
+                    { ...secondSphere, casterId: fixture.casterId },
+                ),
+            )
+            .toEqual({ actor: false, token: false, markers: [] })
         const concentrationOutcome = await gm.evaluate(
             ({ tokenId, markerIds, messageIdsBefore, sentinelId, casterId }) => {
                 const scene = canvas.scene as any
@@ -313,21 +452,40 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
                 return {
                     tokenExists: Boolean(scene.tokens.get(tokenId)),
                     survivingMarkerIds: markerIds.filter((id: string) => caster.effects.get(id)),
-                    blastMessages: game.messages.contents
+                    sentinelDamageMessages: game.messages.contents
                         .filter((message: any) => !messageIdsBefore.includes(message.id))
                         .map((message: any) => message.content)
-                        .filter((content: string) => /E2E Ignisphaero .* erleidet/.test(content)),
+                        .filter((content: string) =>
+                            content.includes('E2E Ignisphaero Konzentration erleidet'),
+                        ),
+                    newMessages: game.messages.contents
+                        .filter((message: any) => !messageIdsBefore.includes(message.id))
+                        .map((message: any) => message.content),
                     sentinelWounds: scene.tokens.get(sentinelId)?.actor?.system?.gesundheit?.wunden,
+                    explosionRegions: scene.regions.filter(
+                        (region: any) => region.flags?.ilaris?.spellSphereExplosion,
+                    ).length,
                 }
             },
             { ...secondSphere, casterId: fixture.casterId },
         )
-        expect(concentrationOutcome, JSON.stringify(secondSphere)).toEqual({
-            tokenExists: false,
-            survivingMarkerIds: [],
-            blastMessages: [],
-            sentinelWounds: secondSphere.sentinelWoundsBefore,
-        })
+        expect(concentrationOutcome.tokenExists).toBe(false)
+        expect(concentrationOutcome.survivingMarkerIds).toEqual([])
+        expect(
+            concentrationOutcome.sentinelDamageMessages,
+            JSON.stringify({ concentrationBeforeRoll, concentrationOutcome, diagnostics }),
+        ).toHaveLength(1)
+        const concentrationDamage = concentrationOutcome.sentinelDamageMessages[0].match(
+            /(?:Schaden: |Schaden \()(\d+)/,
+        )
+        expect(
+            Number(concentrationDamage?.[1]),
+            JSON.stringify(concentrationOutcome),
+        ).toBeGreaterThan(0)
+        expect(concentrationOutcome.sentinelWounds).toBeGreaterThan(
+            secondSphere.sentinelWoundsBefore,
+        )
+        expect(concentrationOutcome.explosionRegions).toBe(0)
 
         // Exercise the real player-to-GM socket path with a player-owned caster.
         const playerSphereId = await gm.evaluate(
@@ -376,6 +534,183 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
             .poll(() => gm.evaluate((id) => Boolean(game.actors?.get(id)), playerSphereId))
             .toBe(false)
         expect(diagnostics, JSON.stringify(secondSphere)).toEqual([])
+
+        // The player can also interrupt concentration. The GM resolves this
+        // blast while the player's visible skill roll initiates the cleanup.
+        const playerConcentrationSphere = await gm.evaluate(async ({ casterId, ownedSpellId }) => {
+            const scene = canvas.scene as any
+            const caster = game.actors?.get(casterId) as any
+            const spell = caster.items.get(ownedSpellId)
+            const processor =
+                await import('/systems/Ilaris/scripts/effects/pre-effects/pre-effects-processor.js')
+            await processor.applyPreEffects(
+                { success: true },
+                {
+                    actor: caster,
+                    item: spell,
+                    speaker: {},
+                    selectedActors: [{ actorId: caster.id }],
+                },
+            )
+            const sphere = game.actors.contents.find(
+                (actor: any) => actor.flags?.ilaris?.spellSphere?.spellUuid === spell.uuid,
+            ) as any
+            const token = scene.tokens.get(sphere?.flags?.ilaris?.spellSphere?.tokenId)
+            const marker = caster.effects.find(
+                (effect: any) =>
+                    effect.flags?.ilaris?.sourceType === 'spellSphereMarker' &&
+                    effect.flags?.ilaris?.summonedTokenId === token?.id,
+            ) as any
+            if (!sphere || !token || !marker) throw new Error('Spieler-Konzentrations-Kugel fehlt.')
+            const created = (window as any).__ignisphaeroBaseline.created
+            created.actorIds.push(sphere.id)
+            created.tokenIds.push(token.id)
+            created.effectIds.push(marker.id)
+            const grid = canvas.grid.size
+            const initialPosition = { x: token.x, y: token.y }
+            const initialCenter = token.getCenterPoint()
+            const requestedPosition = {
+                x: canvas.dimensions.sceneX + grid * 30,
+                y: canvas.dimensions.sceneY + grid * 10,
+            }
+            await token.update(requestedPosition)
+            return {
+                actorId: sphere.id,
+                tokenId: token.id,
+                markerId: marker.id,
+                sentinelId: '',
+                sentinelWoundsBefore: 0,
+                messageIdsBefore: [] as string[],
+                initialPosition,
+                initialCenter,
+                requestedPosition,
+            }
+        }, fixture)
+        expect({
+            x: playerConcentrationSphere.requestedPosition.x,
+            y: playerConcentrationSphere.requestedPosition.y,
+        }).not.toEqual(playerConcentrationSphere.initialPosition)
+        await expect
+            .poll(() =>
+                gm.evaluate((tokenId) => {
+                    const token = (canvas.scene as any).tokens.get(tokenId)
+                    return { x: token?.x, y: token?.y }
+                }, playerConcentrationSphere.tokenId),
+            )
+            .toEqual({
+                x: playerConcentrationSphere.requestedPosition.x,
+                y: playerConcentrationSphere.requestedPosition.y,
+            })
+        await expect
+            .poll(() =>
+                gm.evaluate(({ tokenId, initialCenter }) => {
+                    const center = (canvas.scene as any).tokens.get(tokenId)?.getCenterPoint()
+                    return (
+                        center && Math.hypot(center.x - initialCenter.x, center.y - initialCenter.y)
+                    )
+                }, playerConcentrationSphere),
+            )
+            .toBeGreaterThan(1)
+        Object.assign(
+            playerConcentrationSphere,
+            await gm.evaluate(async ({ tokenId }) => {
+                const scene = canvas.scene as any
+                const center = scene.tokens.get(tokenId).getCenterPoint()
+                const grid = canvas.grid.size
+                const target = game.actors?.getName('Testlauf-Held') as any
+                const [sentinel] = await scene.createEmbeddedDocuments('Token', [
+                    {
+                        name: 'E2E Ignisphaero Spieler-Konzentration',
+                        actorId: target.id,
+                        actorLink: false,
+                        x: center.x - grid / 2,
+                        y: center.y - grid / 2,
+                        width: 1,
+                        height: 1,
+                    },
+                ])
+                ;(window as any).__ignisphaeroBaseline.created.tokenIds.push(sentinel.id)
+                return {
+                    sentinelId: sentinel.id,
+                    sentinelWoundsBefore: sentinel.actor.system.gesundheit.wunden,
+                    messageIdsBefore: game.messages.contents.map((message: any) => message.id),
+                }
+            }, playerConcentrationSphere),
+        )
+        await expect
+            .poll(() =>
+                gm.evaluate(({ tokenId, sentinelId }) => {
+                    const scene = canvas.scene as any
+                    const center = scene.tokens.get(tokenId)?.getCenterPoint()
+                    const sentinelCenter = scene.tokens.get(sentinelId)?.getCenterPoint()
+                    return center && sentinelCenter
+                        ? Math.hypot(sentinelCenter.x - center.x, sentinelCenter.y - center.y) /
+                              canvas.dimensions.distancePixels
+                        : Infinity
+                }, playerConcentrationSphere),
+            )
+            .toBeLessThan(0.5)
+        await player.waitForFunction(
+            (id) => Boolean(game.actors?.get(id)?.isOwner),
+            fixture.casterId,
+        )
+        await closeOpenApplications(player)
+        const playerCasterSheet = await openActorSheet(player, 'HatAlles')
+        await playerCasterSheet.locator('nav [data-tab="fertigkeiten"]').click()
+        await playerCasterSheet
+            .locator(
+                'section.tab.fertigkeiten tbody tr.main-row td[data-action="rollable"][data-rolltype="fertigkeit_diag"]',
+            )
+            .first()
+            .click()
+        const playerSkillDialog = player.locator('.application.ilaris.fertigkeit-dialog').last()
+        await expect(playerSkillDialog).toBeVisible()
+        await playerSkillDialog.locator('[data-action="previewClick"]').click()
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    ({ actorId, tokenId, markerId, casterId }) => {
+                        const caster = game.actors?.get(casterId) as any
+                        return {
+                            actor: Boolean(game.actors?.get(actorId)),
+                            token: Boolean((canvas.scene as any).tokens.get(tokenId)),
+                            marker: Boolean(caster.effects.get(markerId)),
+                        }
+                    },
+                    { ...playerConcentrationSphere, casterId: fixture.casterId },
+                ),
+            )
+            .toEqual({ actor: false, token: false, marker: false })
+        const playerConcentrationOutcome = await gm.evaluate(
+            ({ actorId, tokenId, markerId, sentinelId, messageIdsBefore, casterId }) => {
+                const scene = canvas.scene as any
+                const caster = game.actors?.get(casterId) as any
+                return {
+                    actorExists: Boolean(game.actors?.get(actorId)),
+                    tokenExists: Boolean(scene.tokens.get(tokenId)),
+                    markerExists: Boolean(caster.effects.get(markerId)),
+                    sentinelDamageMessages: game.messages.contents
+                        .filter((message: any) => !messageIdsBefore.includes(message.id))
+                        .map((message: any) => message.content)
+                        .filter((content: string) =>
+                            content.includes('E2E Ignisphaero Spieler-Konzentration erleidet'),
+                        ),
+                    sentinelWounds: scene.tokens.get(sentinelId)?.actor?.system?.gesundheit?.wunden,
+                }
+            },
+            { ...playerConcentrationSphere, casterId: fixture.casterId },
+        )
+        expect(playerConcentrationOutcome.actorExists).toBe(false)
+        expect(playerConcentrationOutcome.tokenExists).toBe(false)
+        expect(playerConcentrationOutcome.markerExists).toBe(false)
+        expect(
+            playerConcentrationOutcome.sentinelDamageMessages,
+            JSON.stringify(playerConcentrationOutcome),
+        ).toHaveLength(1)
+        expect(playerConcentrationOutcome.sentinelWounds).toBeGreaterThan(
+            playerConcentrationSphere.sentinelWoundsBefore,
+        )
+        expect(diagnostics, JSON.stringify(playerConcentrationOutcome)).toEqual([])
 
         // The timer uses the caster's owner turns. Move this sphere before
         // advancing combat so the blast must use its current Token location.
@@ -649,6 +984,147 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
             timedOutcome.targets.find((entry: any) => entry.name === 'Ablauf Außen').wounds,
         ).toBe(timedOutcome.targets.find((entry: any) => entry.name === 'Ablauf Außen').before)
         expect(timedOutcome.explosionRegions).toBe(0)
+
+        // A failed Willenskraft disturbance is another concentration-loss
+        // trigger. Keep the caster away from the new sphere's blast center.
+        const disturbanceSphere = await gm.evaluate(
+            async ({ casterId, casterTokenId, ownedSpellId }) => {
+                const scene = canvas.scene as any
+                const caster = game.actors?.get(casterId) as any
+                const spell = caster.items.get(ownedSpellId)
+                const processor =
+                    await import('/systems/Ilaris/scripts/effects/pre-effects/pre-effects-processor.js')
+                await processor.applyPreEffects(
+                    { success: true },
+                    {
+                        actor: caster,
+                        item: spell,
+                        speaker: {},
+                        selectedActors: [{ actorId: caster.id }],
+                    },
+                )
+                const sphere = game.actors.contents.find(
+                    (actor: any) => actor.flags?.ilaris?.spellSphere?.spellUuid === spell.uuid,
+                ) as any
+                const token = scene.tokens.get(sphere?.flags?.ilaris?.spellSphere?.tokenId)
+                const marker = caster.effects.find(
+                    (effect: any) =>
+                        effect.flags?.ilaris?.sourceType === 'spellSphereMarker' &&
+                        effect.flags?.ilaris?.summonedTokenId === token?.id,
+                ) as any
+                if (!sphere || !token || !marker) throw new Error('Willenskraft-Kugel fehlt.')
+                const created = (window as any).__ignisphaeroBaseline.created
+                created.actorIds.push(sphere.id)
+                created.tokenIds.push(token.id)
+                created.effectIds.push(marker.id)
+                const center = token.getCenterPoint()
+                const grid = canvas.grid.size
+                const target = game.actors?.getName('Testlauf-Held') as any
+                const [sentinel] = await scene.createEmbeddedDocuments('Token', [
+                    {
+                        name: 'E2E Ignisphaero Willenskraft',
+                        actorId: target.id,
+                        actorLink: false,
+                        x: center.x - grid / 2,
+                        y: center.y - grid / 2,
+                        width: 1,
+                        height: 1,
+                    },
+                ])
+                created.tokenIds.push(sentinel.id)
+                const casterDestination = {
+                    x: canvas.dimensions.sceneX + grid * 35,
+                    y: canvas.dimensions.sceneY + grid * 5,
+                }
+                await scene.tokens.get(casterTokenId).update(casterDestination)
+                return {
+                    actorId: sphere.id,
+                    tokenId: token.id,
+                    markerId: marker.id,
+                    sentinelId: sentinel.id,
+                    sentinelWoundsBefore: sentinel.actor.system.gesundheit.wunden,
+                    casterDestination,
+                    messageIdsBefore: game.messages.contents.map((message: any) => message.id),
+                }
+            },
+            fixture,
+        )
+        await expect
+            .poll(() =>
+                gm.evaluate((id) => {
+                    const token = (canvas.scene as any).tokens.get(id)
+                    return { x: token?.x, y: token?.y }
+                }, fixture.casterTokenId),
+            )
+            .toEqual({
+                x: disturbanceSphere.casterDestination.x,
+                y: disturbanceSphere.casterDestination.y,
+            })
+        await expect
+            .poll(() =>
+                gm.evaluate(({ tokenId, sentinelId }) => {
+                    const scene = canvas.scene as any
+                    const center = scene.tokens.get(tokenId)?.getCenterPoint()
+                    const sentinelCenter = scene.tokens.get(sentinelId)?.getCenterPoint()
+                    return center && sentinelCenter
+                        ? Math.hypot(sentinelCenter.x - center.x, sentinelCenter.y - center.y) /
+                              canvas.dimensions.distancePixels
+                        : Infinity
+                }, disturbanceSphere),
+            )
+            .toBeLessThan(0.5)
+        const woundThreshold = await gm.evaluate(
+            (id) => Number((game.actors?.get(id) as any)?.system?.abgeleitete?.ws),
+            fixture.casterId,
+        )
+        await gm.evaluate(
+            async ({ casterId, damage }) => {
+                const caster = game.actors?.get(casterId) as any
+                const { _applyDamageDirectly } =
+                    await import('/systems/Ilaris/scripts/combat/dialogs/shared-dialog-helpers.js')
+                await _applyDamageDirectly(caster, damage, 'PROFAN', true, {})
+            },
+            { casterId: fixture.casterId, damage: woundThreshold * 2 + 1 },
+        )
+        const disturbanceDialog = gm.locator('.application.ilaris.fertigkeit-dialog').last()
+        await expect(disturbanceDialog).toBeVisible()
+        await expect(disturbanceDialog).toContainText('Willenskraft')
+        await disturbanceDialog.locator('input[id^="modifikator-"]').fill('-100')
+        await gm.evaluate(() => {
+            ;(CONFIG.Dice as any).randomUniform = () => 0.01
+        })
+        await disturbanceDialog.locator('[data-action="previewClick"]').click()
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    ({ actorId, tokenId, markerId, casterId }) => {
+                        const caster = game.actors?.get(casterId) as any
+                        return {
+                            actor: Boolean(game.actors?.get(actorId)),
+                            token: Boolean((canvas.scene as any).tokens.get(tokenId)),
+                            marker: Boolean(caster.effects.get(markerId)),
+                        }
+                    },
+                    { ...disturbanceSphere, casterId: fixture.casterId },
+                ),
+            )
+            .toEqual({ actor: false, token: false, marker: false })
+        const disturbanceOutcome = await gm.evaluate(({ sentinelId, messageIdsBefore }) => {
+            const scene = canvas.scene as any
+            return {
+                wounds: scene.tokens.get(sentinelId)?.actor?.system?.gesundheit?.wunden,
+                damageMessages: game.messages.contents
+                    .filter((message: any) => !messageIdsBefore.includes(message.id))
+                    .map((message: any) => message.content)
+                    .filter((content: string) =>
+                        content.includes('E2E Ignisphaero Willenskraft erleidet'),
+                    ),
+            }
+        }, disturbanceSphere)
+        expect(disturbanceOutcome.damageMessages, JSON.stringify(disturbanceOutcome)).toHaveLength(
+            1,
+        )
+        expect(disturbanceOutcome.wounds).toBeGreaterThan(disturbanceSphere.sentinelWoundsBefore)
         expect(diagnostics, JSON.stringify(timedOutcome)).toEqual([])
     } finally {
         await runE2ECleanups([

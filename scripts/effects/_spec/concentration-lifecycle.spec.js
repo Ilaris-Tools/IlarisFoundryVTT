@@ -1,4 +1,6 @@
 import * as skillsApi from '../../skills/skills-api.js'
+import * as damageHelpers from '../../combat/dialogs/shared-dialog-helpers.js'
+import { detonateSpellSphere } from '../pre-effects/spell-spheres.js'
 import {
     createConcentrationProvenance,
     interruptConcentration,
@@ -26,6 +28,129 @@ function actor({ id, uuid, effects = [], items = [], ...overrides } = {}) {
 
 function concentratedArtifact(id, casterUuid, applicationId) {
     return { id, flags: { ilaris: { concentration: { casterUuid, applicationId } } } }
+}
+
+function spellSphereInterruptionFixture() {
+    const casterUuid = 'Actor.caster'
+    const applicationId = 'concentration-cast'
+    const concentration = { casterUuid, applicationId }
+    const marker = {
+        ...concentratedArtifact('sphere-marker', casterUuid, applicationId),
+        flags: {
+            ilaris: {
+                concentration,
+                sourceType: 'spellSphereMarker',
+                summonedTokenId: 'sphere-token',
+                summonedSceneUuid: 'Scene.scene',
+            },
+        },
+    }
+    const extraEffect = concentratedArtifact('extra-effect', casterUuid, applicationId)
+    const extraItem = concentratedArtifact('extra-item', casterUuid, applicationId)
+    const caster = actor({
+        id: 'caster',
+        uuid: casterUuid,
+        effects: [marker, extraEffect],
+        items: [extraItem],
+        testUserPermission: (user) => user.id === 'owner',
+    })
+    caster.deleteEmbeddedDocuments.mockImplementation(async (type, ids) => {
+        const documents = type === 'ActiveEffect' ? caster.effects : caster.items
+        ids.forEach((id) => documents.delete(id))
+        return []
+    })
+    const state = {
+        casterUuid,
+        applicationId: 'sphere-internal-id',
+        sceneId: 'scene',
+        tokenId: 'sphere-token',
+        profile: { baseDice: 4, dicePerQs: 0, stepDistance: 1, damageType: 'FEUER' },
+        diceCount: 4,
+        spent: false,
+    }
+    const sphere = actor({
+        id: 'sphere',
+        uuid: 'Actor.sphere',
+        flags: { ilaris: { spellSphere: state, concentration } },
+        update: jest.fn(async () => {
+            state.spent = true
+        }),
+        delete: jest.fn(async () => game.actors.delete('sphere')),
+    })
+    const sphereToken = {
+        ...concentratedArtifact('sphere-token', casterUuid, applicationId),
+        actorId: sphere.id,
+        actor: sphere,
+        getCenterPoint: () => ({ x: 0, y: 0 }),
+        elevation: 0,
+        flags: {
+            ilaris: {
+                concentration,
+                spellSphere: { actorId: sphere.id, applicationId: state.applicationId },
+            },
+        },
+    }
+    const target = {
+        id: 'target-token',
+        actorId: 'target',
+        actor: actor({ id: 'target', uuid: 'Actor.target' }),
+        getCenterPoint: () => ({ x: 0, y: 0 }),
+        elevation: 0,
+    }
+    const region = {
+        id: 'region',
+        flags: { Ilaris: { zone: { concentration } } },
+        delete: jest.fn(async () => scene.regions.delete('region')),
+    }
+    const scene = {
+        id: 'scene',
+        uuid: 'Scene.scene',
+        tokens: collection([sphereToken, target]),
+        regions: collection([region]),
+        deleteEmbeddedDocuments: jest.fn(async (_type, ids) => {
+            ids.forEach((id) => scene.tokens.delete(id))
+            return []
+        }),
+    }
+    const gm = { id: 'gm', isGM: true, active: true, color: '#ff0000' }
+    const owner = { id: 'owner', isGM: false, active: true }
+    const other = { id: 'other', isGM: false, active: true }
+    global.game = {
+        user: gm,
+        users: collection([gm, owner, other]),
+        actors: collection([caster, sphere]),
+        scenes: collection([scene]),
+    }
+    global.canvas = { dimensions: { distancePixels: 100 } }
+    global.CONST = { REGION_VISIBILITY: { ALWAYS: 1 } }
+    global.CONFIG = {
+        Region: { documentClass: jest.fn(() => ({ testPoint: () => true })) },
+    }
+    global.ChatMessage = { getSpeaker: jest.fn(() => ({})) }
+    global.Roll = jest.fn(() => ({
+        evaluate: async () => ({
+            dice: [{ results: [6, 2, 5, 1].map((result) => ({ active: true, result })) }],
+        }),
+    }))
+    global.fromUuid = jest.fn(async (uuid) => (uuid === casterUuid ? caster : null))
+    const damage = jest
+        .spyOn(damageHelpers, '_applyDamageDirectly')
+        .mockImplementation(async () => {
+            expect(scene.tokens.has(sphereToken.id)).toBe(true)
+        })
+    return {
+        caster,
+        sphere,
+        sphereToken,
+        target,
+        region,
+        scene,
+        damage,
+        concentration,
+        gm,
+        owner,
+        other,
+    }
 }
 
 beforeEach(() => {
@@ -92,6 +217,157 @@ describe('concentration lifecycle', () => {
         expect(regionSecond.delete).not.toHaveBeenCalled()
     })
 
+    it('detonates an intact sphere once before concentration cleanup removes its Token', async () => {
+        const { caster, sphere, sphereToken, target, region, scene, damage, concentration } =
+            spellSphereInterruptionFixture()
+
+        await interruptConcentration(concentration)
+        await interruptConcentration(concentration)
+
+        expect(Roll).toHaveBeenCalledTimes(1)
+        expect(damage).toHaveBeenCalledTimes(1)
+        expect(damage).toHaveBeenCalledWith(target.actor, 14, 'FEUER', false, expect.anything())
+        expect(sphere.update).toHaveBeenCalledTimes(1)
+        expect(sphere.delete).toHaveBeenCalledTimes(1)
+        expect(scene.tokens.has(sphereToken.id)).toBe(false)
+        expect(game.actors.has(sphere.id)).toBe(false)
+        expect(caster.effects.has('sphere-marker')).toBe(false)
+        expect(caster.effects.has('extra-effect')).toBe(false)
+        expect(caster.items.has('extra-item')).toBe(false)
+        expect(region.delete).toHaveBeenCalledTimes(1)
+    })
+
+    it('cleans a concentrated sphere marker when its linked Token is already missing', async () => {
+        const { caster, sphere, sphereToken, region, scene, damage, concentration } =
+            spellSphereInterruptionFixture()
+        scene.tokens.delete(sphereToken.id)
+
+        await interruptConcentration(concentration)
+
+        expect(Roll).not.toHaveBeenCalled()
+        expect(damage).not.toHaveBeenCalled()
+        expect(caster.effects.has('sphere-marker')).toBe(false)
+        expect(caster.items.has('extra-item')).toBe(false)
+        expect(region.delete).toHaveBeenCalledTimes(1)
+        expect(scene.deleteEmbeddedDocuments).not.toHaveBeenCalledWith('Token', [sphereToken.id])
+        expect(sphere.update).not.toHaveBeenCalled()
+    })
+
+    it('removes the rest of the concentrated application when blast damage fails', async () => {
+        const { caster, sphere, sphereToken, region, scene, damage, concentration } =
+            spellSphereInterruptionFixture()
+        damage.mockRejectedValueOnce(new Error('damage failed'))
+
+        await expect(interruptConcentration(concentration)).rejects.toThrow('damage failed')
+
+        expect(Roll).toHaveBeenCalledTimes(1)
+        expect(game.actors.has(sphere.id)).toBe(false)
+        expect(scene.tokens.has(sphereToken.id)).toBe(false)
+        expect(caster.effects.has('sphere-marker')).toBe(false)
+        expect(caster.effects.has('extra-effect')).toBe(false)
+        expect(caster.items.has('extra-item')).toBe(false)
+        expect(region.delete).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for an ongoing manual blast before deleting concentration artifacts', async () => {
+        const { sphere, sphereToken, scene, damage, concentration, owner } =
+            spellSphereInterruptionFixture()
+        let signalDamageStarted
+        let releaseDamage
+        const damageStarted = new Promise((resolve) => {
+            signalDamageStarted = resolve
+        })
+        const damageMayFinish = new Promise((resolve) => {
+            releaseDamage = resolve
+        })
+        damage.mockImplementation(async () => {
+            signalDamageStarted()
+            await damageMayFinish
+            expect(scene.tokens.has(sphereToken.id)).toBe(true)
+        })
+
+        const manual = detonateSpellSphere({ sphereActorId: sphere.id, userId: owner.id })
+        await Promise.race([
+            damageStarted,
+            manual.then(() => {
+                throw new Error('Manual detonation finished before damage started')
+            }),
+        ])
+        const interrupted = interruptConcentration(concentration)
+        releaseDamage()
+        await Promise.all([manual, interrupted])
+
+        expect(Roll).toHaveBeenCalledTimes(1)
+        expect(damage).toHaveBeenCalledTimes(1)
+        expect(scene.deleteEmbeddedDocuments).toHaveBeenCalledTimes(1)
+        expect(scene.tokens.has(sphereToken.id)).toBe(false)
+        expect(game.actors.has(sphere.id)).toBe(false)
+    })
+
+    it('delegates a player interruption to the GM using the authenticated Actor update user', async () => {
+        const {
+            caster,
+            sphere,
+            sphereToken,
+            region,
+            scene,
+            damage,
+            concentration,
+            gm,
+            owner,
+            other,
+        } = spellSphereInterruptionFixture()
+        caster.flags = { ilaris: {} }
+        caster.update = jest.fn(async (change) => {
+            if ('flags.ilaris.concentrationInterruptionRequest' in change)
+                caster.flags.ilaris.concentrationInterruptionRequest =
+                    change['flags.ilaris.concentrationInterruptionRequest']
+            return caster
+        })
+        registerConcentrationLifecycle()
+        const onRequest = Hooks.on.mock.calls.find(([event]) => event === 'updateActor')?.[1]
+
+        game.user = owner
+        await interruptConcentration(concentration)
+
+        expect(caster.update).toHaveBeenCalledTimes(1)
+        expect(caster.update).toHaveBeenCalledWith({
+            'flags.ilaris.concentrationInterruptionRequest': {
+                applicationId: concentration.applicationId,
+                requestId: expect.any(String),
+            },
+        })
+        expect(scene.tokens.has(sphereToken.id)).toBe(true)
+        expect(caster.effects.has('sphere-marker')).toBe(true)
+        expect(caster.items.has('extra-item')).toBe(true)
+        expect(region.delete).not.toHaveBeenCalled()
+        expect(Roll).not.toHaveBeenCalled()
+
+        const request = caster.update.mock.calls[0][0]
+        game.user = gm
+        expect(await onRequest(caster, request, {}, other.id)).toBe(false)
+        expect(Roll).not.toHaveBeenCalled()
+        expect(scene.tokens.has(sphereToken.id)).toBe(true)
+
+        await Promise.all([
+            onRequest(caster, request, {}, owner.id),
+            onRequest(caster, request, {}, owner.id),
+        ])
+        await onRequest(caster, request, {}, owner.id)
+
+        expect(Roll).toHaveBeenCalledTimes(1)
+        expect(damage).toHaveBeenCalledTimes(1)
+        expect(sphere.delete).toHaveBeenCalledTimes(1)
+        expect(scene.tokens.has(sphereToken.id)).toBe(false)
+        expect(caster.effects.size).toBe(0)
+        expect(caster.items.size).toBe(0)
+        expect(region.delete).toHaveBeenCalledTimes(1)
+        expect(caster.update).toHaveBeenLastCalledWith({
+            'flags.ilaris.concentrationInterruptionRequest': null,
+        })
+        expect(caster.flags.ilaris.concentrationInterruptionRequest).toBeNull()
+    })
+
     it('is idempotent and keeps another simultaneous application intact', async () => {
         const casterUuid = 'Actor.caster'
         const caster = actor({
@@ -109,6 +385,26 @@ describe('concentration lifecycle', () => {
         await interruptConcentration({ casterUuid, applicationId: 'first' })
 
         expect(caster.deleteEmbeddedDocuments).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps ordinary player concentration cleanup local when no sphere exists', async () => {
+        const caster = actor({
+            id: 'caster',
+            uuid: 'Actor.caster',
+            effects: [concentratedArtifact('ordinary-effect', 'Actor.caster', 'ordinary-cast')],
+            items: [concentratedArtifact('ordinary-item', 'Actor.caster', 'ordinary-cast')],
+            update: jest.fn(),
+        })
+        game.user = { id: 'owner', isGM: false, active: true }
+        game.actors = collection([caster])
+
+        await interruptConcentration({ casterUuid: caster.uuid, applicationId: 'ordinary-cast' })
+
+        expect(caster.deleteEmbeddedDocuments).toHaveBeenCalledWith('ActiveEffect', [
+            'ordinary-effect',
+        ])
+        expect(caster.deleteEmbeddedDocuments).toHaveBeenCalledWith('Item', ['ordinary-item'])
+        expect(caster.update).not.toHaveBeenCalled()
     })
 
     it('ends concentration after an ordinary skill roll but exempts its disturbance roll', async () => {
@@ -235,5 +531,29 @@ describe('concentration lifecycle', () => {
             { rollResult: { success: false } },
         )
         expect(caster.deleteEmbeddedDocuments).toHaveBeenCalledWith('ActiveEffect', ['effect'])
+    })
+
+    it('detonates the linked sphere only when its Willenskraft disturbance fails', async () => {
+        const { caster, sphere, sphereToken, scene, damage, concentration } =
+            spellSphereInterruptionFixture()
+        registerConcentrationLifecycle()
+        const callback = Hooks.on.mock.calls.find(([event]) => event === 'Ilaris.postSkillRoll')[1]
+        const disturbance = () => ({
+            actor: caster,
+            _concentrationDisturbanceContext: {
+                casterUuid: concentration.casterUuid,
+                applicationIds: [concentration.applicationId],
+            },
+        })
+
+        await callback(disturbance(), { rollResult: { success: true } })
+        expect(Roll).not.toHaveBeenCalled()
+        expect(scene.tokens.has(sphereToken.id)).toBe(true)
+
+        await callback(disturbance(), { rollResult: { success: false } })
+        expect(Roll).toHaveBeenCalledTimes(1)
+        expect(damage).toHaveBeenCalledTimes(1)
+        expect(game.actors.has(sphere.id)).toBe(false)
+        expect(scene.tokens.has(sphereToken.id)).toBe(false)
     })
 })

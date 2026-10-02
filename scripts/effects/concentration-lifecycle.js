@@ -1,8 +1,10 @@
 import { openSkillDialog } from '../skills/skills-api.js'
 import { getConditionSources, removeConditionSource } from './status-conditions.js'
+import { detonateSpellSphere, isSpellSphereAuthority } from './pre-effects/spell-spheres.js'
 
 const FLAG_SCOPE = 'ilaris'
 const CONCENTRATION_FLAG = 'concentration'
+const interruptionInFlight = new Map()
 
 function entries(collection) {
     if (Array.isArray(collection)) return collection
@@ -86,6 +88,55 @@ export function requiresConcentration(item) {
 export async function interruptConcentration({ casterUuid, applicationId } = {}) {
     if (!casterUuid || !applicationId) return
 
+    const hasSphere = entries(game?.actors).some(
+        (actor) =>
+            actor.flags?.ilaris?.spellSphere &&
+            isSameApplication(artifactProvenance(actor), casterUuid, applicationId),
+    )
+    if (hasSphere && game.user && !isSpellSphereAuthority()) {
+        const caster = await fromUuid(casterUuid)
+        if (
+            !caster?.uuid ||
+            (!game.user.isGM &&
+                !caster.testUserPermission?.(
+                    game.user,
+                    globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3,
+                ))
+        )
+            return false
+        await caster.update({
+            'flags.ilaris.concentrationInterruptionRequest': {
+                applicationId,
+                requestId: foundry.utils.randomID(),
+            },
+        })
+        return true
+    }
+
+    const key = `${casterUuid}:${applicationId}`
+    if (interruptionInFlight.has(key)) return interruptionInFlight.get(key)
+    const operation = Promise.resolve()
+        .then(() => interruptConcentrationAsGM(casterUuid, applicationId))
+        .finally(() => interruptionInFlight.delete(key))
+    interruptionInFlight.set(key, operation)
+    return operation
+}
+
+async function interruptConcentrationAsGM(casterUuid, applicationId) {
+    const spheres = entries(game?.actors).filter(
+        (actor) =>
+            actor.flags?.ilaris?.spellSphere &&
+            isSameApplication(artifactProvenance(actor), casterUuid, applicationId),
+    )
+    let detonationError
+    for (const sphere of spheres) {
+        try {
+            await detonateSpellSphere({ sphereActorId: sphere.id, userId: game.user.id })
+        } catch (error) {
+            detonationError ??= error
+        }
+    }
+
     for (const actor of allActors()) {
         const effectIds = matchingIds(actor?.effects, casterUuid, applicationId)
         if (effectIds.length) await actor.deleteEmbeddedDocuments('ActiveEffect', effectIds)
@@ -110,6 +161,16 @@ export async function interruptConcentration({ casterUuid, applicationId } = {})
         )
         await Promise.all(regions.map((region) => region.delete()))
     }
+
+    // A Token removed before the interruption cannot trigger deleteToken's
+    // normal sphere-Actor cleanup. Clear that remaining world Actor here.
+    for (const sphere of spheres) {
+        const state = sphere.flags?.ilaris?.spellSphere
+        const token = game.scenes?.get?.(state?.sceneId)?.tokens?.get?.(state?.tokenId)
+        if (!token && game.actors?.get?.(sphere.id)) await sphere.delete()
+    }
+    if (detonationError) throw detonationError
+    return true
 }
 
 /** End every active concentrated application belonging to one caster. */
@@ -183,6 +244,36 @@ export async function requestConcentrationDisturbance(caster, newlyInflictedWoun
 export function registerConcentrationLifecycle() {
     if (globalThis.window?._ilarisConcentrationLifecycleRegistered) return
     window._ilarisConcentrationLifecycleRegistered = true
+    Hooks.on('updateActor', async (actor, changed, _options, userId) => {
+        if (!isSpellSphereAuthority()) return false
+        const request =
+            foundry.utils.getProperty?.(changed, 'flags.ilaris.concentrationInterruptionRequest') ||
+            changed?.['flags.ilaris.concentrationInterruptionRequest']
+        if (!request?.applicationId || !request?.requestId || !actor?.uuid) return false
+        const user = game.users.get(userId)
+        if (
+            !user ||
+            (!user.isGM &&
+                !actor.testUserPermission?.(
+                    user,
+                    globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3,
+                ))
+        )
+            return false
+        if (!matchingApplicationIds(actor.uuid).includes(request.applicationId)) return false
+        try {
+            return await interruptConcentration({
+                casterUuid: actor.uuid,
+                applicationId: request.applicationId,
+            })
+        } finally {
+            if (
+                actor.flags?.ilaris?.concentrationInterruptionRequest?.requestId ===
+                request.requestId
+            )
+                await actor.update({ 'flags.ilaris.concentrationInterruptionRequest': null })
+        }
+    })
     Hooks.on('Ilaris.postSkillRoll', async (dialog, payload) => {
         const disturbance = dialog?._concentrationDisturbanceContext
         if (disturbance) {
