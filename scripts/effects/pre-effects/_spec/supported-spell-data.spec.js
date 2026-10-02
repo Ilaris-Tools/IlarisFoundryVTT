@@ -5,6 +5,7 @@ import {
     materializeZoneGeometry,
     normalizeZoneProfile,
 } from '../../../combat/zones/zone-profile.js'
+import { resolveIlarisModifiers } from '../../utils/ilaris-modifier-resolver.js'
 
 const spellSourceDirectory = join(
     process.cwd(),
@@ -119,6 +120,70 @@ describe('reviewed supported spell pre-effect source data', () => {
         expect(skelettarius.system.preEffects?.[0]).toMatchObject({
             summonCreature: { enabled: true, kreaturentypen: ['untot'] },
         })
+    })
+
+    it('authors the direct Krähenruf and Skelettarius counterparts with their reviewed summon profiles', () => {
+        const cases = [
+            [
+                'Kr_henruf__Tiergeist__MepYbHtcbWLnLrVX.json',
+                'Kr_henruf_pmYauhoUrn6PEgJA.json',
+                {
+                    baseDuration: 16,
+                    sourceUuid: 'Compendium.Ilaris.kreaturen.Actor.Kraehenschwarm1',
+                    kreaturentypen: ['tier'],
+                    lifetime: 'timed',
+                    overridePaths: [
+                        'system.kampfwerte.ws',
+                        'items.0.system.at',
+                        'items.0.system.tp',
+                    ],
+                },
+            ],
+            [
+                'Tairachs_Krieger_RVmtjddwzOeohyhZ.json',
+                'Skelettarius_Totenherr_001JyIWh0a6PVD8k.json',
+                { baseDuration: 0, kreaturentypen: ['untot'] },
+            ],
+        ]
+
+        for (const [filename, referenceFilename, expected] of cases) {
+            const spell = readSpell(filename).system
+            const reference = readSpell(referenceFilename).system
+            expect(spell.preEffects).toEqual(reference.preEffects)
+            expect(spell.preEffects).toEqual([
+                expect.objectContaining({
+                    baseDuration: expected.baseDuration,
+                    instant: false,
+                    changes: [],
+                    ilarisModifiers: [],
+                    summonCreature: expect.objectContaining({
+                        enabled: true,
+                        kreaturentypen: expected.kreaturentypen,
+                        boundResourceCost: { enabled: false, resource: 'gasp', amount: 0 },
+                        dominationChecks: { enabled: false },
+                    }),
+                }),
+            ])
+            const summon = spell.preEffects[0].summonCreature
+            if (expected.sourceUuid) {
+                expect(summon.sourceUuid).toBe(expected.sourceUuid)
+                expect(summon.lifetime).toBe(expected.lifetime)
+                expect(summon.overrides.map((override) => override.path)).toEqual(
+                    expected.overridePaths,
+                )
+                for (const override of summon.overrides) {
+                    expect(override).toMatchObject({
+                        value: 0,
+                        amplifiedByMaechtigeMagie: true,
+                        maechtigBonus: 1,
+                    })
+                }
+            } else {
+                expect(summon.sourceUuid).toBeUndefined()
+                expect(summon.lifetime).toBeUndefined()
+                expect(summon.overrides).toBeUndefined()
+            }
+        }
     })
 
     it('authors Bannschwert as a persistent selected-weapon enchantment', () => {
@@ -656,6 +721,36 @@ describe('reviewed supported spell pre-effect source data', () => {
         ])
     })
 
+    it('authors each elemental Sphaero with its own damage type and the shared sphere profile', () => {
+        const cases = [
+            ['Aquasphaero_FAZPGBiipwX2fPym.json', 'WASSER'],
+            ['Archosphaero_jtRJ3GfJBlMoPwoW.json', 'ERZ'],
+            ['Frigisphaero_THRYdPlchQFC0YTz.json', 'EIS'],
+            ['Humosphaero_yB3EB0LXTZ3BAaCo.json', 'HUMUS'],
+            ['Orcanosphaero_QUOYdj1NUVyoY3ZF.json', 'LUFT'],
+        ]
+
+        for (const [filename, damageType] of cases) {
+            const spell = readSpell(filename).system
+            expect(spell.requiresConcentration).toBe(true)
+            expect(spell.zone).toBeUndefined()
+            expect(spell.preEffects).toEqual([
+                {
+                    baseDuration: 0,
+                    instant: false,
+                    spellSphere: {
+                        enabled: true,
+                        baseDice: 4,
+                        dicePerQs: 1,
+                        stepDistance: 1,
+                        durationTurns: 2,
+                        damageType,
+                    },
+                },
+            ])
+        }
+    })
+
     it('configures Pandämonium as a passive Zone DOT with GE 16 movement resistance', () => {
         const pandemonium = readSpell('Pand_monium_veNTD1rnQURhqGjs.json').system
         expect(pandemonium.zone).toMatchObject({
@@ -935,6 +1030,69 @@ describe('reviewed supported spell pre-effect source data', () => {
                 },
             ],
         })
+    })
+
+    it('authors nine skill-scoped anti-magic suppression zones without changing other forms', () => {
+        const reference = readSpell(
+            'D_monenbann_hpWwGFDGDNXFwQUa.json',
+        ).system.spellModifications.find((form) => form.id === 'magie-unterdruecken')
+        const cases = [
+            ['Eigenschaft_wiederherstellen_pj3Es4uzyY7q29LW.json', 'Eigenschaften'],
+            ['Einfluss_bannen_EUNleNzjpQinIkqC.json', 'Einfluss'],
+            ['Elementarbann_KAZ5SaAP2ey6q8j0.json', 'Eis, Erz, Feuer, Humus, Luft, Wasser'],
+            ['Hellsicht_tr_ben_op9bdZaS34Cetv4S.json', 'Hellsicht'],
+            ['Illusion_aufl_sen_3nDS8VDkI62IjYDp.json', 'Illusion'],
+            ['Kraftmagie_neutralisieren_1PPzzg8e8XhhtBVp.json', 'Kraft'],
+            ['Ver_nderung_aufheben_Gj8ii7vEOGD3fsZF.json', 'Umwelt'],
+            ['Verst_ndigung_st_ren_UbGPpv5gU6dsDRle.json', 'Verständigung'],
+            ['Verwandlung_beenden_s96x6LbypdSPkDCU.json', 'Verwandlung'],
+        ]
+
+        for (const [filename, affectedSkills] of cases) {
+            const spell = readSpell(filename)
+            const suppression = spell.system.spellModifications.find(
+                (form) => form.id === 'magie-unterdruecken',
+            )
+            expect(suppression.zone).toEqual(reference.zone)
+            expect(suppression.preEffects).toEqual([
+                {
+                    ...reference.preEffects[0],
+                    ilarisModifiers: [
+                        {
+                            ...reference.preEffects[0].ilarisModifiers[0],
+                            selector: { fertigkeit: affectedSkills },
+                        },
+                    ],
+                },
+            ])
+            for (const form of spell.system.spellModifications.filter(
+                (entry) => entry.id !== 'magie-unterdruecken',
+            )) {
+                expect(form).not.toHaveProperty('zone')
+                expect(form.preEffects).toEqual([])
+            }
+
+            const effect = {
+                name: `${spell.name}: Magie unterdrücken`,
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisModifiers: suppression.preEffects[0].ilarisModifiers,
+                },
+            }
+            const resolveSkill = (fertigkeit) =>
+                resolveIlarisModifiers({
+                    actor: { allApplicableEffects: () => [effect] },
+                    phase: 'roll',
+                    target: 'probe',
+                    fertigkeit,
+                    stackingMode: 'ilaris',
+                })
+            for (const fertigkeit of affectedSkills.split(', ')) {
+                expect(resolveSkill(fertigkeit).value).toBe(-8)
+            }
+            expect(resolveSkill('Antimagie').value).toBe(0)
+            expect(resolveSkill('Dämonisch').value).toBe(0)
+        }
     })
 
     it('configures the reviewed MR effects with semantic modifiers and converted durations', () => {

@@ -25,7 +25,7 @@
       {
         "id": "magie-unterdruecken",
         "name": "Magie unterdrücken",
-        "description": "Vorbereitung 16 Aktionen. Unterdrückt zukünftige Zauber der Fertigkeit in einer Zone. Der Malus und die Zone werden durch Spielleitung und Spieler verwaltet.",
+        "description": "Vorbereitung 16 Aktionen. Unterdrückt zukünftige Zauber der Fertigkeit Eis, Erz, Feuer, Humus, Luft, Wasser in einer Zone.",
         "group": "antiMagicForm",
         "effectMode": "replace",
         "profile": {
@@ -35,7 +35,35 @@
           "range": "8 Schritt",
           "duration": "1 Stunde"
         },
-        "preEffects": []
+        "zone": {
+          "shape": "circle",
+          "distance": 16,
+          "placement": { "anchor": "free", "range": 8, "pivot": "center" },
+          "lifecycle": "persistent",
+          "effectMode": "passive",
+          "duration": { "remaining": 960, "originalValue": 960 },
+          "trigger": { "triggerOnCreate": true, "onEnter": true },
+          "targeting": { "includeCaster": true }
+        },
+        "preEffects": [
+          {
+            "baseDuration": 0,
+            "durationType": "infinite",
+            "instant": false,
+            "changes": [],
+            "ilarisModifiers": [
+              {
+                "phase": "roll",
+                "target": "probe",
+                "value": "-8",
+                "stacking": "strongest-supernatural",
+                "selector": { "fertigkeit": "Eis, Erz, Feuer, Humus, Luft, Wasser" },
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "-4"
+              }
+            ]
+          }
+        ]
       },
       {
         "id": "zauber-aufheben",

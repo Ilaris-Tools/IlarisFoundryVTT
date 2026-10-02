@@ -16,7 +16,22 @@
     "kosten": "16 AsP",
     "erlernen": "Ach, Mag 18; Geo, Dru 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "requiresConcentration": true,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "instant": false,
+        "spellSphere": {
+          "enabled": true,
+          "baseDice": 4,
+          "dicePerQs": 1,
+          "stepDistance": 1,
+          "durationTurns": 2,
+          "damageType": "ERZ"
+        }
+      }
+    ]
   },
   "effects": [],
   "folder": null,
