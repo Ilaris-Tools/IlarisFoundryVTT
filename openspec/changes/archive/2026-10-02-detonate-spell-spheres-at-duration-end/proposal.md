@@ -1,6 +1,6 @@
 ## Why
 
-_Ignisphaero_ creates a caster-owned Kugel with a two-owner-turn marker and a `Detonieren` action. The first implementation phase, commit `55f202c3` (`feat: detonate spell spheres at duration end`), made normal duration expiry explode. The authored [Ignisphaero source](../../../comp_packs/zauberspruche-und-rituale/_source/Ignisphaero_ZnouAzs7EYK1n6GY.json) and five elemental Sphaero siblings also require explosion when concentration is lost. The current concentration lifecycle instead deletes their markers and Tokens without a blast.
+_Ignisphaero_ creates a caster-owned Kugel with a two-owner-turn marker and a `Detonieren` action. The first implementation phase, commit `55f202c3` (`feat: detonate spell spheres at duration end`), made normal duration expiry explode. The authored [Ignisphaero source](../../../../comp_packs/zauberspruche-und-rituale/_source/Ignisphaero_ZnouAzs7EYK1n6GY.json) and five elemental Sphaero siblings also require explosion when concentration is lost. The current concentration lifecycle instead deletes their markers and Tokens without a blast.
 
 ## What Changes
 

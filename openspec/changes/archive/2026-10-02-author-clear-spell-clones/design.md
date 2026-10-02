@@ -1,6 +1,6 @@
 ## Context
 
-The six `*faxius` Items and four _Schutzkreis_ Items are already authored. _Ignisphaero_, _Krähenruf_, _Skelettarius_, and _Dämonenbann: Magie unterdrücken_ supply tested data patterns that can be reused by 16 close source variants. The five remaining Sphaeros, two direct summon synonyms, and nine other antimagical suppression forms currently have no equivalent effect data. The [family audit](../../../docs/develop/pre-effect-family-audit.md) distinguishes these from superficially similar walls, wider summons, and DH\*-spells.
+The six `*faxius` Items and four _Schutzkreis_ Items are already authored. _Ignisphaero_, _Krähenruf_, _Skelettarius_, and _Dämonenbann: Magie unterdrücken_ supply tested data patterns that can be reused by 16 close source variants. The five remaining Sphaeros, two direct summon synonyms, and nine other antimagical suppression forms currently have no equivalent effect data. The [family audit](../../../../docs/develop/pre-effect-family-audit.md) distinguishes these from superficially similar walls, wider summons, and DH\*-spells.
 
 ## Goals / Non-Goals
 
