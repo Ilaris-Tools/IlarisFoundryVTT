@@ -1,6 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_DAMAGE_TYPES } from '../../../settings/damage-types.js'
+import {
+    materializeZoneGeometry,
+    normalizeZoneProfile,
+} from '../../../combat/zones/zone-profile.js'
 
 const spellSourceDirectory = join(
     process.cwd(),
@@ -657,10 +661,12 @@ describe('reviewed supported spell pre-effect source data', () => {
         expect(pandemonium.zone).toMatchObject({
             shape: 'circle',
             distance: 2,
+            scaling: { distancePerQs: 4 },
             placement: { anchor: 'free', range: 16, pivot: 'center' },
             lifecycle: 'persistent',
             effectMode: 'passive',
             duration: { remaining: 960, originalValue: 960 },
+            trigger: { triggerOnCreate: true, onEnter: true },
             movementResistance: { enabled: true, attribut: 'GE', resistDifficulty: 16 },
             targetFilter: { excludeItemNames: ['Unheilig'] },
         })
@@ -671,6 +677,19 @@ describe('reviewed supported spell pre-effect source data', () => {
             damageType: 'PROFAN',
             maechtigBonus: '+1W6',
         })
+        const profile = normalizeZoneProfile(pandemonium.zone)
+        expect(profile).not.toBeNull()
+        for (const [qs, radius] of [
+            [0, 2],
+            [1, 6],
+            [2, 10],
+        ]) {
+            expect(materializeZoneGeometry(profile, qs)).toMatchObject({
+                distance: radius,
+                resolvedMaechtigeMagieQs: qs,
+            })
+        }
+        expect(profile.distance).toBe(2)
     })
 
     it('authors the reviewed Schutzkreise with their canonical creature type filters', () => {

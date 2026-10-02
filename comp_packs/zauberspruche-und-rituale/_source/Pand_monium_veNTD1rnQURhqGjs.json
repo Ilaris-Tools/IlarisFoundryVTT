@@ -47,6 +47,7 @@
     "zone": {
       "shape": "circle",
       "distance": 2,
+      "scaling": { "distancePerQs": 4 },
       "placement": { "anchor": "free", "range": 16, "pivot": "center" },
       "lifecycle": "persistent",
       "effectMode": "passive",
