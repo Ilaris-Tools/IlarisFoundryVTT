@@ -1,7 +1,8 @@
 import { createZoneRegionData } from '../../combat/zones/zone-region-adapter.js'
 import { findSummonPlacement, findSummonerToken } from './summoned-creatures.js'
 
-const inFlight = new Set()
+const detonationsInFlight = new Map()
+const cleanupsInFlight = new Set()
 
 function entries(collection) {
     return Array.from(collection?.values?.() || collection || [])
@@ -55,18 +56,23 @@ export function sphereTargets(tokens, center, pixelsPerSchritt, radius) {
         .filter(({ distance }) => distance < radius)
 }
 
-export function mayDetonateSphere(sphere, caster, user) {
+function hasDetonationPermission(sphere, caster, user) {
     const state = sphere?.flags?.ilaris?.spellSphere
     return Boolean(
         state?.casterUuid &&
         state.casterUuid === caster?.uuid &&
-        !state.spent &&
         user &&
         (user.isGM ||
             caster.testUserPermission?.(
                 user,
                 globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3,
             )),
+    )
+}
+
+export function mayDetonateSphere(sphere, caster, user) {
+    return (
+        !sphere?.flags?.ilaris?.spellSphere?.spent && hasDetonationPermission(sphere, caster, user)
     )
 }
 
@@ -252,7 +258,35 @@ export async function createSpellSphereFromRequest(request) {
 
 /** Resolve one explosion on the GM client and consume the sphere even on damage failure. */
 export async function detonateSpellSphere({ sphereActorId, userId }) {
-    if (!activeGM() || !sphereActorId || !userId || inFlight.has(sphereActorId)) return false
+    return requestSpellSphereDetonation(sphereActorId, userId, true)
+}
+
+async function requestSpellSphereDetonation(sphereActorId, userId, allowRetry) {
+    if (!activeGM() || !sphereActorId || !userId) return false
+    const pending = detonationsInFlight.get(sphereActorId)
+    if (pending) {
+        const sphere = game.actors.get(sphereActorId)
+        const casterUuid = sphere?.flags?.ilaris?.spellSphere?.casterUuid
+        const caster = casterUuid ? await fromUuid(casterUuid) : null
+        if (!hasDetonationPermission(sphere, caster, game.users.get(userId))) return false
+        const result = await pending
+        // An unauthorized request can enter the lock before its caster
+        // permission check. An authorized joiner gets one fresh try after
+        // that rejected operation releases the lock.
+        if (!result && allowRetry) return requestSpellSphereDetonation(sphereActorId, userId, false)
+        return result
+    }
+    if (cleanupsInFlight.has(sphereActorId)) return false
+    // Register the operation before resolving the caster so manual and timer
+    // requests cannot both pass validation and start separate explosions.
+    const operation = Promise.resolve()
+        .then(() => resolveSpellSphereDetonation(sphereActorId, userId))
+        .finally(() => detonationsInFlight.delete(sphereActorId))
+    detonationsInFlight.set(sphereActorId, operation)
+    return operation
+}
+
+async function resolveSpellSphereDetonation(sphereActorId, userId) {
     const sphere = game.actors.get(sphereActorId)
     const state = sphere?.flags?.ilaris?.spellSphere
     const caster = state?.casterUuid ? await fromUuid(state.casterUuid) : null
@@ -261,7 +295,6 @@ export async function detonateSpellSphere({ sphereActorId, userId }) {
     const scene = game.scenes.get(state.sceneId)
     const token = scene?.tokens?.get(state.tokenId)
     if (!token || token.actorId !== sphere.id) return false
-    inFlight.add(sphereActorId)
     try {
         await sphere.update({ 'flags.ilaris.spellSphere.spent': true })
         const profile = state.profile
@@ -311,7 +344,6 @@ export async function detonateSpellSphere({ sphereActorId, userId }) {
             )
             .map((effect) => effect.id)
         if (markerIds.length) await caster.deleteEmbeddedDocuments('ActiveEffect', markerIds)
-        inFlight.delete(sphereActorId)
     }
 }
 
@@ -319,8 +351,13 @@ export async function cleanupSpellSphereActor(token) {
     if (!activeGM()) return
     const actorId = token?.flags?.ilaris?.spellSphere?.actorId
     const sphere = game.actors?.get?.(actorId)
-    if (!sphere?.flags?.ilaris?.spellSphere || inFlight.has(actorId)) return
-    inFlight.add(actorId)
+    if (
+        !sphere?.flags?.ilaris?.spellSphere ||
+        detonationsInFlight.has(actorId) ||
+        cleanupsInFlight.has(actorId)
+    )
+        return
+    cleanupsInFlight.add(actorId)
     try {
         const state = sphere.flags.ilaris.spellSphere
         const caster = state.casterUuid ? await fromUuid(state.casterUuid) : null
@@ -334,6 +371,6 @@ export async function cleanupSpellSphereActor(token) {
         if (markerIds.length) await caster.deleteEmbeddedDocuments('ActiveEffect', markerIds)
         await sphere.delete()
     } finally {
-        inFlight.delete(actorId)
+        cleanupsInFlight.delete(actorId)
     }
 }

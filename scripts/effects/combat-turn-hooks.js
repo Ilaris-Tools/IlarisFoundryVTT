@@ -44,6 +44,7 @@
 import { IlarisActiveEffect } from './active-effect.js'
 import { reduceConditionSourcesForCombatant } from './status-conditions.js'
 import { reduceWeaponEnchantmentsForCombatant } from './pre-effects/weapon-enchantments.js'
+import { detonateSpellSphere } from './pre-effects/spell-spheres.js'
 
 // Transient turn windows intentionally avoid mutating infinite Zone timing.
 const pendingInfiniteDotTicks = new Set()
@@ -52,13 +53,45 @@ function infiniteDotKey(actor, effect) {
     return `${actor?.uuid || actor?.id || ''}:${effect?.uuid || effect?.id || ''}`
 }
 
-export async function expireEffect(actor, effect) {
+function isEffectStillEmbedded(actor, effect) {
+    if (!actor?.effects) return true
+    return Boolean(
+        actor.effects.get?.(effect.id) || actor.effects.find?.((entry) => entry.id === effect.id),
+    )
+}
+
+export async function expireEffect(actor, effect, { naturalExpiry = false } = {}) {
     const summonedTokenId = effect.flags?.ilaris?.summonedTokenId
     if (summonedTokenId) {
         const scene = await fromUuid(effect.flags?.ilaris?.summonedSceneUuid)
         const token =
             scene?.tokens?.get?.(summonedTokenId) ||
             scene?.tokens?.find?.((entry) => entry.id === summonedTokenId)
+        if (naturalExpiry && effect.flags?.ilaris?.sourceType === 'spellSphereMarker') {
+            // Concentration cleanup may have removed the marker while this
+            // combat hook still holds an earlier appliedEffects snapshot.
+            if (!isEffectStillEmbedded(actor, effect)) return
+        }
+        if (naturalExpiry && effect.flags?.ilaris?.sourceType === 'spellSphereMarker' && token) {
+            const sphereActorId = token.flags?.ilaris?.spellSphere?.actorId
+            const sphere = game.actors?.get?.(sphereActorId)
+            const state = sphere?.flags?.ilaris?.spellSphere
+            const markerConcentration = effect.flags?.ilaris?.concentration
+            const sphereConcentration = sphere?.flags?.ilaris?.concentration
+            if (
+                token.actorId === sphereActorId &&
+                state?.casterUuid === actor?.uuid &&
+                state?.tokenId === token.id &&
+                state?.sceneId === scene.id &&
+                (!markerConcentration ||
+                    (markerConcentration.casterUuid === actor.uuid &&
+                        sphereConcentration?.casterUuid === markerConcentration.casterUuid &&
+                        sphereConcentration?.applicationId ===
+                            markerConcentration.applicationId)) &&
+                (await detonateSpellSphere({ sphereActorId, userId: game.user.id }))
+            )
+                return
+        }
         if (token) await scene.deleteEmbeddedDocuments('Token', [summonedTokenId])
     }
     const summonedItemId = effect.flags?.ilaris?.summonedItemId
@@ -104,10 +137,7 @@ Hooks.on('combatRound', async (combat, updateData, updateOptions) => {
  * Phase 2 for turnEnd effects: applies the deferred remaining decrement or
  * deletion that was flagged by reduceEffectDurationForCombatant in Phase 1.
  */
-Hooks.on('updateCombat', async (combat, changed, _options, _userId) => {
-    if (!game.user.isGM) return
-    if (!changed || !('turn' in changed)) return
-
+export async function processPendingTurnEndEffects(combat) {
     for (const combatant of combat.combatants) {
         const actor = combatant.actor
         if (!actor) continue
@@ -119,6 +149,11 @@ Hooks.on('updateCombat', async (combat, changed, _options, _userId) => {
                     e.system?.ilarisTiming?._pendingDurationChange),
         )
         for (const effect of turnEndEffects) {
+            if (
+                effect.flags?.ilaris?.sourceType === 'spellSphereMarker' &&
+                !isEffectStillEmbedded(actor, effect)
+            )
+                continue
             const timing = effect.system.ilarisTiming
             // @issue See DOUBLE_DECREMENT above — remaining was not updated in Phase 1.
             const newRemaining = timing.remaining - 1
@@ -131,7 +166,7 @@ Hooks.on('updateCombat', async (combat, changed, _options, _userId) => {
             }
 
             if (newRemaining <= 0) {
-                await expireEffect(actor, effect)
+                await expireEffect(actor, effect, { naturalExpiry: true })
                 ChatMessage.create({
                     content: `<p><strong>${effect.name}</strong> auf ${actor.name} ist ausgelaufen.</p>`,
                 })
@@ -144,6 +179,12 @@ Hooks.on('updateCombat', async (combat, changed, _options, _userId) => {
         }
         await reduceConditionSourcesForCombatant(combatant, 'turnEnd')
     }
+}
+
+Hooks.on('updateCombat', async (combat, changed, _options, _userId) => {
+    if (!game.user.isGM) return
+    if (!changed || !('turn' in changed)) return
+    await processPendingTurnEndEffects(combat)
 })
 
 /** Resolve each transient infinite Zone DOT window once at owner-turn end. */

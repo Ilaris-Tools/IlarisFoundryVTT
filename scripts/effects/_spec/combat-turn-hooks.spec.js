@@ -1,10 +1,162 @@
 import {
     applyPendingInfiniteDotTicks,
     expireEffect,
+    processPendingTurnEndEffects,
     reduceEffectDurationForCombatant,
 } from '../combat-turn-hooks.js'
 import { IlarisActiveEffect } from '../active-effect.js'
 import { reduceConditionSourcesForCombatant } from '../status-conditions.js'
+import * as spellSpheres from '../pre-effects/spell-spheres.js'
+
+describe('spell sphere owner-turn expiry', () => {
+    afterEach(() => jest.restoreAllMocks())
+
+    it('detonates the linked sphere only at natural turn-end expiry', async () => {
+        const marker = {
+            id: 'marker',
+            name: 'Ignisphaero',
+            flags: {
+                ilaris: {
+                    sourceType: 'spellSphereMarker',
+                    summonedSceneUuid: 'Scene.test',
+                    summonedTokenId: 'sphere-token',
+                    concentration: {
+                        casterUuid: 'Actor.caster',
+                        applicationId: 'concentration-cast',
+                    },
+                },
+            },
+            system: { ilarisTiming: { expiresOn: 'turnEnd', remaining: 1, _pendingExpiry: true } },
+            delete: jest.fn(),
+        }
+        const actor = {
+            uuid: 'Actor.caster',
+            name: 'Zauberer',
+            appliedEffects: [marker],
+            effects: new Map([[marker.id, marker]]),
+        }
+        const sphere = {
+            id: 'sphere',
+            flags: {
+                ilaris: {
+                    spellSphere: {
+                        casterUuid: actor.uuid,
+                        applicationId: 'sphere-cast',
+                        tokenId: 'sphere-token',
+                        sceneId: 'test',
+                    },
+                    concentration: {
+                        casterUuid: actor.uuid,
+                        applicationId: 'concentration-cast',
+                    },
+                },
+            },
+        }
+        const token = {
+            id: 'sphere-token',
+            actorId: sphere.id,
+            flags: { ilaris: { spellSphere: { actorId: sphere.id } } },
+        }
+        global.game = { user: { id: 'gm', isGM: true }, actors: new Map([[sphere.id, sphere]]) }
+        const scene = {
+            id: 'test',
+            tokens: new Map([[token.id, token]]),
+            deleteEmbeddedDocuments: jest.fn(),
+        }
+        global.fromUuid = jest.fn().mockResolvedValue(scene)
+        global.ChatMessage = { create: jest.fn() }
+        const detonate = jest
+            .spyOn(spellSpheres, 'detonateSpellSphere')
+            .mockImplementation(async () => {
+                expect(scene.tokens.has(token.id)).toBe(true)
+                return true
+            })
+
+        await processPendingTurnEndEffects({ combatants: [{ actor }] })
+
+        expect(detonate).toHaveBeenCalledWith({ sphereActorId: sphere.id, userId: 'gm' })
+        expect(scene.deleteEmbeddedDocuments).not.toHaveBeenCalled()
+        expect(marker.delete).not.toHaveBeenCalled()
+    })
+
+    it('keeps concentration cleanup separate and removes a stale marker without a blast', async () => {
+        const scene = { tokens: new Map(), deleteEmbeddedDocuments: jest.fn() }
+        global.fromUuid = jest.fn().mockResolvedValue(scene)
+        const marker = {
+            flags: {
+                ilaris: {
+                    sourceType: 'spellSphereMarker',
+                    summonedSceneUuid: 'Scene.test',
+                    summonedTokenId: 'gone',
+                },
+            },
+            delete: jest.fn(),
+        }
+        const detonate = jest.spyOn(spellSpheres, 'detonateSpellSphere')
+        await expireEffect({}, marker)
+        await expireEffect({}, marker, { naturalExpiry: true })
+        expect(detonate).not.toHaveBeenCalled()
+        expect(scene.deleteEmbeddedDocuments).not.toHaveBeenCalled()
+        expect(marker.delete).toHaveBeenCalledTimes(2)
+    })
+
+    it('cleans an orphan sphere Token when its Actor is already gone', async () => {
+        const token = {
+            id: 'orphan-token',
+            actorId: 'missing-sphere',
+            flags: { ilaris: { spellSphere: { actorId: 'missing-sphere' } } },
+        }
+        const scene = {
+            id: 'test',
+            tokens: new Map([[token.id, token]]),
+            deleteEmbeddedDocuments: jest.fn(),
+        }
+        global.game = { user: { id: 'gm', isGM: true }, actors: new Map() }
+        global.fromUuid = jest.fn().mockResolvedValue(scene)
+        const marker = {
+            flags: {
+                ilaris: {
+                    sourceType: 'spellSphereMarker',
+                    summonedSceneUuid: 'Scene.test',
+                    summonedTokenId: token.id,
+                },
+            },
+            delete: jest.fn(),
+        }
+        const detonate = jest.spyOn(spellSpheres, 'detonateSpellSphere')
+
+        await expireEffect({ uuid: 'Actor.caster' }, marker, { naturalExpiry: true })
+
+        expect(detonate).not.toHaveBeenCalled()
+        expect(scene.deleteEmbeddedDocuments).toHaveBeenCalledWith('Token', [token.id])
+        expect(marker.delete).toHaveBeenCalledTimes(1)
+    })
+
+    it('ignores a stale pending marker snapshot after concentration removed the effect', async () => {
+        const marker = {
+            id: 'removed-marker',
+            name: 'Ignisphaero',
+            flags: { ilaris: { sourceType: 'spellSphereMarker', summonedTokenId: 'old-token' } },
+            system: { ilarisTiming: { expiresOn: 'turnEnd', remaining: 1, _pendingExpiry: true } },
+            delete: jest.fn(),
+        }
+        const actor = {
+            uuid: 'Actor.caster',
+            name: 'Zauberer',
+            appliedEffects: [marker],
+            effects: new Map(),
+        }
+        global.game = { user: { id: 'gm', isGM: true }, actors: new Map() }
+        global.fromUuid = jest.fn()
+        global.ChatMessage = { create: jest.fn() }
+
+        await processPendingTurnEndEffects({ combatants: [{ actor }] })
+
+        expect(fromUuid).not.toHaveBeenCalled()
+        expect(marker.delete).not.toHaveBeenCalled()
+        expect(ChatMessage.create).not.toHaveBeenCalled()
+    })
+})
 
 describe('summoned item expiry', () => {
     it('deletes only the recorded timed creature token before its marker', async () => {

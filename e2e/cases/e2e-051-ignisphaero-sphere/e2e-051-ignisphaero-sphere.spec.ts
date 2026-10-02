@@ -1,4 +1,4 @@
-/** E2E-051 – Ignisphaero's visible sphere action, radial fire damage, and concentration loss. */
+/** E2E-051 – Ignisphaero's deliberate and timed blasts, radial damage, and concentration loss. */
 import { expect, test } from '@playwright/test'
 import { assertE2EBaseline } from '../../shared/baseline'
 import { runE2ECleanups } from '../../shared/isolation.js'
@@ -24,12 +24,15 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
     const playerContext = await browser.newContext()
     const player = await playerContext.newPage()
     const diagnostics: string[] = []
-    for (const page of [gm, player]) {
+    for (const [label, page] of [
+        ['GM', gm],
+        ['player', player],
+    ] as const) {
         page.on('pageerror', (error) =>
-            diagnostics.push(`pageerror: ${error.stack || error.message}`),
+            diagnostics.push(`${label} pageerror: ${error.stack || error.message}`),
         )
         page.on('console', (message) => {
-            if (message.type() === 'error') diagnostics.push(`console: ${message.text()}`)
+            if (message.type() === 'error') diagnostics.push(`${label} console: ${message.text()}`)
         })
     }
     let fixture: any = null
@@ -226,6 +229,7 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
         // A second sphere uses the same authored spell, then a visible ordinary
         // skill roll interrupts its concentration before any detonation.
         const secondSphere = await gm.evaluate(async ({ casterId, ownedSpellId }) => {
+            const scene = canvas.scene as any
             const caster = game.actors?.get(casterId) as any
             const spell = caster.items.get(ownedSpellId)
             const processor =
@@ -242,21 +246,37 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
             const sphere = game.actors.contents.find(
                 (actor: any) => actor.flags?.ilaris?.spellSphere?.spellUuid === spell.uuid,
             ) as any
+            const sphereToken = scene.tokens.get(sphere?.flags?.ilaris?.spellSphere?.tokenId)
             const cleanup = (window as any).__ignisphaeroBaseline.created
-            if (sphere) {
+            if (sphere && sphereToken) {
                 cleanup.actorIds.push(sphere.id)
-                cleanup.tokenIds.push(sphere.flags.ilaris.spellSphere.tokenId)
+                cleanup.tokenIds.push(sphereToken.id)
                 cleanup.effectIds.push(
                     ...caster.effects
                         .filter(
                             (effect: any) =>
                                 effect.flags?.ilaris?.sourceType === 'spellSphereMarker' &&
-                                effect.flags?.ilaris?.summonedTokenId ===
-                                    sphere.flags.ilaris.spellSphere.tokenId,
+                                effect.flags?.ilaris?.summonedTokenId === sphereToken.id,
                         )
                         .map((effect: any) => effect.id),
                 )
             }
+            if (!sphereToken) throw new Error('Konzentrations-Kugel-Token fehlt.')
+            const target = game.actors?.getName('Testlauf-Held') as any
+            const center = sphereToken.getCenterPoint()
+            const grid = canvas.grid.size
+            const [sentinel] = await scene.createEmbeddedDocuments('Token', [
+                {
+                    name: 'E2E Ignisphaero Konzentration',
+                    actorId: target.id,
+                    actorLink: false,
+                    x: center.x - grid / 2,
+                    y: center.y - grid / 2,
+                    width: 1,
+                    height: 1,
+                },
+            ])
+            cleanup.tokenIds.push(sentinel.id)
             return {
                 actorId: sphere?.id,
                 tokenId: sphere?.flags?.ilaris?.spellSphere?.tokenId,
@@ -265,6 +285,9 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
                         (effect: any) => effect.flags?.ilaris?.sourceType === 'spellSphereMarker',
                     )
                     .map((effect: any) => effect.id),
+                messageIdsBefore: game.messages.contents.map((message: any) => message.id),
+                sentinelId: sentinel.id,
+                sentinelWoundsBefore: sentinel.actor.system.gesundheit.wunden,
             }
         }, fixture)
         expect(secondSphere.actorId).toBeTruthy()
@@ -283,6 +306,28 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
         await expect
             .poll(() => gm.evaluate((id) => Boolean(game.actors?.get(id)), secondSphere.actorId))
             .toBe(false)
+        const concentrationOutcome = await gm.evaluate(
+            ({ tokenId, markerIds, messageIdsBefore, sentinelId, casterId }) => {
+                const scene = canvas.scene as any
+                const caster = game.actors?.get(casterId) as any
+                return {
+                    tokenExists: Boolean(scene.tokens.get(tokenId)),
+                    survivingMarkerIds: markerIds.filter((id: string) => caster.effects.get(id)),
+                    blastMessages: game.messages.contents
+                        .filter((message: any) => !messageIdsBefore.includes(message.id))
+                        .map((message: any) => message.content)
+                        .filter((content: string) => /E2E Ignisphaero .* erleidet/.test(content)),
+                    sentinelWounds: scene.tokens.get(sentinelId)?.actor?.system?.gesundheit?.wunden,
+                }
+            },
+            { ...secondSphere, casterId: fixture.casterId },
+        )
+        expect(concentrationOutcome, JSON.stringify(secondSphere)).toEqual({
+            tokenExists: false,
+            survivingMarkerIds: [],
+            blastMessages: [],
+            sentinelWounds: secondSphere.sentinelWoundsBefore,
+        })
 
         // Exercise the real player-to-GM socket path with a player-owned caster.
         const playerSphereId = await gm.evaluate(
@@ -331,6 +376,280 @@ test('Ignisphaero detonates as owner and concentration removes an undetonated sp
             .poll(() => gm.evaluate((id) => Boolean(game.actors?.get(id)), playerSphereId))
             .toBe(false)
         expect(diagnostics, JSON.stringify(secondSphere)).toEqual([])
+
+        // The timer uses the caster's owner turns. Move this sphere before
+        // advancing combat so the blast must use its current Token location.
+        const timedSphere = await gm.evaluate(async ({ casterId, ownedSpellId }) => {
+            const scene = canvas.scene as any
+            const caster = game.actors?.get(casterId) as any
+            const spell = caster.items.get(ownedSpellId)
+            const processor =
+                await import('/systems/Ilaris/scripts/effects/pre-effects/pre-effects-processor.js')
+            await processor.applyPreEffects(
+                { success: true },
+                {
+                    actor: caster,
+                    item: spell,
+                    speaker: {},
+                    selectedActors: [{ actorId: caster.id }],
+                    maechtigeMagieQs: 0,
+                    maneuverDurationBonus: 0,
+                },
+            )
+            const sphere = game.actors.contents.find(
+                (actor: any) => actor.flags?.ilaris?.spellSphere?.spellUuid === spell.uuid,
+            ) as any
+            const sphereToken = scene.tokens.get(sphere?.flags?.ilaris?.spellSphere?.tokenId)
+            const marker = caster.effects.find(
+                (effect: any) =>
+                    effect.flags?.ilaris?.sourceType === 'spellSphereMarker' &&
+                    effect.flags?.ilaris?.summonedTokenId === sphereToken?.id,
+            ) as any
+            if (!sphere || !sphereToken || !marker)
+                throw new Error('Zeitgesteuerte Ignisphaero-Kugel fehlt.')
+            const created = (window as any).__ignisphaeroBaseline.created
+            created.actorIds.push(sphere.id)
+            created.tokenIds.push(sphereToken.id)
+            created.effectIds.push(marker.id)
+            const grid = canvas.grid.size
+            const x = canvas.dimensions.sceneX + grid * 22
+            const y = canvas.dimensions.sceneY + grid * 22
+            await sphereToken.update({ x, y })
+            const center = sphereToken.getCenterPoint()
+            const pixels = canvas.dimensions.distancePixels
+            const target = game.actors?.getName('Testlauf-Held') as any
+            const targets = [] as any[]
+            for (const [name, steps] of [
+                ['Ablauf Mitte', 0],
+                ['Ablauf Rand', 3],
+                ['Ablauf Außen', 5],
+            ] as const) {
+                const [token] = await scene.createEmbeddedDocuments('Token', [
+                    {
+                        name: `E2E Ignisphaero ${name}`,
+                        actorId: target.id,
+                        actorLink: false,
+                        x: center.x + steps * pixels - grid / 2,
+                        y: center.y - grid / 2,
+                        width: 1,
+                        height: 1,
+                    },
+                ])
+                created.tokenIds.push(token.id)
+                targets.push({ id: token.id, name, before: token.actor.system.gesundheit.wunden })
+            }
+            const [companion] = await scene.createEmbeddedDocuments('Token', [
+                {
+                    name: 'E2E Ignisphaero Zugbegleiter',
+                    actorId: target.id,
+                    actorLink: false,
+                    x: canvas.dimensions.sceneX + grid * 32,
+                    y: canvas.dimensions.sceneY + grid * 32,
+                },
+            ])
+            created.tokenIds.push(companion.id)
+            const combat = game.combats?.get(created.combatId) as any
+            await combat.createEmbeddedDocuments('Combatant', [
+                { tokenId: companion.id, initiative: 5 },
+            ])
+            ui.combat.viewed = combat
+            ui.combat.render(true)
+            return {
+                actorId: sphere.id,
+                tokenId: sphereToken.id,
+                markerId: marker.id,
+                combatId: combat.id,
+                targets,
+                messageIdsBefore: game.messages.contents.map((message: any) => message.id),
+            }
+        }, fixture)
+        await player.waitForFunction((id) => Boolean(game.combats?.get(id)), timedSphere.combatId)
+        await player.evaluate((id) => {
+            const combat = game.combats?.get(id)
+            if (!combat) throw new Error('Spieler-Kampfansicht fehlt.')
+            ui.combat.viewed = combat
+            ui.combat.render(true)
+        }, timedSphere.combatId)
+        await closeOpenApplications(gm)
+        const combatTab = gm.locator('#sidebar-tabs [data-tab="combat"]').first()
+        await expect(combatTab).toBeVisible()
+        await combatTab.click()
+        const combatControls = gm.locator('#sidebar .combat-controls').first()
+        const startCombat = combatControls.locator('button[data-action="startCombat"]')
+        await expect(startCombat).toBeVisible()
+        await startCombat.click()
+        await expect
+            .poll(() => gm.evaluate((id) => game.combats?.get(id)?.round, timedSphere.combatId))
+            .toBe(1)
+        const nextTurn = combatControls.locator('button[data-action="nextTurn"]').last()
+        await expect(nextTurn).toBeVisible()
+        // Starting Combat selects the caster without an owner-turn timing hook.
+        // The first transition enters the companion turn; the next two caster
+        // entries are the two owner turns that prepare each turn-end decrement.
+        await nextTurn.click()
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    ({ combatId, casterId, markerId }) => ({
+                        round: game.combats?.get(combatId)?.round,
+                        turn: game.combats?.get(combatId)?.turn,
+                        remaining: game.actors?.get(casterId)?.effects.get(markerId)?.system
+                            ?.ilarisTiming?.remaining,
+                    }),
+                    { ...timedSphere, casterId: fixture.casterId },
+                ),
+            )
+            .toEqual({ round: 1, turn: 1, remaining: 2 })
+        await nextTurn.click()
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    (id) => ({
+                        round: game.combats?.get(id)?.round,
+                        turn: game.combats?.get(id)?.turn,
+                    }),
+                    timedSphere.combatId,
+                ),
+            )
+            .toEqual({ round: 2, turn: 0 })
+        await nextTurn.click()
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    ({ combatId, casterId, markerId }) => ({
+                        round: game.combats?.get(combatId)?.round,
+                        turn: game.combats?.get(combatId)?.turn,
+                        remaining: game.actors?.get(casterId)?.effects.get(markerId)?.system
+                            ?.ilarisTiming?.remaining,
+                    }),
+                    { ...timedSphere, casterId: fixture.casterId },
+                ),
+            )
+            .toEqual({ round: 2, turn: 1, remaining: 1 })
+        await nextTurn.click()
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    ({ combatId, casterId, markerId }) => ({
+                        round: game.combats?.get(combatId)?.round,
+                        turn: game.combats?.get(combatId)?.turn,
+                        pendingExpiry: game.actors?.get(casterId)?.effects.get(markerId)?.system
+                            ?.ilarisTiming?._pendingExpiry,
+                    }),
+                    { ...timedSphere, casterId: fixture.casterId },
+                ),
+            )
+            .toEqual({ round: 3, turn: 0, pendingExpiry: true })
+        expect(await gm.evaluate((id) => Boolean(game.actors?.get(id)), timedSphere.actorId)).toBe(
+            true,
+        )
+        const preExpiryEvidence = await gm.evaluate(
+            ({ actorId, tokenId, markerId, casterId, targets }) => {
+                const scene = canvas.scene as any
+                const caster = game.actors?.get(casterId) as any
+                const sphere = game.actors?.get(actorId) as any
+                const state = sphere?.flags?.ilaris?.spellSphere
+                const token = scene?.tokens.get(tokenId)
+                const marker = caster?.effects.get(markerId)
+                const center = token?.getCenterPoint()
+                const pixelsPerSchritt = canvas.dimensions.distancePixels
+                return {
+                    activeGM: game.users?.find((user: any) => user.isGM && user.active)?.id,
+                    currentUserId: game.user.id,
+                    casterUuid: caster?.uuid,
+                    markerSceneUuid: marker?.flags?.ilaris?.summonedSceneUuid,
+                    markerTokenId: marker?.flags?.ilaris?.summonedTokenId,
+                    markerApplicationId: marker?.flags?.ilaris?.concentration?.applicationId,
+                    state: {
+                        casterUuid: state?.casterUuid,
+                        sceneId: state?.sceneId,
+                        tokenId: state?.tokenId,
+                        applicationId: state?.applicationId,
+                        spent: state?.spent,
+                        diceCount: state?.diceCount,
+                        stepDistance: state?.profile?.stepDistance,
+                    },
+                    sceneId: scene?.id,
+                    sceneUuid: scene?.uuid,
+                    sceneRect: {
+                        x: canvas.dimensions.sceneX,
+                        y: canvas.dimensions.sceneY,
+                        width: scene?.width,
+                        height: scene?.height,
+                    },
+                    tokenActorId: token?.actorId,
+                    tokenSphereActorId: token?.flags?.ilaris?.spellSphere?.actorId,
+                    tokenPosition: { x: token?.x, y: token?.y, center },
+                    targets: targets.map((entry: any) => {
+                        const target = scene?.tokens.get(entry.id)
+                        const point = target?.getCenterPoint()
+                        return {
+                            name: entry.name,
+                            point,
+                            distance:
+                                center && point
+                                    ? Math.hypot(point.x - center.x, point.y - center.y) /
+                                      pixelsPerSchritt
+                                    : null,
+                        }
+                    }),
+                }
+            },
+            { ...timedSphere, casterId: fixture.casterId },
+        )
+        await nextTurn.click()
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    ({ actorId, tokenId, markerId, casterId }) => {
+                        const caster = game.actors?.get(casterId)
+                        return {
+                            actor: Boolean(game.actors?.get(actorId)),
+                            token: Boolean(canvas.scene?.tokens.get(tokenId)),
+                            marker: Boolean(caster?.effects.get(markerId)),
+                        }
+                    },
+                    { ...timedSphere, casterId: fixture.casterId },
+                ),
+            )
+            .toEqual({ actor: false, token: false, marker: false })
+        const timedOutcome = await gm.evaluate(({ targets, messageIdsBefore }) => {
+            const scene = canvas.scene as any
+            return {
+                targets: targets.map((entry: any) => ({
+                    name: entry.name,
+                    before: entry.before,
+                    wounds: scene.tokens.get(entry.id)?.actor?.system?.gesundheit?.wunden,
+                })),
+                messages: game.messages.contents
+                    .filter((message: any) => !messageIdsBefore.includes(message.id))
+                    .map((message: any) => message.content),
+                explosionRegions: scene.regions.filter(
+                    (region: any) => region.flags?.ilaris?.spellSphereExplosion,
+                ).length,
+            }
+        }, timedSphere)
+        const damageMessages = (name: string) =>
+            timedOutcome.messages.filter((text: string) =>
+                text.includes(`E2E Ignisphaero ${name} erleidet`),
+            )
+        const damage = (name: string) => {
+            const match = damageMessages(name)[0]?.match(/(?:Schaden: |Schaden \()(\d+)/)
+            return match ? Number(match[1]) : 0
+        }
+        expect(
+            damageMessages('Ablauf Mitte'),
+            JSON.stringify({ preExpiryEvidence, timedOutcome }),
+        ).toHaveLength(1)
+        expect(damageMessages('Ablauf Rand'), JSON.stringify(timedOutcome)).toHaveLength(1)
+        expect(damageMessages('Ablauf Außen'), JSON.stringify(timedOutcome)).toHaveLength(0)
+        expect(damage('Ablauf Mitte')).toBeGreaterThan(damage('Ablauf Rand'))
+        expect(damage('Ablauf Rand')).toBeGreaterThan(0)
+        expect(
+            timedOutcome.targets.find((entry: any) => entry.name === 'Ablauf Außen').wounds,
+        ).toBe(timedOutcome.targets.find((entry: any) => entry.name === 'Ablauf Außen').before)
+        expect(timedOutcome.explosionRegions).toBe(0)
+        expect(diagnostics, JSON.stringify(timedOutcome)).toEqual([])
     } finally {
         await runE2ECleanups([
             {

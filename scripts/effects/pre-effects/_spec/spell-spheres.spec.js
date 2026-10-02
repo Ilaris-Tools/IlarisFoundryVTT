@@ -140,6 +140,11 @@ describe('detonatable spell spheres', () => {
         const request = { flags: { ilaris: { spellSphere: { detonationRequestId: 'nonce' } } } }
         expect(await onRequest(sphere, request, {}, other.id)).toBe(false)
         expect(sphere.update).not.toHaveBeenCalled()
+        const linkedToken = tokens.get('sphere-token')
+        tokens.delete('sphere-token')
+        expect(await detonateSpellSphere({ sphereActorId: sphere.id, userId: gm.id })).toBe(false)
+        expect(Roll).not.toHaveBeenCalled()
+        tokens.set('sphere-token', linkedToken)
         expect(await onRequest(sphere, request, {}, owner.id)).toBe(true)
         expect(damage.mock.calls.map(([, amount, type]) => [amount, type])).toEqual([
             [14, 'FEUER'],
@@ -152,6 +157,118 @@ describe('detonatable spell spheres', () => {
         )
         damage.mockRestore()
     })
+
+    it.each([
+        ['two authorized requests', 'owner', 'gm', true, true],
+        ['an unauthorized request followed by the GM timer', 'other', 'gm', false, true],
+        ['an unauthorized request followed by its owner', 'other', 'owner', false, true],
+        ['an owner request followed by an unauthorized request', 'owner', 'other', true, false],
+    ])(
+        'resolves %s with one blast and one cleanup',
+        async (_case, firstUserId, secondUserId, firstAllowed, secondAllowed) => {
+            const gm = { id: 'gm', active: true, isGM: true }
+            const owner = { id: 'owner', active: true, isGM: false }
+            const other = { id: 'other', active: true, isGM: false }
+            const marker = {
+                id: 'timer',
+                flags: {
+                    ilaris: { sourceType: 'spellSphereMarker', summonedTokenId: 'sphere-token' },
+                },
+            }
+            const caster = {
+                uuid: 'Actor.caster',
+                effects: [marker],
+                testUserPermission: (user) => user.id === owner.id,
+                deleteEmbeddedDocuments: jest.fn(async () => {
+                    caster.effects = []
+                }),
+            }
+            const state = {
+                casterUuid: caster.uuid,
+                sceneId: 'scene',
+                tokenId: 'sphere-token',
+                profile,
+                diceCount: 4,
+                spent: false,
+            }
+            const sphere = {
+                id: 'sphere',
+                flags: { ilaris: { spellSphere: state } },
+                update: jest.fn(async () => {
+                    state.spent = true
+                }),
+                delete: jest.fn(async () => game.actors.delete('sphere')),
+            }
+            const tokens = new Map([
+                [
+                    'sphere-token',
+                    {
+                        id: 'sphere-token',
+                        actorId: sphere.id,
+                        actor: sphere,
+                        getCenterPoint: () => ({ x: 0, y: 0 }),
+                    },
+                ],
+            ])
+            const scene = {
+                id: 'scene',
+                tokens,
+                deleteEmbeddedDocuments: jest.fn(async (_type, ids) => {
+                    ids.forEach((id) => tokens.delete(id))
+                }),
+            }
+            global.game = {
+                user: gm,
+                users: new Map([
+                    [gm.id, gm],
+                    [owner.id, owner],
+                    [other.id, other],
+                ]),
+                actors: new Map([[sphere.id, sphere]]),
+                scenes: new Map([[scene.id, scene]]),
+            }
+            global.canvas = { dimensions: { distancePixels: 100 } }
+            global.CONST = {
+                REGION_VISIBILITY: { ALWAYS: 1 },
+                DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 },
+            }
+            global.CONFIG = {
+                Region: { documentClass: jest.fn(() => ({ testPoint: () => true })) },
+            }
+            global.ChatMessage = { getSpeaker: jest.fn(() => ({})) }
+            global.Roll = jest.fn(() => ({
+                evaluate: async () => ({
+                    dice: [{ results: [6, 2, 5, 1].map((result) => ({ active: true, result })) }],
+                }),
+            }))
+            let releaseCaster
+            const casterReady = new Promise((resolve) => {
+                releaseCaster = resolve
+            })
+            global.fromUuid = jest.fn(async () => {
+                await casterReady
+                return caster
+            })
+
+            const first = detonateSpellSphere({ sphereActorId: sphere.id, userId: firstUserId })
+            const second = detonateSpellSphere({ sphereActorId: sphere.id, userId: secondUserId })
+            if (firstAllowed)
+                await cleanupSpellSphereActor({
+                    id: 'sphere-token',
+                    flags: { ilaris: { spellSphere: { actorId: sphere.id } } },
+                })
+            releaseCaster()
+            const results = await Promise.all([first, second])
+
+            expect(results).toEqual([firstAllowed, secondAllowed])
+            expect(Roll).toHaveBeenCalledTimes(1)
+            expect(sphere.update).toHaveBeenCalledTimes(1)
+            expect(scene.deleteEmbeddedDocuments).toHaveBeenCalledTimes(1)
+            expect(scene.deleteEmbeddedDocuments).toHaveBeenCalledWith('Token', ['sphere-token'])
+            expect(sphere.delete).toHaveBeenCalledTimes(1)
+            expect(caster.deleteEmbeddedDocuments).toHaveBeenCalledWith('ActiveEffect', ['timer'])
+        },
+    )
 
     it('creates an owned Actor, embedded action, linked Token, timer, and matching concentration provenance', async () => {
         const gm = { id: 'gm', active: true, isGM: true }
