@@ -22,7 +22,7 @@ The model now supports persistent and crossing-triggered Zones, non-round geomet
 
 ## Deferred entries and rationale
 
-- **Ignisphaero** already uses an owned sphere, deliberate detonation, distance-sensitive damage and Nachbrennen. Natural duration-end detonation is planned separately; movement, Blickkontakt and _Vorgegebene Bewegung_ remain manual for beta. **Aquasphaero, Archosphaero, Frigisphaero, Humosphaero, and Orcanosphaero** are un-authored variants of that same runtime profile, not missing sphere-engine capabilities.
+- **Ignisphaero, Aquasphaero, Archosphaero, Frigisphaero, Humosphaero, and Orcanosphaero** have authored, concentrated spell-sphere profiles with their own elemental damage types. Deliberate detonation, natural duration-end detonation, and concentration-loss detonation use the shared runtime. Controlled movement, loss of Blickkontakt, and _Vorgegebene Bewegung_ remain manual for beta.
 - **Auge des Limbus, Mahlstrom, and Sumpfstrudel** require a persistent area that makes distance-adjusted counter-rolls and moves targets before applying a centre outcome.
 - **Kulminatio Kugelblitz** needs a delayed projectile that advances each Initiativephase before it can hit.
 - **Windhose** is a moving, persistent contact zone with repeated damage, knockback, and a concentration requirement.

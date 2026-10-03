@@ -1,4 +1,4 @@
-# Pre-Effect-Familienprüfung (2. Oktober 2026)
+# Pre-Effect-Familienprüfung (3. Oktober 2026)
 
 Dies ist eine Prüfung der `_source`-Daten in `comp_packs/zauberspruche-und-rituale/`, **keine** Behauptung, dass gleichnamige Zauber dieselben Regeln haben. `Vorhanden` heißt: passende Quelldaten sind authoriert; Sonderregeln können trotzdem Beta-Handarbeit bleiben. Neue Klone benötigen nicht automatisch einen eigenen E2E-Test: Ein bestehender E2E prüft die gemeinsame Laufzeitfähigkeit, gezielte Datentests prüfen jede Variante.
 
@@ -22,4 +22,4 @@ Dies ist eine Prüfung der `_source`-Daten in `comp_packs/zauberspruche-und-ritu
 
 ## Teststrategie für die nächste Datenwelle
 
-Bestehende E2E-Fälle sichern den gemeinsamen Ablauf: `e2e-051` Sphäre, `e2e-041` Pandämonium/Zone, `e2e-047` Zonenfilter und die vorhandenen Beschwörungs-/Antimagie-Fälle. Für reine `_source`-Varianten gezielte Datentests und einen passenden repräsentativen E2E-Regressionslauf, nicht einen E2E-Test pro Zauber. Sobald eine Familie neue Laufzeitlogik, einen anderen Dialog oder eine neue Regelgrenze einführt, braucht genau diese neue Fähigkeit einen zusätzlichen beziehungsweise erweiterten E2E-Pfad.
+Bestehende E2E-Fälle sichern den gemeinsamen Ablauf: `e2e-051-ignisphaero-sphere` für Sphären, `e2e-041-pandemonium-zone` für Pandämonium, `e2e-047-zone-target-filters` für Zonenfilter, `e2e-047-corpofesso-exhaustion` für Corpofesso sowie `e2e-035-creature-summoning` und `e2e-037-structured-spell-modifications` für Beschwörung und Antimagie. Die beiden E2E-047-Verzeichnisse prüfen unterschiedliche Fähigkeiten. Für reine `_source`-Varianten gezielte Datentests und einen passenden repräsentativen E2E-Regressionslauf, nicht einen E2E-Test pro Zauber. Der Pandämonium-Radius bei QS 1/2 ist bislang durch Unit-Tests, nicht durch eine gemessene Foundry-Region belegt. Sobald eine Familie neue Laufzeitlogik, einen anderen Dialog oder eine neue Regelgrenze einführt, braucht genau diese Fähigkeit einen zusätzlichen beziehungsweise erweiterten E2E-Pfad.

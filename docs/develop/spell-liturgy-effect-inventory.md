@@ -12,7 +12,7 @@ This inventory contains the compendium entries whose currently supported behavio
 - **Humofaxius** — `4W6` HUMUS damage
 - **Ignifaxius Flammenstrahl** — `4W6` FEUER damage
 - **Orcanofaxius** — `4W6` LUFT damage
-- **Pandämonium** — persistent passive Zone: `2W6` PROFAN DOT at the affected actor's turn end; Mächtige Magie `+1W6`; GE 16 movement resistance and _Unheilig_ source filter. The `+4 Schritt` radius per QS is planned in `scale-pandemonium-radius`; failed movement still needs GM adjudication.
+- **Pandämonium** — persistent passive Zone: `2W6` PROFAN DOT at the affected actor's turn end; Mächtige Magie `+1W6`; `+4 Schritt` radius per QS; GE 16 movement resistance and _Unheilig_ source filter. Failed movement still needs GM adjudication.
 - **Seelenfeuer** — `2W6` TRUE_DAMAGE; Mächtige Magie `+4`; one-time approximation only
 - **Tlalucs Odem Pestgestank** — `2W6` TRUE_DAMAGE; Mächtige Magie `+1W6`; separate timed global `-4` after failed Zähigkeit resistance
 - **Wand aus Flammen** — persistent rectangular Zone; crossing causes `4W6` SP (`+2W6` per Mächtige-Magie QS). Entering is the beta interpretation of „Annähern“ and requests KO 12, with Nachbrennen on failure. No automatic Token blockade.
@@ -32,11 +32,11 @@ This inventory contains the compendium entries whose currently supported behavio
 - **Psychostabilis** and **Psychostabilis (Tiergeist)** — 960 Initiativephasen; MR `+4`; Mächtige Magie `+2`
 - **Tanz des Ungehorsams** — 23,040 Initiativephasen; MR `+4`; Mächtige Magie `+2`
 
-## Structured persistent zone markers
+## Structured persistent zones and spell spheres
 
 - **Wand aus Dornen** — persistent rectangular Zone with a GE-16 traversal check and failure marker. Size scaling, hardness, regeneration, prolonged entrapment, and repeated exit attempts are not yet fully authored.
 - **Schutzkreis gegen Daimonide, Dämonen, Elementare und Untote** — four persistent Zone markers with a `system.kreaturentyp` filter. Beschwörungsschwierigkeit, actual entry prohibition, and the _Bannkreis_ modification stay manual for beta.
-- **Ignisphaero** — caster-owned sphere Actor with deliberate detonation, distance-reduced FEUER damage, and the configured Nachbrennen side effect. Automatic detonation on regular duration expiry is only planned; movement, Blickkontakt, and _Vorgegebene Bewegung_ are manual.
+- **Ignisphaero, Aquasphaero, Archosphaero, Frigisphaero, Humosphaero, and Orcanosphaero** — caster-owned spell spheres with their respective FEUER, WASSER, ERZ, EIS, HUMUS, and LUFT damage types. They detonate on deliberate activation, natural duration expiry, or concentration loss; damage decreases with distance and configured elemental side effects apply. Controlled movement, Blickkontakt loss, and _Vorgegebene Bewegung_ remain manual.
 
 - **Aeolitus Windgebraus** — instant 16-step, 45-degree caster cone. Each non-caster target receives KK 16; a failed resistance applies the canonical `Position4` condition. **Langer Atem** changes this into a persistent cone for the caster's KO captured as Scene rounds and triggers on creation, entry, and round start; concentration remains a GM-managed early dismissal. **Sturm** additionally creates a traceable `Zurückgestoßen` marker and private manual-reposition instruction after a failed resistance. **Winde der anderen Art** is a narrative `-4` form.
 
@@ -58,7 +58,6 @@ This is a historical selection of reviewed spells, not an exhaustive list of all
 
 The following entries are deliberately absent from this active inventory. Their `_source` JSON remains unchanged; the unsupported mechanics and future design direction are documented in [pre-effect deferred mechanics](pre-effect-deferred-mechanics.md):
 
-- Aquasphaero, Archosphaero, Frigisphaero, Humosphaero, and Orcanosphaero (not yet source-authored; Ignisphaero is listed above)
 - Auge des Limbus, Kulminatio Kugelblitz, Mahlstrom, Sumpfstrudel, Windhose, Igniplano Flächenbrand, and Lodernder Zorn
 - Fluch der Verwirrung, Große Verwirrung, and Melodie der Verwirrung
 - Mirakel: CH, FF, GE, IN, KK, KL, KO, MR, and MU
