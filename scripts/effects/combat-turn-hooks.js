@@ -45,9 +45,20 @@ import { IlarisActiveEffect } from './active-effect.js'
 import { reduceConditionSourcesForCombatant } from './status-conditions.js'
 import { reduceWeaponEnchantmentsForCombatant } from './pre-effects/weapon-enchantments.js'
 import { detonateSpellSphere } from './pre-effects/spell-spheres.js'
+import { advancePhysicalExertionForPhase } from './physical-exertion-effects.js'
 
 // Transient turn windows intentionally avoid mutating infinite Zone timing.
 const pendingInfiniteDotTicks = new Set()
+const countedPhysicalExertionPhases = new WeakMap()
+
+function isAuthoritativeGM() {
+    if (!game.user?.isGM) return false
+    if (!game.users) return true
+    const firstActiveGM = Array.from(game.users.values?.() || game.users).find(
+        (user) => user.isGM && user.active,
+    )
+    return firstActiveGM?.id === game.user.id
+}
 
 function infiniteDotKey(actor, effect) {
     return `${actor?.uuid || actor?.id || ''}:${effect?.uuid || effect?.id || ''}`
@@ -105,8 +116,8 @@ export async function expireEffect(actor, effect, { naturalExpiry = false } = {}
 }
 
 Hooks.on('combatTurn', async (combat, updateData, updateOptions) => {
-    // GM-only to avoid duplicate processing across clients
-    if (!game.user.isGM) return
+    // Only one active GM processes owner-turn effects across connected clients.
+    if (!isAuthoritativeGM()) return
     // Only decrement on forward combat progression
     if (updateOptions?.direction === -1) return
 
@@ -122,7 +133,7 @@ Hooks.on('combatTurn', async (combat, updateData, updateOptions) => {
  * so we process them here to ensure their effects are evaluated.
  */
 Hooks.on('combatRound', async (combat, updateData, updateOptions) => {
-    if (!game.user.isGM) return
+    if (!isAuthoritativeGM()) return
     if (updateOptions?.direction === -1) return
 
     // NOTE: combat.current reflects the round that just ended, not the previous.
@@ -181,9 +192,41 @@ export async function processPendingTurnEndEffects(combat) {
     }
 }
 
+function isForwardTurn(previous, current) {
+    if (!Number.isInteger(current?.round) || current.round < 1) return false
+    if (!Number.isInteger(current?.turn) || current.turn < 0) return false
+    if (!Number.isInteger(previous?.round)) return current.round === 1 && current.turn === 0
+    if (current.round !== previous.round) return current.round > previous.round
+    return current.turn > previous.turn
+}
+
+/** Count the new combatant's own initiative phase once before deferred effect expiry. */
+export async function processPhysicalExertionPhase(combat) {
+    if (!combat?.started || !isForwardTurn(combat.previous, combat.current)) return
+
+    const combatant = combat.turns?.[combat.current.turn]
+    if (!combatant?.actor) return
+
+    let counted = countedPhysicalExertionPhases.get(combat)
+    if (!counted) {
+        counted = new Set()
+        countedPhysicalExertionPhases.set(combat, counted)
+    }
+    const phase = `${combat.current.round}:${combatant.id}`
+    if (counted.has(phase)) return
+    counted.add(phase)
+    try {
+        await advancePhysicalExertionForPhase(combatant.actor)
+    } catch (error) {
+        counted.delete(phase)
+        throw error
+    }
+}
+
 Hooks.on('updateCombat', async (combat, changed, _options, _userId) => {
-    if (!game.user.isGM) return
+    if (!isAuthoritativeGM()) return
     if (!changed || !('turn' in changed)) return
+    await processPhysicalExertionPhase(combat)
     await processPendingTurnEndEffects(combat)
 })
 
@@ -203,7 +246,7 @@ export async function applyPendingInfiniteDotTicks(combat) {
 }
 
 Hooks.on('updateCombat', async (combat, changed, _options, _userId) => {
-    if (!game.user.isGM || !changed || !('turn' in changed)) return
+    if (!isAuthoritativeGM() || !changed || !('turn' in changed)) return
     await applyPendingInfiniteDotTicks(combat)
 })
 

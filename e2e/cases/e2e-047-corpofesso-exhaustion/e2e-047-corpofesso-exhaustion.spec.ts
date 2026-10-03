@@ -1,14 +1,12 @@
 /**
  * E2E-047 · Corpofesso Gliederschmerz
- *
- * @spec openspec/changes/add-corpofesso-exhaustion/specs/physical-exertion-effects/spec.md
- * @scenario effect-owned physical exertion interval
+ * @spec openspec/changes/redesign-corpofesso-periodic-exhaustion/specs/physical-exertion-effects/spec.md
+ * @scenario Encounter owner phases, including phases without rolls
  */
 
 import { expect, test } from '@playwright/test'
-import { assertE2EBaseline } from '../../shared/baseline'
+import { E2E_BASELINE, assertE2EBaseline } from '../../shared/baseline'
 import { runE2ECleanups } from '../../shared/isolation.js'
-
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
@@ -23,48 +21,62 @@ import {
     restoreDiceRandomUniform,
     restoreFoundrySetting,
 } from '../../shared/fixtures/foundry'
-import { E2E_BASELINE } from '../../shared/baseline'
 
 const CASTER_NAME = E2E_BASELINE.actors.allCapabilities
 const TARGET_NAME = E2E_BASELINE.actors.hero
-const SPELL_NAME = 'E2E Corpofesso'
 const SPELL_PACK = 'Ilaris.zauberspruche-und-rituale'
 
-async function rollSkill(
-    page: import('@playwright/test').Page,
-    skillName: string,
-    physicalExertion = false,
-) {
+async function rollPhysicalSkill(page: import('@playwright/test').Page) {
     await closeOpenApplications(page)
     const sheet = await openActorSheet(page, TARGET_NAME)
     await sheet.locator('nav [data-tab="fertigkeiten"]').click()
     const row = sheet
         .locator('section.tab.fertigkeiten tr.main-row')
-        .filter({ hasText: skillName })
+        .filter({ hasText: 'Athletik' })
         .first()
-    await expect(row).toBeVisible({ timeout: 15000 })
+    await expect(row).toBeVisible()
     await row.locator('[data-action="rollable"][data-rolltype="fertigkeit_diag"]').click()
-
     const dialog = page.locator('.application.ilaris.fertigkeit-dialog').last()
-    await expect(dialog).toBeVisible({ timeout: 15000 })
-    if (physicalExertion) {
-        await dialog.locator('select[id^="situation-"]').selectOption('koerperlicheAnstrengung')
-    }
+    await expect(dialog).toBeVisible()
+    await dialog.locator('select[id^="situation-"]').selectOption('koerperlicheAnstrengung')
     await dialog.locator('[data-action="previewClick"]').click()
+}
+
+async function effectState(page: import('@playwright/test').Page, effectId: string) {
+    return page.evaluate(
+        ({ actorName, id }) => {
+            const actor = game.actors?.getName(actorName) as any
+            const effect = actor?.effects.get(id)
+            return {
+                exhaustion: Number(actor?.system.gesundheit?.erschoepfung ?? 0),
+                progress: effect?.system?.ilarisPhysicalExertion?.progress,
+                interval: effect?.system?.ilarisPhysicalExertion?.interval,
+            }
+        },
+        { actorName: TARGET_NAME, id: effectId },
+    )
 }
 
 test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
-    let targetSelectionSetting: Awaited<ReturnType<typeof enableTargetSelectionForTest>> | null =
-        null
-    let exhaustionBefore = 0
-    let caseSpellName = ''
     let casterSnapshot: ActorDefaultSnapshot
     let targetSnapshot: ActorDefaultSnapshot
     let targetEffectIdsBefore: string[] = []
+    let targetSelectionSetting: Awaited<ReturnType<typeof enableTargetSelectionForTest>> | null =
+        null
+    let exhaustionBefore = 0
+    let combatId = ''
+    let tokenIds: string[] = []
+    let previousActiveCombatIds: string[] = []
+    let wasPaused = false
+    let diagnostics: string[] = []
 
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
+        session.page.on('console', (message) => {
+            if (['error', 'warning'].includes(message.type())) diagnostics.push(message.text())
+        })
+        session.page.on('pageerror', (error) => diagnostics.push(error.stack || error.message))
     })
 
     test.afterAll(async () => {
@@ -72,31 +84,69 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
     })
 
     test.beforeEach(async () => {
-        await assertE2EBaseline(session!.page)
         const page = session!.page
-        caseSpellName = `${SPELL_NAME} ${Date.now()}`
+        diagnostics = []
+        combatId = ''
+        tokenIds = []
+        await assertE2EBaseline(page)
         await closeOpenApplications(page)
         await clearChatLog(page)
         casterSnapshot = await captureActorDefaultSnapshot(page, CASTER_NAME)
         targetSnapshot = await captureActorDefaultSnapshot(page, TARGET_NAME)
         targetEffectIdsBefore = await page.evaluate(
-            (name) => game.actors.getName(name)?.effects.map((effect: any) => effect.id) ?? [],
+            (name) => game.actors?.getName(name)?.effects.map((effect: any) => effect.id) ?? [],
             TARGET_NAME,
         )
         await captureDiceRandomUniform(page)
         targetSelectionSetting = await enableTargetSelectionForTest(page)
-        exhaustionBefore = await page.evaluate((actorName) => {
-            const actor = game.actors?.getName(actorName) as any
-            if (!actor) throw new Error(`${actorName} fehlt.`)
-            // The prepared value is only used while materializing this test effect.
+        const baseline = await page.evaluate((name) => {
+            const actor = game.actors?.getName(name) as any
+            if (!actor) throw new Error(`${name} fehlt.`)
+            const paused = game.paused
+            const activeCombatIds = game.combats.contents
+                .filter((combat: any) => combat.active)
+                .map((combat: any) => combat.id)
+            // Use a short, deterministic target interval when materializing the spell.
             actor.system.abgeleitete.dh = 2
-            return Number(actor.system.gesundheit.erschoepfung ?? 0)
+            return {
+                exhaustion: Number(actor.system.gesundheit.erschoepfung ?? 0),
+                paused,
+                activeCombatIds,
+            }
         }, TARGET_NAME)
+        exhaustionBefore = baseline.exhaustion
+        wasPaused = baseline.paused
+        previousActiveCombatIds = baseline.activeCombatIds
     })
 
     test.afterEach(async () => {
         const page = session!.page
         await runE2ECleanups([
+            {
+                name: 'Corpofesso Encounter and tokens',
+                run: () =>
+                    page.evaluate(
+                        async ({ ownedCombatId, ownedTokenIds, activeCombatIds, paused }) => {
+                            const combat = game.combats?.get(ownedCombatId)
+                            if (combat) await combat.delete()
+                            const scene = canvas.scene
+                            const existing = ownedTokenIds.filter((id) => scene?.tokens.get(id))
+                            if (existing.length)
+                                await scene.deleteEmbeddedDocuments('Token', existing)
+                            if (activeCombatIds.length)
+                                await Combat.updateDocuments(
+                                    activeCombatIds.map((id) => ({ _id: id, active: true })),
+                                )
+                            if (game.paused !== paused) await game.togglePause(paused)
+                        },
+                        {
+                            ownedCombatId: combatId,
+                            ownedTokenIds: tokenIds,
+                            activeCombatIds: previousActiveCombatIds,
+                            paused: wasPaused,
+                        },
+                    ),
+            },
             {
                 name: 'Corpofesso Active Effects',
                 run: () =>
@@ -114,11 +164,11 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
                     ),
             },
             {
-                name: 'Corpofesso target Actor',
+                name: 'Corpofesso target',
                 run: () => restoreActorFromDefaultSnapshot(page, targetSnapshot),
             },
             {
-                name: 'Corpofesso caster Actor and Items',
+                name: 'Corpofesso caster and Items',
                 run: () => restoreActorFromDefaultSnapshot(page, casterSnapshot),
             },
             {
@@ -132,33 +182,101 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
             { name: 'chat log', run: () => clearChatLog(page) },
             { name: 'canonical E2E baseline', run: () => assertE2EBaseline(page) },
         ])
+        // The canonical HatAlles fixture has a weapon property named "Test";
+        // opening its sheet emits this pre-existing data warning.
+        expect(
+            diagnostics.filter(
+                (message) => message !== 'Waffeneigenschaft "Test" not found - skipping',
+            ),
+        ).toEqual([])
     })
 
-    test('a successful Corpofesso effect advances only on labelled movement or combat', async () => {
+    async function createEncounter(page: import('@playwright/test').Page, includeTarget: boolean) {
+        const fixture = await page.evaluate(
+            async ({ targetName, casterName, withTarget }) => {
+                const target = game.actors?.getName(targetName)
+                const caster = game.actors?.getName(casterName)
+                const scene = canvas.scene
+                if (!target || !caster || !scene) throw new Error('Encounter-Grundlage fehlt.')
+                if (game.paused) await game.togglePause(false)
+                const activeIds = game.combats.contents
+                    .filter((combat: any) => combat.active)
+                    .map((combat: any) => combat.id)
+                if (activeIds.length)
+                    await Combat.updateDocuments(
+                        activeIds.map((id) => ({ _id: id, active: false })),
+                    )
+                const grid = canvas.grid.size
+                const tokens = await scene.createEmbeddedDocuments('Token', [
+                    {
+                        actorId: target.id,
+                        actorLink: true,
+                        x: canvas.dimensions.sceneX + grid * 14,
+                        y: canvas.dimensions.sceneY + grid * 14,
+                    },
+                    {
+                        actorId: caster.id,
+                        actorLink: true,
+                        x: canvas.dimensions.sceneX + grid * 16,
+                        y: canvas.dimensions.sceneY + grid * 14,
+                    },
+                ])
+                const targetToken = tokens.find((token: any) => token.actorId === target.id)
+                const casterToken = tokens.find((token: any) => token.actorId === caster.id)
+                if (!targetToken || !casterToken) throw new Error('Encounter-Token fehlen.')
+                const combat = await Combat.create({
+                    name: 'E2E Corpofesso-Phasen',
+                    scene: scene.id,
+                    active: true,
+                    round: 0,
+                    turn: null,
+                    flags: { Ilaris: { e2eCorpofesso: true } },
+                })
+                await combat.createEmbeddedDocuments('Combatant', [
+                    ...(withTarget ? [{ tokenId: targetToken.id, initiative: 20 }] : []),
+                    { tokenId: casterToken.id, initiative: 10 },
+                ])
+                ui.combat.viewed = combat
+                ui.combat.render(true)
+                return { id: combat.id, tokenIds: tokens.map((token: any) => token.id) }
+            },
+            { targetName: TARGET_NAME, casterName: CASTER_NAME, withTarget: includeTarget },
+        )
+        combatId = fixture.id
+        tokenIds = fixture.tokenIds
+        await closeOpenApplications(page)
+        const combatTab = page.locator('#sidebar-tabs [data-tab="combat"]').first()
+        await expect(combatTab).toBeVisible()
+        await combatTab.click()
+        return page.locator('#sidebar .combat-controls').last()
+    }
+
+    test('counts Encounter phases without rolls and ignores extra physical rolls', async () => {
         const page = session!.page
+        const spellName = `E2E Corpofesso ${Date.now()}`
         await page.evaluate(
-            async ({ actorName, packId, spellName }) => {
+            async ({ actorName, packId, name }) => {
                 const actor = game.actors?.getName(actorName) as any
                 const source = (await game.packs?.get(packId)?.getDocuments())?.find(
                     (item: any) => item.name === 'Corpofesso Gliederschmerz',
                 ) as any
-                if (!actor || !source) throw new Error('Corpofesso oder HatAlles fehlt.')
+                if (!actor || !source) throw new Error('Corpofesso oder Zauberer fehlt.')
                 const itemSource = source.toObject()
                 delete itemSource._id
-                itemSource.name = spellName
-                // MR routing is covered by E2E-039. This case exercises the post-MR effect path.
+                itemSource.name = name
+                // MR routing is exercised by E2E-039; this case starts after a successful cast.
                 delete itemSource.system.magicResistance
                 await actor.createEmbeddedDocuments('Item', [itemSource])
             },
-            { actorName: CASTER_NAME, packId: SPELL_PACK, spellName: caseSpellName },
+            { actorName: CASTER_NAME, packId: SPELL_PACK, name: spellName },
         )
 
         const casterSheet = await openActorSheet(page, CASTER_NAME)
-        await openSpellDialog(casterSheet, caseSpellName)
+        await openSpellDialog(casterSheet, spellName)
         const spellDialog = page.locator('.application.uebernatuerlich-dialog').last()
         await spellDialog.locator('[data-action="showNearby"]').click()
         const targetDialog = page.locator('.target-selection-dialog').last()
-        await expect(targetDialog).toBeVisible({ timeout: 10000 })
+        await expect(targetDialog).toBeVisible()
         await targetDialog
             .locator('.target-sel-row')
             .filter({ hasText: TARGET_NAME })
@@ -172,139 +290,128 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
             .locator('.modifier-summary.talent-summary.clickable-summary[data-action="angreifen"]')
             .click()
 
-        await page.waitForFunction(
-            ({ actorName, spellName }) =>
-                Array.from((game.actors?.getName(actorName) as any)?.effects ?? []).some(
-                    (effect: any) => effect.flags?.ilaris?.spellName === spellName,
-                ),
-            { actorName: TARGET_NAME, spellName: caseSpellName },
-            { timeout: 20000 },
+        const effectId = await page.waitForFunction(
+            ({ actorName, name }) =>
+                Array.from((game.actors?.getName(actorName) as any)?.effects ?? []).find(
+                    (effect: any) => effect.flags?.ilaris?.spellName === name,
+                )?.id,
+            { actorName: TARGET_NAME, name: spellName },
         )
-        const effect = await page.evaluate(
-            ({ actorName, spellName }) => {
-                const actor = game.actors?.getName(actorName) as any
-                const effect = Array.from(actor?.effects ?? []).find(
-                    (entry: any) => entry.flags?.ilaris?.spellName === spellName,
-                ) as any
-                return effect
-                    ? {
-                          id: effect.id,
-                          physicalExertion: effect.system?.ilarisPhysicalExertion,
-                      }
-                    : null
-            },
-            { actorName: TARGET_NAME, spellName: caseSpellName },
-        )
-        expect(effect).toMatchObject({
-            id: expect.any(String),
-            physicalExertion: { interval: 2, progress: 0 },
+        const appliedId = (await effectId.jsonValue()) as string
+        expect(await effectState(page, appliedId)).toEqual({
+            exhaustion: exhaustionBefore,
+            progress: 0,
+            interval: 2,
         })
 
-        await rollSkill(page, 'Athletik')
-        await expect
-            .poll(() =>
-                page.evaluate(
-                    ({ actorName, effectId }) =>
-                        (game.actors?.getName(actorName) as any)?.effects.get(effectId)?.system
-                            ?.ilarisPhysicalExertion?.progress,
-                    { actorName: TARGET_NAME, effectId: effect.id },
-                ),
-            )
-            .toBe(0)
+        const controls = await createEncounter(page, true)
+        // A listed Combatant alone does not advance the effect.
+        expect(await effectState(page, appliedId)).toMatchObject({ progress: 0 })
+        await rollPhysicalSkill(page)
+        expect(await effectState(page, appliedId)).toMatchObject({ progress: 0 })
 
-        await rollSkill(page, 'Wahrnehmung')
+        await closeOpenApplications(page)
+        await page.locator('#sidebar-tabs [data-tab="combat"]').first().click()
+        const startCombat = controls.locator('button[data-action="startCombat"]')
+        await expect(startCombat).toBeVisible()
+        await startCombat.click()
         await expect
-            .poll(() =>
-                page.evaluate(
-                    ({ actorName, effectId }) =>
-                        (game.actors?.getName(actorName) as any)?.effects.get(effectId)?.system
-                            ?.ilarisPhysicalExertion?.progress,
-                    { actorName: TARGET_NAME, effectId: effect.id },
-                ),
-            )
-            .toBe(0)
-
-        await rollSkill(page, 'Athletik', true)
-        await expect
-            .poll(() =>
-                page.evaluate(
-                    ({ actorName, effectId }) =>
-                        (game.actors?.getName(actorName) as any)?.effects.get(effectId)?.system
-                            ?.ilarisPhysicalExertion?.progress,
-                    { actorName: TARGET_NAME, effectId: effect.id },
-                ),
-            )
+            .poll(() => page.evaluate((id) => game.combats?.get(id)?.round, combatId))
             .toBe(1)
+        await expect
+            .poll(() => effectState(page, appliedId))
+            .toMatchObject({
+                exhaustion: exhaustionBefore,
+                progress: 1,
+            })
 
-        // The combat dialog completion hook uses the same normalized event and matures DH* = 2.
-        await page.evaluate((actorName) => {
-            const actor = game.actors?.getName(actorName) as any
-            Hooks.callAll('Ilaris.postAngriff', {}, { actor })
-        }, TARGET_NAME)
+        await rollPhysicalSkill(page)
+        await rollPhysicalSkill(page)
+        expect(await effectState(page, appliedId)).toMatchObject({
+            exhaustion: exhaustionBefore,
+            progress: 1,
+        })
+
+        await closeOpenApplications(page)
+        await page.locator('#sidebar-tabs [data-tab="combat"]').first().click()
+        const nextTurn = controls.locator('button[data-action="nextTurn"]').last()
+        await expect(nextTurn).toBeVisible()
+        await nextTurn.click()
+        await expect
+            .poll(() => page.evaluate((id) => game.combats?.get(id)?.turn, combatId))
+            .toBe(1)
+        expect(await effectState(page, appliedId)).toMatchObject({ progress: 1 })
+        await nextTurn.click()
+        await expect
+            .poll(() => effectState(page, appliedId))
+            .toMatchObject({
+                exhaustion: exhaustionBefore + 1,
+                progress: 0,
+            })
+
+        await closeOpenApplications(page)
+        const targetSheet = await openActorSheet(page, TARGET_NAME)
+        await expect(targetSheet.locator('#lebensleiste .triStateBtn.state-2')).toHaveCount(
+            exhaustionBefore + 1,
+        )
+
+        // Edge fixture: reach the last duration phase with one exertion phase still needed.
+        await page.evaluate(
+            async ({ actorName, id }) => {
+                const effect = game.actors?.getName(actorName)?.effects.get(id)
+                if (!effect) throw new Error('Corpofesso-Effekt vor Ablauf fehlt.')
+                await effect.update({
+                    'system.ilarisPhysicalExertion.progress': 1,
+                    'system.ilarisTiming.remaining': 1,
+                })
+            },
+            { actorName: TARGET_NAME, id: appliedId },
+        )
+        await closeOpenApplications(page)
+        await page.locator('#sidebar-tabs [data-tab="combat"]').first().click()
+        await nextTurn.click()
+        await nextTurn.click()
         await expect
             .poll(() =>
                 page.evaluate(
-                    ({ actorName, effectId }) => {
+                    ({ actorName, id }) => {
                         const actor = game.actors?.getName(actorName) as any
                         return {
-                            exhaustion: Number(actor?.system.gesundheit?.erschoepfung ?? 0),
-                            progress:
-                                actor?.effects.get(effectId)?.system?.ilarisPhysicalExertion
-                                    ?.progress,
+                            exhaustion: actor?.system.gesundheit?.erschoepfung,
+                            effectExists: Boolean(actor?.effects.get(id)),
                         }
                     },
-                    { actorName: TARGET_NAME, effectId: effect.id },
+                    { actorName: TARGET_NAME, id: appliedId },
                 ),
             )
-            .toEqual({ exhaustion: exhaustionBefore + 1, progress: 0 })
+            .toEqual({ exhaustion: exhaustionBefore + 2, effectExists: false })
     })
 
-    test('separate Corpofesso effects preserve their own progress in the live Hook path', async () => {
+    test('does not count an Encounter that omits the affected Actor', async () => {
         const page = session!.page
-        const effects = await page.evaluate(async (actorName) => {
-            const actor = game.actors?.getName(actorName) as any
-            if (!actor) throw new Error(`${actorName} fehlt.`)
+        const effectId = await page.evaluate(async (name) => {
+            const actor = game.actors?.getName(name)
+            if (!actor) throw new Error('Corpofesso-Ziel fehlt.')
             const created = await actor.createEmbeddedDocuments('ActiveEffect', [
                 {
-                    name: 'E2E Corpofesso A',
+                    name: 'E2E Corpofesso ohne Combatant',
                     changes: [],
-                    system: { ilarisPhysicalExertion: { interval: 2, progress: 1 } },
-                },
-                {
-                    name: 'E2E Corpofesso B',
-                    changes: [],
-                    system: { ilarisPhysicalExertion: { interval: 3, progress: 1 } },
+                    system: { ilarisPhysicalExertion: { interval: 1, progress: 0 } },
                 },
             ])
-            return ['E2E Corpofesso A', 'E2E Corpofesso B'].map((name) => {
-                const effect = created.find((entry: any) => entry.name === name)
-                if (!effect) throw new Error(`Created Corpofesso effect not found: ${name}`)
-                return effect.id
-            })
+            return created[0].id
         }, TARGET_NAME)
 
-        await page.evaluate((actorName) => {
-            const actor = game.actors?.getName(actorName) as any
-            Hooks.callAll('Ilaris.postAngriff', {}, { actor })
-        }, TARGET_NAME)
-
-        await expect
-            .poll(() =>
-                page.evaluate(
-                    ({ actorName, effectIds }) => {
-                        const actor = game.actors?.getName(actorName) as any
-                        return {
-                            exhaustion: Number(actor?.system.gesundheit?.erschoepfung ?? 0),
-                            progress: effectIds.map(
-                                (id: string) =>
-                                    actor?.effects.get(id)?.system?.ilarisPhysicalExertion
-                                        ?.progress,
-                            ),
-                        }
-                    },
-                    { actorName: TARGET_NAME, effectIds: effects },
-                ),
-            )
-            .toEqual({ exhaustion: exhaustionBefore + 1, progress: [0, 2] })
+        const controls = await createEncounter(page, false)
+        expect(await effectState(page, effectId)).toMatchObject({ progress: 0 })
+        await controls.locator('button[data-action="startCombat"]').click()
+        const nextTurn = controls.locator('button[data-action="nextTurn"]').last()
+        await expect(nextTurn).toBeVisible()
+        await nextTurn.click()
+        await rollPhysicalSkill(page)
+        expect(await effectState(page, effectId)).toMatchObject({
+            exhaustion: exhaustionBefore,
+            progress: 0,
+        })
     })
 })

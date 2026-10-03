@@ -187,6 +187,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             clearTimeout(this._updateTimeout)
         }
         this._updateTimeout = setTimeout(() => {
+            if (!this.element) return
             void this._updateModifierDisplay('change')
         }, 150)
     }

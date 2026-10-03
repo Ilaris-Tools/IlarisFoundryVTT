@@ -1,6 +1,7 @@
 import {
     applyPendingInfiniteDotTicks,
     expireEffect,
+    processPhysicalExertionPhase,
     processPendingTurnEndEffects,
     reduceEffectDurationForCombatant,
 } from '../combat-turn-hooks.js'
@@ -390,5 +391,136 @@ describe('infinite passive Zone DOT timing', () => {
             'system.ilarisTiming._pendingDurationChange': true,
             'system.ilarisTiming._pendingExpiry': false,
         })
+    })
+})
+
+describe('Corpofesso completed Encounter phases', () => {
+    let combatSequence = 0
+
+    function encounter({ started = true, interval = 2, progress = 0 } = {}) {
+        const effect = {
+            id: 'corpofesso',
+            disabled: false,
+            isSuppressed: false,
+            system: { ilarisPhysicalExertion: { interval, progress } },
+            update: jest.fn().mockImplementation(async (change) => {
+                effect.system.ilarisPhysicalExertion.progress =
+                    change['system.ilarisPhysicalExertion.progress']
+            }),
+        }
+        const actor = {
+            id: 'target',
+            uuid: 'Actor.target',
+            name: 'Ziel',
+            effects: new Map([[effect.id, effect]]),
+            appliedEffects: [effect],
+            system: { gesundheit: { erschoepfung: 0 } },
+            update: jest.fn().mockImplementation(async (change) => {
+                actor.system.gesundheit.erschoepfung = change['system.gesundheit.erschoepfung']
+            }),
+        }
+        const combatant = { id: 'target-combatant', actor }
+        const other = { id: 'other-combatant', actor: { effects: [], appliedEffects: [] } }
+        const combat = {
+            id: `corpofesso-test-${++combatSequence}`,
+            started,
+            turns: [combatant, other],
+            combatants: [combatant, other],
+            previous: { round: 0, turn: null },
+            current: { round: 1, turn: 0 },
+        }
+        return { combat, combatant, actor, effect }
+    }
+
+    it('counts only a beginning participating owner phase in a started Encounter', async () => {
+        const { combat, actor, effect } = encounter()
+        await processPhysicalExertionPhase({ ...combat, started: false })
+        await processPhysicalExertionPhase({
+            ...combat,
+            current: { round: 0, turn: null },
+        })
+        await processPhysicalExertionPhase({
+            ...combat,
+            turns: [combat.turns[1]],
+            current: { round: 1, turn: 0 },
+        })
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(0)
+
+        await processPhysicalExertionPhase(combat)
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(1)
+        expect(actor.system.gesundheit.erschoepfung).toBe(0)
+    })
+
+    it('handles round wrap and exact DH* maturity without a roll', async () => {
+        const { combat, actor, effect } = encounter()
+
+        await processPhysicalExertionPhase(combat)
+        combat.previous = { round: 1, turn: 0 }
+        combat.current = { round: 1, turn: 1 }
+        await processPhysicalExertionPhase(combat)
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(1)
+
+        combat.previous = { round: 1, turn: 1 }
+        combat.current = { round: 2, turn: 0 }
+        await processPhysicalExertionPhase(combat)
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(0)
+        expect(actor.system.gesundheit.erschoepfung).toBe(1)
+    })
+
+    it('does not recount duplicate delivery, rewind, or replay of one phase', async () => {
+        const { combat, actor, effect } = encounter()
+
+        await processPhysicalExertionPhase(combat)
+        await processPhysicalExertionPhase(combat)
+        combat.previous = { round: 1, turn: 1 }
+        combat.current = { round: 1, turn: 0 }
+        await processPhysicalExertionPhase(combat)
+        combat.previous = { round: 0, turn: null }
+        combat.current = { round: 1, turn: 0 }
+        await processPhysicalExertionPhase(combat)
+
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(1)
+        expect(actor.system.gesundheit.erschoepfung).toBe(0)
+        expect(effect.update).toHaveBeenCalledTimes(1)
+    })
+
+    it('settles the final active phase before natural expiry', async () => {
+        const { combat, actor, effect } = encounter({ interval: 1 })
+        effect.name = 'Corpofesso'
+        effect.system.ilarisTiming = {
+            durationType: 'ownerTurns',
+            expiresOn: 'turnEnd',
+            remaining: 1,
+            _pendingExpiry: true,
+        }
+        effect.delete = jest.fn().mockResolvedValue(undefined)
+        global.ChatMessage = { create: jest.fn() }
+
+        await processPhysicalExertionPhase(combat)
+        await processPendingTurnEndEffects(combat)
+
+        expect(actor.system.gesundheit.erschoepfung).toBe(1)
+        expect(effect.delete).toHaveBeenCalledTimes(1)
+        expect(actor.update.mock.invocationCallOrder[0]).toBeLessThan(
+            effect.delete.mock.invocationCallOrder[0],
+        )
+    })
+
+    it('lets only the first active GM process an Encounter update', async () => {
+        const { combat, effect } = encounter()
+        const updateCombat = Hooks.on.mock.calls.find(([name]) => name === 'updateCombat')?.[1]
+        expect(updateCombat).toBeDefined()
+        const users = new Map([
+            ['gm-one', { id: 'gm-one', isGM: true, active: true }],
+            ['gm-two', { id: 'gm-two', isGM: true, active: true }],
+        ])
+        global.game = { user: users.get('gm-two'), users }
+
+        await updateCombat(combat, { turn: 0 }, {}, 'gm-two')
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(0)
+
+        game.user = users.get('gm-one')
+        await updateCombat(combat, { turn: 0 }, {}, 'gm-one')
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(1)
     })
 })
