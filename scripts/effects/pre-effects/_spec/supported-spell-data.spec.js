@@ -186,6 +186,53 @@ describe('reviewed supported spell pre-effect source data', () => {
         }
     })
 
+    it('authors the reviewed elemental, daemonic, and undead summons with one base profile each', () => {
+        const elementalText =
+            'Ruft ein Elementarwesen des jeweiligen Elements herbei (mehr zu Herbeirufungen S. 81), das in deiner unmittelbaren Nähe erscheint.'
+        const daemonText =
+            'Ruft einen Dämon herbei (mehr zur Dämonenbeschwörung siehe S. 81), der in deiner unmittelbaren Nähe erscheint.'
+        const cases = [
+            ['Herbeirufung_der_Luft_kFBeMl5x2vsmlK8Q.json', 'elementar', elementalText],
+            ['Herbeirufung_des_Eises_uEVuaoHUujTEjPv9.json', 'elementar', elementalText],
+            ['Herbeirufung_des_Erzes_nkZLzWtw9WYaKE8P.json', 'elementar', elementalText],
+            ['Herbeirufung_des_Feuers_jOLx1F2MCxrIIfMg.json', 'elementar', elementalText],
+            ['Herbeirufung_des_Humus_Z6zy1KmKgY3XEugj.json', 'elementar', elementalText],
+            ['Herbeirufung_des_Wassers_ovngCcIyF7AqU0XI.json', 'elementar', elementalText],
+            ['Macht_der_Luft_6Y0MMhm5CQSDvr3J.json', 'elementar', elementalText],
+            ['Macht_des_Erzes_8DggHYI1FteVLp3X.json', 'elementar', elementalText],
+            ['Macht_des_Feuers_uT9sKUmZcm2m6R5v.json', 'elementar', elementalText],
+            ['Macht_des_Humus_Tx2rDjQM4LO01iua.json', 'elementar', elementalText],
+            ['Macht_des_Wassers_tjGLu2qqUF7Ktczy.json', 'elementar', elementalText],
+            ['Invocatio_SFKC5Fhrbp1bUdoK.json', 'daemon', daemonText],
+            ['Macht_der_Ungeformten_UHrgqJ9qVjdLJehy.json', 'daemon', daemonText],
+            [
+                'Totes_handle__DNiG0RxRHykIYaYT.json',
+                'untot',
+                'Du erschaffst aus einer Leiche einen untoten Diener (mehr zu Beschwörungen siehe S. 81). Der Untote hat sich nach 1 Stunde an seine Existenz gewöhnt und ist einsatzfähig.',
+            ],
+        ]
+
+        expect(cases).toHaveLength(14)
+        for (const [filename, creatureType, text] of cases) {
+            const spell = readSpell(filename)
+            expect(spell.system.text).toBe(text)
+            expect(spell.system.preEffects).toEqual([
+                {
+                    baseDuration: 0,
+                    instant: false,
+                    changes: [],
+                    ilarisModifiers: [],
+                    summonCreature: {
+                        enabled: true,
+                        kreaturentypen: [creatureType],
+                        boundResourceCost: { enabled: false, resource: 'gasp', amount: 0 },
+                        dominationChecks: { enabled: false },
+                    },
+                },
+            ])
+        }
+    })
+
     it('authors Bannschwert as a persistent selected-weapon enchantment', () => {
         const bannschwert = readSpell('Bannschwert_YjKGD5RL5gfkTgy5.json')
 

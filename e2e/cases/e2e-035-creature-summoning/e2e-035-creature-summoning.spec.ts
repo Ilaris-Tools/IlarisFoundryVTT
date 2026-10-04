@@ -27,6 +27,7 @@ test.describe('E2E-035 · creature summoning', () => {
     let createdItemIds: string[] = []
     let createdEffectIds: string[] = []
     let createdCombatIds: string[] = []
+    let createdActorIds: string[] = []
     let actorSnapshot: ActorDefaultSnapshot
     let creaturePacksSetting:
         | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
@@ -47,6 +48,7 @@ test.describe('E2E-035 · creature summoning', () => {
         createdItemIds = []
         createdEffectIds = []
         createdCombatIds = []
+        createdActorIds = []
         creaturePacksSetting = undefined
         await assertE2EBaseline(page)
         actorSnapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
@@ -70,7 +72,14 @@ test.describe('E2E-035 · creature summoning', () => {
                 name: 'summoning documents',
                 run: () =>
                     page.evaluate(
-                        async ({ actorName, tokenIds, itemIds, effectIds, combatIds }) => {
+                        async ({
+                            actorName,
+                            tokenIds,
+                            itemIds,
+                            effectIds,
+                            combatIds,
+                            actorIds,
+                        }) => {
                             const scene = canvas.scene
                             const existingTokenIds = tokenIds.filter((id: string) =>
                                 scene?.tokens?.get(id),
@@ -96,6 +105,11 @@ test.describe('E2E-035 · creature summoning', () => {
                             )
                             if (existingCombatIds.length)
                                 await Combat.deleteDocuments(existingCombatIds)
+                            const existingActorIds = actorIds.filter((id: string) =>
+                                game.actors?.get(id),
+                            )
+                            if (existingActorIds.length)
+                                await Actor.deleteDocuments(existingActorIds)
                         },
                         {
                             actorName: ACTOR_NAME,
@@ -103,6 +117,7 @@ test.describe('E2E-035 · creature summoning', () => {
                             itemIds: createdItemIds,
                             effectIds: createdEffectIds,
                             combatIds: createdCombatIds,
+                            actorIds: createdActorIds,
                         },
                     ),
             },
@@ -215,6 +230,282 @@ test.describe('E2E-035 · creature summoning', () => {
             }),
         ])
         expect(result.selectedCreatureUuid).toBe(result.sourceCreatureUuid)
+    })
+
+    test('packed Herbeirufung des Feuers visibly summons the selected Feuerdschinn', async ({}, testInfo) => {
+        const page = session!.page
+        const pageErrors: string[] = []
+        const consoleDiagnostics: {
+            phase: string
+            type: string
+            text: string
+            url: string
+        }[] = []
+        let diagnosticPhase = 'setup'
+        const onPageError = (error: Error) => pageErrors.push(error.message)
+        const onConsole = (message: any) => {
+            if (['error', 'warning'].includes(message.type())) {
+                consoleDiagnostics.push({
+                    phase: diagnosticPhase,
+                    type: message.type(),
+                    text: message.text(),
+                    url: message.location().url,
+                })
+            }
+        }
+        page.on('pageerror', onPageError)
+        page.on('console', onConsole)
+
+        let fixture:
+            | {
+                  casterTokenId: string
+                  spellId: string
+                  creatureUuid: string
+                  creatureName: string
+                  tokenIdsBefore: string[]
+                  actorIdsBefore: string[]
+              }
+            | undefined
+        try {
+            creaturePacksSetting = await setFoundrySettingForTest(
+                page,
+                'Ilaris',
+                'kreaturenPacks',
+                '["Ilaris.kreaturen"]',
+            )
+            fixture = await page.evaluate(
+                async ({ actorName, packId }) => {
+                    const actor = game.actors?.getName(actorName) as any
+                    const scene = canvas.scene as any
+                    const spellPack = game.packs?.get(packId) as any
+                    const creaturePack = game.packs?.get('Ilaris.kreaturen') as any
+                    const source = (await spellPack?.getDocuments())?.find(
+                        (entry: any) => entry.name === 'Herbeirufung des Feuers',
+                    ) as any
+                    const creature = (await creaturePack?.getDocuments())?.find(
+                        (entry: any) =>
+                            entry.name === 'Feuerdschinn' &&
+                            entry.type === 'kreatur' &&
+                            entry.system.kreaturentyp === 'elementar',
+                    ) as any
+                    if (!actor || !scene || !source || !creature)
+                        throw new Error('Herbeirufung-, HatAlles- oder Feuerdschinn-Fixture fehlt.')
+                    if (
+                        source.system.preEffects?.length !== 1 ||
+                        source.system.preEffects[0].summonCreature?.enabled !== true ||
+                        source.system.preEffects[0].summonCreature?.kreaturentypen?.join(',') !==
+                            'elementar'
+                    ) {
+                        throw new Error('Gepackte Herbeirufung besitzt kein Elementar-Profil.')
+                    }
+
+                    const tokenIdsBefore = scene.tokens.map((token: any) => token.id)
+                    const actorIdsBefore = game.actors.map((entry: any) => entry.id)
+                    const [casterToken] = await scene.createEmbeddedDocuments('Token', [
+                        {
+                            name: 'E2E Herbeirufung Caster',
+                            actorId: actor.id,
+                            actorLink: true,
+                            x: canvas.dimensions.sceneX + canvas.grid.size * 20,
+                            y: canvas.dimensions.sceneY + canvas.grid.size * 20,
+                            flags: { ilaris: { e2eHerbeirufungCaster: true } },
+                        },
+                    ])
+                    const spellData = source.toObject()
+                    delete spellData._id
+                    spellData.name = 'E2E Herbeirufung des Feuers'
+                    spellData.flags ??= {}
+                    spellData.flags.ilaris = {
+                        ...(spellData.flags.ilaris || {}),
+                        e2eHerbeirufungSpell: true,
+                    }
+                    const [spell] = await actor.createEmbeddedDocuments('Item', [spellData])
+                    return {
+                        casterTokenId: casterToken.id,
+                        spellId: spell.id,
+                        creatureUuid: creature.uuid,
+                        creatureName: creature.name,
+                        tokenIdsBefore,
+                        actorIdsBefore,
+                    }
+                },
+                { actorName: ACTOR_NAME, packId: SPELL_PACK },
+            )
+            createdTokenIds.push(fixture.casterTokenId)
+            createdItemIds.push(fixture.spellId)
+
+            await page.waitForFunction(
+                (tokenId) => Boolean(canvas.tokens?.get(tokenId)),
+                fixture.casterTokenId,
+            )
+            await page.evaluate(
+                (tokenId) => canvas.tokens?.get(tokenId)?.control(),
+                fixture.casterTokenId,
+            )
+            diagnosticPhase = 'caster sheet'
+            const actorWindow = await openActorSheet(page, ACTOR_NAME)
+            diagnosticPhase = 'spell dialog'
+            await openSpellDialog(actorWindow, 'E2E Herbeirufung des Feuers')
+            const spellDialog = page.locator('.application.uebernatuerlich-dialog').last()
+            await expect(spellDialog).toBeVisible()
+            const typeSelector = spellDialog.locator('.summon-creature-type')
+            const sourceSelector = spellDialog.locator('.summon-creature-source')
+            await expect(typeSelector).toBeVisible()
+            await expect(sourceSelector).toBeVisible()
+            await expect(typeSelector.locator('option[value="elementar"]')).toHaveCount(1)
+            await typeSelector.selectOption('elementar')
+            await expect(
+                sourceSelector.locator(`option[value="${fixture.creatureUuid}"]`),
+            ).toHaveCount(1)
+            await sourceSelector.selectOption(fixture.creatureUuid)
+            await expect(sourceSelector).toHaveValue(fixture.creatureUuid)
+            await page.screenshot({ path: testInfo.outputPath('herbeirufung-feuer-picker.png') })
+
+            await page.evaluate(() => {
+                ;(CONFIG.Dice as any).randomUniform = () => 0.01
+            })
+            const chatBeforeCast = await page.evaluate(() => game.messages.contents.length)
+            const rollButton = spellDialog.locator(
+                '.modifier-summary.talent-summary.clickable-summary[data-action="angreifen"]',
+            )
+            await expect(rollButton).toBeVisible()
+            diagnosticPhase = 'cast'
+            await rollButton.click()
+            const castDelivered = await page
+                .waitForFunction((count) => game.messages.contents.length > count, chatBeforeCast, {
+                    timeout: 4000,
+                })
+                .then(() => true)
+                .catch(() => false)
+            if (!castDelivered) await rollButton.dispatchEvent('click')
+            await page.waitForFunction(
+                (count) =>
+                    game.messages.contents
+                        .slice(count)
+                        .some((message: any) => message.content?.includes('Das Wirken ist dir')),
+                chatBeforeCast,
+                { timeout: 20000 },
+            )
+            const castMessages = await page.evaluate(
+                (count) =>
+                    game.messages.contents.slice(count).map((message: any) => ({
+                        flavor: message.flavor ?? '',
+                        content: message.content ?? '',
+                    })),
+                chatBeforeCast,
+            )
+            expect(
+                castMessages.some((message) =>
+                    message.content.includes('Das Wirken ist dir gelungen'),
+                ),
+                JSON.stringify(castMessages),
+            ).toBe(true)
+
+            const summoned = await page.waitForFunction(
+                ({ before, sourceUuid }) => {
+                    const token = Array.from(canvas.scene?.tokens ?? []).find(
+                        (entry: any) =>
+                            !before.includes(entry.id) &&
+                            entry.flags?.ilaris?.summonCreature?.sourceUuid === sourceUuid,
+                    ) as any
+                    return token
+                        ? {
+                              id: token.id,
+                              actorLink: token.actorLink,
+                              sourceUuid: token.flags.ilaris.summonCreature.sourceUuid,
+                              name: token.name,
+                          }
+                        : null
+                },
+                { before: fixture.tokenIdsBefore, sourceUuid: fixture.creatureUuid },
+                { timeout: 20000 },
+            )
+            const summonedToken = await summoned.jsonValue<any>()
+            createdTokenIds.push(summonedToken.id)
+            expect(summonedToken).toMatchObject({
+                actorLink: false,
+                sourceUuid: fixture.creatureUuid,
+                name: fixture.creatureName,
+            })
+            diagnosticPhase = 'summoned sheet'
+            const creatureSheet = page
+                .locator('form.application.sheet.ilaris.actor')
+                .filter({ hasText: fixture.creatureName })
+                .last()
+            await expect(creatureSheet).toBeVisible()
+            await page.screenshot({ path: testInfo.outputPath('herbeirufung-feuer-summoned.png') })
+            const invalidNumberInputs = await page.evaluate(() =>
+                Array.from(document.querySelectorAll('input[type="number"][value="false"]')).map(
+                    (input) => ({
+                        name: input.getAttribute('name'),
+                        value: input.getAttribute('value'),
+                    }),
+                ),
+            )
+            const hasExistingFalseManeuverInputs =
+                invalidNumberInputs.length > 0 &&
+                invalidNumberInputs.every(
+                    (input) =>
+                        input.name === 'item.manoever..inputValue.value' && input.value === 'false',
+                )
+            // The canonical HatAlles weapon and its existing NUMBER maneuver inputs
+            // emit these exact warnings while its sheet and this dialog render.
+            const unexpectedDiagnostics = consoleDiagnostics.filter((message) => {
+                const existingWeaponWarning =
+                    message.type === 'warning' &&
+                    message.text === 'Waffeneigenschaft "Test" not found - skipping' &&
+                    ['setup', 'cast'].includes(message.phase) &&
+                    message.url.includes('/systems/Ilaris/scripts/waffe/data/waffe.js')
+                const existingManeuverInputWarning =
+                    message.type === 'warning' &&
+                    message.text ===
+                        'The specified value "false" cannot be parsed, or is out of range.' &&
+                    message.phase === 'spell dialog' &&
+                    message.url.includes('/scripts/foundry.mjs') &&
+                    hasExistingFalseManeuverInputs
+                return !existingWeaponWarning && !existingManeuverInputWarning
+            })
+            expect(pageErrors).toEqual([])
+            expect(
+                unexpectedDiagnostics,
+                JSON.stringify({ consoleDiagnostics, invalidNumberInputs }),
+            ).toEqual([])
+        } finally {
+            if (fixture) {
+                const created = await page.evaluate(
+                    ({ tokenIdsBefore, actorIdsBefore, sourceUuid }) => ({
+                        tokenIds: Array.from(canvas.scene?.tokens ?? [])
+                            .filter(
+                                (token: any) =>
+                                    !tokenIdsBefore.includes(token.id) &&
+                                    token.flags?.ilaris?.summonCreature?.sourceUuid === sourceUuid,
+                            )
+                            .map((token: any) => token.id),
+                        actorIds: game.actors
+                            .filter(
+                                (actor: any) =>
+                                    !actorIdsBefore.includes(actor.id) &&
+                                    actor.flags?.ilaris?.summonCreatureBaseSourceUuid ===
+                                        sourceUuid,
+                            )
+                            .map((actor: any) => actor.id),
+                    }),
+                    {
+                        tokenIdsBefore: fixture.tokenIdsBefore,
+                        actorIdsBefore: fixture.actorIdsBefore,
+                        sourceUuid: fixture.creatureUuid,
+                    },
+                )
+                createdTokenIds.push(
+                    ...created.tokenIds.filter((id: string) => !createdTokenIds.includes(id)),
+                )
+                createdActorIds.push(
+                    ...created.actorIds.filter((id: string) => !createdActorIds.includes(id)),
+                )
+            }
+            page.removeListener('pageerror', onPageError)
+            page.removeListener('console', onConsole)
+        }
     })
 
     test('Krähenruf visibly summons a nearby amplified Krähenschwarm and expires only its token', async ({}, testInfo) => {
