@@ -397,12 +397,12 @@ describe('infinite passive Zone DOT timing', () => {
 describe('Corpofesso completed Encounter phases', () => {
     let combatSequence = 0
 
-    function encounter({ started = true, interval = 2, progress = 0 } = {}) {
+    function encounter({ started = true, interval = 2, intervalSource, progress = 0 } = {}) {
         const effect = {
             id: 'corpofesso',
             disabled: false,
             isSuppressed: false,
-            system: { ilarisPhysicalExertion: { interval, progress } },
+            system: { ilarisPhysicalExertion: { interval, intervalSource, progress } },
             update: jest.fn().mockImplementation(async (change) => {
                 effect.system.ilarisPhysicalExertion.progress =
                     change['system.ilarisPhysicalExertion.progress']
@@ -414,7 +414,7 @@ describe('Corpofesso completed Encounter phases', () => {
             name: 'Ziel',
             effects: new Map([[effect.id, effect]]),
             appliedEffects: [effect],
-            system: { gesundheit: { erschoepfung: 0 } },
+            system: { gesundheit: { erschoepfung: 0 }, abgeleitete: { dh: 3 } },
             update: jest.fn().mockImplementation(async (change) => {
                 actor.system.gesundheit.erschoepfung = change['system.gesundheit.erschoepfung']
             }),
@@ -484,8 +484,38 @@ describe('Corpofesso completed Encounter phases', () => {
         expect(effect.update).toHaveBeenCalledTimes(1)
     })
 
+    it('uses live DH on forward phases and neither duplicate delivery nor rewind adds a point', async () => {
+        const { combat, actor, effect } = encounter({
+            interval: 1,
+            intervalSource: 'system.abgeleitete.dh',
+            progress: 1,
+        })
+
+        actor.system.abgeleitete.dh = 4
+        await processPhysicalExertionPhase(combat)
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(2)
+        expect(actor.system.gesundheit.erschoepfung).toBe(0)
+
+        await processPhysicalExertionPhase(combat)
+        combat.previous = { round: 1, turn: 1 }
+        combat.current = { round: 1, turn: 0 }
+        await processPhysicalExertionPhase(combat)
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(2)
+
+        actor.system.abgeleitete.dh = 2
+        combat.previous = { round: 1, turn: 1 }
+        combat.current = { round: 2, turn: 0 }
+        await processPhysicalExertionPhase(combat)
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(0)
+        expect(actor.system.gesundheit.erschoepfung).toBe(1)
+    })
+
     it('settles the final active phase before natural expiry', async () => {
-        const { combat, actor, effect } = encounter({ interval: 1 })
+        const { combat, actor, effect } = encounter({
+            interval: 8,
+            intervalSource: 'system.abgeleitete.dh',
+            progress: 2,
+        })
         effect.name = 'Corpofesso'
         effect.system.ilarisTiming = {
             durationType: 'ownerTurns',

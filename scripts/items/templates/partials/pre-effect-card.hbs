@@ -109,8 +109,15 @@
                         </select>
                     </div>
                     <div class="form-group">
+                        <label>Operation:</label>
+                        <select name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.operation">
+                            <option value="add" {{#unless (ifEq operation "multiply")}}selected{{/unless}}>Addieren</option>
+                            <option value="multiply" {{#if (ifEq operation "multiply")}}selected{{/if}}>Multiplizieren</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <label>Wert:</label>
-                        <input type="text" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.value" value="{{value}}" placeholder="z. B. +2 oder +1W6" />
+                        <input type="text" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.value" value="{{value}}" placeholder="z. B. +2, +1W6 oder Faktor 2" />
                     </div>
                     <div class="form-group">
                         <label>Stapelung:</label>
@@ -142,6 +149,22 @@
                         <input type="text" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.maechtigBonus" value="{{maechtigBonus}}" placeholder="z. B. +2" />
                     </div>
                     <div class="form-group">
+                        <label>Mächtig-Faktor je Stufe:</label>
+                        <input type="number" min="0" step="any" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.maechtigFactor" value="{{maechtigFactor}}" placeholder="z. B. 0,5" />
+                    </div>
+                    <div class="form-group">
+                        <label>Faktor-Zuwachs je Stufe:</label>
+                        <input type="number" min="0" step="any" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.maechtigIncrement" value="{{maechtigIncrement}}" placeholder="z. B. 1" />
+                    </div>
+                    <div class="form-group">
+                        <label>QS je Stufe:</label>
+                        <input type="number" min="1" step="1" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.maechtigEvery" value="{{maechtigEvery}}" placeholder="z. B. 2" />
+                    </div>
+                    <div class="form-group">
+                        <label>Höchster Faktor (optional):</label>
+                        <input type="number" min="0" step="any" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.maechtigMaxFactor" value="{{maechtigMaxFactor}}" placeholder="z. B. 4" />
+                    </div>
+                    <div class="form-group">
                         <label>Abgeschwächter Wert:</label>
                         <input type="text" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.diminishedValue" value="{{diminishedValue}}" />
                     </div>
@@ -154,6 +177,22 @@
                 {{#unless isFormPreEffect}}
                 <button type="button" class="add-ilaris-modifier">+ Ilaris-Modifikator hinzufügen</button>
                 {{/unless}}
+            </div>
+            {{/if}}
+            {{/if}}
+
+            {{#if capabilities.allowPhysicalExertion}}
+            {{#if preEffect.physicalExertion.enabled}}
+            <div class="physical-exertion-section">
+                <input type="hidden" name="{{pathPrefix}}.physicalExertion.enabled" value="true" />
+                <h4>Körperliche Erschöpfung</h4>
+                <div class="form-group">
+                    <label>Actor-Systempfad als Intervallquelle:</label>
+                    <div class="physical-exertion-source-field">
+                        <input type="text" name="{{pathPrefix}}.physicalExertion.intervalSource" value="{{preEffect.physicalExertion.intervalSource}}" placeholder="system.abgeleitete.dh" />
+                        <p class="hint">Der Wert an diesem Pfad wird in jeder berechtigten Kampfphase neu gelesen. Leer verwendet das beim Wirken gespeicherte DH*.</p>
+                    </div>
+                </div>
             </div>
             {{/if}}
             {{/if}}

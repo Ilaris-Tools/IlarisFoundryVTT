@@ -99,15 +99,17 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
         )
         await captureDiceRandomUniform(page)
         targetSelectionSetting = await enableTargetSelectionForTest(page)
-        const baseline = await page.evaluate((name) => {
+        const baseline = await page.evaluate(async (name) => {
             const actor = game.actors?.getName(name) as any
             if (!actor) throw new Error(`${name} fehlt.`)
             const paused = game.paused
             const activeCombatIds = game.combats.contents
                 .filter((combat: any) => combat.active)
                 .map((combat: any) => combat.id)
-            // Use a short, deterministic target interval when materializing the spell.
-            actor.system.abgeleitete.dh = 2
+            // Set the source attribute so the live DH* interval survives Actor preparation.
+            await actor.update({ 'system.attribute.KO.wert': 2 })
+            if (Number(actor.system.abgeleitete.dh) !== 2)
+                throw new Error('Corpofesso-Ziel hat nach Vorbereitung nicht DH* 2.')
             return {
                 exhaustion: Number(actor.system.gesundheit.erschoepfung ?? 0),
                 paused,

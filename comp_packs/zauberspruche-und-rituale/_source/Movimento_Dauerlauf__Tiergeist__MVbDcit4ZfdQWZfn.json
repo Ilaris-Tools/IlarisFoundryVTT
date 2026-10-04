@@ -17,7 +17,28 @@
     "kosten": "8 AsP",
     "erlernen": "Elf 8; Alch, Dru, Hex, Mag, Sch 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 7680,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "operation": "multiply",
+            "phase": "prepare",
+            "target": "dh",
+            "value": "2",
+            "stacking": "strongest-supernatural",
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigIncrement": 1,
+            "maechtigEvery": 2,
+            "maechtigMaxFactor": 4
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

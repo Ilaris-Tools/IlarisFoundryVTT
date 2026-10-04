@@ -26,7 +26,8 @@
         "instant": false,
         "changes": [],
         "physicalExertion": {
-          "enabled": true
+          "enabled": true,
+          "intervalSource": "system.abgeleitete.dh"
         }
       }
     ]

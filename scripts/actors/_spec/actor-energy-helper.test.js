@@ -1,6 +1,7 @@
 describe('IlarisActor energy helper', () => {
     let IlarisActor
     let HeldActor
+    let KreaturActor
 
     const createActorFixture = (data) => Object.assign(Object.create(IlarisActor.prototype), data)
 
@@ -18,6 +19,7 @@ describe('IlarisActor energy helper', () => {
         }
         ;({ IlarisActor } = await import('../data/actor.js'))
         ;({ HeldActor } = await import('../data/held.js'))
+        ;({ KreaturActor } = await import('../data/kreatur.js'))
     })
 
     test('returns held ASP state from legacy abgeleitete fields', () => {
@@ -295,6 +297,68 @@ describe('IlarisActor energy helper', () => {
         actor._ilarisPrepareModifierLedger.gsMultiplier.factor = 0.125
         actor._applyIlarisPreparedGsMultiplier()
         expect(actor.system.abgeleitete.gs).toBe(1)
+        expect(actor.update).not.toHaveBeenCalled()
+    })
+
+    test('multiplies a Held’s final DH after armor burden without changing KO or WS', async () => {
+        global.game.settings.get = jest.fn().mockReturnValue(false)
+        const actor = Object.assign(Object.create(HeldActor.prototype), {
+            type: 'held',
+            system: {
+                attribute: { KK: { wert: 8 }, KO: { wert: 8 } },
+                abgeleitete: { dh: 7, be: 0, ws: 6, ws_stern: 6, gs: 5 },
+            },
+            ruestungen: [{ system: { aktiv: true, be: 2, rs: 0 } }],
+            inventar: { mitfuehrend: [] },
+            _ilarisPrepareModifierLedger: {
+                armorProtection: { value: 0 },
+                dhMultiplier: { factor: 2 },
+            },
+            _sortItems: jest.fn(),
+            _calculateWounds: jest.fn(),
+            _calculateFear: jest.fn(),
+            _calculateModifikatoren: jest.fn(),
+            _calculateProfanFertigkeiten: jest.fn(),
+            _calculateUebernaturlichFertigkeiten: jest.fn(),
+            _calculateUebernaturlichTalente: jest.fn(),
+            _calculateKampf: jest.fn(),
+            _calculateUebernatuerlichProbendiag: jest.fn(),
+            update: jest.fn(),
+        })
+
+        await actor._initializeActor()
+
+        expect(actor.system.abgeleitete.dh).toBe(6)
+        expect(actor.system.attribute.KO.wert).toBe(8)
+        expect(actor.system.abgeleitete.ws).toBe(6)
+        expect(actor.update).not.toHaveBeenCalled()
+    })
+
+    test('multiplies a creature’s prepared DH without changing its KO or WS', () => {
+        global.game.settings.get = jest.fn().mockReturnValue(false)
+        const actor = Object.assign(Object.create(KreaturActor.prototype), {
+            type: 'kreatur',
+            system: {
+                attribute: { KO: { wert: 5 } },
+                abgeleitete: { dh: 5 },
+                kampfwerte: { ws: 7, ini: 3 },
+            },
+            _ilarisPrepareModifierLedger: { dhMultiplier: { factor: 3 } },
+            _sortItems: jest.fn(),
+            _calculateWounds: jest.fn(),
+            _calculateFear: jest.fn(),
+            _calculateModifikatoren: jest.fn(),
+            _calculateUebernatuerlichProbendiag: jest.fn(),
+            _calculateUebernaturlichTalente: jest.fn(),
+            _setManoever: jest.fn(),
+            update: jest.fn(),
+        })
+
+        actor._initializeActor()
+
+        expect(actor.system.abgeleitete.dh).toBe(15)
+        expect(actor.system.attribute.KO.wert).toBe(5)
+        expect(actor.system.kampfwerte.ws).toBe(7)
         expect(actor.update).not.toHaveBeenCalled()
     })
 })

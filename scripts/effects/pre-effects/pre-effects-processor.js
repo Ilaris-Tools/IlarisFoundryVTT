@@ -126,8 +126,44 @@ export function materializePreEffectValue(change, maechtigeQs, field = 'value') 
 
 function materializeIlarisModifier(modifier, maechtigeQs, armedInputValues = {}) {
     const operation = modifier.operation || 'add'
-    let baseValue = materializePreEffectValue(modifier, maechtigeQs)
-    if (operation === 'multiply' && modifier.amplifiedByMaechtigeMagie && maechtigeQs > 0) {
+    const stepped =
+        operation === 'multiply' &&
+        modifier.amplifiedByMaechtigeMagie &&
+        modifier.maechtigIncrement !== undefined &&
+        modifier.maechtigIncrement !== null &&
+        modifier.maechtigIncrement !== ''
+    let baseValue = stepped
+        ? String(modifier.value ?? '')
+        : materializePreEffectValue(modifier, maechtigeQs)
+    if (stepped) {
+        const baseFactor = Number(baseValue)
+        const increment = Number(modifier.maechtigIncrement)
+        const every = Number(modifier.maechtigEvery)
+        const hasMaximum =
+            modifier.maechtigMaxFactor !== undefined &&
+            modifier.maechtigMaxFactor !== null &&
+            modifier.maechtigMaxFactor !== ''
+        const maximum = hasMaximum ? Number(modifier.maechtigMaxFactor) : Infinity
+        if (
+            !Number.isFinite(baseFactor) ||
+            baseFactor <= 0 ||
+            !Number.isFinite(increment) ||
+            increment <= 0 ||
+            !Number.isInteger(every) ||
+            every <= 0 ||
+            (hasMaximum && (!Number.isFinite(maximum) || maximum < baseFactor))
+        ) {
+            throw new TypeError(
+                'Gestufte Multiplikatoren benötigen positive Faktoren und eine gültige QS-Stufe.',
+            )
+        }
+        const steps = Math.floor(Math.max(0, Number(maechtigeQs) || 0) / every)
+        const factor = Math.min(maximum, baseFactor + steps * increment)
+        if (!Number.isFinite(factor) || factor <= 0) {
+            throw new TypeError('Der gestufte Multiplikator muss endlich und größer als 0 sein.')
+        }
+        baseValue = String(factor)
+    } else if (operation === 'multiply' && modifier.amplifiedByMaechtigeMagie && maechtigeQs > 0) {
         const factor = Number(modifier.maechtigFactor)
         if (!Number.isFinite(factor) || factor <= 0) {
             throw new TypeError('Multiplikative Mächtigkeitsfaktoren müssen größer als 0 sein.')
@@ -470,7 +506,7 @@ export async function createActiveEffectFromPreEffect(
     try {
         payload = getEffectPayload(preEffect, maechtigeQs, armedInputValues)
     } catch (error) {
-        ui?.notifications?.error(error.message)
+        globalThis.ui?.notifications?.error(error.message)
         return
     }
     const { changes, ilarisModifiers, dotDamageTypes } = payload
@@ -526,9 +562,29 @@ export async function createActiveEffectFromPreEffect(
     const ilarisEnding = preEffect.ilarisEnding?.type
         ? { ...preEffect.ilarisEnding, sourceActorUuid: caster.uuid }
         : {}
+    const intervalSource = String(preEffect.physicalExertion?.intervalSource || '').trim()
+    if (
+        preEffect.physicalExertion?.enabled &&
+        intervalSource &&
+        !/^system(?:\.[A-Za-z_$][\w$]*)+$/.test(intervalSource)
+    ) {
+        globalThis.ui?.notifications?.error('Die Intervallquelle muss ein Actor-Systempfad sein.')
+        return
+    }
+    const sourceValue = intervalSource
+        ? foundry.utils.getProperty(targetActor, intervalSource)
+        : targetActor.system?.abgeleitete?.dh
+    const sourceInterval = Number(sourceValue)
+    const numericSource = !intervalSource || typeof sourceValue === 'number'
     const ilarisPhysicalExertion = preEffect.physicalExertion?.enabled
         ? {
-              interval: Math.max(1, Math.floor(Number(targetActor.system?.abgeleitete?.dh) || 1)),
+              interval:
+                  numericSource && Number.isFinite(sourceInterval) && sourceInterval > 0
+                      ? Math.max(1, Math.floor(sourceInterval))
+                      : intervalSource
+                        ? 0
+                        : 1,
+              ...(intervalSource ? { intervalSource } : {}),
               progress: 0,
           }
         : {}

@@ -185,7 +185,12 @@ export class IlarisActor extends Actor {
             phase: IlarisModifierPhase.Prepare,
             target: IlarisModifierTarget.GS,
         })
-        this._ilarisPrepareModifierLedger = { gs, gsMultiplier, mr, armorProtection }
+        const dhMultiplier = resolveIlarisMultipliers({
+            actor: this,
+            phase: IlarisModifierPhase.Prepare,
+            target: IlarisModifierTarget.DH,
+        })
+        this._ilarisPrepareModifierLedger = { gs, gsMultiplier, dhMultiplier, mr, armorProtection }
 
         if (gs.value !== 0 && this.system?.abgeleitete) {
             this.system.abgeleitete.gs = Number(this.system.abgeleitete.gs || 0) + gs.value
@@ -204,6 +209,16 @@ export class IlarisActor extends Actor {
             this.type === 'kreatur' ? this.system?.kampfwerte : this.system?.abgeleitete
         if (!gsContainer) return
         gsContainer.gs = Math.max(1, Number(gsContainer.gs || 0) * factor)
+    }
+
+    /** Apply DH* factors after type-specific preparation, including Held armor burden. */
+    _applyIlarisPreparedDhMultiplier() {
+        const factor = Number(this._ilarisPrepareModifierLedger?.dhMultiplier?.factor ?? 1)
+        const dh = Number(this.system?.abgeleitete?.dh)
+        if (!Number.isFinite(factor) || factor <= 0 || factor === 1 || !Number.isFinite(dh)) {
+            return
+        }
+        this.system.abgeleitete.dh = dh * factor
     }
     // Not used?
     // prepareEmbeddedEntities() {

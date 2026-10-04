@@ -16,7 +16,28 @@
     "kosten": "8 AsP",
     "erlernen": "Smn 16",
     "pw": 0,
-    "gruppe": 5
+    "gruppe": 5,
+    "preEffects": [
+      {
+        "baseDuration": 23040,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "operation": "multiply",
+            "phase": "prepare",
+            "target": "dh",
+            "value": "2",
+            "stacking": "strongest-supernatural",
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigIncrement": 1,
+            "maechtigEvery": 2,
+            "maechtigMaxFactor": 4
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

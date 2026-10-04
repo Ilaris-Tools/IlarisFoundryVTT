@@ -14,8 +14,91 @@ const {
     normalizeSpellModificationFormData,
     PreEffectItemSheet,
 } = require('../pre-effect-item.js')
+const {
+    IlarisModifierTargetLabels,
+} = require('../../../effects/utils/ilaris-modifier-constants.js')
+const {
+    getPreEffectCapabilities,
+    PRE_EFFECT_FEATURES,
+} = require('../../capabilities/pre-effect-capabilities.js')
 
 describe('PreEffectItemSheet', () => {
+    it('preserves a DH* factor rule and live interval path across a partial editor submission', () => {
+        const persisted = [
+            {
+                ilarisModifiers: [
+                    {
+                        operation: 'multiply',
+                        phase: 'prepare',
+                        target: 'dh',
+                        value: '2',
+                        amplifiedByMaechtigeMagie: true,
+                        maechtigIncrement: 1,
+                        maechtigEvery: 2,
+                        maechtigMaxFactor: 4,
+                    },
+                ],
+                physicalExertion: { enabled: true, intervalSource: 'system.abgeleitete.dh' },
+            },
+        ]
+        const submitted = normalizePreEffectFormData({
+            system: {
+                preEffects: {
+                    0: { ilarisModifiers: { 0: { value: '3' } }, baseDuration: 16 },
+                },
+            },
+        }).system.preEffects
+        const [saved] = mergePreEffectFormData(persisted, submitted)
+
+        expect(saved.ilarisModifiers).toEqual([
+            expect.objectContaining({
+                operation: 'multiply',
+                phase: 'prepare',
+                target: 'dh',
+                value: '3',
+                maechtigIncrement: 1,
+                maechtigEvery: 2,
+                maechtigMaxFactor: 4,
+            }),
+        ])
+        expect(saved.physicalExertion).toEqual({
+            enabled: true,
+            intervalSource: 'system.abgeleitete.dh',
+        })
+    })
+
+    it('offers DH* after GS and exposes numeric factor, amplification, and interval authoring', () => {
+        const template = readFileSync(
+            join(process.cwd(), 'scripts', 'items', 'templates', 'partials', 'pre-effect-card.hbs'),
+            'utf8',
+        )
+        const labels = Object.keys(IlarisModifierTargetLabels)
+        expect(labels.indexOf('dh')).toBe(labels.indexOf('gs') + 1)
+        for (const field of [
+            'operation',
+            'maechtigIncrement',
+            'maechtigEvery',
+            'maechtigMaxFactor',
+        ]) {
+            expect(template).toContain(
+                `name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.${field}"`,
+            )
+        }
+        expect(template).toContain('name="{{pathPrefix}}.physicalExertion.intervalSource"')
+        expect(template.indexOf('physicalExertion.intervalSource')).toBeGreaterThan(
+            template.indexOf('ilarisModifiers.{{@index}}.maechtigMaxFactor'),
+        )
+        expect(getPreEffectCapabilities('zauber').allowPhysicalExertion).toBe(true)
+        expect(getPreEffectCapabilities('zauber', 'form').allowPhysicalExertion).toBe(false)
+        expect(PRE_EFFECT_FEATURES).toEqual(
+            expect.arrayContaining([expect.objectContaining({ id: 'physicalExertion' })]),
+        )
+        const sheet = Object.create(PreEffectItemSheet.prototype)
+        expect(sheet._featurePreEffect('physicalExertion').physicalExertion).toEqual({
+            enabled: true,
+            intervalSource: '',
+        })
+    })
     it('normalizes selected elemental ids and removes the editor-only checkbox values', () => {
         expect(
             normalizePreEffect({

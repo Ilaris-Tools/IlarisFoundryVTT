@@ -47,6 +47,7 @@ export class HeldActor extends IlarisActor {
 
         this._calculateAbgeleitete(this)
         this._applyIlarisPreparedGsMultiplier()
+        this._applyIlarisPreparedDhMultiplier()
         this._calculateWounds(this.system)
         this._calculateFear(this.system)
         this._calculateModifikatoren(this.system)

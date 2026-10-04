@@ -694,6 +694,147 @@ describe('pre-effect processor', () => {
         )
     })
 
+    it.each([
+        [0, '2'],
+        [1, '2'],
+        [2, '3'],
+        [3, '3'],
+        [4, '4'],
+        [8, '4'],
+    ])('creates the capped DH* factor for %i Mächtige-Magie QS', async (qs, factor) => {
+        await createActiveEffectFromPreEffect(
+            createTargetActor(),
+            {
+                ilarisModifiers: [
+                    {
+                        operation: 'multiply',
+                        phase: 'prepare',
+                        target: 'dh',
+                        value: '2',
+                        stacking: 'strongest-supernatural',
+                        amplifiedByMaechtigeMagie: true,
+                        maechtigIncrement: 1,
+                        maechtigEvery: 2,
+                        maechtigMaxFactor: 4,
+                    },
+                ],
+            },
+            { uuid: 'Actor.caster' },
+            { name: 'Movimento Dauerlauf', uuid: 'Item.movimento', system: {} },
+            16,
+            qs,
+        )
+
+        const [effectData] = global.ActiveEffect.createDocuments.mock.calls[0][0]
+        expect(effectData.system.ilarisModifiers).toEqual([
+            expect.objectContaining({ operation: 'multiply', target: 'dh', value: factor }),
+        ])
+    })
+
+    it('keeps exponential Mächtige-Magie multiplication separate from stepped factors', async () => {
+        await createActiveEffectFromPreEffect(
+            createTargetActor(),
+            {
+                ilarisModifiers: [
+                    {
+                        operation: 'multiply',
+                        phase: 'prepare',
+                        target: 'gs',
+                        value: '0.5',
+                        amplifiedByMaechtigeMagie: true,
+                        maechtigFactor: '0.5',
+                        maechtigEvery: 2,
+                    },
+                ],
+            },
+            { uuid: 'Actor.caster' },
+            { name: 'Corpofrigo', uuid: 'Item.corpofrigo', system: {} },
+            16,
+            4,
+        )
+        expect(
+            global.ActiveEffect.createDocuments.mock.calls[0][0][0].system.ilarisModifiers[0].value,
+        ).toBe('0.125')
+    })
+
+    it('does not create a nonfinite or nonpositive stepped DH* effect', async () => {
+        await createActiveEffectFromPreEffect(
+            createTargetActor(),
+            {
+                ilarisModifiers: [
+                    {
+                        operation: 'multiply',
+                        phase: 'prepare',
+                        target: 'dh',
+                        value: '2',
+                        amplifiedByMaechtigeMagie: true,
+                        maechtigIncrement: -1,
+                        maechtigEvery: 2,
+                        maechtigMaxFactor: 4,
+                    },
+                ],
+            },
+            { uuid: 'Actor.caster' },
+            { name: 'Fehlerhafter Bonus', uuid: 'Item.invalid', system: {} },
+            16,
+            2,
+        )
+        expect(global.ActiveEffect.createDocuments).not.toHaveBeenCalled()
+    })
+
+    it('copies a fixed valid Actor-system interval source and its current snapshot', async () => {
+        const target = createTargetActor({
+            system: {
+                abgeleitete: { dh: 3, ws: 5 },
+                attribute: { MU: { wert: 11 } },
+            },
+        })
+        await createActiveEffectFromPreEffect(
+            target,
+            { physicalExertion: { enabled: true, intervalSource: 'system.attribute.MU.wert' } },
+            { uuid: 'Actor.caster' },
+            { name: 'Testzauber', uuid: 'Item.test', system: {} },
+            16,
+            0,
+        )
+        expect(
+            global.ActiveEffect.createDocuments.mock.calls[0][0][0].system.ilarisPhysicalExertion,
+        ).toEqual({
+            interval: 11,
+            intervalSource: 'system.attribute.MU.wert',
+            progress: 0,
+        })
+    })
+
+    it('rejects an interval-source path outside Actor.system', async () => {
+        await createActiveEffectFromPreEffect(
+            createTargetActor(),
+            { physicalExertion: { enabled: true, intervalSource: 'flags.secret' } },
+            { uuid: 'Actor.caster' },
+            { name: 'Testzauber', uuid: 'Item.test', system: {} },
+            16,
+            0,
+        )
+        expect(global.ActiveEffect.createDocuments).not.toHaveBeenCalled()
+    })
+
+    it('retains a configured path with an invalid current value without substituting DH*', async () => {
+        const target = createTargetActor({
+            system: { abgeleitete: { dh: 3 }, attribute: { MU: { wert: '11' } } },
+        })
+        await createActiveEffectFromPreEffect(
+            target,
+            { physicalExertion: { enabled: true, intervalSource: 'system.attribute.MU.wert' } },
+            { uuid: 'Actor.caster' },
+            { name: 'Testzauber', uuid: 'Item.test', system: {} },
+            16,
+            0,
+        )
+        expect(
+            global.ActiveEffect.createDocuments.mock.calls[0][0][0].system.ilarisPhysicalExertion,
+        ).toEqual({ interval: 0, intervalSource: 'system.attribute.MU.wert', progress: 0 })
+    })
+
     it('materializes semantic modifiers and redirects native main attributes to roll-only data', async () => {
         const target = createTargetActor()
         await createActiveEffectFromPreEffect(

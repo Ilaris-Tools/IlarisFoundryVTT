@@ -111,6 +111,22 @@
     flex: 1;
 }
 
+.physical-exertion-section .physical-exertion-source-field {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.physical-exertion-source-field input {
+    width: 100%;
+}
+
+.physical-exertion-source-field .hint {
+    margin: 0;
+}
+
 /* ── Information architecture: accordion areas ─────────────────────────── */
 
 .sheet-area {

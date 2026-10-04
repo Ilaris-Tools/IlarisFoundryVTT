@@ -13,6 +13,7 @@ export const IlarisModifierPhase = Object.freeze({
 
 export const IlarisModifierTarget = Object.freeze({
     GS: 'gs',
+    DH: 'dh',
     MR: 'mr',
     RS: 'rs',
     AT: 'at',
@@ -64,6 +65,7 @@ export const MAIN_ATTRIBUTE_TARGETS = new Set([
 
 export const IlarisModifierTargetLabels = Object.freeze({
     [IlarisModifierTarget.GS]: 'GS',
+    [IlarisModifierTarget.DH]: 'DH*',
     [IlarisModifierTarget.MR]: 'MR',
     [IlarisModifierTarget.RS]: 'RS',
     [IlarisModifierTarget.AT]: 'AT',

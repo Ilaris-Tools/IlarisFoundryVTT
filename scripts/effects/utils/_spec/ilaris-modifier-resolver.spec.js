@@ -273,6 +273,47 @@ describe('resolveIlarisMultipliers', () => {
 
         expect(resolve([frozen], { phase: 'prepare', target: 'gs' }).value).toBe(0)
     })
+
+    it('selects the strongest active DH* factor in Ilaris mode and all active factors in Foundry mode', () => {
+        const dh = (value, name, extra = {}) =>
+            effect(
+                name,
+                [
+                    {
+                        operation: 'multiply',
+                        phase: 'prepare',
+                        target: 'dh',
+                        value,
+                        stacking: 'strongest-supernatural',
+                    },
+                ],
+                'uebernatuerlich',
+                extra,
+            )
+        const weak = dh('2', 'Lied des Wanderers')
+        const strong = dh('4', 'Movimento Dauerlauf')
+        const disabled = dh('8', 'Inaktiv', { disabled: true })
+        const suppressed = dh('16', 'Unterdrückt', { isSuppressed: true })
+        const context = { target: IlarisModifierTarget.DH }
+
+        const ilaris = resolveMultiplier([weak, strong, disabled, suppressed], context)
+        expect(ilaris.factor).toBe(4)
+        expect(ilaris.selected.map((candidate) => candidate.sourceName)).toEqual([
+            'Movimento Dauerlauf',
+        ])
+        expect(ilaris.suppressed.map((candidate) => candidate.sourceName)).toEqual([
+            'Lied des Wanderers',
+        ])
+        expect(
+            resolveMultiplier([weak, strong, disabled, suppressed], {
+                ...context,
+                stackingMode: 'foundry',
+            }).factor,
+        ).toBe(8)
+
+        strong.disabled = true
+        expect(resolveMultiplier([weak, strong], context).factor).toBe(2)
+    })
 })
 
 describe('getIlarisComparisonMagnitude', () => {

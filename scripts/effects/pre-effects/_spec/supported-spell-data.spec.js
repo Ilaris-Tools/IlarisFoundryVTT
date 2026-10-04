@@ -414,9 +414,80 @@ describe('reviewed supported spell pre-effect source data', () => {
                 baseDuration: 16,
                 instant: false,
                 changes: [],
-                physicalExertion: { enabled: true },
+                physicalExertion: {
+                    enabled: true,
+                    intervalSource: 'system.abgeleitete.dh',
+                },
             }),
         ])
+    })
+
+    it('authors the three stepped DH* buffs for the reviewed spell sources', () => {
+        const cases = [
+            ['Movimento_Dauerlauf_8prQrp7nQRdhNzxx.json', 7680],
+            ['Movimento_Dauerlauf__Tiergeist__MVbDcit4ZfdQWZfn.json', 7680],
+            ['Weg_des_Windes_1sCNwwZgYiBRUUTg.json', 23040],
+        ]
+
+        for (const [filename, duration] of cases) {
+            const spell = readSpell(filename)
+            expect(spell.system.preEffects).toEqual([
+                {
+                    baseDuration: duration,
+                    durationType: 'ownerTurns',
+                    instant: false,
+                    changes: [],
+                    ilarisModifiers: [
+                        expect.objectContaining({
+                            operation: 'multiply',
+                            phase: 'prepare',
+                            target: 'dh',
+                            value: '2',
+                            stacking: 'strongest-supernatural',
+                            amplifiedByMaechtigeMagie: true,
+                            maechtigIncrement: 1,
+                            maechtigEvery: 2,
+                            maechtigMaxFactor: 4,
+                        }),
+                    ],
+                },
+            ])
+            expect(spell.system.preEffects[0]).not.toHaveProperty('physicalExertion')
+            expect(spell.system.preEffects[0]).not.toHaveProperty('zone')
+        }
+    })
+
+    it('authors Lied des Wanderers as one GM-selected listener without a zone', () => {
+        const spell = readSpell('Lied_des_Wanderers_CbvK9XbP3NlwIyiK.json')
+
+        expect(spell.system.ziel).toBe('Einzelperson')
+        expect(spell.system.text).toContain('Der Zuhörer mit dem geringsten DH')
+        expect(spell.system.text).toContain('\n\nHinweis für die Anwendung in Foundry:')
+        expect(spell.system.text).toMatch(/Spielleitung.*Zuhörer.*4 Schritt/i)
+        expect(spell.system.text).toMatch(/Gleichstand/)
+        expect(spell.system.text).toMatch(/keine Zone/i)
+        expect(spell.system.preEffects).toEqual([
+            {
+                baseDuration: 7680,
+                durationType: 'ownerTurns',
+                instant: false,
+                changes: [],
+                ilarisModifiers: [
+                    expect.objectContaining({
+                        operation: 'multiply',
+                        phase: 'prepare',
+                        target: 'dh',
+                        value: '2',
+                        stacking: 'strongest-supernatural',
+                    }),
+                ],
+            },
+        ])
+        expect(spell.system.preEffects[0].ilarisModifiers[0]).not.toHaveProperty(
+            'amplifiedByMaechtigeMagie',
+        )
+        expect(spell.system.preEffects[0]).not.toHaveProperty('physicalExertion')
+        expect(spell.system.preEffects[0]).not.toHaveProperty('zone')
     })
 
     it('configures Corpofrigo as a Magieresistenz-gated GS fraction and movement-only Athletik penalty', () => {

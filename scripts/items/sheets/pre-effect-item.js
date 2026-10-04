@@ -438,6 +438,8 @@ export class PreEffectItemSheet extends IlarisItemSheet {
                 }
             case 'status':
                 return { ...base, condition: { enabled: true, statusId: '' } }
+            case 'physicalExertion':
+                return { ...base, physicalExertion: { enabled: true, intervalSource: '' } }
             case 'resistance':
                 return { ...base, avoidTest: { ...base.avoidTest, enabled: true } }
             case 'summonItem':
@@ -658,9 +660,11 @@ export class PreEffectItemSheet extends IlarisItemSheet {
             })
             section.appendChild(datalist)
         }
-        section.querySelectorAll('input[name$=".key"]').forEach((input) => {
-            input.setAttribute('list', 'ilaris-pre-effect-keys')
-        })
+        section
+            .querySelectorAll('input[name$=".key"], input[name$=".intervalSource"]')
+            .forEach((input) => {
+                input.setAttribute('list', 'ilaris-pre-effect-keys')
+            })
     }
 
     _defaultPreEffect() {
@@ -669,6 +673,7 @@ export class PreEffectItemSheet extends IlarisItemSheet {
             instant: false,
             changes: [],
             ilarisModifiers: [],
+            physicalExertion: { enabled: false, intervalSource: '' },
             marker: { enabled: false, id: '', label: '' },
             condition: { enabled: false, statusId: '' },
             armedCombat: {
@@ -770,6 +775,7 @@ export class PreEffectItemSheet extends IlarisItemSheet {
 
     _defaultIlarisModifier() {
         return {
+            operation: 'add',
             phase: IlarisModifierPhase.Roll,
             target: IlarisModifierTarget.AT,
             value: '',
@@ -778,6 +784,10 @@ export class PreEffectItemSheet extends IlarisItemSheet {
             selector: { fertigkeit: [], talent: [], situation: [] },
             amplifiedByMaechtigeMagie: false,
             maechtigBonus: '',
+            maechtigFactor: '',
+            maechtigIncrement: '',
+            maechtigEvery: '',
+            maechtigMaxFactor: '',
             diminishedValue: '',
             diminishedMaechtigBonus: '',
             diminishedComparisonValue: '',
