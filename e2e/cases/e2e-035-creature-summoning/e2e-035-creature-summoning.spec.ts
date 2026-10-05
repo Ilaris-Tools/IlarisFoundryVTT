@@ -232,6 +232,219 @@ test.describe('E2E-035 · creature summoning', () => {
         expect(result.selectedCreatureUuid).toBe(result.sourceCreatureUuid)
     })
 
+    for (const { spellName, creatureType } of [
+        { spellName: 'Stein wandle!', creatureType: 'golem' },
+        { spellName: 'Chimaeroform Hybridgestalt', creatureType: 'chimaere' },
+    ]) {
+        test(`packed ${spellName} shows an empty ${creatureType} picker and creates no token`, async ({}, testInfo) => {
+            const page = session!.page
+            const pageErrors: string[] = []
+            const consoleDiagnostics: {
+                phase: string
+                type: string
+                text: string
+                url: string
+            }[] = []
+            let diagnosticPhase = 'setup'
+            const onPageError = (error: Error) => pageErrors.push(error.message)
+            const onConsole = (message: any) => {
+                if (['error', 'warning'].includes(message.type())) {
+                    consoleDiagnostics.push({
+                        phase: diagnosticPhase,
+                        type: message.type(),
+                        text: message.text(),
+                        url: message.location().url,
+                    })
+                }
+            }
+            page.on('pageerror', onPageError)
+            page.on('console', onConsole)
+
+            let fixture:
+                | {
+                      spellId: string
+                      casterTokenId: string
+                      tokenIdsBefore: string[]
+                      actorIdsBefore: string[]
+                  }
+                | undefined
+            try {
+                creaturePacksSetting = await setFoundrySettingForTest(
+                    page,
+                    'Ilaris',
+                    'kreaturenPacks',
+                    '["Ilaris.kreaturen"]',
+                )
+                fixture = await page.evaluate(
+                    async ({ actorName, packId, sourceName, allowedType }) => {
+                        const actor = game.actors?.getName(actorName) as any
+                        const scene = canvas.scene as any
+                        const spellPack = game.packs?.get(packId) as any
+                        const creaturePack = game.packs?.get('Ilaris.kreaturen') as any
+                        const source = (await spellPack?.getDocuments())?.find(
+                            (entry: any) => entry.name === sourceName,
+                        ) as any
+                        const matchingCreatures = (await creaturePack?.getDocuments())?.filter(
+                            (entry: any) =>
+                                entry.type === 'kreatur' &&
+                                entry.system.kreaturentyp === allowedType,
+                        ) as any[] | undefined
+                        if (!actor || !scene || !source || !matchingCreatures)
+                            throw new Error(`Beschwörungsfixture für ${sourceName} fehlt.`)
+                        if (matchingCreatures.length)
+                            throw new Error(
+                                `Das Standardkompendium enthält bereits ${allowedType}.`,
+                            )
+                        if (
+                            source.system.preEffects?.length !== 1 ||
+                            source.system.preEffects[0].summonCreature?.enabled !== true ||
+                            source.system.preEffects[0].summonCreature?.kreaturentypen?.join(
+                                ',',
+                            ) !== allowedType
+                        ) {
+                            throw new Error(
+                                `Gepacktes ${sourceName} hat kein ${allowedType}-Profil.`,
+                            )
+                        }
+
+                        const [casterToken] = await scene.createEmbeddedDocuments('Token', [
+                            {
+                                name: `E2E ${sourceName} Caster`,
+                                actorId: actor.id,
+                                actorLink: true,
+                                x: canvas.dimensions.sceneX + canvas.grid.size * 20,
+                                y: canvas.dimensions.sceneY + canvas.grid.size * 20,
+                                flags: { ilaris: { e2eEmptySummonPicker: true } },
+                            },
+                        ])
+                        const spellData = source.toObject()
+                        delete spellData._id
+                        spellData.name = `E2E ${sourceName}`
+                        const [spell] = await actor.createEmbeddedDocuments('Item', [spellData])
+                        return {
+                            spellId: spell.id,
+                            casterTokenId: casterToken.id,
+                            tokenIdsBefore: scene.tokens.map((token: any) => token.id),
+                            actorIdsBefore: game.actors.map((entry: any) => entry.id),
+                        }
+                    },
+                    {
+                        actorName: ACTOR_NAME,
+                        packId: SPELL_PACK,
+                        sourceName: spellName,
+                        allowedType: creatureType,
+                    },
+                )
+                createdTokenIds.push(fixture.casterTokenId)
+                createdItemIds.push(fixture.spellId)
+
+                await page.waitForFunction(
+                    (tokenId) => Boolean(canvas.tokens?.get(tokenId)),
+                    fixture.casterTokenId,
+                )
+                await page.evaluate(
+                    (tokenId) => canvas.tokens?.get(tokenId)?.control(),
+                    fixture.casterTokenId,
+                )
+                diagnosticPhase = 'caster sheet'
+                const actorWindow = await openActorSheet(page, ACTOR_NAME)
+                diagnosticPhase = 'spell dialog'
+                await openSpellDialog(actorWindow, `E2E ${spellName}`)
+                const spellDialog = page.locator('.application.uebernatuerlich-dialog').last()
+                await expect(spellDialog).toBeVisible()
+                const typeSelector = spellDialog.locator('.summon-creature-type')
+                const sourceSelector = spellDialog.locator('.summon-creature-source')
+                await expect(typeSelector).toBeVisible()
+                await expect(sourceSelector).toBeVisible()
+                await expect(typeSelector).toHaveValue(creatureType)
+                await expect(typeSelector.locator('option')).toHaveCount(1)
+                await expect(sourceSelector.locator('option')).toHaveCount(0)
+                await expect(
+                    spellDialog.locator('.summon-creature-selector .notification.warning'),
+                ).toHaveText('Keine passende Kreatur im ausgewählten Kompendium.')
+                await page.screenshot({
+                    path: testInfo.outputPath(`${creatureType}-empty-summon-picker.png`),
+                })
+
+                const successButton = spellDialog.locator('.clickable-summary.energie-erfolg')
+                await expect(successButton).toBeVisible()
+                diagnosticPhase = 'cast'
+                await successButton.click()
+                await expect(page.locator('#notifications .notification.warning')).toContainText(
+                    'Die ausgewählte Kreatur ist nicht in den konfigurierten Kreaturen-Kompendien verfügbar.',
+                )
+                const afterCast = await page.evaluate(() => ({
+                    tokenIds: canvas.scene?.tokens.map((token: any) => token.id) ?? [],
+                    actorIds: game.actors.map((actor: any) => actor.id),
+                }))
+                expect(afterCast.tokenIds.sort()).toEqual([...fixture.tokenIdsBefore].sort())
+                expect(afterCast.actorIds.sort()).toEqual([...fixture.actorIdsBefore].sort())
+                const invalidNumberInputs = await page.evaluate(() =>
+                    Array.from(
+                        document.querySelectorAll('input[type="number"][value="false"]'),
+                    ).map((input) => ({
+                        name: input.getAttribute('name'),
+                        value: input.getAttribute('value'),
+                    })),
+                )
+                const hasExistingFalseManeuverInputs =
+                    invalidNumberInputs.length > 0 &&
+                    invalidNumberInputs.every(
+                        (input) =>
+                            input.name === 'item.manoever..inputValue.value' &&
+                            input.value === 'false',
+                    )
+                expect(pageErrors).toEqual([])
+                expect(
+                    consoleDiagnostics.filter((message) => {
+                        const existingWeaponWarning =
+                            message.type === 'warning' &&
+                            message.text === 'Waffeneigenschaft "Test" not found - skipping' &&
+                            ['setup', 'cast'].includes(message.phase) &&
+                            message.url.includes('/systems/Ilaris/scripts/waffe/data/waffe.js')
+                        const existingManeuverInputWarning =
+                            message.type === 'warning' &&
+                            message.text ===
+                                'The specified value "false" cannot be parsed, or is out of range.' &&
+                            message.phase === 'spell dialog' &&
+                            message.url.includes('/scripts/foundry.mjs') &&
+                            hasExistingFalseManeuverInputs
+                        const expectedMissingCreatureWarning =
+                            message.type === 'warning' &&
+                            message.text.trim() ===
+                                'Die ausgewählte Kreatur ist nicht in den konfigurierten Kreaturen-Kompendien verfügbar.' &&
+                            message.phase === 'cast' &&
+                            message.url.includes('/scripts/foundry.mjs')
+                        return (
+                            !existingWeaponWarning &&
+                            !existingManeuverInputWarning &&
+                            !expectedMissingCreatureWarning
+                        )
+                    }),
+                    JSON.stringify({ consoleDiagnostics, invalidNumberInputs }),
+                ).toEqual([])
+            } finally {
+                if (fixture) {
+                    const created = await page.evaluate(
+                        ({ tokenIdsBefore, actorIdsBefore }) => ({
+                            tokenIds: (canvas.scene?.tokens ?? [])
+                                .filter((token: any) => !tokenIdsBefore.includes(token.id))
+                                .map((token: any) => token.id),
+                            actorIds: game.actors
+                                .filter((actor: any) => !actorIdsBefore.includes(actor.id))
+                                .map((actor: any) => actor.id),
+                        }),
+                        fixture,
+                    )
+                    createdTokenIds.push(...created.tokenIds)
+                    createdActorIds.push(...created.actorIds)
+                }
+                page.removeListener('pageerror', onPageError)
+                page.removeListener('console', onConsole)
+            }
+        })
+    }
+
     test('packed Herbeirufung des Feuers visibly summons the selected Feuerdschinn', async ({}, testInfo) => {
         const page = session!.page
         const pageErrors: string[] = []

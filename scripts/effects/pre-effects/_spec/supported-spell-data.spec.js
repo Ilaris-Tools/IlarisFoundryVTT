@@ -16,6 +16,7 @@ const spellSourceDirectory = join(
 const liturgySourceDirectory = join(process.cwd(), 'comp_packs', 'liturgien-und-mirakel', '_source')
 const weaponSourceDirectory = join(process.cwd(), 'comp_packs', 'waffen', '_source')
 const itemSourceDirectory = join(process.cwd(), 'comp_packs', 'gegenstande', '_source')
+const creatureSourceDirectory = join(process.cwd(), 'comp_packs', 'kreaturen', '_source')
 
 function readSpell(filename) {
     return JSON.parse(readFileSync(join(spellSourceDirectory, filename), 'utf8'))
@@ -31,6 +32,10 @@ function readWeapon(filename) {
 
 function readItem(filename) {
     return JSON.parse(readFileSync(join(itemSourceDirectory, filename), 'utf8'))
+}
+
+function readCreature(filename) {
+    return JSON.parse(readFileSync(join(creatureSourceDirectory, filename), 'utf8'))
 }
 
 function expectDamageChange(preEffect, { value, damageType, maechtigBonus = '' }) {
@@ -231,6 +236,50 @@ describe('reviewed supported spell pre-effect source data', () => {
                 },
             ])
         }
+    })
+
+    it('authors Golem and Chimera creation spells without reclassifying existing creatures', () => {
+        const cases = [
+            [
+                'Staub_wandle__7r8rCeueei2zxpke.json',
+                'golem',
+                'Du erschaffst einen Golem aus Sand (mehr zu Beschwörungen siehe S. 81). Der Golem hat sich nach 1 Stunde an seine Existenz gewöhnt und ist einsatzfähig.',
+            ],
+            [
+                'Stein_wandle__eJhHQecyCdinr5Fu.json',
+                'golem',
+                'Du erschaffst einen Golem aus Holz, Stein oder anderen Materialien (mehr zu Beschwörungen siehe S. 81). Der Golem hat sich nach 1 Stunde an seine Existenz gewöhnt und ist einsatzfähig.',
+            ],
+            [
+                'Chimaeroform_Hybridgestalt_tWi2U4CnS6xMBT3u.json',
+                'chimaere',
+                'Du erschaffst eine Chimäre aus zwei oder mehr Lebewesen (mehr zu Beschwörungen siehe S. 81). Eines dieser Lebewesen kann durch einen Dämon ersetzt werden. Die Chimäre hat sich nach 1 Stunde an ihre Existenz gewöhnt und ist einsatzfähig.',
+            ],
+        ]
+
+        for (const [filename, creatureType, text] of cases) {
+            const spell = readSpell(filename)
+            expect(spell.system.text).toBe(text)
+            expect(spell.system.preEffects).toEqual([
+                {
+                    baseDuration: 0,
+                    instant: false,
+                    changes: [],
+                    ilarisModifiers: [],
+                    summonCreature: {
+                        enabled: true,
+                        kreaturentypen: [creatureType],
+                        boundResourceCost: { enabled: false, resource: 'gasp', amount: 0 },
+                        dominationChecks: { enabled: false },
+                    },
+                },
+            ])
+        }
+
+        expect(readCreature('Alter_Golem_pCP79sH9gGyQRMa2.json').system.kreaturentyp).toBe('mythen')
+        expect(readCreature('Wei_er_Hetzer_aZLvvrYDZjVmaJRC.json').system.kreaturentyp).toBe(
+            'daimonid',
+        )
     })
 
     it('authors Bannschwert as a persistent selected-weapon enchantment', () => {
