@@ -13,7 +13,10 @@ import {
     getArmedDamageFormula,
     resolveArmedAttack,
 } from '../../effects/pre-effects/armed-combat-effects.js'
-import { getWeaponEnchantmentCombatContext } from '../../effects/pre-effects/weapon-enchantments.js'
+import {
+    getWeaponDamageType,
+    getWeaponEnchantmentCombatContext,
+} from '../../effects/pre-effects/weapon-enchantments.js'
 import { applyPreEffects, toArray } from '../../effects/pre-effects/pre-effects-processor.js'
 import { dispatchBallisticDefenseOutcome } from '../ballistic-spell-resolution.js'
 
@@ -728,7 +731,7 @@ export class AngriffDialog extends CombatDialog {
         let nodmg = { name: '', value: false }
         let trefferzone = 0
         let schaden = this.item.getTp()
-        let damageType = 'PROFAN'
+        let damageType = getWeaponDamageType(this.item)
         let trueDamage = false
 
         // Collect all modifications from all maneuvers

@@ -12,7 +12,10 @@ import {
     getArmedAttackContext,
     resolveArmedAttack,
 } from '../../effects/pre-effects/armed-combat-effects.js'
-import { getWeaponEnchantmentCombatContext } from '../../effects/pre-effects/weapon-enchantments.js'
+import {
+    getWeaponDamageType,
+    getWeaponEnchantmentCombatContext,
+} from '../../effects/pre-effects/weapon-enchantments.js'
 
 export class FernkampfAngriffDialog extends CombatDialog {
     /** @override */
@@ -381,7 +384,7 @@ export class FernkampfAngriffDialog extends CombatDialog {
         let trefferzone = 0
         let schaden = this.item.getTp()
         let fumble_val = 1
-        let damageType = 'PROFAN'
+        let damageType = getWeaponDamageType(this.item)
         let trueDamage = false
 
         // Kombinierte Aktion kbak

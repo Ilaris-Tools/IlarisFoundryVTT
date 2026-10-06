@@ -14,6 +14,7 @@ import { summonItemFromPreEffect } from './summoned-items.js'
 import { summonCreatureFromPreEffect } from './summoned-creatures.js'
 import { createSpellSphereFromPreEffect } from './spell-spheres.js'
 import { applyWeaponEnchantment } from './weapon-enchantments.js'
+import { createItemTargetEffects } from './item-target-effects.js'
 import { addConditionSource } from '../status-conditions.js'
 import { isPassiveZoneEffect } from '../zone-effect-ownership.js'
 import { createConcentrationProvenance, requiresConcentration } from '../concentration-lifecycle.js'
@@ -348,7 +349,27 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
 
             const effectiveDuration =
                 appliedPreEffect.baseDuration + maneuverDurationBonus + (isSelfCast ? 1 : 0)
-            if (appliedPreEffect.summonItem?.enabled || appliedPreEffect.summonItem?.sourceUuid) {
+            if (appliedPreEffect.itemTarget?.enabled) {
+                try {
+                    await createItemTargetEffects({
+                        targetActor,
+                        caster,
+                        spellItem: item,
+                        itemTarget: appliedPreEffect.itemTarget,
+                        effectiveDuration,
+                        maechtigeQs,
+                        preEffectIndex,
+                        applicationId,
+                        concentration,
+                        spellModificationId: context.spellModificationId || '',
+                    })
+                } catch (error) {
+                    ui?.notifications?.error(error.message)
+                }
+            } else if (
+                appliedPreEffect.summonItem?.enabled ||
+                appliedPreEffect.summonItem?.sourceUuid
+            ) {
                 await summonItemFromPreEffect({
                     targetActor,
                     preEffect: appliedPreEffect,

@@ -1,7 +1,7 @@
 /**
- * E2E-049 – Bannschwert uses visible selection and item-sheet release controls.
+ * E2E-049 – Bannschwert creates Item Active Effects and uses visible release controls.
  *
- * @spec openspec/changes/add-weapon-enchantments/specs/weapon-enchantments/spec.md
+ * @spec openspec/changes/add-item-target-pre-effects/specs/weapon-enchantments/spec.md
  */
 
 import { expect, test } from '@playwright/test'
@@ -28,9 +28,30 @@ const SPELL_UUID = 'Compendium.Ilaris.zauberspruche-und-rituale.Item.YjKGD5RL5gf
 type WeaponSetup = { id: string; name: string; type: string }
 type Setup = { weapons: WeaponSetup[] }
 
+async function removeTestOwnedEnchantments(page: import('@playwright/test').Page) {
+    await page.evaluate(
+        async ({ actorName, spellName }) => {
+            const actor = game.actors?.getName(actorName) as any
+            if (!actor) throw new Error('E2E-Bannschwert-Actor fehlt.')
+            for (const item of actor.items as any[]) {
+                const ids = Array.from(item.effects ?? [])
+                    .filter(
+                        (effect: any) =>
+                            effect.flags?.ilaris?.spellName === spellName &&
+                            effect.flags?.ilaris?.sourceActorUuid === actor.uuid &&
+                            effect.flags?.ilaris?.itemEffectKind,
+                    )
+                    .map((effect: any) => effect.id)
+                if (ids.length) await item.deleteEmbeddedDocuments('ActiveEffect', ids)
+            }
+        },
+        { actorName: ACTOR_NAME, spellName: SPELL_NAME },
+    )
+}
+
 async function castBannschwert(
     page: import('@playwright/test').Page,
-    weaponName: string,
+    weapon: WeaponSetup,
     screenshotPath?: string,
 ) {
     const actorSheet = await openActorSheet(page, ACTOR_NAME)
@@ -38,10 +59,11 @@ async function castBannschwert(
     const spellDialog = page.locator('.application.uebernatuerlich-dialog').last()
     await expect(spellDialog).toBeVisible({ timeout: 15000 })
 
-    const selector = spellDialog.locator('.weapon-enchantment-selector select')
+    const selector = spellDialog.locator('.item-target-selector select.item-target-source')
     await expect(selector).toBeVisible({ timeout: 15000 })
+    await expect(spellDialog.locator('.item-target-selector')).toContainText('Waffe verzaubern')
     if (screenshotPath) await spellDialog.screenshot({ path: screenshotPath })
-    await selector.selectOption({ label: weaponName })
+    await selector.selectOption(weapon.id)
     await expect(selector).toHaveValue(
         await selector.locator('option:checked').getAttribute('value'),
     )
@@ -61,16 +83,14 @@ async function castBannschwert(
         chatCount,
     )
     await page.waitForFunction(
-        ({ actorName, weaponName, spellName }) => {
+        ({ actorName, weaponId, spellName }) => {
             const actor = game.actors?.getName(actorName) as any
-            const weapon = Array.from(actor?.items ?? []).find(
-                (item: any) => item.name === weaponName,
-            ) as any
-            return Array.from(weapon?.flags?.ilaris?.weaponEnchantments ?? []).some(
-                (entry: any) => entry.source?.spellName === spellName,
+            const selectedWeapon = actor?.items.get(weaponId) as any
+            return Array.from(selectedWeapon?.effects ?? []).some(
+                (effect: any) => effect.flags?.ilaris?.spellName === spellName,
             )
         },
-        { actorName: ACTOR_NAME, weaponName, spellName: SPELL_NAME },
+        { actorName: ACTOR_NAME, weaponId: weapon.id, spellName: SPELL_NAME },
         { timeout: 20000 },
     )
 }
@@ -91,6 +111,7 @@ test.describe('E2E-049 · weapon enchantments', () => {
 
     test.beforeEach(async () => {
         const page = session!.page
+        await removeTestOwnedEnchantments(page)
         await assertE2EBaseline(page)
         diagnostics = []
         snapshot = undefined
@@ -110,14 +131,6 @@ test.describe('E2E-049 · weapon enchantments', () => {
                 const weapons = Array.from(actor.items).filter((item: any) =>
                     ['nahkampfwaffe', 'fernkampfwaffe'].includes(item.type),
                 ) as any[]
-                await Promise.all(
-                    weapons.map((weapon) => {
-                        const enchantments = Array.from(
-                            weapon.flags?.ilaris?.weaponEnchantments ?? [],
-                        ).filter((entry: any) => entry.source?.spellName !== spellName)
-                        return weapon.update({ 'flags.ilaris.weaponEnchantments': enchantments })
-                    }),
-                )
                 const first = weapons.find((item) => item.type === 'nahkampfwaffe')
                 const second = weapons.find((item) => item.id !== first?.id)
                 if (!first || !second)
@@ -125,10 +138,34 @@ test.describe('E2E-049 · weapon enchantments', () => {
                 const data = source.toObject()
                 delete data._id
                 data.name = spellName
-                await actor.createEmbeddedDocuments('Item', [data])
+                const firstData = first.toObject()
+                delete firstData._id
+                firstData.name = 'E2E Bannschwert Waffe 1'
+                firstData.effects = []
+                firstData.flags = {
+                    ...firstData.flags,
+                    ilaris: { ...firstData.flags?.ilaris, weaponEnchantments: [] },
+                }
+                const secondData = second.toObject()
+                delete secondData._id
+                secondData.name = 'E2E Bannschwert Waffe 2'
+                secondData.effects = []
+                secondData.flags = {
+                    ...secondData.flags,
+                    ilaris: { ...secondData.flags?.ilaris, weaponEnchantments: [] },
+                }
+                const created = await actor.createEmbeddedDocuments('Item', [
+                    data,
+                    firstData,
+                    secondData,
+                ])
                 await actor.update({ 'system.abgeleitete.asp_stern': 100 })
+                const firstClone = created.find((item: any) => item.name === firstData.name)
+                const secondClone = created.find((item: any) => item.name === secondData.name)
+                if (!firstClone || !secondClone)
+                    throw new Error('E2E-Waffen wurden nicht erstellt.')
                 return {
-                    weapons: [first, second].map((weapon) => ({
+                    weapons: [firstClone, secondClone].map((weapon) => ({
                         id: weapon.id,
                         name: weapon.name,
                         type: weapon.type,
@@ -144,6 +181,10 @@ test.describe('E2E-049 · weapon enchantments', () => {
         const page = session!.page
         await runE2ECleanups([
             { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            {
+                name: 'remove test-owned enchantments',
+                run: () => removeTestOwnedEnchantments(page),
+            },
             {
                 name: 'restore actor',
                 run: () =>
@@ -162,13 +203,9 @@ test.describe('E2E-049 · weapon enchantments', () => {
         const page = session!.page
         const [firstWeapon, secondWeapon] = setup.weapons
 
-        await castBannschwert(
-            page,
-            firstWeapon.name,
-            testInfo.outputPath('bannschwert-selector.png'),
-        )
+        await castBannschwert(page, firstWeapon, testInfo.outputPath('bannschwert-selector.png'))
         await closeOpenApplications(page)
-        await castBannschwert(page, secondWeapon.name)
+        await castBannschwert(page, secondWeapon)
         await closeOpenApplications(page)
 
         const actorSheet = await openActorSheet(page, ACTOR_NAME)
@@ -184,7 +221,7 @@ test.describe('E2E-049 · weapon enchantments', () => {
         const attackSummary = attackDialog.locator('.modifier-summary.attack-summary')
         await expect(attackSummary).not.toContainText('Bannschwert')
         await banishmentCheckbox.check()
-        await expect(attackSummary).toContainText('Bannschwert: Bannung beschworener Wesenheit')
+        await expect(attackSummary).toContainText(`Ilaris: ${SPELL_NAME}`)
         await attackDialog.screenshot({
             path: testInfo.outputPath('bannschwert-attack-dialog.png'),
         })
@@ -194,6 +231,15 @@ test.describe('E2E-049 · weapon enchantments', () => {
             (baseline) => (game.messages?.contents?.length ?? 0) > baseline,
             attackChatCount,
         )
+        const routedDamageType = await page.evaluate((weaponId) => {
+            const dialogs = Array.from((foundry.applications as any).instances?.values() ?? [])
+            const dialog = dialogs.find(
+                (app: any) =>
+                    app.constructor?.name === 'AngriffDialog' && app.item?.id === weaponId,
+            ) as any
+            return dialog?.damageType ?? null
+        }, firstWeapon.id)
+        expect(routedDamageType).toBe('MAGISCH')
 
         await closeOpenApplications(page)
         const releaseActorSheet = await openActorSheet(page, ACTOR_NAME)
@@ -202,11 +248,14 @@ test.describe('E2E-049 · weapon enchantments', () => {
             .locator(`section.tab.kampf [data-action="itemEdit"][data-itemid="${firstWeapon.id}"]`)
             .click()
         const weaponSheet = page.locator('.application.waffe').last()
-        const enchantments = weaponSheet.locator('section.weapon-enchantments')
+        const enchantments = weaponSheet.locator('section.item-effect-applications')
         await expect(enchantments).toBeVisible({ timeout: 15000 })
         await expect(enchantments).toContainText('Aktive Verzauberungen')
-        await expect(enchantments).toContainText('Magisch')
-        const releaseControls = enchantments.locator('[data-action="releaseWeaponEnchantment"]')
+        await expect(enchantments).toContainText(SPELL_NAME)
+        const releaseControls = enchantments
+            .locator('.item-effect-entry')
+            .filter({ hasText: SPELL_NAME })
+            .locator('[data-action="releaseItemEffect"][data-application-id]')
         await expect(releaseControls).toHaveCount(1)
         await expect(releaseControls).toBeVisible()
         await weaponSheet.screenshot({ path: testInfo.outputPath('bannschwert-weapon-sheet.png') })
@@ -214,52 +263,69 @@ test.describe('E2E-049 · weapon enchantments', () => {
         const combat = await page.evaluate(
             ({ actorName, firstWeapon, secondWeapon }) => {
                 const actor = game.actors?.getName(actorName) as any
-                const first = Array.from(actor?.items ?? []).find(
-                    (item: any) => item.name === firstWeapon,
-                )
-                const second = Array.from(actor?.items ?? []).find(
-                    (item: any) => item.name === secondWeapon,
-                )
-                return import('/systems/Ilaris/scripts/effects/pre-effects/weapon-enchantments.js').then(
-                    (enchantments) => ({
-                        ordinary: enchantments.getWeaponEnchantmentCombatContext(first, {
-                            banishmentAgainstSummoned: false,
-                        }),
-                        banishment: enchantments.getWeaponEnchantmentCombatContext(first, {
-                            banishmentAgainstSummoned: true,
-                        }),
-                        secondApplications: Array.from(
-                            (second as any)?.flags?.ilaris?.weaponEnchantments ?? [],
-                        ).length,
-                    }),
-                )
+                const first = actor?.items.get(firstWeapon)
+                const second = actor?.items.get(secondWeapon)
+                const effects = Array.from((first as any)?.effects ?? []) as any[]
+                const secondEffects = Array.from((second as any)?.effects ?? []) as any[]
+                return {
+                    damageType: (first as any)?.system?.schadenstyp,
+                    itemEffect: effects
+                        .find((effect) =>
+                            effect.changes?.some(
+                                (change: any) => change.key === 'system.schadenstyp',
+                            ),
+                        )
+                        ?.toObject(),
+                    transferEffect: effects
+                        .find((effect) => effect.flags?.ilaris?.itemEffectKind === 'transfer')
+                        ?.toObject(),
+                    firstLegacyApplications: Array.from(
+                        (first as any)?.flags?.ilaris?.weaponEnchantments ?? [],
+                    ).length,
+                    secondApplications: secondEffects.filter(
+                        (effect) => effect.flags?.ilaris?.spellName === 'E2E Bannschwert',
+                    ).length,
+                }
             },
             {
                 actorName: ACTOR_NAME,
-                firstWeapon: firstWeapon.name,
-                secondWeapon: secondWeapon.name,
+                firstWeapon: firstWeapon.id,
+                secondWeapon: secondWeapon.id,
             },
         )
-        expect(combat.ordinary).toEqual({ magisch: true, banishmentBonus: 0 })
-        expect(combat.banishment).toEqual({ magisch: true, banishmentBonus: 2 })
-        expect(combat.secondApplications).toBe(1)
+        expect(combat.damageType).toBe('MAGISCH')
+        expect(combat.itemEffect).toMatchObject({
+            transfer: false,
+            system: {
+                changes: [expect.objectContaining({ key: 'system.schadenstyp', value: 'MAGISCH' })],
+            },
+        })
+        expect(combat.transferEffect).toMatchObject({ transfer: true })
+        expect(combat.firstLegacyApplications).toBe(0)
+        expect(combat.secondApplications).toBe(2)
 
         await releaseControls.click()
         await page.waitForFunction(
             ({ actorName, firstWeapon, secondWeapon }) => {
                 const actor = game.actors?.getName(actorName) as any
                 const items = Array.from(actor?.items ?? []) as any[]
-                const first = items.find((item) => item.name === firstWeapon)
-                const second = items.find((item) => item.name === secondWeapon)
+                const first = items.find((item) => item.id === firstWeapon)
+                const second = items.find((item) => item.id === secondWeapon)
                 return (
-                    Array.from(first?.flags?.ilaris?.weaponEnchantments ?? []).length === 0 &&
-                    Array.from(second?.flags?.ilaris?.weaponEnchantments ?? []).length === 1
+                    Array.from(first?.effects ?? []).filter(
+                        (effect: any) => effect.flags?.ilaris?.spellName === 'E2E Bannschwert',
+                    ).length === 0 &&
+                    Array.from(second?.effects ?? []).filter(
+                        (effect: any) => effect.flags?.ilaris?.spellName === 'E2E Bannschwert',
+                    ).length === 2 &&
+                    first?.system?.schadenstyp === 'PROFAN' &&
+                    second?.system?.schadenstyp === 'MAGISCH'
                 )
             },
             {
                 actorName: ACTOR_NAME,
-                firstWeapon: firstWeapon.name,
-                secondWeapon: secondWeapon.name,
+                firstWeapon: firstWeapon.id,
+                secondWeapon: secondWeapon.id,
             },
             { timeout: 15000 },
         )

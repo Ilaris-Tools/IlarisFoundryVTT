@@ -108,6 +108,29 @@ describe('AngriffDialog summary context', () => {
         })
     })
 
+    it('starts melee damage routing from the selected weapon prepared damage type', async () => {
+        const dialog = createDialog()
+        dialog.item.system.schadenstyp = 'MAGISCH'
+        dialog.item.system.manoever = {
+            kbak: { selected: false },
+            vlof: { selected: false },
+            vldf: { selected: false },
+            pssl: { selected: false },
+            rwdf: { selected: false },
+            rkaz: { selected: false },
+            lcht: { selected: '0', angepasst: 0 },
+        }
+        dialog.item.manoever = []
+        dialog.applyCommonDamageLogic = jest.fn(async (context) => context)
+
+        await dialog.updateManoeverMods()
+
+        expect(dialog.applyCommonDamageLogic).toHaveBeenCalledWith(
+            expect.objectContaining({ damageType: 'MAGISCH' }),
+        )
+        expect(dialog.damageType).toBe('MAGISCH')
+    })
+
     it('disables attack and damage summary actions in defense mode without riposte', () => {
         const dialog = createDialog({ isDefenseMode: true })
 

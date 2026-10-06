@@ -3,6 +3,8 @@ import { createItemTemplateFields } from './shared.js'
 export function createItemTypeDataModels(TypeDataModel, h) {
     const createWaffeFields = () => ({
         tp: h.string(''),
+        schadenstyp: h.string('PROFAN'),
+        schadenBonus: h.number(0),
         fertigkeit: h.string(''),
         talent: h.string(''),
         rw: h.number(0),

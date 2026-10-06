@@ -193,6 +193,125 @@ describe('pre-effect processor', () => {
         expect(global.ActiveEffect.createDocuments).not.toHaveBeenCalled()
     })
 
+    it('routes a selected Item Pre-Effect to only that owned Item with separate transfer data', async () => {
+        const selected = {
+            id: 'selected-armor',
+            type: 'ruestung',
+            system: { rs: 1, gewicht: 2 },
+            effects: [],
+            createEmbeddedDocuments: jest.fn().mockResolvedValue([]),
+        }
+        const other = {
+            id: 'other-armor',
+            type: 'ruestung',
+            system: { rs: 1, gewicht: 2 },
+            effects: [],
+            createEmbeddedDocuments: jest.fn().mockResolvedValue([]),
+        }
+        const caster = createTargetActor({
+            id: 'caster-id',
+            uuid: 'Actor.caster',
+            items: new Map([
+                [selected.id, selected],
+                [other.id, other],
+            ]),
+        })
+        global.game.actors = { get: jest.fn((id) => (id === caster.id ? caster : undefined)) }
+
+        await applyPreEffects(
+            { success: true },
+            {
+                item: { name: 'Rüstungszauber', uuid: 'Item.spell', system: {} },
+                actor: caster,
+                selectedActors: [{ actorId: caster.id }],
+                speaker: {},
+            },
+            {},
+            {
+                applicationId: 'cast-one',
+                preEffects: [
+                    {
+                        baseDuration: 2,
+                        itemTarget: {
+                            enabled: true,
+                            types: ['ruestung'],
+                            selectedItemId: selected.id,
+                            changes: [{ key: 'system.rs', type: 'add', value: '2' }],
+                            ilarisModifiers: [{ target: 'probe', value: '1' }],
+                        },
+                    },
+                ],
+            },
+        )
+
+        expect(selected.createEmbeddedDocuments).toHaveBeenCalledWith(
+            'ActiveEffect',
+            expect.arrayContaining([
+                expect.objectContaining({
+                    transfer: false,
+                    changes: [expect.objectContaining({ key: 'system.rs', mode: 2, value: '2' })],
+                    flags: {
+                        ilaris: expect.objectContaining({
+                            applicationId: 'cast-one:caster-id',
+                            targetItemId: selected.id,
+                        }),
+                    },
+                }),
+                expect.objectContaining({
+                    transfer: true,
+                    changes: [],
+                    system: expect.objectContaining({
+                        ilarisModifiers: [
+                            expect.objectContaining({
+                                selector: expect.objectContaining({ itemId: selected.id }),
+                            }),
+                        ],
+                    }),
+                }),
+            ]),
+        )
+        expect(other.createEmbeddedDocuments).not.toHaveBeenCalled()
+        expect(global.ActiveEffect.createDocuments).not.toHaveBeenCalled()
+    })
+
+    it('rejects a stale Item selection without creating an effect', async () => {
+        const caster = createTargetActor({
+            id: 'caster-id',
+            uuid: 'Actor.caster',
+            items: new Map(),
+        })
+        global.game.actors = { get: jest.fn((id) => (id === caster.id ? caster : undefined)) }
+        global.ui = { notifications: { error: jest.fn() } }
+
+        await applyPreEffects(
+            { success: true },
+            {
+                item: { name: 'Rüstungszauber', uuid: 'Item.spell', system: {} },
+                actor: caster,
+                selectedActors: [{ actorId: caster.id }],
+                speaker: {},
+            },
+            {},
+            {
+                preEffects: [
+                    {
+                        itemTarget: {
+                            enabled: true,
+                            types: ['ruestung'],
+                            selectedItemId: 'removed-armor',
+                            changes: [{ key: 'system.rs', type: 'add', value: '2' }],
+                        },
+                    },
+                ],
+            },
+        )
+
+        expect(global.ui.notifications.error).toHaveBeenCalledWith(
+            expect.stringMatching(/eigenen Gegenstand/),
+        )
+        expect(global.ActiveEffect.createDocuments).not.toHaveBeenCalled()
+    })
+
     it('does not materialize Corpofrigo after the target Magieresistenz defeats the cast', async () => {
         const target = createTargetActor()
         global.game.actors = { get: jest.fn(() => target) }

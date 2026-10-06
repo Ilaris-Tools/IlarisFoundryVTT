@@ -19,10 +19,9 @@
     "gruppe": 0,
     "preEffects": [
       {
-        "weaponEnchantment": {
+        "itemTarget": {
           "enabled": true,
-          "magisch": true,
-          "banishmentBonus": 2,
+          "types": ["nahkampfwaffe", "fernkampfwaffe"],
           "lifecycle": {
             "type": "persistent"
           },
@@ -38,7 +37,25 @@
                 "reichweite": 2
               }
             ]
-          }
+          },
+          "changes": [
+            {
+              "key": "system.schadenstyp",
+              "type": "override",
+              "value": "MAGISCH"
+            }
+          ],
+          "ilarisModifiers": [
+            {
+              "phase": "roll",
+              "target": "at",
+              "value": "2",
+              "stacking": "add",
+              "selector": {
+                "situation": "banishmentAgainstSummoned"
+              }
+            }
+          ]
         },
         "changes": [],
         "ilarisModifiers": []

@@ -127,6 +127,30 @@ describe('FernkampfAngriffDialog summary context', () => {
         )
     })
 
+    it('starts ranged damage routing from the selected weapon prepared damage type', async () => {
+        const dialog = createDialog()
+        dialog.item.system.schadenstyp = 'MAGISCH'
+        dialog.item.system.manoever = {
+            kbak: { selected: false },
+            gzkl: { selected: '2' },
+            lcht: { selected: '0', angepasst: 0 },
+            wttr: { selected: '0' },
+            bwng: { selected: '0' },
+            dckg: { selected: '0' },
+            kgtl: { selected: '0' },
+            rflx: false,
+        }
+        dialog.item.manoever = []
+        dialog.applyCommonDamageLogic = jest.fn(async (context) => context)
+
+        await dialog.updateManoeverMods()
+
+        expect(dialog.applyCommonDamageLogic).toHaveBeenCalledWith(
+            expect.objectContaining({ damageType: 'MAGISCH' }),
+        )
+        expect(dialog.damageType).toBe('MAGISCH')
+    })
+
     it('filters aimed-strike-only damage rows when aimed strike is not active', () => {
         const dialog = createDialog()
         dialog.text_dm = 'Trefferzone: Kopf gewählt\nGezielter Schlag: +4 gewählt\nWuchtschuss +2\n'

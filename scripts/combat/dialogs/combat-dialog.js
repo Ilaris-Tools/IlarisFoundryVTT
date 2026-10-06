@@ -393,7 +393,11 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
             target,
             fertigkeit: this.getIlarisFertigkeitContext(),
             talent: this.item?.system?.talent || '',
-            situation: this.getIlarisSituationTags(),
+            situation: [
+                ...this.getIlarisSituationTags(),
+                ...(this.banishmentAgainstSummoned ? ['banishmentAgainstSummoned'] : []),
+            ],
+            itemId: this.item?.id || '',
         })
     }
 

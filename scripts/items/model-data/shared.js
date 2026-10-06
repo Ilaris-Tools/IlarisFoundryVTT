@@ -43,6 +43,8 @@ export function createNahkampfwaffeDefaults() {
     return {
         ...createItemTemplateDefaults(),
         tp: '',
+        schadenstyp: 'PROFAN',
+        schadenBonus: 0,
         fertigkeit: '',
         talent: '',
         rw: 0,
@@ -65,6 +67,8 @@ export function createFernkampfwaffeDefaults() {
     return {
         ...createItemTemplateDefaults(),
         tp: '',
+        schadenstyp: 'PROFAN',
+        schadenBonus: 0,
         fertigkeit: '',
         talent: '',
         rw: 0,

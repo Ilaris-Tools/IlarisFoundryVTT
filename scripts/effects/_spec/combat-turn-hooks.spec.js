@@ -9,6 +9,54 @@ import { IlarisActiveEffect } from '../active-effect.js'
 import { reduceConditionSourcesForCombatant } from '../status-conditions.js'
 import * as spellSpheres from '../pre-effects/spell-spheres.js'
 
+describe('owned Item effect timing', () => {
+    it('expires an Item effect at the owner turn end without deleting another application', async () => {
+        const item = { id: 'armor', effects: new Map() }
+        const expired = {
+            id: 'adamantium',
+            name: 'Adamantium Erzstruktur',
+            parent: item,
+            disabled: false,
+            isSuppressed: false,
+            hasDotChanges: false,
+            system: {
+                ilarisTiming: { durationType: 'ownerTurns', expiresOn: 'turnEnd', remaining: 1 },
+            },
+            update: jest.fn().mockImplementation(async (changes) => {
+                Object.entries(changes).forEach(([key, value]) => {
+                    expired.system.ilarisTiming[key.split('.').at(-1)] = value
+                })
+            }),
+            delete: jest.fn().mockImplementation(async () => item.effects.delete(expired.id)),
+        }
+        const other = {
+            id: 'other',
+            parent: item,
+            system: { ilarisTiming: { durationType: 'infinite' } },
+            delete: jest.fn(),
+        }
+        item.effects.set(expired.id, expired)
+        item.effects.set(other.id, other)
+        const actor = {
+            id: 'owner',
+            name: 'Held',
+            appliedEffects: [],
+            items: new Map([[item.id, item]]),
+        }
+        const combatant = { actor }
+        global.ChatMessage = { create: jest.fn() }
+
+        await reduceEffectDurationForCombatant(combatant)
+        expect(item.effects.has(expired.id)).toBe(true)
+        await processPendingTurnEndEffects({ combatants: [combatant] })
+
+        expect(expired.delete).toHaveBeenCalledTimes(1)
+        expect(item.effects.has(expired.id)).toBe(false)
+        expect(item.effects.has(other.id)).toBe(true)
+        expect(other.delete).not.toHaveBeenCalled()
+    })
+})
+
 describe('spell sphere owner-turn expiry', () => {
     afterEach(() => jest.restoreAllMocks())
 

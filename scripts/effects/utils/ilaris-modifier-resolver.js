@@ -118,7 +118,8 @@ function modifierMatchesContext(modifier, context) {
         selectorMatches(selector.fertigkeit, context.fertigkeit) &&
         selectorMatches(selector.talent, context.talent) &&
         selectorMatches(selector.attribute, context.attributes) &&
-        selectorMatches(selector.situation, context.situation)
+        selectorMatches(selector.situation, context.situation) &&
+        selectorMatches(selector.itemId, context.itemId)
     )
 }
 

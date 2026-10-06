@@ -1,0 +1,14 @@
+{{#if itemEffectApplications.length}}
+<section class="item-effect-applications">
+    <h3>Aktive Verzauberungen</h3>
+    {{#each itemEffectApplications}}
+    <div class="item-effect-entry">
+        <strong>{{sourceLabel}}</strong>
+        <span>{{lifecycleLabel}}</span>
+        {{#if @root.hasOwner}}
+        <button type="button" data-action="releaseItemEffect" data-application-id="{{applicationId}}">Bindung lösen</button>
+        {{/if}}
+    </div>
+    {{/each}}
+</section>
+{{/if}}

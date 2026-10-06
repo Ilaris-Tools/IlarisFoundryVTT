@@ -25,6 +25,8 @@ function registerHandlebarsPartials() {
         'effect-wirkung': 'systems/Ilaris/scripts/items/templates/partials/effect-wirkung.hbs',
         'pre-effect-card': 'systems/Ilaris/scripts/items/templates/partials/pre-effect-card.hbs',
         'zone-editor': 'systems/Ilaris/scripts/items/templates/partials/zone-editor.hbs',
+        'systems/Ilaris/scripts/items/templates/partials/item-effect-applications.hbs':
+            'systems/Ilaris/scripts/items/templates/partials/item-effect-applications.hbs',
     })
 }
 

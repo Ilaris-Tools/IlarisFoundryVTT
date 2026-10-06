@@ -153,6 +153,9 @@ export class IlarisActor extends Actor {
     prepareData() {
         console.log('prepareData')
         super.prepareData()
+        // Foundry prepares owned Items from source while preparing the Actor.
+        // Apply non-transferred Item changes before Held/Kreatur read equipment.
+        for (const item of this.items || []) item.applyIlarisItemEffects?.()
         this._applyIlarisPrepareModifiers()
     }
 

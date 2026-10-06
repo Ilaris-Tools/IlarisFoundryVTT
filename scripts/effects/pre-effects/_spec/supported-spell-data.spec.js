@@ -282,26 +282,72 @@ describe('reviewed supported spell pre-effect source data', () => {
         )
     })
 
-    it('authors Bannschwert as a persistent selected-weapon enchantment', () => {
+    it('authors Bannschwert as a persistent selected-weapon Item effect', () => {
         const bannschwert = readSpell('Bannschwert_YjKGD5RL5gfkTgy5.json')
+        const profile = bannschwert.system.preEffects?.[0]?.itemTarget
 
-        expect(bannschwert.system.preEffects).toEqual([
-            expect.objectContaining({
-                weaponEnchantment: {
-                    enabled: true,
-                    magisch: true,
-                    banishmentBonus: 2,
-                    lifecycle: { type: 'persistent' },
-                    range: {
-                        base: 0,
-                        maechtigeMagie: [
-                            { stufen: 2, reichweite: 1 },
-                            { stufen: 4, reichweite: 2 },
-                        ],
-                    },
+        expect(bannschwert.system.preEffects).toHaveLength(1)
+        expect(bannschwert.system.preEffects[0]).not.toHaveProperty('weaponEnchantment')
+        expect(profile).toMatchObject({
+            enabled: true,
+            types: ['nahkampfwaffe', 'fernkampfwaffe'],
+            lifecycle: { type: 'persistent' },
+            range: {
+                base: 0,
+                maechtigeMagie: [
+                    { stufen: 2, reichweite: 1 },
+                    { stufen: 4, reichweite: 2 },
+                ],
+            },
+            changes: [{ key: 'system.schadenstyp', type: 'override', value: 'MAGISCH' }],
+            ilarisModifiers: [
+                expect.objectContaining({
+                    phase: 'roll',
+                    target: 'at',
+                    value: '2',
+                    selector: { situation: 'banishmentAgainstSummoned' },
+                }),
+            ],
+        })
+    })
+
+    it('authors Adamantium with type-specific hardness, damage, and armor scaling', () => {
+        const adamantium = readSpell('Adamantium_Erzstruktur_QWvcmxbDxTgNnA33.json')
+        const preEffect = adamantium.system.preEffects?.[0]
+        const profile = preEffect?.itemTarget
+
+        expect(preEffect).toMatchObject({ baseDuration: 960, durationType: 'ownerTurns' })
+        expect(profile).toMatchObject({
+            enabled: true,
+            types: ['nahkampfwaffe', 'fernkampfwaffe', 'ruestung'],
+            maxWeight: 16,
+            lifecycle: { type: 'ownerTurns' },
+            changes: expect.arrayContaining([
+                { key: 'system.haerte', type: 'multiply', value: '2' },
+                {
+                    key: 'system.schadenBonus',
+                    type: 'add',
+                    value: '2',
+                    forTypes: ['nahkampfwaffe', 'fernkampfwaffe'],
+                    amplifiedByMaechtigeMagie: true,
+                    maechtigBonus: '+1',
                 },
-            }),
-        ])
+                {
+                    key: 'system.rs',
+                    type: 'add',
+                    value: '1',
+                    forTypes: ['ruestung'],
+                    amplifiedByMaechtigeMagie: true,
+                    maechtigBonus: '+1',
+                    maechtigEvery: 2,
+                },
+            ]),
+        })
+        expect(profile.changes).toHaveLength(3)
+        expect(profile.ilarisModifiers ?? []).toEqual([])
+        expect(adamantium.system.modifikationen).toContain('Adamantenquader')
+        expect(adamantium.system.modifikationen).toContain('Kristallglanz')
+        expect(adamantium.system.modifikationen).toContain('Zauberklinge')
     })
 
     it('configures Phexens Sternenwurf and Segen der Heiligen Ardare as first-slice summons', () => {

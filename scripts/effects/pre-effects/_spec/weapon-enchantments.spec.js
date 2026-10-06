@@ -2,6 +2,7 @@ import {
     applyWeaponEnchantment,
     getEligibleWeaponOptions,
     getWeaponEnchantmentCombatContext,
+    getWeaponDamageType,
     getWeaponEnchantments,
     releaseWeaponEnchantment,
     reduceWeaponEnchantmentsForCombatant,
@@ -129,6 +130,81 @@ describe('weapon enchantments', () => {
         expect(
             getWeaponEnchantmentCombatContext(sword, { banishmentAgainstSummoned: false }),
         ).toEqual({ magisch: true, banishmentBonus: 0 })
+        expect(
+            getWeaponEnchantmentCombatContext(sword, { banishmentAgainstSummoned: true }),
+        ).toEqual({ magisch: true, banishmentBonus: 2 })
+    })
+
+    it('uses a legacy magic flag only when no active Item damage-type override exists', () => {
+        const sword = weapon('sword', 'Schwert', [{ magisch: true }])
+        sword.system = { schadenstyp: 'PROFAN' }
+        expect(getWeaponDamageType(sword)).toBe('MAGISCH')
+
+        sword.effects = [
+            {
+                disabled: false,
+                isSuppressed: false,
+                transfer: false,
+                changes: [{ key: 'system.schadenstyp', mode: 5, value: 'PROFAN' }],
+            },
+        ]
+        expect(getWeaponDamageType(sword)).toBe('PROFAN')
+
+        sword.effects[0].disabled = true
+        expect(getWeaponDamageType(sword)).toBe('MAGISCH')
+    })
+
+    it('does not add the legacy banishment bonus again for a linked transferred effect', () => {
+        const sword = weapon('sword', 'Schwert', [
+            {
+                applicationId: 'existing-binding',
+                source: { spellUuid: 'Item.bannschwert' },
+                magisch: true,
+                banishmentBonus: 2,
+            },
+        ])
+        sword.effects = [
+            {
+                disabled: false,
+                isSuppressed: false,
+                transfer: true,
+                flags: {
+                    ilaris: {
+                        applicationId: 'existing-binding',
+                        spellUuid: 'Item.bannschwert',
+                        itemEffectKind: 'transfer',
+                    },
+                },
+            },
+        ]
+
+        expect(
+            getWeaponEnchantmentCombatContext(sword, { banishmentAgainstSummoned: true }),
+        ).toEqual({ magisch: true, banishmentBonus: 0 })
+    })
+
+    it('keeps a distinct legacy application even when a new effect has the same spell', () => {
+        const sword = weapon('sword', 'Schwert', [
+            {
+                applicationId: 'old-binding',
+                source: { spellUuid: 'Item.bannschwert' },
+                magisch: true,
+                banishmentBonus: 2,
+            },
+        ])
+        sword.effects = [
+            {
+                transfer: true,
+                flags: {
+                    ilaris: {
+                        applicationId: 'new-binding',
+                        spellUuid: 'Item.bannschwert',
+                        itemEffectKind: 'transfer',
+                    },
+                },
+            },
+        ]
+
         expect(
             getWeaponEnchantmentCombatContext(sword, { banishmentAgainstSummoned: true }),
         ).toEqual({ magisch: true, banishmentBonus: 2 })

@@ -63,17 +63,54 @@ export function getWeaponEnchantments(item) {
     return asArray(item?.flags?.ilaris?.weaponEnchantments)
 }
 
+function activeItemEffects(item) {
+    return itemValues(item?.effects).filter(
+        (effect) => !effect?.disabled && !effect?.isSuppressed && effect?.active !== false,
+    )
+}
+
+/** Resolve the prepared weapon type, keeping older magic flags as a fallback. */
+export function getWeaponDamageType(item) {
+    const preparedType = item?.system?.schadenstyp || 'PROFAN'
+    const hasItemOverride = activeItemEffects(item).some(
+        (effect) =>
+            effect.transfer !== true &&
+            asArray(effect.changes).some(
+                (change) =>
+                    change?.key === 'system.schadenstyp' &&
+                    Number(change.mode) === (globalThis.CONST?.ACTIVE_EFFECT_MODES?.OVERRIDE ?? 5),
+            ),
+    )
+    if (hasItemOverride || preparedType !== 'PROFAN') return preparedType
+    return getWeaponEnchantments(item).some((entry) => entry?.magisch === true)
+        ? 'MAGISCH'
+        : preparedType
+}
+
 /** Return the magic classification and narrowly contextual combat bonus for one weapon. */
 export function getWeaponEnchantmentCombatContext(
     item,
     { banishmentAgainstSummoned = false } = {},
 ) {
     const enchantments = getWeaponEnchantments(item)
+    const activeTransferApplications = new Set(
+        activeItemEffects(item)
+            .filter(
+                (effect) =>
+                    effect.transfer === true && effect.flags?.ilaris?.itemEffectKind === 'transfer',
+            )
+            .map((effect) => effect.flags.ilaris.applicationId)
+            .filter(Boolean),
+    )
     return {
         magisch: enchantments.some((entry) => entry?.magisch === true),
         banishmentBonus: banishmentAgainstSummoned
             ? enchantments.reduce(
-                  (total, entry) => total + asFiniteInteger(entry?.banishmentBonus, 0),
+                  (total, entry) =>
+                      total +
+                      (activeTransferApplications.has(entry?.applicationId)
+                          ? 0
+                          : asFiniteInteger(entry?.banishmentBonus, 0)),
                   0,
               )
             : 0,

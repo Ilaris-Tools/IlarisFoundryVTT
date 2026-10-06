@@ -71,6 +71,20 @@ function isEffectStillEmbedded(actor, effect) {
     )
 }
 
+function ownedTimedEffects(actor) {
+    const actorEffects = Array.from(actor?.appliedEffects || [])
+    const itemEffects = Array.from(actor?.items?.values?.() || actor?.items || []).flatMap((item) =>
+        Array.from(item.effects?.values?.() || item.effects || []),
+    )
+    const seen = new Set()
+    return [...actorEffects, ...itemEffects].filter((effect) => {
+        const key = effect.uuid || `${effect.parent?.id || 'actor'}:${effect.id}`
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+    })
+}
+
 export async function expireEffect(actor, effect, { naturalExpiry = false } = {}) {
     const summonedTokenId = effect.flags?.ilaris?.summonedTokenId
     if (summonedTokenId) {
@@ -153,7 +167,7 @@ export async function processPendingTurnEndEffects(combat) {
         const actor = combatant.actor
         if (!actor) continue
 
-        const turnEndEffects = actor.appliedEffects.filter(
+        const turnEndEffects = ownedTimedEffects(actor).filter(
             (e) =>
                 e.system?.ilarisTiming?.expiresOn === 'turnEnd' &&
                 (e.system?.ilarisTiming?._pendingExpiry ||
@@ -272,7 +286,7 @@ export async function reduceEffectDurationForCombatant(combatant) {
     ))
         pendingInfiniteDotTicks.add(infiniteDotKey(actor, effect))
 
-    const effects = actor.appliedEffects.filter(
+    const effects = ownedTimedEffects(actor).filter(
         (e) =>
             !e.disabled && !e.isSuppressed && e.system?.ilarisTiming?.durationType === 'ownerTurns',
     )
