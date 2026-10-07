@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8" />
+        <title>Ilaris UI-Review – Mockup-Übersicht</title>
+        <link rel="stylesheet" href="mockup.css" />
+    </head>
+    <body>
+        <div class="mk-banner" style="max-width: 1180px">
+            <strong>ACHTUNG – das sind Mockups, kein Produktivcode.</strong><br />
+            Alle Dateien in diesem Ordner zeigen den <em>Soll-Zustand</em> der Oberfläche. Sie sind
+            absichtlich als statisches HTML mit eigenem CSS geschrieben und sollen
+            <strong>nicht</strong> nach Foundry kopiert werden. Die spätere Umsetzung erfolgt als
+            Handlebars-Template plus Foundry-CSS-Regeln und muss Foundry-Klassen und -Variablen
+            verwenden (<code>.form-group</code>, <code>.form-fields</code>, <code>fieldset</code>,
+            <code>data-action</code>, <code>data-tooltip</code>,
+            <code>--color-border-light-primary</code>, <code>--color-level-warning</code> …).
+        </div>
+
+        <div class="mk-app" style="padding: 20px 22px">
+            <h1 style="margin: 0 0 6px; font-size: 22px">Ilaris UI-Review – Mockups</h1>
+            <p class="mk-note" style="margin-bottom: 18px">
+                Branch <code>feature/effect-extension-2</code> gegen <code>develop</code>. Jede
+                Seite benennt den Problembezug und die betroffenen Dateien.
+            </p>
+
+            <div class="mk-index">
+                <a href="01-pre-effect-authoring.html">
+                    <h3>1 · Pre-Effect-Authoring</h3>
+                    <p>
+                        Karten, Gruppierung, technische Felder,
+                        <code>TRUE_DAMAGE</code>-Leak, Feldbreiten. <br /><code
+                            >pre-effects.hbs</code
+                        >, <code>pre-effect-card.hbs</code>
+                    </p>
+                </a>
+                <a href="02-spell-forms.html">
+                    <h3>2 · Strukturierte Zaubermodifikationen</h3>
+                    <p>
+                        Unbeschriftetes Zahlenfeld, rohe IDs, Label-Layout.
+                        <br /><code>pre-effects.hbs</code>,
+                        <code>scripts/items/sheets/summaries.js</code>
+                    </p>
+                </a>
+                <a href="03-zone-editor.html">
+                    <h3>3 · Zonen-Editor</h3>
+                    <p>
+                        Kontextabhängige Felder, fehlende Werte, Umlaute.
+                        <br /><code>partials/zone-editor.hbs</code>
+                    </p>
+                </a>
+                <a href="04-actor-effects-tab.html">
+                    <h3>4 · Effekte-Tab am Held</h3>
+                    <p>
+                        Inline-Text statt Liste; Filter für dauerhafte und temporäre Effekte fehlt.
+                        <br /><code>held/tabs/effekte.hbs</code>,
+                        <code>effect-row-utils.js</code>
+                    </p>
+                </a>
+                <a href="05-combat-dialog.html">
+                    <h3>5 · Kampfdialog</h3>
+                    <p>
+                        Englische Würfelmodus-Option, Hinweistexte, Checkbox-Gruppierung.
+                        <br /><code>angriff.hbs</code>, <code>uebernatuerlich.hbs</code>
+                    </p>
+                </a>
+                <a href="06-settings-damage-types.html">
+                    <h3>6 · Schadenstypen</h3>
+                    <p>
+                        Tabelle ohne Kopfzeile, Rohkeys, Zeilenumbruch.
+                        <br /><code>ilaris-settings_general.hbs</code>
+                    </p>
+                </a>
+                <a href="07-effect-config-tabs.html">
+                    <h3>7 · Active-Effect-Tabs</h3>
+                    <p>
+                        Footer-Position, gemischte Sprache, doppelte Überschrift.
+                        <br /><code>ilaris-duration-tab.hbs</code>,
+                        <code>ilaris-modifiers-tab.hbs</code>
+                    </p>
+                </a>
+                <a href="08-skill-dialog.html">
+                    <h3>8 · Fertigkeitsdialog</h3>
+                    <p>
+                        Talent-Optionen, Warnhinweis, W20-Auswahl.
+                        <br /><code>fertigkeit.hbs</code>
+                    </p>
+                </a>
+            </div>
+        </div>
+    </body>
+</html>

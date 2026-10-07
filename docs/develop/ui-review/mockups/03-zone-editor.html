@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8" />
+        <title>Mockup 3 – Zonen-Editor</title>
+        <link rel="stylesheet" href="mockup.css" />
+    </head>
+    <body>
+        <div class="mk-banner">
+            <strong>MOCKUP – kein Produktivcode.</strong> Betroffene Datei:
+            <code>scripts/items/templates/partials/zone-editor.hbs</code>. Problempunkte im
+            Ist-Zustand: <code>Laenge/Radius</code> und „ausloesen“ ohne Umlaute, dauerhaft
+            sichtbare Dauer-Felder unabhängig von
+            <code>lifecycle</code>/<code>duration.source</code>, leerer Schwierigkeitswert, rohes
+            HTML im <code>data-tooltip</code>, <code>.ilaris-info</code> ohne CSS-Definition.
+        </div>
+
+        <div class="mk-app">
+            <div class="mk-titlebar">
+                <span>Zauber: Wand aus Flammen</span>
+                <span class="mk-titlebar__dots"><i></i><i></i><i></i></span>
+            </div>
+
+            <div class="mk-header">
+                <h1>Wand aus Flammen</h1>
+                <p>Zone</p>
+            </div>
+
+            <div class="mk-body">
+                <div class="mk-panel">
+                    <div class="mk-panel__header">
+                        <h2>Zone</h2>
+                        <span class="mk-badge"
+                            >Wand/Rechteck · Länge 4 · Breite 1 · frei platzierbar</span
+                        >
+                        <span class="mk-spacer"></span>
+                        <button class="mk-btn mk-btn--danger">Zonenprofil entfernen</button>
+                    </div>
+
+                    <div class="mk-panel__content">
+                        <!-- Form und Ausdehnung: nur passende Felder -->
+                        <fieldset class="mk-fieldset">
+                            <legend>Form und Ausdehnung</legend>
+                            <div class="mk-cols">
+                                <div class="mk-form-group">
+                                    <label for="z-shape">Form</label>
+                                    <select id="z-shape">
+                                        <option>Kegel</option>
+                                        <option>Kreis</option>
+                                        <option selected>Wand/Rechteck</option>
+                                    </select>
+                                </div>
+                                <div class="mk-form-group">
+                                    <label for="z-distance">Länge</label>
+                                    <input id="z-distance" type="number" min="1" value="4" />
+                                </div>
+                                <div class="mk-form-group">
+                                    <label for="z-width">Wandbreite</label>
+                                    <input id="z-width" type="number" min="1" value="1" />
+                                </div>
+                            </div>
+                            <p class="mk-hint">
+                                Feldbreite im Ist-Zustand heißt „Laenge/Radius“; „Kegelwinkel“ bzw.
+                                „Wandbreite“ werden nur für die passende Form eingeblendet.
+                            </p>
+                        </fieldset>
+
+                        <!-- Platzierung -->
+                        <fieldset class="mk-fieldset">
+                            <legend>Platzierung</legend>
+                            <div class="mk-cols">
+                                <div class="mk-form-group">
+                                    <label for="z-anchor">Verankerung</label>
+                                    <select id="z-anchor">
+                                        <option>Beim Zaubernden</option>
+                                        <option selected>Frei platzierbar</option>
+                                    </select>
+                                </div>
+                                <div class="mk-form-group">
+                                    <label for="z-range">Reichweite</label>
+                                    <input id="z-range" type="number" min="0" value="8" />
+                                </div>
+                            </div>
+                            <p class="mk-hint">
+                                Im Ist-Zustand stehen hier zwei „leere“ Optionen nebeneinander (<em
+                                    >Basis übernehmen</em
+                                >
+                                und <em>-- wählen --</em>) – das wird auf genau eine reduziert.
+                            </p>
+                        </fieldset>
+
+                        <!-- Dauer: abhängige Felder -->
+                        <fieldset class="mk-fieldset">
+                            <legend>Dauer</legend>
+                            <div class="mk-cols">
+                                <div class="mk-form-group">
+                                    <label for="z-lifecycle">Lebenszyklus</label>
+                                    <select id="z-lifecycle">
+                                        <option>Sofortig</option>
+                                        <option selected>Bleibend</option>
+                                    </select>
+                                </div>
+                                <div class="mk-form-group">
+                                    <label for="z-source">Dauerquelle</label>
+                                    <select id="z-source">
+                                        <option selected>Feste Szenenrunden</option>
+                                        <option>Hauptattribut der zaubernden Person</option>
+                                    </select>
+                                </div>
+                                <div class="mk-form-group">
+                                    <label for="z-remaining">Szenenrunden</label>
+                                    <input id="z-remaining" type="number" min="1" value="256" />
+                                </div>
+                            </div>
+                            <p class="mk-hint">
+                                „Szenenrunden“ erscheint nur bei fester Dauer; bei „Hauptattribut“
+                                erscheint stattdessen die Attributauswahl. Bei
+                                <em>Sofortig</em> entfällt der ganze Block.
+                            </p>
+                        </fieldset>
+
+                        <!-- Auslöser -->
+                        <fieldset class="mk-fieldset">
+                            <legend>Auslöser</legend>
+                            <div class="mk-checkrow">
+                                <label
+                                    ><input type="checkbox" checked /> Beim Erzeugen auslösen</label
+                                >
+                                <label><input type="checkbox" /> Beim Betreten auslösen</label>
+                                <label><input type="checkbox" /> Zu Rundenbeginn auslösen</label>
+                            </div>
+                            <p class="mk-hint">
+                                Umlaute korrigiert (<em>ausloesen</em> → <em>auslösen</em>) und in
+                                eine eigene Gruppe mit Beschriftung überführt.
+                            </p>
+                        </fieldset>
+
+                        <!-- Bewegungswiderstand: abhängige Felder -->
+                        <fieldset class="mk-fieldset">
+                            <legend>Bewegungswiderstand</legend>
+                            <div class="mk-checkrow">
+                                <label
+                                    ><input type="checkbox" checked /> Betreten erfordert eine
+                                    Probe</label
+                                >
+                            </div>
+                            <div class="mk-cols">
+                                <div class="mk-form-group">
+                                    <label for="z-resattr">Attribut</label>
+                                    <select id="z-resattr">
+                                        <option>MU</option>
+                                        <option>KL</option>
+                                        <option>IN</option>
+                                        <option>CH</option>
+                                        <option>FF</option>
+                                        <option>GE</option>
+                                        <option>KO</option>
+                                        <option selected>KK</option>
+                                    </select>
+                                </div>
+                                <div class="mk-form-group">
+                                    <label for="z-resdiff">Schwierigkeit</label>
+                                    <input id="z-resdiff" type="number" value="14" />
+                                </div>
+                            </div>
+                            <p class="mk-hint">
+                                Beispiel: Attribut KK, Schwierigkeit 14. Bei Misserfolg wird die
+                                Bewegung gestoppt. Im Ist-Zustand steht die Erklärung in einem rohen
+                                HTML-Tooltip (<code>data-tooltip</code> mit
+                                <code>&lt;div style=…&gt;</code>) und das Schwierigkeitsfeld bleibt
+                                leer.
+                            </p>
+                        </fieldset>
+                    </div>
+                </div>
+
+                <div class="mk-legend">
+                    <h4>Was sich gegenüber dem Ist-Zustand ändert</h4>
+                    <ul>
+                        <li>
+                            Einheitliche Beschriftung links, Eingaben rechts – statt mehrerer
+                            Label/Input-Paare in einer Zeile, deren Breite sich mit der Form ändert.
+                        </li>
+                        <li>Abhängige Felder werden nur bei passender Auswahl gerendert.</li>
+                        <li>Schwierigkeitsfeld erhält einen sinnvollen Startwert statt leer.</li>
+                        <li>Erklärtexte als sichtbarer Hinweis statt rohem HTML im Tooltip.</li>
+                        <li>Umlaute korrigiert.</li>
+                        <li>
+                            „Zonenprofil entfernen“ wandert als klar erkennbare destruktive Aktion
+                            in die Kopfzeile.
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>

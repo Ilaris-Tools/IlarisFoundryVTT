@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8" />
+        <title>Mockup 7 – Active-Effect-Tabs</title>
+        <link rel="stylesheet" href="mockup.css" />
+    </head>
+    <body>
+        <div class="mk-banner">
+            <strong>MOCKUP – kein Produktivcode.</strong> Betroffene Dateien:
+            <code>scripts/effects/templates/ilaris-duration-tab.hbs</code>,
+            <code>scripts/effects/templates/ilaris-modifiers-tab.hbs</code>,
+            <code>scripts/effects/ilaris-effect-config.js</code>. Problempunkte im Ist-Zustand:
+            <code>&lt;legend&gt;</code> außerhalb eines <code>&lt;fieldset&gt;</code>, die
+            Abschnittsüberschrift wiederholt das Tab-Label, „Änderungen speichern“ liegt im
+            scrollenden Tab-Inhalt und rutscht bei kurzen Tabs nach oben, und die Tab-Beschriftungen
+            sind uneinheitlich („Ilaris Dauer“ vs. „Ilaris-Modifikatoren“).
+        </div>
+
+        <div class="mk-app">
+            <div class="mk-titlebar">
+                <span>Active Effect: Nachbrennen</span>
+                <span class="mk-titlebar__dots"><i></i><i></i><i></i></span>
+            </div>
+
+            <div class="mk-header" style="text-align: center">
+                <div
+                    style="
+                        width: 60px;
+                        height: 60px;
+                        margin: 0 auto 8px;
+                        border: 1px solid var(--mk-border);
+                        border-radius: 50%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 24px;
+                    "
+                >
+                    🔥
+                </div>
+                <h1 style="font-size: 17px">NACHBRENNEN</h1>
+            </div>
+
+            <div class="mk-tabs" style="justify-content: center">
+                <span class="mk-tab">Details</span>
+                <span class="mk-tab mk-tab--active">Dauer</span>
+                <span class="mk-tab">Modifikatoren</span>
+                <span class="mk-tab">Änderungen</span>
+            </div>
+
+            <!-- Sichtbar ist immer nur der aktive Tab. Hier: „Dauer“ -->
+            <div class="mk-body">
+                <fieldset class="mk-fieldset">
+                    <legend>Zählung</legend>
+                    <div class="mk-form-group">
+                        <label for="e-type">Dauer-Typ</label>
+                        <select id="e-type">
+                            <option>Keine (Standard)</option>
+                            <option selected>Eigener Zug</option>
+                            <option>Unbegrenzt</option>
+                        </select>
+                    </div>
+                    <p class="mk-hint" style="grid-column: 2">
+                        „Eigener Zug“ verringert die Dauer nur im Zug des Trägers, „Unbegrenzt“
+                        zählt nicht herunter.
+                    </p>
+
+                    <div class="mk-cols">
+                        <div class="mk-form-group">
+                            <label for="e-orig">Ursprüngliche Initiativephasen</label>
+                            <input id="e-orig" type="number" min="0" value="3" />
+                        </div>
+                        <div class="mk-form-group">
+                            <label for="e-rem">Verbleibende Initiativephasen</label>
+                            <input id="e-rem" type="number" min="0" value="3" />
+                        </div>
+                    </div>
+                    <p class="mk-hint">
+                        Die ursprüngliche Anzahl, bevor der Effekt zu zählen beginnt. Im Zug des
+                        Trägers wird die verbleibende Anzahl um 1 verringert; bei 0 läuft der Effekt
+                        aus.
+                    </p>
+                </fieldset>
+
+                <fieldset class="mk-fieldset">
+                    <legend>Ablauf</legend>
+                    <div class="mk-form-group">
+                        <label for="e-expiry">Ablaufzeitpunkt</label>
+                        <select id="e-expiry">
+                            <option>Rundenbeginn</option>
+                            <option selected>Rundenende</option>
+                        </select>
+                    </div>
+                    <p class="mk-hint" style="grid-column: 2">
+                        „Rundenbeginn“: der Effekt endet, sobald die verbleibenden Runden 0 sind.
+                        „Rundenende“: der Effekt wirkt noch in der letzten Runde.
+                    </p>
+                </fieldset>
+            </div>
+
+            <!-- Aktionsleiste liegt außerhalb des scrollenden Tab-Bereichs -->
+            <div class="mk-footer">
+                <button class="mk-btn">Abbrechen</button>
+                <button class="mk-btn mk-btn--primary">Änderungen speichern</button>
+            </div>
+        </div>
+
+        <p class="mk-note" style="max-width: 1180px; margin: 22px auto 6px; text-align: center">
+            Zweiter Tab <strong>derselben</strong> Maske – nur zur Ansicht. Im Betrieb ist immer
+            genau ein Tab sichtbar.
+        </p>
+
+        <div class="mk-app">
+            <div class="mk-titlebar">
+                <span>Active Effect: Nachbrennen</span>
+                <span class="mk-titlebar__dots"><i></i><i></i><i></i></span>
+            </div>
+
+            <div class="mk-header" style="text-align: center">
+                <h1 style="font-size: 17px">NACHBRENNEN</h1>
+            </div>
+
+            <div class="mk-tabs" style="justify-content: center">
+                <span class="mk-tab">Details</span>
+                <span class="mk-tab">Dauer</span>
+                <span class="mk-tab mk-tab--active">Modifikatoren</span>
+                <span class="mk-tab">Änderungen</span>
+            </div>
+
+            <div class="mk-body">
+                <fieldset class="mk-fieldset">
+                    <legend>Quelle</legend>
+                    <div class="mk-form-group">
+                        <label for="e-source">Herkunft</label>
+                        <select id="e-source">
+                            <option selected>Gewöhnlich</option>
+                            <option>Vorteil: Zauberer I</option>
+                        </select>
+                    </div>
+                    <p class="mk-hint" style="grid-column: 2">
+                        Vorteile bleiben immer gewöhnliche, additive Modifikatoren.
+                    </p>
+                </fieldset>
+
+                <fieldset class="mk-fieldset">
+                    <legend>Modifikatoren</legend>
+                    <p class="mk-note">
+                        Kontextabhängige Modifikatoren werden bei der passenden Probe ausgewertet.
+                        Übernatürliche Komponenten werden nach den Ilaris-Stapelregeln verglichen.
+                    </p>
+                    <table class="mk-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 110px">Phase</th>
+                                <th style="width: 150px">Ziel</th>
+                                <th style="width: 80px">Wert</th>
+                                <th>Bedingung</th>
+                                <th style="width: 90px">Aktionen</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Probe</td>
+                                <td>Probe</td>
+                                <td>-4</td>
+                                <td><span class="mk-note">—</span></td>
+                                <td>
+                                    <button
+                                        class="mk-iconbtn"
+                                        title="Bearbeiten"
+                                        aria-label="Modifikator bearbeiten"
+                                    >
+                                        ✎
+                                    </button>
+                                    <button
+                                        class="mk-iconbtn mk-iconbtn--danger"
+                                        title="Entfernen"
+                                        aria-label="Modifikator entfernen"
+                                    >
+                                        ✕
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div class="mk-actions" style="margin-top: 10px">
+                        <button class="mk-btn">+ Modifikator hinzufügen</button>
+                    </div>
+                </fieldset>
+            </div>
+
+            <div class="mk-footer">
+                <button class="mk-btn">Abbrechen</button>
+                <button class="mk-btn mk-btn--primary">Änderungen speichern</button>
+            </div>
+        </div>
+
+        <div class="mk-legend" style="max-width: 1180px; margin: 22px auto 0">
+            <h4>Was sich gegenüber dem Ist-Zustand ändert</h4>
+            <ul>
+                <li>
+                    <strong>Tab-Beschriftungen vereinheitlicht:</strong>
+                    <em>Details · Dauer · Modifikatoren · Änderungen</em> statt
+                    <em>Details · Ilaris Dauer · Changes · Ilaris-Modifikatoren</em>. Kein
+                    „Ilaris“-Präfix mehr (das ganze System ist Ilaris), kein Bindestrich-Mix, und
+                    „Changes“ wird deutsch beschriftet.
+                </li>
+                <li>
+                    <strong>Keine doppelte Überschrift mehr.</strong> Der Tab-Name benennt den
+                    Abschnitt; im Inhalt stehen nur noch <code>&lt;legend&gt;</code>-Titel für echte
+                    Untergruppen (<em>Zählung</em>, <em>Ablauf</em>, <em>Quelle</em>,
+                    <em>Modifikatoren</em>). Ein freistehendes <code>legend</code> außerhalb eines
+                    <code>&lt;fieldset&gt;</code> entfällt damit ebenfalls.
+                </li>
+                <li>
+                    <strong>Die beiden Ilaris-Tabs stehen zusammen</strong> direkt nach „Details“,
+                    statt durch den Foundry-Tab getrennt zu werden.
+                </li>
+                <li>
+                    <strong>Aktionsleiste außerhalb des Tab-Inhalts</strong> – der Speichern-Knopf
+                    rutscht nicht mehr an den Anfang, wenn ein Tab kurz ist.
+                </li>
+                <li>
+                    Dauer-Typ mit den echten Optionen (<em>Keine (Standard)</em>,
+                    <em>Eigener Zug</em>, <em>Unbegrenzt</em>) statt nur zwei Werten.
+                </li>
+            </ul>
+        </div>
+
+        <div class="mk-callout mk-callout--info" style="max-width: 1180px; margin: 18px auto 0">
+            <span>ⓘ</span>
+            <span>
+                <strong>Hinweis zur Umsetzung.</strong> Im Ist-Zustand wird der Foundry-Duration-Tab
+                nicht ersetzt, sondern <em>verdoppelt</em>: <code>PARTS.duration</code> zeigt das
+                Ilaris-Template, und in <code>TABS.sheet.tabs</code> wird zusätzlich ein Eintrag mit
+                derselben <code>id: 'duration'</code> angehängt, nur um die Beschriftung „Ilaris
+                Dauer“ zu setzen. Das funktioniert nur, weil die Tabs intern nach
+                <code>id</code> zusammengefasst werden. Sauberer wäre, die Beschriftung des
+                bestehenden Core-Tabs zu überschreiben, statt einen zweiten Eintrag anzulegen.
+                <br /><br />
+                Außerdem sind die Ilaris-Tab-Beschriftungen fest im Code deutsch hinterlegt, während
+                die übrigen Beschriftungen dieses Foundry-Fensters der Client-Sprache folgen (im
+                Screenshot englisch: <em>Effect Description</em>, <em>Submit Changes</em>). Über
+                <code>game.i18n</code> bzw. eine Übersetzungsdatei wären sie konsistent.
+                <br /><br />
+                <strong>Vor der Umsetzung zu prüfen:</strong> ob der Core-Tab überhaupt
+                <em>ersetzt</em> werden darf (gleiche <code>id</code>, neues <code>label</code>)
+                statt verdoppelt zu werden, und ob der Ersatz von <code>PARTS.duration</code> die
+                Core-Dauer-Eingaben (<code>duration.value</code>, <code>duration.units</code>,
+                <code>duration.expiry</code>, <code>duration.startTime</code>) unbeabsichtigt aus
+                dem Formular nimmt – das Ilaris-Template rendert ausschließlich
+                <code>system.ilarisTiming.*</code>. Beides gegen die Foundry-v14-API verifizieren
+                und das Ergebnis im Change festhalten.
+            </span>
+        </div>
+    </body>
+</html>
