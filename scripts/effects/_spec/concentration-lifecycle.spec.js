@@ -3,6 +3,7 @@ import * as damageHelpers from '../../combat/dialogs/shared-dialog-helpers.js'
 import { detonateSpellSphere } from '../pre-effects/spell-spheres.js'
 import {
     createConcentrationProvenance,
+    interruptCasterConcentration,
     interruptConcentration,
     registerConcentrationLifecycle,
     requestConcentrationDisturbance,
@@ -28,6 +29,20 @@ function actor({ id, uuid, effects = [], items = [], ...overrides } = {}) {
 
 function concentratedArtifact(id, casterUuid, applicationId) {
     return { id, flags: { ilaris: { concentration: { casterUuid, applicationId } } } }
+}
+
+function ownedItem(id, effects) {
+    const item = {
+        id,
+        system: { damageType: 'PROFAN' },
+        effects: collection(effects),
+    }
+    item.deleteEmbeddedDocuments = jest.fn(async (type, ids) => {
+        if (type !== 'ActiveEffect') throw new Error(`Unexpected embedded type: ${type}`)
+        ids.forEach((effectId) => item.effects.delete(effectId))
+        return []
+    })
+    return item
 }
 
 function spellSphereInterruptionFixture() {
@@ -215,6 +230,115 @@ describe('concentration lifecycle', () => {
         expect(scene.deleteEmbeddedDocuments).toHaveBeenCalledWith('Token', ['token-first'])
         expect(regionFirst.delete).toHaveBeenCalledTimes(1)
         expect(regionSecond.delete).not.toHaveBeenCalled()
+    })
+
+    it.each([false, true])(
+        'discovers an Item-only application on an ordinary skill roll (transfer=%s)',
+        async (transfer) => {
+            const casterUuid = 'Actor.caster'
+            const item = ownedItem('existing-weapon', [
+                { ...concentratedArtifact('enchanted', casterUuid, 'cast'), transfer },
+                concentratedArtifact('independent', 'Actor.other', 'other-cast'),
+                { id: 'non-concentrated' },
+            ])
+            const caster = actor({ id: 'caster', uuid: casterUuid, items: [item] })
+            game.actors = collection([caster])
+            registerConcentrationLifecycle()
+            const onRoll = Hooks.on.mock.calls.find(
+                ([event]) => event === 'Ilaris.postSkillRoll',
+            )[1]
+
+            await onRoll({ actor: caster }, { rollResult: { success: true } })
+
+            expect(item.deleteEmbeddedDocuments).toHaveBeenCalledWith('ActiveEffect', ['enchanted'])
+            expect(item.effects.has('enchanted')).toBe(false)
+            expect(item.effects.has('independent')).toBe(true)
+            expect(item.effects.has('non-concentrated')).toBe(true)
+            expect(caster.items.get(item.id)).toBe(item)
+            expect(item.system.damageType).toBe('PROFAN')
+            expect(caster.deleteEmbeddedDocuments).not.toHaveBeenCalled()
+        },
+    )
+
+    it('isolates two casts and caster UUIDs on one Item across repeated interruption', async () => {
+        const casterUuid = 'Actor.caster'
+        const item = ownedItem('existing-weapon', [
+            concentratedArtifact('first', casterUuid, 'cast-1'),
+            concentratedArtifact('second', casterUuid, 'cast-2'),
+            concentratedArtifact('other-caster', 'Actor.other', 'cast-1'),
+        ])
+        const caster = actor({ id: 'caster', uuid: casterUuid, items: [item] })
+        game.actors = collection([caster])
+
+        await interruptConcentration({ casterUuid, applicationId: 'cast-1' })
+        await interruptConcentration({ casterUuid, applicationId: 'cast-1' })
+
+        expect(item.deleteEmbeddedDocuments).toHaveBeenCalledTimes(1)
+        expect(item.deleteEmbeddedDocuments).toHaveBeenCalledWith('ActiveEffect', ['first'])
+        expect([...item.effects.keys()]).toEqual(['second', 'other-caster'])
+        expect(caster.items.get(item.id)).toBe(item)
+        expect(caster.deleteEmbeddedDocuments).not.toHaveBeenCalled()
+    })
+
+    it('cleans Item effects on a Scene Token Actor before deleting a summoned Item', async () => {
+        const casterUuid = 'Actor.caster'
+        const events = []
+        const existing = ownedItem('existing-weapon', [
+            concentratedArtifact('item-effect', casterUuid, 'cast'),
+        ])
+        const deleteEffects = existing.deleteEmbeddedDocuments
+        existing.deleteEmbeddedDocuments = jest.fn(async (...args) => {
+            events.push('item effect')
+            return deleteEffects(...args)
+        })
+        const summoned = concentratedArtifact('summoned-item', casterUuid, 'cast')
+        const tokenActor = actor({
+            id: 'token-actor',
+            uuid: 'Scene.scene.Token.token.Actor.token-actor',
+            effects: [concentratedArtifact('actor-effect', casterUuid, 'cast')],
+            items: [existing, summoned],
+        })
+        tokenActor.deleteEmbeddedDocuments.mockImplementation(async (type, ids) => {
+            events.push(type)
+            const documents = type === 'ActiveEffect' ? tokenActor.effects : tokenActor.items
+            ids.forEach((id) => documents.delete(id))
+            return []
+        })
+        game.actors = collection([])
+        game.scenes = collection([
+            {
+                id: 'scene',
+                tokens: collection([{ id: 'token', actor: tokenActor }]),
+                regions: collection([]),
+            },
+        ])
+
+        await interruptCasterConcentration({ uuid: casterUuid })
+
+        expect(events).toEqual(['ActiveEffect', 'item effect', 'Item'])
+        expect(existing.effects.size).toBe(0)
+        expect(tokenActor.effects.size).toBe(0)
+        expect(tokenActor.items.get(existing.id)).toBe(existing)
+        expect(tokenActor.items.has(summoned.id)).toBe(false)
+    })
+
+    it('discovers an Item-only application for a damage disturbance', async () => {
+        const casterUuid = 'Actor.caster'
+        const item = ownedItem('existing-weapon', [
+            concentratedArtifact('enchanted', casterUuid, 'cast'),
+        ])
+        const caster = actor({ id: 'caster', uuid: casterUuid, items: [item] })
+        game.actors = collection([caster])
+        skillsApi.openSkillDialog.mockResolvedValue({})
+
+        const dialog = await requestConcentrationDisturbance(caster, 1)
+
+        expect(dialog._concentrationDisturbanceContext.applicationIds).toEqual(['cast'])
+        registerConcentrationLifecycle()
+        const onRoll = Hooks.on.mock.calls.find(([event]) => event === 'Ilaris.postSkillRoll')[1]
+        await onRoll(dialog, { rollResult: { success: false } })
+        expect(item.effects.has('enchanted')).toBe(false)
+        expect(caster.items.get(item.id)).toBe(item)
     })
 
     it('detonates an intact sphere once before concentration cleanup removes its Token', async () => {

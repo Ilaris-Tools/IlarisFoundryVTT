@@ -54,7 +54,10 @@ function matchingApplicationIds(casterUuid) {
         for (const effect of entries(actor?.effects)) collect(artifactProvenance(effect))
         for (const effect of entries(actor?.effects))
             for (const source of getConditionSources(effect)) collect(source?.concentration)
-        for (const item of entries(actor?.items)) collect(artifactProvenance(item))
+        for (const item of entries(actor?.items)) {
+            collect(artifactProvenance(item))
+            for (const effect of entries(item?.effects)) collect(artifactProvenance(effect))
+        }
     }
     for (const scene of entries(game?.scenes)) {
         for (const token of entries(scene?.tokens)) collect(artifactProvenance(token))
@@ -146,6 +149,12 @@ async function interruptConcentrationAsGM(casterUuid, applicationId) {
                 if (isSameApplication(source?.concentration, casterUuid, applicationId))
                     await removeConditionSource(actor, effect, source.id)
             }
+        }
+
+        for (const item of entries(actor?.items)) {
+            const itemEffectIds = matchingIds(item?.effects, casterUuid, applicationId)
+            if (itemEffectIds.length)
+                await item.deleteEmbeddedDocuments('ActiveEffect', itemEffectIds)
         }
 
         const itemIds = matchingIds(actor?.items, casterUuid, applicationId)
