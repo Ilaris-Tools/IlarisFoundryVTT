@@ -35,6 +35,8 @@ beforeEach(() => {
             return JSON.stringify([
                 { value: 'PROFAN', label: 'Profan', behavior: {} },
                 { value: 'FEUER', label: 'Feuer', behavior: { bypassesArmor: true } },
+                { value: 'STUMPF', label: 'Stumpf', behavior: { targetsErschoepfung: true } },
+                { value: 'HEILUNG', label: 'Heilung', behavior: { healing: true } },
             ])
         }
         if (key === 'lepSystem') return false
@@ -93,6 +95,79 @@ describe('materializePreEffectValue', () => {
 })
 
 describe('pre-effect processor', () => {
+    it('materializes a wound DOT without an explicit type as registered PROFAN', async () => {
+        const key = 'system.gesundheit.wunden'
+        await createActiveEffectFromPreEffect(
+            createTargetActor(),
+            { changes: [{ key, type: 'dot', value: '2W6' }] },
+            { uuid: 'Actor.caster' },
+            { name: 'Wundquelle', uuid: 'Item.wundquelle', system: {} },
+            2,
+            0,
+        )
+
+        expect(
+            ActiveEffect.createDocuments.mock.calls[0][0][0].flags.ilaris.dotDamageTypes,
+        ).toEqual([{ key, damageType: 'PROFAN' }])
+    })
+
+    it.each(['system.gesundheit.erschoepfung', 'system.gesundheit.erschoepfungen'])(
+        'materializes a valid %s DOT and preserves its source key',
+        async (key) => {
+            const source = {
+                changes: [{ key, type: 'dot', value: '2W6', damageType: 'STUMPF' }],
+            }
+            const snapshot = structuredClone(source)
+
+            await createActiveEffectFromPreEffect(
+                createTargetActor(),
+                source,
+                { uuid: 'Actor.caster' },
+                { name: 'Glühende Glut', uuid: 'Item.glut', system: {} },
+                2,
+                0,
+            )
+
+            expect(ActiveEffect.createDocuments).toHaveBeenCalledTimes(1)
+            const created = ActiveEffect.createDocuments.mock.calls[0][0][0]
+            expect(created.changes).toContainEqual(expect.objectContaining({ key, type: 'dot' }))
+            expect(created.flags.ilaris.dotDamageTypes).toEqual([{ key, damageType: 'STUMPF' }])
+            expect(source).toEqual(snapshot)
+        },
+    )
+
+    it.each([
+        ['system.gesundheit.erschoepfung', undefined],
+        ['system.gesundheit.erschoepfung', 'PROFAN'],
+        ['system.gesundheit.wunden', 'STUMPF'],
+        ['system.gesundheit.wunden', 'MISSING'],
+        ['system.gesundheit.wunden', 'HEILUNG'],
+        ['system.gesundheit.wunden.extra', 'PROFAN'],
+    ])(
+        'rejects an invalid authored DOT pair %s / %s before creating an effect',
+        async (key, type) => {
+            global.ui = { notifications: { error: jest.fn() } }
+            const target = createTargetActor()
+
+            await createActiveEffectFromPreEffect(
+                target,
+                {
+                    changes: [
+                        { key, type: 'dot', value: '11', ...(type ? { damageType: type } : {}) },
+                    ],
+                },
+                { uuid: 'Actor.caster' },
+                { name: 'Glühende Glut', uuid: 'Item.glut', system: {} },
+                2,
+                0,
+            )
+
+            expect(ActiveEffect.createDocuments).not.toHaveBeenCalled()
+            expect(target.update).not.toHaveBeenCalled()
+            expect(ui.notifications.error).toHaveBeenCalled()
+        },
+    )
+
     it('requests one target-owned countercheck for explicit no-damage ids with source skill precedence', async () => {
         const target = createTargetActor({ testUserPermission: jest.fn().mockReturnValue(true) })
         global.CONST.DOCUMENT_OWNERSHIP_LEVELS = { OWNER: 3 }

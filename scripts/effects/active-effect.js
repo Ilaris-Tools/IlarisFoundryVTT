@@ -3,15 +3,19 @@ import {
     ConfigureGameSettingsCategories,
 } from '../settings/configure-game-settings.model.js'
 import { targetFromMainAttributePath } from './utils/ilaris-modifier-constants.js'
+import {
+    isSupportedDotHealthKey,
+    resolveDotDamageType,
+} from '../combat/dialogs/shared-dialog-helpers.js'
 
 /**
  * Custom ActiveEffect class for Ilaris system
  * Handles formula resolution in effect values with @ references
  *
  * DOT (Damage Over Time) Usage:
- * - Use Change Mode: Custom (10)
- * - Set Attribute Key to: "dot" (or any key starting with "dot")
- * - Set Effect Value to: damage amount (supports @references)
+ * - Use the registered change type "dot".
+ * - Target an exact wound or exhaustion health key.
+ * - Set the value to a damage amount or dice formula and configure a matching damage type.
  */
 export class IlarisActiveEffect extends ActiveEffect {
     /**
@@ -76,8 +80,8 @@ export class IlarisActiveEffect extends ActiveEffect {
     /**
      * Get all DOT (Damage Over Time) effects from an actor
      * DOT effects are identified by:
-     * - Change Mode: Custom (10)
-     * - Attribute Key starting with "system.gesundheit.wunden"
+     * - Change type "dot"
+     * - Exact wound or exhaustion health key
      * @param {Actor} actor - The actor to check
      * @returns {Array} Array of {effect, change} objects with DOT mode
      */
@@ -93,11 +97,7 @@ export class IlarisActiveEffect extends ActiveEffect {
             if (effect.disabled || effect.isSuppressed) continue
 
             for (const change of effect.changes ?? []) {
-                // Check for Custom mode and key starting with "system.gesundheit.wunden"
-                if (
-                    change.type === 'dot' &&
-                    change.key?.toLowerCase().startsWith('system.gesundheit.wunden')
-                ) {
+                if (change.type === 'dot' && isSupportedDotHealthKey(change.key)) {
                     dotEffects.push({ effect, change })
                 }
             }
@@ -112,8 +112,13 @@ export class IlarisActiveEffect extends ActiveEffect {
      * @returns {Promise<void>}
      */
     static async applyDotDamage(actor, change, effect) {
-        if (!change?.key?.startsWith('system.gesundheit.')) {
-            console.warn(`Ilaris | DOT change has invalid key: ${change?.key}`)
+        const configuredDamageType = effect?.flags?.ilaris?.dotDamageTypes?.find(
+            (entry) => entry.key === change?.key,
+        )?.damageType
+        const resolvedDamageType = resolveDotDamageType(change?.key, configuredDamageType)
+        if (!resolvedDamageType.valid) {
+            console.warn(`Ilaris | ${resolvedDamageType.error}`)
+            ui?.notifications?.warn(resolvedDamageType.error)
             return
         }
 
@@ -124,6 +129,7 @@ export class IlarisActiveEffect extends ActiveEffect {
                 actor.getRollData?.() || {},
             )
             await roll.evaluate()
+            if (!Number.isFinite(roll.total)) throw new TypeError('DOT roll total is not finite')
         } catch (error) {
             console.warn('Ilaris | DOT formula is invalid:', change?.value, error)
             ui?.notifications?.warn(
@@ -132,30 +138,21 @@ export class IlarisActiveEffect extends ActiveEffect {
             return
         }
         const { _applyDamageDirectly } = await import('../combat/dialogs/shared-dialog-helpers.js')
-        const damageType =
-            effect.flags?.ilaris?.dotDamageTypes?.find((entry) => entry.key === change.key)
-                ?.damageType || 'PROFAN'
         await _applyDamageDirectly(
             actor,
             roll.total,
-            damageType,
+            resolvedDamageType.damageType,
             false,
             ChatMessage.getSpeaker({ actor }),
         )
-        const targetPath = change.key
-        const damageValue = roll.total
-
-        // Send chat message about DOT damage
-        const effectName = effect.name || 'Schaden über Zeit'
-        const isErschoepfung = targetPath.includes('erschoepfungen')
-        const label = isErschoepfung
-            ? `${damageValue} Erschöpfung`
-            : `${damageValue} Schadenspunkte`
-        ChatMessage.create({
+        const effectName = foundry.utils.escapeHTML(effect?.name || 'Schaden über Zeit')
+        const actorName = foundry.utils.escapeHTML(actor.name)
+        const damageTypeLabel = foundry.utils.escapeHTML(resolvedDamageType.label)
+        await ChatMessage.create({
             speaker: ChatMessage.getSpeaker({ actor }),
             content: `<div class="ilaris-chat-card">
                 <h3>${effectName}</h3>
-                <p>${actor.name} erleidet ${label}.</p>
+                <p>Schadenswurf für ${actorName}: ${roll.total} Schaden (${damageTypeLabel}).</p>
             </div>`,
         })
     }

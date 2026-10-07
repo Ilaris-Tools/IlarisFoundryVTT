@@ -398,6 +398,110 @@ describe('condition source expiry', () => {
 describe('infinite passive Zone DOT timing', () => {
     afterEach(() => jest.restoreAllMocks())
 
+    it('applies finite and infinite exhaustion ticks on their owner turn without changing wounds or infinite timing', async () => {
+        const previous = {
+            Roll: global.Roll,
+            ChatMessage: global.ChatMessage,
+            ui: global.ui,
+            CONST: global.CONST,
+            game: global.game,
+            escapeHTML: foundry.utils.escapeHTML,
+        }
+        global.Roll = class {
+            constructor() {
+                this.total = 11
+            }
+            async evaluate() {
+                return this
+            }
+        }
+        global.ChatMessage = { create: jest.fn(), getSpeaker: jest.fn(() => ({})) }
+        global.ui = { notifications: { warn: jest.fn() } }
+        global.CONST = { CHAT_MESSAGE_STYLES: { OTHER: 0 } }
+        foundry.utils.escapeHTML = (value) => String(value)
+        global.game = { ...global.game, settings: { ...global.game?.settings } }
+        game.settings.get = jest.fn((_namespace, key) => {
+            if (key === 'damageTypes')
+                return JSON.stringify([
+                    { value: 'PROFAN', label: 'Profan', behavior: {} },
+                    { value: 'STUMPF', label: 'Stumpf', behavior: { targetsErschoepfung: true } },
+                ])
+            if (key === 'lepSystem') return false
+            return undefined
+        })
+        try {
+            const dotChanges = [{ key: 'system.gesundheit.erschoepfung', type: 'dot', value: '11' }]
+            const flags = {
+                ilaris: {
+                    dotDamageTypes: [
+                        { key: 'system.gesundheit.erschoepfung', damageType: 'STUMPF' },
+                    ],
+                },
+            }
+            const finite = {
+                id: 'finite-exhaustion',
+                name: 'Finite Quelle',
+                hasDotChanges: true,
+                dotChanges,
+                flags,
+                system: {
+                    ilarisTiming: {
+                        durationType: 'ownerTurns',
+                        expiresOn: 'turnEnd',
+                        remaining: 2,
+                    },
+                },
+                update: jest.fn(async (changes) => {
+                    for (const [key, value] of Object.entries(changes))
+                        finite.system.ilarisTiming[key.split('.').at(-1)] = value
+                }),
+            }
+            const infinite = {
+                id: 'infinite-exhaustion',
+                name: 'Unendliche Quelle',
+                hasDotChanges: true,
+                dotChanges,
+                flags,
+                system: { ilarisTiming: { durationType: 'infinite', remaining: 0 } },
+                update: jest.fn(),
+            }
+            const actor = {
+                id: 'target',
+                uuid: 'Actor.target',
+                name: 'Ziel',
+                type: 'held',
+                system: {
+                    abgeleitete: { ws: 5, ws_stern: 5 },
+                    gesundheit: { wunden: 0, erschoepfung: 0 },
+                },
+                getRollData: jest.fn(() => ({})),
+                appliedEffects: [finite, infinite],
+                update: jest.fn(async (changes) => {
+                    actor.system.gesundheit.erschoepfung = changes['system.gesundheit.erschoepfung']
+                }),
+            }
+            const combatant = { actor }
+
+            await reduceEffectDurationForCombatant(combatant)
+            await processPendingTurnEndEffects({ combatants: [combatant] })
+            expect(actor.system.gesundheit).toEqual({ wunden: 0, erschoepfung: 2 })
+            expect(finite.system.ilarisTiming.remaining).toBe(1)
+
+            await applyPendingInfiniteDotTicks({ combatants: [combatant] })
+            await applyPendingInfiniteDotTicks({ combatants: [combatant] })
+            expect(actor.system.gesundheit).toEqual({ wunden: 0, erschoepfung: 4 })
+            expect(infinite.update).not.toHaveBeenCalled()
+            expect(infinite.system.ilarisTiming.remaining).toBe(0)
+        } finally {
+            global.Roll = previous.Roll
+            global.ChatMessage = previous.ChatMessage
+            global.ui = previous.ui
+            global.CONST = previous.CONST
+            global.game = previous.game
+            foundry.utils.escapeHTML = previous.escapeHTML
+        }
+    })
+
     it('ticks an infinite Zone DOT once without mutating timing and retains finite timing behavior', async () => {
         const infiniteDot = {
             id: 'zone-dot',

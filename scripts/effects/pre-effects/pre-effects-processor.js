@@ -1,5 +1,6 @@
 import {
     getDamageTypeBehavior,
+    resolveDotDamageType,
     resolveTargetActorForDamage,
 } from '../../combat/dialogs/shared-dialog-helpers.js'
 import { resolveNoDamageElementalCheck } from '../elemental-side-effects.js'
@@ -229,11 +230,14 @@ function getEffectPayload(preEffect, maechtigeQs, armedInputValues = {}) {
             value: materializedValue,
             priority: change.priority || null,
         })
-        if (change.type === 'dot')
+        if (change.type === 'dot') {
+            const resolved = resolveDotDamageType(change.key, change.damageType)
+            if (!resolved.valid) throw new TypeError(resolved.error)
             dotDamageTypes.push({
                 key: change.key || '',
-                damageType: change.damageType || 'PROFAN',
+                damageType: resolved.damageType,
             })
+        }
     }
     return { changes, ilarisModifiers, dotDamageTypes }
 }

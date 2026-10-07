@@ -45,14 +45,15 @@ function readDamageTypes() {
  * Resolve a requested damage-type key against the world registry.
  *
  * @param {string} damageType - The requested configured type key
+ * @param {{warnIfMissing?: boolean}} options - Keep the legacy fallback notice by default
  * @returns {{value: string, label: string, exists: boolean, behavior: {healing: boolean, targetsErschoepfung: boolean, bypassesArmor: boolean}}}
  */
-export function resolveDamageType(damageType) {
+export function resolveDamageType(damageType, { warnIfMissing = true } = {}) {
     readDamageTypes()
 
     const configuredType = cachedDamageTypes.find((type) => type.value === damageType)
     const profan = cachedDamageTypes.find((type) => type.value === 'PROFAN')
-    if (!configuredType && !warnedDamageTypes.has(damageType)) {
+    if (warnIfMissing && !configuredType && !warnedDamageTypes.has(damageType)) {
         warnedDamageTypes.add(damageType)
         ui?.notifications?.warn(
             `Schadenstyp "${damageType}" existiert nicht in den Einstellungen. ` +
@@ -81,6 +82,43 @@ export function resolveDamageType(damageType) {
                 DEFAULT_DAMAGE_TYPE_BEHAVIOR.elementalSideEffectAttribute,
         },
     }
+}
+
+const DOT_HEALTH_POOLS = new Map([
+    ['system.gesundheit.wunden', 'wunden'],
+    ['system.gesundheit.erschoepfung', 'erschoepfung'],
+    ['system.gesundheit.erschoepfungen', 'erschoepfung'],
+])
+
+/** Validate a DOT target against the configured damage behavior before rolling. */
+export function resolveDotDamageType(key, configuredDamageType) {
+    const pool = DOT_HEALTH_POOLS.get(key)
+    if (!pool) return { valid: false, error: `Ungültiges Schaden-über-Zeit-Ziel: ${key}` }
+
+    const damageType =
+        String(configuredDamageType || '').trim() || (pool === 'wunden' ? 'PROFAN' : '')
+    if (!damageType)
+        return { valid: false, error: 'Für Erschöpfungsschaden fehlt ein Schadenstyp.' }
+
+    const resolved = resolveDamageType(damageType, { warnIfMissing: false })
+    if (!resolved.exists)
+        return { valid: false, error: `Schadenstyp "${damageType}" ist nicht konfiguriert.` }
+    if (resolved.behavior.healing)
+        return {
+            valid: false,
+            error: `Schadenstyp "${damageType}" heilt und ist für Schaden über Zeit ungültig.`,
+        }
+    if (resolved.behavior.targetsErschoepfung !== (pool === 'erschoepfung'))
+        return {
+            valid: false,
+            error: `Schadenstyp "${damageType}" passt nicht zum Schaden-über-Zeit-Ziel ${key}.`,
+        }
+
+    return { valid: true, damageType: resolved.value, label: resolved.label }
+}
+
+export function isSupportedDotHealthKey(key) {
+    return DOT_HEALTH_POOLS.has(key)
 }
 
 /**
