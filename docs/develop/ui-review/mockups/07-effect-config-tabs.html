@@ -97,6 +97,53 @@
                         „Rundenende“: der Effekt wirkt noch in der letzten Runde.
                     </p>
                 </fieldset>
+
+                <!-- Entscheidung (b): Core-Felder bleiben erhalten, aber klar als wirkungslos markiert -->
+                <fieldset class="mk-fieldset">
+                    <legend>Foundry-Dauer (ohne Wirkung auf die Ilaris-Mechanik)</legend>
+                    <div class="mk-callout mk-callout--danger">
+                        <span aria-hidden="true">⚠</span>
+                        <span>
+                            Die Ilaris-Mechanik rechnet <strong>ausschließlich</strong> mit den
+                            Initiativephasen oben. Die Werte in diesem Block steuern die
+                            Foundry-eigene Dauer und haben auf Ilaris-Zauber, -Effekte und -Abläufe
+                            <strong>keine Wirkung</strong>. Sie sind nur für Kern-Foundry- Verhalten
+                            und für Module relevant, die `effect.duration` auswerten. Ohne Anpassung
+                            endet ein Effekt hier nicht.
+                        </span>
+                    </div>
+                    <div class="mk-cols">
+                        <div class="mk-form-group">
+                            <label for="e-native-value">Dauer</label>
+                            <input id="e-native-value" type="number" min="0" value="0" />
+                        </div>
+                        <div class="mk-form-group">
+                            <label for="e-native-units">Einheit</label>
+                            <select id="e-native-units">
+                                <option>Initiativephasen</option>
+                                <option>Runden</option>
+                                <option>Sekunden</option>
+                                <option>Minuten</option>
+                                <option>Stunden</option>
+                                <option>Tage</option>
+                            </select>
+                        </div>
+                        <div class="mk-form-group">
+                            <label for="e-native-expiry">Ablauf</label>
+                            <select id="e-native-expiry">
+                                <option>Kein Ablaufzeitpunkt</option>
+                                <option>Rundenbeginn</option>
+                                <option>Rundenende</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="mk-hint">
+                        Warum dieser Block trotzdem da ist: Ersetzt das Ilaris-Dauer-Tab den
+                        Foundry-Duration-Part vollständig, sind diese Felder nicht mehr erreichbar —
+                        die Foundry-Dauer ist dann nur noch programmatisch setzbar. Sie wird im
+                        System weiterhin gelesen, zum Beispiel für Effekte ohne Eigener-Zug-Timing.
+                    </p>
+                </fieldset>
             </div>
 
             <!-- Aktionsleiste liegt außerhalb des scrollenden Tab-Bereichs -->
@@ -225,6 +272,14 @@
                     Dauer-Typ mit den echten Optionen (<em>Keine (Standard)</em>,
                     <em>Eigener Zug</em>, <em>Unbegrenzt</em>) statt nur zwei Werten.
                 </li>
+                <li>
+                    <strong>Entscheidung (b) – Foundry-Dauer bleibt erreichbar.</strong> Der
+                    Dauer-Tab enthält zusätzlich einen abgetrennten Block mit den Core-Feldern
+                    (<code>duration.value</code>, <code>duration.units</code>,
+                    <code>duration.expiry</code>), deutlich als
+                    <em>ohne Wirkung auf die Ilaris-Mechanik</em> markiert. Ohne diesen Block wäre
+                    die Foundry-Dauer nach dem Ersetzen des Parts nicht mehr setzbar.
+                </li>
             </ul>
         </div>
 
@@ -244,14 +299,18 @@
                 Screenshot englisch: <em>Effect Description</em>, <em>Submit Changes</em>). Über
                 <code>game.i18n</code> bzw. eine Übersetzungsdatei wären sie konsistent.
                 <br /><br />
-                <strong>Vor der Umsetzung zu prüfen:</strong> ob der Core-Tab überhaupt
-                <em>ersetzt</em> werden darf (gleiche <code>id</code>, neues <code>label</code>)
-                statt verdoppelt zu werden, und ob der Ersatz von <code>PARTS.duration</code> die
-                Core-Dauer-Eingaben (<code>duration.value</code>, <code>duration.units</code>,
-                <code>duration.expiry</code>, <code>duration.startTime</code>) unbeabsichtigt aus
-                dem Formular nimmt – das Ilaris-Template rendert ausschließlich
-                <code>system.ilarisTiming.*</code>. Beides gegen die Foundry-v14-API verifizieren
-                und das Ergebnis im Change festhalten.
+                <strong>Geprüft und entschieden (gegen die Foundry-v14-Quelle, Build 363).</strong>
+                Der Tab-Eintrag <em>darf</em> ersetzt werden: <code>TABS.sheet.tabs</code> ist ein
+                Array, das in ein <code>id</code>-gekeytes Record reduziert wird – ein Eintrag mit
+                gleicher <code>id</code> überschreibt den Core-Eintrag an dessen Position. Ein
+                Duplikat ist also unnötig; die Beschriftung lässt sich in einem gemappten Array
+                direkt setzen. <br /><br />
+                Der Ersatz von <code>PARTS.duration</code> nimmt die Core-Eingaben tatsächlich aus
+                dem Formular (das Ilaris-Template rendert nur <code>system.ilarisTiming.*</code>,
+                und der Submit-Handler schreibt ausschließlich abgeschickte Formulardaten). Deshalb
+                Entscheidung (b): die Core-Felder werden in den Dauer-Tab geholt, aber als
+                wirkungslos für die Ilaris-Mechanik gekennzeichnet. Die Core-Dauer wird im System
+                weiterhin gelesen, unter anderem für Effekte ohne Eigener-Zug-Timing.
             </span>
         </div>
     </body>

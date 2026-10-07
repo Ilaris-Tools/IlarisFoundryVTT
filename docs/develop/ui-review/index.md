@@ -11,6 +11,10 @@ Review der Oberflächenänderungen des Branches `feature/effect-extension-2` geg
 > Foundry-Konventionen verwenden (`fieldset`, `.form-group`, `.form-fields`, `data-action`,
 > `data-tooltip`, `--color-*`-Variablen). Die Mockups sind Diskussions- und Abnahmegrundlage für
 > Folgeaufgaben, nicht deren Ergebnis.
+>
+> Was genau übernommen werden muss und was frei ist, steht in den
+> [**Abnahmekriterien**](acceptance-criteria.md) — je Mockup eine Liste aus
+> _Muss übereinstimmen_, _Darf abweichen_ und _Offen_.
 
 ## Umfang und Methodik
 
@@ -246,7 +250,7 @@ Leerzustand. Es ist damit das Foundry-konformste neue Fenster im Branch.
 > wird durch das Ilaris-Template ersetzt und der Tab nur umbenannt. Das Mockup zeigt die
 > vorgeschlagene Fassung mit vier Tabs (_Details · Dauer · Modifikatoren · Änderungen_).
 
-#### Prüfauftrag: Core-Dauer-Tab ersetzen statt verdoppeln
+#### Geklärt: Core-Dauer-Tab ersetzen statt verdoppeln
 
 Bevor die Tab-Beschriftungen angefasst werden, muss geklärt werden, ob der Foundry-Duration-Tab
 **ersetzt** werden kann. Belegt ist bisher nur der Ist-Zustand am Quellcode:
@@ -257,10 +261,42 @@ Bevor die Tab-Beschriftungen angefasst werden, muss geklärt werden, ob der Foun
 | Darf `ActiveEffectConfig.PARTS.duration` gefahrlos durch ein eigenes Template ersetzt werden?                                                                         | Das Ilaris-Template rendert ausschließlich `system.ilarisTiming.*`. Die Core-Eingaben `duration.value`, `duration.units`, `duration.expiry` und `duration.startTime` fehlen dadurch im Formular, und `#onSubmitForm` schreibt nur die tatsächlich abgeschickten Formulardaten (`foundry.utils.expandObject` → `document.update(updateData)`, Zeile 313). Ergebnis: Die Foundry-Dauer ist über die Oberfläche **nicht mehr editierbar** und bleibt auf ihrem alten Wert stehen. | `scripts/effects/templates/ilaris-duration-tab.hbs`, `scripts/effects/ilaris-effect-config.js:249-313`, Foundry-v14-API: `foundry.applications.sheets.ActiveEffectConfig` (`PARTS`) |
 | Bleibt die Tab-Reihenfolge stabil, wenn der Core-Eintrag ersetzt statt angehängt wird?                                                                                | Die Reihenfolge folgt der Reihenfolge der Einträge in `TABS.sheet.tabs`.                                                                                                                                                                                                                                                                                                                                                                                                       | wie oben                                                                                                                                                                            |
 
-Das Ergebnis dieser Prüfung ist zu dokumentieren. Es muss klar sein, ob Ilaris die Foundry-Dauer
-**bewusst vollständig ablöst** (dann sollte das an der Klasse stehen und `duration` beim Anlegen
-gezielt gesetzt werden) oder ob die Core-Felder künftig mitgeführt werden müssen. Andernfalls
-gehen bei einem Foundry-Update neue Core-Felder in diesem Part stillschweigend verloren.
+**Ergebnis der Prüfung.** Die Foundry-v14-API-Doku war nicht erreichbar, deshalb wurde gegen die
+**echte Client-Quelle der laufenden Instanz** (Build 363) geprüft:
+
+- **Der Tab-Eintrag darf ersetzt werden.** `TABS.sheet.tabs` ist ein Array, das
+  `ApplicationV2._prepareTabs(group)` in ein **`id`-gekeytes Record** reduziert
+  (`prepared[id] = tab`). Ein Eintrag mit derselben `id` überschreibt damit den Core-Eintrag und
+  behält dessen Position. Das heutige Duplikat ist unnötig; die Beschriftung lässt sich in einem
+  gemappten Array direkt setzen. I8 ist damit reine Aufräumarbeit, kein Risiko.
+- **Der Ersatz von `PARTS.duration` nimmt die Core-Eingaben aus dem Formular.** Das Ilaris-Template
+  rendert nur `system.ilarisTiming.*`; der Submit-Handler schreibt ausschließlich die
+  abgeschickten Formulardaten. Der _Context_ bleibt erhalten, weil `super._preparePartContext`
+  weiterhin läuft — es fehlt nur die Eingabemaske.
+- **Die Core-Dauer wird weiterhin gelesen.** `effect-row-utils.js` nutzt für Nicht-`ownerTurns`-
+  Effekte `effect.duration.remaining`; `elemental-side-effects.js` und `summoned-items.js` legen
+  Effekte mit `duration: { turns: … }` an. Ohne Maske ist dieser Wert nur noch programmatisch
+  setzbar.
+
+**Entscheidung: Variante (b).** Die Core-Felder werden in den Dauer-Tab geholt, aber deutlich als
+_ohne Wirkung auf die Ilaris-Mechanik_ gekennzeichnet. Der Nutzer muss erkennen können, dass die
+Foundry-Dauer hier nichts steuert: Ilaris rechnet ausschließlich mit den Initiativephasen. Ohne
+diesen ausdrücklichen Hinweis wären die Felder genau die Art irreführender Oberfläche, die dieses
+Review an anderer Stelle bemängelt.
+
+**Weitere Korrekturen aus derselben Prüfung:**
+
+- **I1 ist kleiner als gemeldet.** Der Footer ist in Foundry bereits ein eigener Part
+  (`footer: templates/generic/form-footer.hbs`). Es ist kein Strukturproblem, sondern eine
+  Layout-/Optionsfrage (das `duration`-Part hat kein `scrollable`-Flag, `details` und `changes`
+  haben eins).
+- **I4 präzisiert.** Die Core-Tab-Labels entstehen aus `labelPrefix: "EFFECT.TABS"` plus
+  `game.i18n`. Foundry hat die Übersetzungsschicht also bereits; nur Ilaris setzt ein literales
+  deutsches `label`. Der Weg über `game.i18n` ist damit offen, ohne eine neue i18n-Architektur zu
+  erfinden.
+- **Neu gefunden.** `IlarisActiveEffectConfig._preparePartContext` setzt `context.tab` manuell und
+  ruft danach `super`, das dieselbe Zuweisung erneut ausführt — doppelte Zuweisung, gehört mit
+  ins Aufräumen.
 
 ### J · Waffen-Sheets
 
@@ -373,11 +409,11 @@ vorliegen.
   Papier-Theme; die Kontrastbewertung gilt vor allem für die dunklen Fenster.
 - Die Prüfwelt ist die **E2E-Welt** mit Beispieldaten. Objekte und Mengen können von
   produktiven Welten abweichen.
-- Die **Foundry-v14-API-Dokumentation konnte in dieser Sitzung nicht abgerufen werden** (kein
-  Web-Zugriff). Alle Aussagen über Foundry-Verhalten sind daher am laufenden System und am
-  Quellcode belegt, nicht an der API-Dokumentation. Wo das eine Rolle spielt, ist ein
-  Prüfauftrag für die Umsetzung formuliert – insbesondere beim Ersetzen des Core-Dauer-Tabs
-  (Bereich I).
+- Die **Foundry-v14-API-Dokumentation war in dieser Sitzung nicht abrufbar** (Zugriff blockiert).
+  Aussagen über Foundry-Verhalten sind deshalb gegen die **Client-Quelle der laufenden Instanz**
+  (Build 363) und gegen dieses Repository belegt: belastbar für das Verhalten, aber ohne die
+  Doku-Seiten als Referenz. Die Umsetzung soll die betroffenen Klassen trotzdem gegen
+  <https://foundryvtt.com/api/v14/> verifizieren; offene Punkte stehen in Bereich I.
 
 ## Screenshots reproduzieren
 
