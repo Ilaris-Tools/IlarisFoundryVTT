@@ -20,6 +20,12 @@ Review der Oberflächenänderungen des Branches `feature/effect-extension-2` geg
 
 Diese Einordnung gilt für jede Bewertung und jede Folgeaufgabe in diesem Dokument:
 
+- **Farbgebung wird derzeit pauschal akzeptiert.** Befunde, deren Behebung eine Farbänderung oder
+  die Einführung von Farbvariablen wäre, werden nicht in den UI-Changes umgesetzt; sie sind in den
+  Fundlisten mit **`akzeptiert`** markiert.
+- **Light- und Dark-Mode-Farbgebungen werden in einer eigenen Story behandelt.** Solange die
+  nicht existiert, bleibt jede vorhandene Färbung wie sie ist, und es werden keine neuen
+  Farbpaletten angelegt.
 - **Ein großer Teil der Farben stammt direkt von Foundry** und wurde vom System nicht angepasst.
   Diese Farben bleiben unverändert, bis es eine einheitliche Dark-Mode-Schicht gibt.
 - **Neue Elemente orientieren sich an den vorhandenen Farben** des jeweiligen Fensters. Es wird
@@ -83,6 +89,9 @@ Schweregrade:
   behoben werden.
 - **P1** – deutliche Usability-Schwäche, hoher Nutzen bei überschaubarem Aufwand.
 - **P2** – Politur, Konsistenz, Wartbarkeit.
+- **akzeptiert** – erkannt, aber **bewusst nicht in diesen Changes**. Betrifft ausschließlich
+  Farbgebung. Light- und Dark-Mode-Farbgebungen werden in einer **eigenen Story** behandelt
+  (siehe [Farben und Themes](#farben-und-themes)); bis dahin bleibt jede Färbung wie sie ist.
 
 ### A · Pre-Effect-Authoring (Item-Sheets)
 
@@ -97,25 +106,25 @@ Schweregrade:
 
 **Probleme**
 
-| #   | Schwere | Beobachtung                                                                                                               | Beleg                                                                        |
-| --- | ------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| A1  | P0      | Eingabefelder spannen über die volle Fensterbreite; Labels kleben links am Rand. Kein Foundry-`form-group`-Raster.        | 01, 02, 03 · `scripts/items/styles/pre-effects.css` (`.form-group`-Override) |
-| A2  | P0      | Rohschlüssel im sichtbaren Text: die Wirkungskarte zeigt `4W6 - TRUE_DAMAGE - Mächtig +2W6`.                              | 06 · `partials/effect-wirkung.hbs`                                           |
-| A3  | P0      | Unbeschriftetes Zahlenfeld: `profile.cost.value` steht ohne Label neben „Kostenmodus“.                                    | 08 · `pre-effects.hbs`                                                       |
-| A4  | P1      | Alle Icon-Aktionen (`✕`, `✎`, `↑`, `↓`) sind nackte Zeichen ohne `data-tooltip` und ohne Beschriftung.                    | 02, 03, 04, 08                                                               |
-| A5  | P1      | Lösch-Button liegt **in** einem `<summary>` – ein Klickziel im Klickziel (Zuklappen vs. Löschen).                         | 02 · `partials/pre-effect-card.hbs`, `partials/effect-wirkung.hbs`           |
-| A6  | P1      | Uneinheitliche Begriffe: „Dauer (Runden)“ hier, „Initiativephasen“ im Effekt-Tab.                                         | 02, 23                                                                       |
-| A7  | P1      | Zwei verschiedene Label-Layouts auf demselben Sheet: linksbündig bei Pre-Effects, darüber bei strukturierten Formen.      | 02 vs. 08                                                                    |
-| A8  | P1      | Fehlende Umlaute: `Laenge`, `ausloesen`, `Zonenueberschreibung loeschen`, `Leer laesst das Basisprofil unveraendert`.     | 06, 08 · `partials/zone-editor.hbs`, `pre-effects.hbs`                       |
-| A9  | P1      | `Gruppe` einer Modifikation ist ein Freitextfeld mit `datalist` – der exakte Schlüssel muss getippt werden.               | 08 · `pre-effects.hbs`                                                       |
-| A10 | P1      | Technische `ID`-Felder stehen als normale Hauptfelder neben Inhalten für Spieler.                                         | 08                                                                           |
-| A11 | P2      | `--ilaris-border-color`, `--ilaris-heading-color`, `--ilaris-border-light` werden verwendet, aber **nirgends definiert**. | `pre-effects.css` – einzige Vorkommen sind `var(..., fallback)`              |
-| A12 | P2      | Drei konkurrierende Button-Stile: Vollbreite-Balken, kleine Rahmen-Buttons, Textlinks.                                    | 02, 04                                                                       |
-| A13 | P2      | `.ilaris-info` (Info-Symbol) hat keine CSS-Definition.                                                                    | 06 · `partials/zone-editor.hbs`                                              |
-| A14 | P2      | `data-tooltip` enthält rohes HTML mit `<div style=…>` und einfachen Anführungszeichen.                                    | 06                                                                           |
-| A15 | P2      | „Sofort (kein Effekt, direkter Schaden)“ widerspricht sich sprachlich.                                                    | 02, 03                                                                       |
-| A16 | P2      | `Manöver-Operation` ist ein `<select>` mit genau einer Option.                                                            | 03                                                                           |
-| A17 | P2      | Zwei Ebenen nutzen dieselbe Klasse `.delete-ilaris-modifier`; der Handler muss per DOM-Scan unterscheiden.                | `pre-effects.hbs`                                                            |
+| #   | Schwere    | Beobachtung                                                                                                               | Beleg                                                                        |
+| --- | ---------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| A1  | P0         | Eingabefelder spannen über die volle Fensterbreite; Labels kleben links am Rand. Kein Foundry-`form-group`-Raster.        | 01, 02, 03 · `scripts/items/styles/pre-effects.css` (`.form-group`-Override) |
+| A2  | P0         | Rohschlüssel im sichtbaren Text: die Wirkungskarte zeigt `4W6 - TRUE_DAMAGE - Mächtig +2W6`.                              | 06 · `partials/effect-wirkung.hbs`                                           |
+| A3  | P0         | Unbeschriftetes Zahlenfeld: `profile.cost.value` steht ohne Label neben „Kostenmodus“.                                    | 08 · `pre-effects.hbs`                                                       |
+| A4  | P1         | Alle Icon-Aktionen (`✕`, `✎`, `↑`, `↓`) sind nackte Zeichen ohne `data-tooltip` und ohne Beschriftung.                    | 02, 03, 04, 08                                                               |
+| A5  | P1         | Lösch-Button liegt **in** einem `<summary>` – ein Klickziel im Klickziel (Zuklappen vs. Löschen).                         | 02 · `partials/pre-effect-card.hbs`, `partials/effect-wirkung.hbs`           |
+| A6  | P1         | Uneinheitliche Begriffe: „Dauer (Runden)“ hier, „Initiativephasen“ im Effekt-Tab.                                         | 02, 23                                                                       |
+| A7  | P1         | Zwei verschiedene Label-Layouts auf demselben Sheet: linksbündig bei Pre-Effects, darüber bei strukturierten Formen.      | 02 vs. 08                                                                    |
+| A8  | P1         | Fehlende Umlaute: `Laenge`, `ausloesen`, `Zonenueberschreibung loeschen`, `Leer laesst das Basisprofil unveraendert`.     | 06, 08 · `partials/zone-editor.hbs`, `pre-effects.hbs`                       |
+| A9  | P1         | `Gruppe` einer Modifikation ist ein Freitextfeld mit `datalist` – der exakte Schlüssel muss getippt werden.               | 08 · `pre-effects.hbs`                                                       |
+| A10 | P1         | Technische `ID`-Felder stehen als normale Hauptfelder neben Inhalten für Spieler.                                         | 08                                                                           |
+| A11 | akzeptiert | `--ilaris-border-color`, `--ilaris-heading-color`, `--ilaris-border-light` werden verwendet, aber **nirgends definiert**. | `pre-effects.css` – einzige Vorkommen sind `var(..., fallback)`              |
+| A12 | P2         | Drei konkurrierende Button-Stile: Vollbreite-Balken, kleine Rahmen-Buttons, Textlinks.                                    | 02, 04                                                                       |
+| A13 | P2         | `.ilaris-info` (Info-Symbol) hat keine CSS-Definition.                                                                    | 06 · `partials/zone-editor.hbs`                                              |
+| A14 | P2         | `data-tooltip` enthält rohes HTML mit `<div style=…>` und einfachen Anführungszeichen.                                    | 06                                                                           |
+| A15 | P2         | „Sofort (kein Effekt, direkter Schaden)“ widerspricht sich sprachlich.                                                    | 02, 03                                                                       |
+| A16 | P2         | `Manöver-Operation` ist ein `<select>` mit genau einer Option.                                                            | 03                                                                           |
+| A17 | P2         | Zwei Ebenen nutzen dieselbe Klasse `.delete-ilaris-modifier`; der Handler muss per DOM-Scan unterscheiden.                | `pre-effects.hbs`                                                            |
 
 **Mockup:** [mockups/01-pre-effect-authoring.html](mockups/01-pre-effect-authoring.html)
 
@@ -184,12 +193,12 @@ Positiv: Das Fenster nutzt Foundry-Farbvariablen (`--color-level-warning`,
 `--color-border-light-primary`), `data-action`-Verdrahtung und liefert einen sauberen
 Leerzustand. Es ist damit das Foundry-konformste neue Fenster im Branch.
 
-| #   | Schwere | Beobachtung                                                                               | Beleg                                        |
-| --- | ------- | ----------------------------------------------------------------------------------------- | -------------------------------------------- |
-| E1  | P2      | Titel doppelt: Fenstertitel _und_ Überschrift „Ilaris-Zonen verwalten“.                   | 12                                           |
-| E2  | P2      | Aktionen haben gleiches visuelles Gewicht; destruktiv ist nur über einen Rahmen markiert. | 12 · `zone-administration.css`               |
-| E3  | P2      | Pluralisierung „N Mitglied(er)“ in `effectSummary`.                                       | `combat/zones/zone-administration-dialog.js` |
-| E4  | P2      | Warnungen zu fehlerhaften Zonen sind Absätze statt einer Liste.                           | `zone-administration.hbs`                    |
+| #   | Schwere    | Beobachtung                                                                               | Beleg                                        |
+| --- | ---------- | ----------------------------------------------------------------------------------------- | -------------------------------------------- |
+| E1  | P2         | Titel doppelt: Fenstertitel _und_ Überschrift „Ilaris-Zonen verwalten“.                   | 12                                           |
+| E2  | akzeptiert | Aktionen haben gleiches visuelles Gewicht; destruktiv ist nur über einen Rahmen markiert. | 12 · `zone-administration.css`               |
+| E3  | P2         | Pluralisierung „N Mitglied(er)“ in `effectSummary`.                                       | `combat/zones/zone-administration-dialog.js` |
+| E4  | P2         | Warnungen zu fehlerhaften Zonen sind Absätze statt einer Liste.                           | `zone-administration.hbs`                    |
 
 ### F · Effekte-Tab am Actor
 
@@ -215,13 +224,13 @@ Leerzustand. Es ist damit das Foundry-konformste neue Fenster im Branch.
 
 ### G · Fertigkeitsdialog
 
-| #   | Schwere | Beobachtung                                                                                             | Beleg                 |
-| --- | ------- | ------------------------------------------------------------------------------------------------------- | --------------------- |
-| G1  | P1      | Dauerhafter Warnhinweis „Kein Talent ausgewählt“, obwohl eine gültige Option gewählt ist.               | 15                    |
-| G2  | P1      | Warnfarbe hartkodiert (`style="color: #b8860b"`) statt Foundry-Farbvariable.                            | 15 · `fertigkeit.hbs` |
-| G3  | P1      | Talentoptionen heißen „ohne Talent“ (−2) und „mit Talent“ (−1) und verdecken damit die Regelbedeutung.  | 15                    |
-| G4  | P1      | „Hohe Qualität“ hat kein `name`-Attribut und ist damit für die normale Formularübermittlung unsichtbar. | `fertigkeit.hbs`      |
-| G5  | P2      | „Anzahl W20“ mischt Bedienelemente: `1W20` als Kästchen, `3W20` als Radioknopf.                         | 14, 15                |
+| #   | Schwere    | Beobachtung                                                                                                                                  | Beleg                 |
+| --- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| G1  | P1         | Dauerhafter Warnhinweis „Kein Talent ausgewählt“, obwohl eine gültige Option gewählt ist.                                                    | 15                    |
+| G2  | akzeptiert | Warnfarbe als Inline-Style (`style="color: #b8860b"`) in einer Farbe, die neben den übrigen Hinweisfarben des Fensters aus dem Rahmen fällt. | 15 · `fertigkeit.hbs` |
+| G3  | P1         | Talentoptionen heißen „ohne Talent“ (−2) und „mit Talent“ (−1) und verdecken damit die Regelbedeutung.                                       | 15                    |
+| G4  | P1         | „Hohe Qualität“ hat kein `name`-Attribut und ist damit für die normale Formularübermittlung unsichtbar.                                      | `fertigkeit.hbs`      |
+| G5  | P2         | „Anzahl W20“ mischt Bedienelemente: `1W20` als Kästchen, `3W20` als Radioknopf.                                                              | 14, 15                |
 
 **Mockup:** [mockups/08-skill-dialog.html](mockups/08-skill-dialog.html)
 
@@ -318,12 +327,12 @@ Review an anderer Stelle bemängelt.
 
 ### J · Waffen-Sheets
 
-| #   | Schwere | Beobachtung                                                                                                              | Beleg                                                        |
-| --- | ------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| J1  | P1      | Der Abschnitt „Aktive Verzauberungen“ kann doppelt erscheinen (Legacy-Block und neues Partial mit gleicher Überschrift). | `nahkampfwaffe.hbs`, `partials/item-effect-applications.hbs` |
-| J2  | P2      | Schadenfeld hebt sich durch grünen Rahmen und Häkchen von allen anderen Feldern ab – wirkt wie ein Fehlerzustand.        | 21                                                           |
-| J3  | P2      | Leerer Eigenschaften-Bereich: nur „+ Eigenschaft hinzufügen“, kein Leerzustandstext.                                     | 21                                                           |
-| J4  | P2      | „Eigenschaften migrieren (alte → neue Format)“ ist ein Entwicklerwerkzeug in der Spieleroberfläche ohne Warnhinweis.     | 21                                                           |
+| #   | Schwere    | Beobachtung                                                                                                              | Beleg                                                        |
+| --- | ---------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| J1  | P1         | Der Abschnitt „Aktive Verzauberungen“ kann doppelt erscheinen (Legacy-Block und neues Partial mit gleicher Überschrift). | `nahkampfwaffe.hbs`, `partials/item-effect-applications.hbs` |
+| J2  | akzeptiert | Schadenfeld hebt sich durch grünen Rahmen und Häkchen von allen anderen Feldern ab – wirkt wie ein Fehlerzustand.        | 21                                                           |
+| J3  | P2         | Leerer Eigenschaften-Bereich: nur „+ Eigenschaft hinzufügen“, kein Leerzustandstext.                                     | 21                                                           |
+| J4  | P2         | „Eigenschaften migrieren (alte → neue Format)“ ist ein Entwicklerwerkzeug in der Spieleroberfläche ohne Warnhinweis.     | 21                                                           |
 
 ## Bereichsübergreifende Beobachtungen
 
@@ -352,6 +361,11 @@ Die Mockups sind die Abnahmegrundlage. Die Umsetzung soll je Paket als
 OpenSpec-Change erfolgen (`AGENTS.md`), damit Spezifikation, Aufgaben und Tests zusammen
 vorliegen.
 
+**Nicht enthalten: alles, was eine Farbänderung wäre.** Befunde zur Farbgebung sind in den
+Fundlisten als `akzeptiert` markiert und gehören in die eigene Story
+„Light-/Dark-Mode-Farbgebung" (siehe [Farben und Themes](#farben-und-themes)). Diese Folgeaufgaben
+enthalten bewusst nur Struktur, Layout, Text, Markup und Verhalten.
+
 ### Paket 1 – P0-Korrekturen (klein, hohe Wirkung)
 
 1. **Formularlayout auf Foundry-Standard** – `.form-group`-Override in
@@ -375,18 +389,18 @@ vorliegen.
    Betrifft A6, A8, C1.
 8. Abhängige Felder nur bei Relevanz rendern (Zone, Kosten, Talent). Betrifft C2–C4, G3.
 9. Gruppenzuordnung als Auswahl statt Freitext/Datalist. Betrifft A9, B3.
-10. `--ilaris-*`-Tokene definieren oder die Fallbacks bewusst setzen; `.ilaris-info` stylen; den
-    Inline-Style `#b8860b` in `fertigkeit.hbs` an die vorhandenen Farben des Fensters angleichen.
-    Betrifft A11, A13, G2, J2. **Randbedingung:** Alle Farben, die von Foundry kommen, bleiben
-    unverändert — ebenso die bewusst gesetzten Akzente der Ergebnis-Karten im Kampfdialog
-    (Bereich D). Es wird **keine** neue Farbpalette und **keine** Token-Schicht eingeführt,
-    solange es kein einheitliches Dark-Mode-CSS gibt.
+10. **Verschoben – Farbgebung.** Die undefinierten `--ilaris-*`-Tokene, die Warnfarbe `#b8860b` in
+    `fertigkeit.hbs` und die Akzente der Ergebnis-Karten werden **nicht** in diesen Changes
+    angefasst; sie gehören in die eigene Story „Light-/Dark-Mode-Farbgebung". Betrifft A11, G2,
+    J2 — in den Fundlisten als `akzeptiert` markiert.
+    Bleibt hier: `.ilaris-info` (A13) erhält überhaupt erst eine Gestaltung; dabei sind die
+    vorhandenen Fensterfarben zu verwenden.
 11. Beschriftungen vereinheitlichen und aus einer Quelle beziehen: Tab-Labels
     (_Details · Dauer · Modifikatoren · Änderungen_), doppelte `TABS`-Einträge mit gleicher
     `id` auflösen, Würfelmodus und Foundry-Strings über `game.i18n` lokalisieren.
     Betrifft D1, I4, I7, I8.
-    **Randbedingung:** Die farbige Fassung der Ergebnis-Karten bleibt unverändert
-    (siehe Bereich D).
+    **Randbedingung:** Farben werden nicht angefasst — jede Färbung bleibt wie sie ist, bis die
+    eigene Farbstory sie behandelt (siehe [Farben und Themes](#farben-und-themes)).
 12. Hinweistexte als `.hint`-Klassen statt Fließabsätze. Betrifft D2, C7.
 13. Schadenstypen-Tabelle mit Kopfzeile, Chips und eigener Spalte für den elementaren
     Nebeneffekt (Anzeigename aus `ELEMENTAL_SIDE_EFFECTS` statt Rohschlüssel). Betrifft
@@ -401,7 +415,9 @@ vorliegen.
 
 ### Paket 3 – Konsistenz und Wartbarkeit
 
-17. Einheitliche Button-Hierarchie (primär/sekundär/destruktiv). Betrifft A12, E2.
+17. Einheitliche Button-Hierarchie (primär/sekundär/destruktiv) über **Form, Größe und
+    Platzierung**. Die farbliche Unterscheidung folgt der eigenen Farbstory. Betrifft A12;
+    E2 ist als `akzeptiert` markiert.
 18. Aktionssystem vollständig auf `data-action` umstellen. Betrifft A17, D7.
 19. Label-Zentralisierung für Pre-Effect-, Zonen- und Formularbegriffe. Betrifft
     bereichsübergreifend Punkt 1.
@@ -410,8 +426,7 @@ vorliegen.
     Spieleroberfläche entfernen. Betrifft J4.
 22. **Klassennamen an den Inhalt angleichen.** Die Zauber-Ergebniskarte nutzt
     `talent-summary` (`combat/dialogs/uebernatuerlich.js:288`); die Klasse sollte nach ihrem
-    Inhalt benannt sein (z. B. `spell-summary`) und die Akzentfarbe über einen gemeinsamen
-    Platzhalter beziehen. **Die Färbung selbst bleibt dabei unverändert** (`#8a2be2`).
+    Inhalt benannt sein (z. B. `spell-summary`). **Nur der Name** — die Färbung bleibt unberührt.
     Betrifft D8.
 
 ### Prüfauftrag vor der Umsetzung

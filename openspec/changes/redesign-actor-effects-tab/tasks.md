@@ -35,7 +35,7 @@
 
 - [ ] 5.1 Tabellen- und Zeilenstile ergänzen, passend zum hellen Erscheinungsbild des Helden-Sheets (es gibt keine Hell/Dunkel-Umschaltung)
 - [ ] 5.2 Stile für Filterleiste, Segmente und Pillen ergänzen
-- [ ] 5.3 Farben an den vorhandenen orientieren: ein großer Teil stammt direkt von Foundry und bleibt unverändert; keine neue Farbpalette, keine vorzeitige Token-Schicht, keine neuen undefinierten Custom Properties, keine zusätzlichen harten Farben
+- [ ] 5.3 Farbgebung ist bewusst ausgeklammert: keine vorhandene Farbe ändern, keine Palette und keine Token-Schicht einführen, sondern nur nutzen, was das Held-Sheet bereits verwendet (Light-/Dark-Farben sind eine eigene Story)
 
 ## 6. Unit Tests
 

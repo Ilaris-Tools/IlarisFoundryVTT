@@ -19,6 +19,10 @@ Ein Change verlinkt das für ihn maßgebliche Mockup im Proposal und übernimmt 
 
 ## Farben und Themes (gilt für alle Mockups)
 
+**Farbgebung ist kein Abnahmekriterium.** Sie wird derzeit pauschal akzeptiert und in einer
+eigenen Story („Light-/Dark-Mode-Farbgebung") behandelt. Kein Change aus diesem Review darf
+Farben ändern oder eine Farbpalette einführen.
+
 - Ein großer Teil der Farben stammt **direkt von Foundry** und wurde vom System nicht angepasst.
   Diese Farben bleiben unverändert, bis es eine einheitliche Dark-Mode-Schicht gibt.
 - Neue Elemente orientieren sich an den **vorhandenen** Farben des jeweiligen Fensters. Es wird
@@ -28,6 +32,8 @@ Ein Change verlinkt das für ihn maßgebliche Mockup im Proposal und übernimmt 
   nicht Teil der Aufgabe.
 - Systemeigene Akzente (Ergebnis-Karten im Kampfdialog, `#b8860b` in `fertigkeit.hbs`) sind bewusst
   gesetzt und werden nicht „aufgeräumt".
+- Wo ein Muss-Punkt unten eine Farbe nennt, geht es um **„nicht verändern"**, nicht um „exakt so
+  reproduzieren".
 
 ## 1 · Pre-Effect-Authoring
 
