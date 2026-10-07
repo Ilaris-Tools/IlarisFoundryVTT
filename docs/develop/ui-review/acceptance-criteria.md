@@ -8,14 +8,26 @@ setzt das mit Foundry-Klassen um.
 
 ## Wie diese Liste zu lesen ist
 
-| Abschnitt               | Bedeutung                                                                                      |
-| ----------------------- | ---------------------------------------------------------------------------------------------- |
-| **Muss übereinstimmen** | Abnahmerelevant. Fehlt oder weicht einer dieser Punkte ab, ist die Umsetzung nicht fertig.     |
-| **Darf abweichen**      | Ausdrücklich frei: Klassennamen, Farben, Maße, Icon-Wahl, konkrete CSS-Umsetzung, Feldbreiten. |
-| **Offen**               | Punkte, die vor der Umsetzung noch eine Entscheidung brauchen.                                 |
+| Abschnitt               | Bedeutung                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Muss übereinstimmen** | Abnahmerelevant. Fehlt oder weicht einer dieser Punkte ab, ist die Umsetzung nicht fertig.                 |
+| **Darf abweichen**      | Ausdrücklich frei: Klassennamen, Maße, Icon-Wahl, konkrete CSS-Umsetzung, Feldbreiten. Farben siehe unten. |
+| **Offen**               | Punkte, die vor der Umsetzung noch eine Entscheidung brauchen.                                             |
 
 Ein Change verlinkt das für ihn maßgebliche Mockup im Proposal und übernimmt die
 **Muss**-Punkte als Abnahmegrundlage.
+
+## Farben und Themes (gilt für alle Mockups)
+
+- Ein großer Teil der Farben stammt **direkt von Foundry** und wurde vom System nicht angepasst.
+  Diese Farben bleiben unverändert, bis es eine einheitliche Dark-Mode-Schicht gibt.
+- Neue Elemente orientieren sich an den **vorhandenen** Farben des jeweiligen Fensters. Es wird
+  keine neue Farbpalette und keine vorzeitige Token-Schicht eingeführt.
+- Das **Helden-Sheet rendert hell und kennt keine Umschaltung** — es gibt derzeit weder Hell- noch
+  Dunkelmodus. Neue Stile dort müssen in dieses helle Bild passen; eine Dark-Mode-Variante ist
+  nicht Teil der Aufgabe.
+- Systemeigene Akzente (Ergebnis-Karten im Kampfdialog, `#b8860b` in `fertigkeit.hbs`) sind bewusst
+  gesetzt und werden nicht „aufgeräumt".
 
 ## 1 · Pre-Effect-Authoring
 
@@ -128,16 +140,17 @@ Mockup: [`mockups/05-combat-dialog.html`](mockups/05-combat-dialog.html) · Befu
   den Feldern.
 - „Bannung beschworener Wesenheit“ steht in einer **eigenen Gruppe** mit Hinweis.
 - „Manöver“ ist eine **Überschrift mit aufklappbarer Liste**, nicht „Manöver: AUSKLAPPEN“.
-- Die **Färbung der Ergebnis-Karten bleibt unverändert** — heller, halbtransparenter
-  Kartenhintergrund, 2px Rahmen in der Akzentfarbe mit 30 % Deckkraft, linker Balken 4px,
-  Überschrift in voller Akzentfarbe mit gleichfarbiger Unterlinie.
-  Akzente: Zauber/Talent `#8a2be2`, Energie `#4169e1`, Angriff `#8b0000`, Verteidigung
-  `#006400`, Schaden `#cc4400`.
+- Die **Färbung der Ergebnis-Karten bleibt unverändert**. Zur Einordnung: der größte Teil der
+  Farben in diesem Dialog stammt direkt von Foundry und wurde vom System nicht angepasst —
+  systemeigene Zutat sind die Akzente. Akzente: Zauber/Talent `#8a2be2`, Energie `#4169e1`,
+  Angriff `#8b0000`, Verteidigung `#006400`, Schaden `#cc4400`. Kartenhintergrund, Rahmenstärke
+  und Radius folgen dem Foundry-Look. Nichts davon wird geändert oder „aufgeräumt", solange es
+  keine einheitliche Dark-Mode-Schicht gibt.
 
 **Darf abweichen**
 
 - Reihenfolge der Gruppen links, Anzahl der Ergebnis-Karten rechts.
-- Ob die Akzentfarbe aus einer Variablen statt aus einem Literal kommt (empfohlen).
+- Icon-Auswahl und Abstände innerhalb der Karten.
 
 ## 6 · Schadenstypen
 

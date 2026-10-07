@@ -703,11 +703,13 @@ select:disabled {
 /* Ergebnis-Karten im Kampfdialog.
  *
  * Die Färbung ist bewusst 1:1 aus dem Ist-Zustand übernommen
- * (scripts/combat/styles/combat-dialogs.css, scripts/items/styles/manoever.css):
- * heller, halbtransparenter Kartenhintergrund, 2px Rahmen in der Akzentfarbe mit
- * 30 % Deckkraft, linker Balken 4px, Überschrift in voller Akzentfarbe mit
- * gleichfarbiger Unterlinie. Akzente: Angriff #8b0000, Verteidigung #006400,
- * Schaden #cc4400, Energie #4169e1, Talent/Zauber #8a2be2.
+ * (scripts/combat/styles/combat-dialogs.css, scripts/items/styles/manoever.css).
+ * Einordnung: der überwiegende Teil der Farben in diesen Fenstern kommt direkt
+ * von Foundry und wurde vom System nicht angepasst; systemeigene Zutat sind die
+ * Akzente. Kartenhintergrund, Rahmenstärke und Radius folgen dem Foundry-Look.
+ * Nichts davon wird geändert, solange es keine einheitliche Dark-Mode-Schicht
+ * gibt. Akzente: Angriff #8b0000, Verteidigung #006400, Schaden #cc4400,
+ * Energie #4169e1, Talent/Zauber #8a2be2.
  */
 .mk-rollcard {
     --mk-card-accent: 43, 36, 32;

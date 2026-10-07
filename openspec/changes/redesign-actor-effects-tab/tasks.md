@@ -33,9 +33,9 @@
 
 ## 5. Styling (`scripts/actors/styles/actor-sheet.css`)
 
-- [ ] 5.1 Tabellen- und Zeilenstile ergänzen, passend zum hellen Papier-Theme des Helden-Sheets
+- [ ] 5.1 Tabellen- und Zeilenstile ergänzen, passend zum hellen Erscheinungsbild des Helden-Sheets (es gibt keine Hell/Dunkel-Umschaltung)
 - [ ] 5.2 Stile für Filterleiste, Segmente und Pillen ergänzen
-- [ ] 5.3 Vorhandene Foundry-Farbvariablen bevorzugen; keine neuen undefinierten Custom Properties einführen
+- [ ] 5.3 Farben an den vorhandenen orientieren: ein großer Teil stammt direkt von Foundry und bleibt unverändert; keine neue Farbpalette, keine vorzeitige Token-Schicht, keine neuen undefinierten Custom Properties, keine zusätzlichen harten Farben
 
 ## 6. Unit Tests
 

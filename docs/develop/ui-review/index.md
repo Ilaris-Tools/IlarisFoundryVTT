@@ -16,6 +16,22 @@ Review der Oberflächenänderungen des Branches `feature/effect-extension-2` geg
 > [**Abnahmekriterien**](acceptance-criteria.md) — je Mockup eine Liste aus
 > _Muss übereinstimmen_, _Darf abweichen_ und _Offen_.
 
+## Farben und Themes
+
+Diese Einordnung gilt für jede Bewertung und jede Folgeaufgabe in diesem Dokument:
+
+- **Ein großer Teil der Farben stammt direkt von Foundry** und wurde vom System nicht angepasst.
+  Diese Farben bleiben unverändert, bis es eine einheitliche Dark-Mode-Schicht gibt.
+- **Neue Elemente orientieren sich an den vorhandenen Farben** des jeweiligen Fensters. Es wird
+  keine neue Farbpalette und keine vorzeitige Token-Schicht eingeführt.
+- **Das Held-Sheet rendert hell und kennt keine Umschaltung.** Es gibt derzeit weder einen
+  Hell- noch einen Dunkelmodus — nur dieses eine Erscheinungsbild. Neue Stile dort müssen in
+  dieses Bild passen; eine Dark-Mode-Variante ist nicht Teil der Aufgabe.
+- **Systemeigene harte Farben sind gesetzt, nicht versehentlich.** Die Akzente der Ergebnis-Karten
+  im Kampfdialog (`combat-dialogs.css`) und `#b8860b` in `fertigkeit.hbs` werden nicht
+  „aufgeräumt". Bei `#b8860b` geht es allein um die Stimmigkeit mit den vorhandenen Farben des
+  Fensters, nicht um Tokens.
+
 ## Umfang und Methodik
 
 | Punkt                | Wert                                                                      |
@@ -140,12 +156,14 @@ Formularausführung ist die schwächste Stelle des Branches.
 - Konsequentes Zwei-Spalten-Layout: links Eingaben, rechts die berechneten Würfelaktionen.
 - Die Ergebnis-Karten (Angriff/Verteidigung/Schaden bzw. Zauber/Energiekosten) sind klar
   beschriftet; Energiemangel wird rot ausgewiesen.
-- **Bewusst beibehalten:** die farbige Fassung dieser Ergebnis-Karten – heller,
-  halbtransparenter Hintergrund, 2px Rahmen in der Akzentfarbe (30 % Deckkraft), linker Balken
-  4px, Überschrift in voller Akzentfarbe mit gleichfarbiger Unterlinie. Akzente: Zauber/Talent
-  `#8a2be2`, Energie `#4169e1`, Angriff `#8b0000`, Verteidigung `#006400`, Schaden `#cc4400`
-  (Quelle: `scripts/combat/styles/combat-dialogs.css`, `scripts/items/styles/manoever.css`).
-  Die Umsetzung soll diese Färbung nicht neutralisieren.
+- **Bewusst beibehalten:** die farbige Fassung dieser Ergebnis-Karten. Zur Einordnung: der
+  überwiegende Teil der Farben in diesen Fenstern stammt **direkt von Foundry** und wurde vom
+  System nicht angepasst — systemeigene Zutat sind hier im Wesentlichen die Akzente. Akzente:
+  Zauber/Talent `#8a2be2`, Energie `#4169e1`, Angriff `#8b0000`, Verteidigung `#006400`, Schaden
+  `#cc4400` (Quelle: `scripts/combat/styles/combat-dialogs.css`,
+  `scripts/items/styles/manoever.css`). Kartenhintergrund, Rahmenstärke und Radius folgen dem
+  Foundry-Look. Die Umsetzung soll hier nichts neutralisieren und keine Farben „aufräumen",
+  solange es keine einheitliche Dark-Mode-Schicht gibt.
 
 | #   | Schwere | Beobachtung                                                                                                                                                                                | Beleg                                   |
 | --- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
@@ -318,9 +336,13 @@ Review an anderer Stelle bemängelt.
    der komplette Pre-Effect-Editor arbeitet mit Klassendelegation und manuellen
    `addEventListener`. Das ist der Hauptgrund für die fragile DOM-Suche in
    `pre-effect-item.js`.
-3. **Keine Foundry-Gestaltungstokens.** Statt `--color-*` werden harte Farben verwendet
-   (`combat-dialogs.css`: `#8b0000`, `#006400`, `#cc4400`; `fertigkeit.hbs`: `#b8860b`), und
-   `--ilaris-*`-Variablen existieren nicht. Dadurch folgt die Oberfläche keinem Hell/Dunkel-Wechsel.
+3. **Farben kommen überwiegend von Foundry selbst.** Der größte Teil der in den Screenshots
+   sichtbaren Farben stammt aus Foundry und wurde vom System nicht angepasst — das bleibt so,
+   solange es keine einheitliche Dark-Mode-Schicht gibt. Systemeigene harte Farben gibt es dort,
+   wo bewusst Akzente gesetzt wurden (`combat-dialogs.css`: `#8b0000`, `#006400`, `#cc4400`;
+   `fertigkeit.hbs`: `#b8860b`), dazu die nirgends definierten `--ilaris-*`-Variablen.
+   Handlungsempfehlung ist deshalb **kein** Token-Umbau, sondern: bestehenden Farbgebrauch
+   beibehalten und neue Elemente an den vorhandenen Farben des jeweiligen Fensters orientieren.
 4. **Barrierefreiheit.** Icon-only-Schaltflächen ohne Beschriftung, klickbare `div`s statt
    `<button>`, `title` statt `data-tooltip`, fehlende `name`-Attribute.
 
@@ -353,10 +375,12 @@ vorliegen.
    Betrifft A6, A8, C1.
 8. Abhängige Felder nur bei Relevanz rendern (Zone, Kosten, Talent). Betrifft C2–C4, G3.
 9. Gruppenzuordnung als Auswahl statt Freitext/Datalist. Betrifft A9, B3.
-10. `--ilaris-*`-Tokene einführen oder durch Foundry-Variablen ersetzen; `.ilaris-info`
-    stylen; die hartkodierte Warnfarbe `#b8860b` in `fertigkeit.hbs` ersetzen. Betrifft A11,
-    A13, G2, J2. **Ausgenommen:** die bewusst beibehaltene Färbung der Ergebnis-Karten im
-    Kampfdialog (Bereich D, D8).
+10. `--ilaris-*`-Tokene definieren oder die Fallbacks bewusst setzen; `.ilaris-info` stylen; den
+    Inline-Style `#b8860b` in `fertigkeit.hbs` an die vorhandenen Farben des Fensters angleichen.
+    Betrifft A11, A13, G2, J2. **Randbedingung:** Alle Farben, die von Foundry kommen, bleiben
+    unverändert — ebenso die bewusst gesetzten Akzente der Ergebnis-Karten im Kampfdialog
+    (Bereich D). Es wird **keine** neue Farbpalette und **keine** Token-Schicht eingeführt,
+    solange es kein einheitliches Dark-Mode-CSS gibt.
 11. Beschriftungen vereinheitlichen und aus einer Quelle beziehen: Tab-Labels
     (_Details · Dauer · Modifikatoren · Änderungen_), doppelte `TABS`-Einträge mit gleicher
     `id` auflösen, Würfelmodus und Foundry-Strings über `game.i18n` lokalisieren.
@@ -405,8 +429,10 @@ vorliegen.
   keine Zonen platziert. Die Bewertung der Zeilenansicht stützt sich auf Template und CSS.
 - Es stand **keine verzauberte Waffe** zur Verfügung; der Abschnitt „Aktive Verzauberungen“
   ist daher nicht als Screenshot belegt (J1 ist aus dem Code abgeleitet).
-- Aufgenommen wurde mit **dunklem Foundry-Theme**. Das Helden-Sheet nutzt zusätzlich ein helles
-  Papier-Theme; die Kontrastbewertung gilt vor allem für die dunklen Fenster.
+- Aufgenommen wurde mit **dunklem Foundry-Theme** (Foundrys Standard für die Item-Fenster). Das
+  Helden-Sheet rendert hell — es gibt derzeit **keine** Hell/Dunkel-Umschaltung, weder systemweit
+  noch am Held-Sheet. Die Kontrastbewertung gilt deshalb vor allem für die dunklen Fenster; für
+  das Held-Sheet ist sein helles Erscheinungsbild der Bezugspunkt.
 - Die Prüfwelt ist die **E2E-Welt** mit Beispieldaten. Objekte und Mengen können von
   produktiven Welten abweichen.
 - Die **Foundry-v14-API-Dokumentation war in dieser Sitzung nicht abrufbar** (Zugriff blockiert).

@@ -19,7 +19,7 @@ The template consumes that shape and renders `<a>` elements back to back, separa
 | `itemDelete`   | `onItemDelete`   | `data-itemid`, `data-itemclass="effect"` |
 | `escapeEffect` | `onEscapeEffect` | `data-itemid`                            |
 
-The Held sheet uses the light "paper" theme, unlike the dark item sheets.
+The Held sheet renders light and has no light/dark switching — only that one appearance exists today, unlike the dark item sheets.
 
 ## Goals / Non-Goals
 
@@ -69,11 +69,11 @@ _Alternatives considered:_ toggling `hidden` on rendered rows in the click handl
 
 Row actions stay `data-action` + `data-itemid` + `data-itemclass="effect"`. They become real `<button>` elements with `aria-label` and `data-tooltip` instead of bare glyph links, addressing the review's accessibility finding without changing the handler signature. The Vorteil row keeps offering no delete action at all and explains the lock with a tooltip, so the tested negative stays true.
 
-### D6 — Style with sheet-local classes on a table, reuse existing variables
+### D6 — Style with sheet-local classes on a table, orient on the existing colors
 
-The list becomes a `<table>` with a `<thead>`, because the review's core problem was ambiguous, headerless columns. Styling goes into `scripts/actors/styles/actor-sheet.css` and must fit the light Held theme.
+The list becomes a `<table>` with a `<thead>`, because the review's core problem was ambiguous, headerless columns. Styling goes into `scripts/actors/styles/actor-sheet.css` and must fit the Held sheet, which renders light and has no theme switching.
 
-_Risk noted:_ the review found hardcoded colors and undefined `--ilaris-*` variables elsewhere. This change does not extend that pattern; it should prefer available Foundry color variables and must not introduce new undefined custom properties.
+Color constraint: most of the colors in these windows come from Foundry itself and are not adapted by the system, and that stays the case until a unified dark-mode layer exists. This change must therefore **orient on the colors the sheet already uses** and must not introduce a new palette, a premature token layer, or additional hardcoded colors. System-set accents elsewhere (combat dialog result cards, `#b8860b` in `fertigkeit.hbs`) are deliberate and are not to be "cleaned up" as part of this work.
 
 ### D7 — Search matches name and origin label
 
