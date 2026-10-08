@@ -404,7 +404,10 @@ test.describe('E2E-045 · Fesselranken Pre-Effect', () => {
                 `section.tab.effekte [data-action="escapeEffect"][data-itemid="${createdEffectId}"]`,
             )
             await expect(escapeControl).toBeVisible({ timeout: 10000 })
-            await expect(escapeControl).toContainText('Befreiungsprobe')
+            // The row action is an icon-only button, so the visible label lives in
+            // its accessible name (aria-label "Befreiungsprobe") and its tooltip.
+            await expect(escapeControl).toHaveAccessibleName('Befreiungsprobe')
+            await expect(escapeControl).toHaveAttribute('data-tooltip', 'Befreiungsprobe')
         } finally {
             await cleanupCase(page, {
                 effectId: createdEffectId,

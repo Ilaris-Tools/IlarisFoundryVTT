@@ -380,6 +380,7 @@ enthalten bewusst nur Struktur, Layout, Text, Markup und Verhalten.
    Name, Art, Restdauer, Ladungen und Herkunft; gefiltert wird in derselben Liste über die
    Segmente „Alle / Temporär / Dauerhaft“ (Standard: Alle, temporäre Effekte zuerst sortiert),
    zusätzlich Herkunftsauswahl und Freitextsuche. Betrifft F1–F6.
+   → **umgesetzt**, siehe [Umsetzungsstand: Effekte-Tab](#umsetzungsstand-effekte-tab).
 
 ### Paket 2 – P1-Usability
 
@@ -437,6 +438,62 @@ enthalten bewusst nur Struktur, Layout, Text, Markup und Verhalten.
     Core-Dauer-Felder unbeabsichtigt aus dem Formular nimmt. Die konkreten Prüfschritte und
     Fundstellen stehen im Prüfauftrag in **Bereich I**. Das Ergebnis ist im Change zu
     dokumentieren. Betrifft I7, I8.
+
+## Umsetzungsstand: Effekte-Tab
+
+Stand: erster Durchstich des Changes `redesign-actor-effects-tab`. Referenz für das Aussehen ist
+[mockups/04-actor-effects-tab.html](mockups/04-actor-effects-tab.html); die dortigen CSS-Klassen
+und Farbwerte sind ausdrücklich **nicht** maßgeblich (siehe
+[Abnahmekriterien](acceptance-criteria.md#4--effekte-tab-am-held)).
+
+**Erfüllte Abnahmepunkte** – am laufenden System geprüft (`HatAlles`, `Testlauf-Held`, Foundry
+v14 Build 363):
+
+- Eine Liste mit einer Zeile je Effekt; Spalten **Name, Art, Restdauer, Ladungen, Herkunft,
+  Aktionen**. Kein Rohr-Fließtext mehr. → F1, F2, F5 erledigt.
+- Spalte _Art_ trennt **Temporär** und **Dauerhaft** und ist abgeleitet aus den Zählern, nicht
+  aus der Herkunft. → F6 erledigt.
+- Temporäre Zeilen stehen vor dauerhaften; innerhalb einer Gruppe bleibt die
+  `appliedEffects`-Reihenfolge erhalten.
+- Filterleiste mit Segmenten `Alle / Temporär / Dauerhaft` inklusive Zählwerten aus der
+  **ungefilterten** Menge, Herkunftsauswahl, Freitextsuche und „Filter zurücksetzen“ (inaktiv
+  ausgegraut).
+- Standardansicht zeigt alle Effekte. Bei aktivem Filter nennt eine Hinweiszeile die Anzahl der
+  ausgeblendeten Zeilen; bleibt nichts übrig, erscheint „Keine Effekte gefunden.“.
+- Vorteil-Effekte bieten kein Löschen, sondern eine Sperranzeige mit erklärendem Tooltip.
+  → F3, F4 erledigt.
+- „Befreiungsprobe“, Bearbeiten und Löschen bleiben `data-action`-gesteuert mit `data-itemid`
+  und `data-itemclass="effect"`.
+- Der Filterzustand lebt nur am Sheet-Exemplar und wird nicht gespeichert.
+
+**Abweichungen vom Mockup (bewusst oder technisch bedingt)**
+
+| Punkt                      | Umsetzung                                                                                             | Grund                                                                                                                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aktionen                   | Alle Zeilenaktionen sind `<button>` statt `<a>`.                                                      | Tastaturbedienbarkeit; das Mockup zeigt ebenfalls Buttons. Zwei E2E-Fälle prüften den Effektnamen **am Aktions-Element** und wurden auf die Zeile umgestellt.                                     |
+| „Befreiungsprobe“          | Icon-Button ohne sichtbaren Text; der Name steckt in `aria-label` und `data-tooltip`.                 | Das Mockup sieht genau das vor. `e2e-045` prüft jetzt den Accessible Name statt des Texts.                                                                                                        |
+| Herkunftsauswahl und Suche | Binden `change` bzw. `input` selbst in `_onRender`, nicht über `data-action`.                         | Im laufenden v14-Client verteilt `ApplicationV2` `data-action` ausschließlich über `click`/`auxclick` (`_attachFrameListeners` → `#onClickAction`). Ein `<select>` erreicht damit keinen Handler. |
+| Suchfeld                   | Das Sheet rendert nach jeder Eingabe vollständig neu; die Schreibmarke wird danach wiederhergestellt. | Der Filterzustand bleibt so die einzige Quelle für Zeilen, Zählwerte und Leerzustand.                                                                                                             |
+| Kopfzeile                  | Keine zweite Gesamtzahl neben der Überschrift.                                                        | Die Segmente nennen die Zahlen bereits; „Effekte 5 Effekte“ war Doppelung.                                                                                                                        |
+| Aktionen (Layout)          | Buttons nutzen `inline-flex` statt Foundrys `display: flex`.                                          | Foundry rendert `button` als Block-Element; in einer Tabellenzelle stapelten sich die Symbole sonst untereinander (am laufenden System geprüft).                                                  |
+| Debug-Ausgabe              | Das `{{log 'effekte' this}}` am Anfang des Templates wurde entfernt.                                  | Durch das Neurendern bei jeder Eingabe hätte es die Konsole geflutet.                                                                                                                             |
+| Farben                     | Nur Farben, die das Held-Sheet bereits verwendet. Keine neue Palette, keine Token-Schicht.            | Siehe [Farben und Themes](#farben-und-themes); die Farbgebung bleibt eine eigene Story.                                                                                                           |
+
+**Nicht Teil dieses Durchstichs**
+
+- Zeilenhöhe und Spaltenbreiten sind fest gewählt; ein Feinschliff zusammen mit der
+  Light-/Dark-Mode-Story ist möglich.
+- Der Startfilter bleibt `Alle` (die offene Frage aus den Abnahmekriterien ist nicht
+  entschieden).
+
+**Tests, die diesen Stand absichern**
+
+- `scripts/actors/_spec/effect-row-utils.spec.js` – Zeilenform, `isPermanent`, Herkunft,
+  stabile Sortierung, Filter je Achse und kombiniert.
+- `e2e/cases/e2e-015-effekte-tab/` – Zeilen, Sperre, Löschen, Dauer, keine Dauer bei
+  dauerhaften Effekten.
+- `e2e/cases/e2e-055-effects-tab-filter/` – Filterachsen, Zählwerte aus der ungefilterten
+  Menge, Hinweiszeile, Zurücksetzen, „nichts gespeichert“.
 
 ## Grenzen dieser Analyse
 

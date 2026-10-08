@@ -220,16 +220,17 @@ test.describe('E2E-046 · Armatrutz armor protection', () => {
         const targetSheet = await openActorSheet(page, TARGET_NAME)
         await targetSheet.locator('nav [data-tab="effekte"]').click()
         const effectsTab = targetSheet.locator('section.tab.effekte')
-        const effectLink = effectsTab.locator(
-            `a[data-action="itemEdit"][data-itemid="${effectState.id}"]`,
+        const effectRow = effectsTab.locator(`tr.effekt-row[data-itemid="${effectState.id}"]`)
+        const effectLink = effectRow.locator(
+            `[data-action="itemEdit"][data-itemid="${effectState.id}"]`,
         )
         await expect(effectLink).toBeVisible({ timeout: 10000 })
-        const deleteButton = effectsTab.locator(
-            `a[data-action="itemDelete"][data-itemid="${effectState.id}"]`,
+        const deleteButton = effectRow.locator(
+            `[data-action="itemDelete"][data-itemid="${effectState.id}"]`,
         )
         await expect(deleteButton).toBeVisible({ timeout: 10000 })
         await deleteButton.click()
-        await expect(effectLink).toHaveCount(0, { timeout: 10000 })
+        await expect(effectRow).toHaveCount(0, { timeout: 10000 })
         await page.waitForFunction(
             ({ name, baseline }) =>
                 Number(game.actors.getName(name)?.system?.abgeleitete?.ws_stern) === baseline,

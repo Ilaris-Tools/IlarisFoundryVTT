@@ -55,7 +55,11 @@ _Alternatives considered:_ a Handlebars-only condition (`{{#unless effect.effect
 
 ### D3 — Filter state lives on the sheet instance and filters the prepared array
 
-The filter is `this.effectsFilter = { status: 'all' | 'temporary' | 'permanent', origin: string, query: string }`, read in `_preparePartContext` for the `effekte` part. Segment buttons and the selects are `data-action` handlers that update the property and re-render.
+The filter is `this.effectsFilter = { status: 'all' | 'temporary' | 'permanent', origin: string, query: string }`, read in `_preparePartContext` for the `effekte` part. The lifetime segments are `data-action` handlers that update the property and re-render.
+
+The origin select and the search field cannot use `data-action`: in the running v14 client, `ApplicationV2#_attachFrameListeners` registers the action dispatcher for `click` and `auxclick` only (`#onClick` → `#onClickAction`), so a `<select>` or `<input>` would never reach an action handler for `change` / `input`. They bind their own listeners in `_onRender` instead — the same pattern `IlarisActorSheet._onRender` already uses for the health inputs. Because the full re-render replaces the search field, the caret position is restored after the render so typing stays continuous.
+
+Re-render is a plain full `this.render()`. The `parts` option for re-rendering a single part could not be verified against the API docs (the public `render(options, _options)` wrapper delegates to a private method), so the implementation does not rely on it. A Held sheet re-render is already the normal path for actor updates, so this adds no new failure mode.
 
 Rationale: `context.effects` stays the single source of truth, counts, rows and the empty state are derived from the same array in one pass, and the state survives the automatic re-renders the sheet performs on document updates because it lives on the long-lived application instance.
 

@@ -680,6 +680,25 @@ export async function openPreEffectsTab(itemWindow: Locator): Promise<void> {
 }
 
 /**
+ * Opens the Effekte tab of a Held sheet.
+ *
+ * The tab click is shared here so specs do not repeat the selector, and the
+ * returned section is the scope every row and filter assertion should use.
+ *
+ * @param page - Playwright Page
+ * @param actorName - Name of the actor whose sheet is opened
+ */
+export async function openEffectsTab(page: Page, actorName: string) {
+    const actorWindow = await openActorSheet(page, actorName)
+    await actorWindow.locator('nav [data-tab="effekte"]').click()
+
+    const section = actorWindow.locator('section.tab.effekte')
+    await expect(section).toBeVisible({ timeout: 15000 })
+
+    return { actorWindow, section }
+}
+
+/**
  * Activates the Foundry chat sidebar tab so chat messages (and buttons inside
  * them, e.g. `.resist-button`) are rendered and interactable.
  *

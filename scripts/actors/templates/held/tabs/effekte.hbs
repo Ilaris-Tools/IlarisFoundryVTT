@@ -1,23 +1,158 @@
-{{log 'effekte' this}}
 <section class="tab effekte {{tab.cssClass}}" data-group="primary" data-tab="effekte">
-    <h2>Effekte</h2>
-    <div>
-        <a data-action="itemCreate" data-itemclass="effect"><i class="fas fa-plus"></i> Neuer Effekt</a>
+    <div class="effekte-toolbar">
+        <h2>Effekte</h2>
+        <button type="button" class="effekte-create" data-action="itemCreate" data-itemclass="effect">
+            <i class="fas fa-plus"></i> Neuer Effekt
+        </button>
     </div>
-    {{#each effects as |effect|}}
-    <a data-action="itemEdit" data-itemclass="effect" data-itemid="{{effect._id}}">
-                {{effect.name}}
-                {{#if effect.effectDurationLabel}}| {{effect.effectDurationLabel}}{{/if}}
-                {{#if effect.armedChargesLabel}}| {{effect.armedChargesLabel}}{{/if}}
-                {{#if effect.conditionSourcesLabel}}| {{effect.conditionSourcesLabel}}{{/if}}
-    </a>
-    {{#unless (eq effect.flags.ilaris.sourceType "vorteil")}}
-    <a data-action="itemDelete" data-itemclass="effect" data-itemid="{{effect._id}}">
-        <i class="fas fa-trash"></i>
-    </a>
+
+    <div class="effekte-filter" role="group" aria-label="Effekte filtern">
+        <div class="effekte-segments" role="group" aria-label="Nach Wirkungsdauer filtern">
+            <button
+                type="button"
+                data-action="effectsFilterStatus"
+                data-status="all"
+                aria-pressed="{{eq effectsFilter.status 'all'}}"
+            >Alle ({{effectsCounts.all}})</button>
+            <button
+                type="button"
+                data-action="effectsFilterStatus"
+                data-status="temporary"
+                aria-pressed="{{eq effectsFilter.status 'temporary'}}"
+            >Temporär ({{effectsCounts.temporary}})</button>
+            <button
+                type="button"
+                data-action="effectsFilterStatus"
+                data-status="permanent"
+                aria-pressed="{{eq effectsFilter.status 'permanent'}}"
+            >Dauerhaft ({{effectsCounts.permanent}})</button>
+        </div>
+
+        <label class="effekte-origin">
+            Herkunft
+            <select data-effects-filter="origin" aria-label="Nach Herkunft filtern">
+                <option value="" {{#if (eq effectsFilter.origin '')}}selected{{/if}}>Alle</option>
+                {{#each effectsOrigins as |origin|}}
+                <option value="{{origin}}" {{#if (eq ../effectsFilter.origin origin)}}selected{{/if}}>{{origin}}</option>
+                {{/each}}
+            </select>
+        </label>
+
+        <label class="effekte-search">
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input
+                type="search"
+                data-effects-filter="query"
+                value="{{effectsFilter.query}}"
+                placeholder="Effekt suchen …"
+                aria-label="Effekte durchsuchen"
+            />
+        </label>
+
+        <span class="effekte-result">Zeigt {{effectsRows.length}} von {{effectsCounts.all}}</span>
+
+        <button
+            type="button"
+            class="effekte-reset"
+            data-action="effectsFilterReset"
+            {{#unless effectsFilterActive}}disabled{{/unless}}
+        >Filter zurücksetzen</button>
+    </div>
+
+    <table class="effekte-table">
+        <thead>
+            <tr>
+                <th class="effekte-col-name">Name</th>
+                <th class="effekte-col-art">Art</th>
+                <th class="effekte-col-dauer">Restdauer</th>
+                <th class="effekte-col-ladungen">Ladungen</th>
+                <th class="effekte-col-herkunft">Herkunft</th>
+                <th class="effekte-col-aktionen">Aktionen</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#each effectsRows as |effect|}}
+            <tr class="effekt-row" data-itemid="{{effect._id}}">
+                <td class="effekt-name">{{effect.name}}</td>
+                <td class="effekt-art">
+                    {{#if effect.isPermanent}}
+                    <span class="effekt-art-badge effekt-art-badge--permanent">
+                        <i class="fas fa-infinity" aria-hidden="true"></i> Dauerhaft
+                    </span>
+                    {{else}}
+                    <span class="effekt-art-badge effekt-art-badge--temporaer">
+                        <i class="fas fa-hourglass-half" aria-hidden="true"></i> Temporär
+                    </span>
+                    {{/if}}
+                </td>
+                <td class="effekt-dauer">
+                    {{#if effect.effectDurationLabel}}
+                    {{effect.effectDurationLabel}}
+                    {{else}}
+                    <span class="effekt-empty">—</span>
+                    {{/if}}
+                </td>
+                <td class="effekt-ladungen">
+                    {{#if effect.armedChargesLabel}}
+                    {{effect.armedChargesLabel}}
+                    {{else}}
+                    <span class="effekt-empty">—</span>
+                    {{/if}}
+                </td>
+                <td class="effekt-herkunft">
+                    {{effect.sourceLabel}}
+                    {{#if effect.conditionSourcesLabel}}
+                    <span class="effekt-note">{{effect.conditionSourcesLabel}}</span>
+                    {{/if}}
+                </td>
+                <td class="effekt-aktionen">
+                    {{#if (eq effect.system.ilarisEnding.type "opposedEscape")}}
+                    <button
+                        type="button"
+                        data-action="escapeEffect"
+                        data-itemid="{{effect._id}}"
+                        data-tooltip="Befreiungsprobe"
+                        aria-label="Befreiungsprobe"
+                    ><i class="fas fa-unlink" aria-hidden="true"></i></button>
+                    {{/if}}
+                    <button
+                        type="button"
+                        data-action="itemEdit"
+                        data-itemclass="effect"
+                        data-itemid="{{effect._id}}"
+                        data-tooltip="Effekt bearbeiten"
+                        aria-label="Effekt bearbeiten"
+                    ><i class="fas fa-edit" aria-hidden="true"></i></button>
+                    {{#unless (eq effect.flags.ilaris.sourceType "vorteil")}}
+                    <button
+                        type="button"
+                        data-action="itemDelete"
+                        data-itemclass="effect"
+                        data-itemid="{{effect._id}}"
+                        data-tooltip="Effekt löschen"
+                        aria-label="Effekt löschen"
+                    ><i class="fas fa-trash" aria-hidden="true"></i></button>
+                    {{else}}
+                    <span
+                        class="effekt-locked"
+                        data-tooltip="Stammt aus einem Vorteil – nur über den Vorteil entfernbar"
+                        aria-label="Nicht löschbar, stammt aus einem Vorteil"
+                    ><i class="fas fa-lock" aria-hidden="true"></i></span>
+                    {{/unless}}
+                </td>
+            </tr>
+            {{/each}}
+        </tbody>
+    </table>
+
+    {{#unless effectsRows.length}}
+    <p class="effekte-empty">Keine Effekte gefunden.</p>
     {{/unless}}
-    {{#if (eq effect.system.ilarisEnding.type "opposedEscape")}}
-    <a data-action="escapeEffect" data-itemid="{{effect._id}}"><i class="fas fa-unlink"></i> Befreiungsprobe</a>
+
+    {{#if effectsHidden}}
+    <p class="effekte-hidden-hint">
+        <i class="fas fa-filter" aria-hidden="true"></i>
+        Durch den Filter ausgeblendet: <strong>{{effectsHidden}}</strong>
+    </p>
     {{/if}}
-    &nbsp; | &nbsp; {{/each}}
 </section>

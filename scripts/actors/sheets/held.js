@@ -1,8 +1,20 @@
 import { IlarisActorSheet } from './actor.js'
 import * as settings from '../../settings/index.js'
-import { prepareEffectRows } from './effect-row-utils.js'
+import {
+    countEffectRows,
+    effectRowOrigins,
+    filterEffectRows,
+    prepareEffectRows,
+} from './effect-row-utils.js'
 
 export class HeldenSheet extends IlarisActorSheet {
+    /**
+     * Filter state of the Effekte tab. Instance-only: it is never written to a document
+     * and never persisted, it only shapes the rendered rows.
+     * @type {{status: 'all'|'temporary'|'permanent', origin: string, query: string}}
+     */
+    effectsFilter = { status: 'all', origin: '', query: '' }
+
     /** @override */
     static DEFAULT_OPTIONS = {
         classes: ['helden'],
@@ -17,6 +29,8 @@ export class HeldenSheet extends IlarisActorSheet {
             schipsClick: HeldenSheet.schipsClick,
             triStateClick: HeldenSheet.triStateClick,
             toggleItem: HeldenSheet.onToggleItem,
+            effectsFilterStatus: HeldenSheet.onEffectsFilterStatus,
+            effectsFilterReset: HeldenSheet.onEffectsFilterReset,
         },
     }
 
@@ -118,13 +132,99 @@ export class HeldenSheet extends IlarisActorSheet {
             case 'kampf':
             case 'inventar':
             case 'notizen':
+                context.tab = context.tabs[partId]
+                break
             case 'effekte':
                 context.tab = context.tabs[partId]
+                this._prepareEffectsPartContext(context)
                 break
             default:
         }
 
         return context
+    }
+
+    /**
+     * Derive the visible Effekte rows together with their counts from the prepared rows.
+     * Counts, origins and the hidden count all read the same unfiltered array, so they
+     * cannot drift apart from what the list shows.
+     * @param {object} context - The prepared render context
+     * @protected
+     */
+    _prepareEffectsPartContext(context) {
+        const rows = context.effects ?? []
+        const visible = filterEffectRows(rows, this.effectsFilter)
+
+        context.effectsFilter = this.effectsFilter
+        context.effectsFilterActive =
+            this.effectsFilter.status !== 'all' ||
+            Boolean(this.effectsFilter.origin) ||
+            Boolean(this.effectsFilter.query)
+        context.effectsRows = visible
+        context.effectsCounts = countEffectRows(rows)
+        context.effectsOrigins = effectRowOrigins(rows)
+        context.effectsHidden = rows.length - visible.length
+    }
+
+    /**
+     * Bind the Effekte filter controls. `data-action` is dispatched from click events only,
+     * so the origin select and the search field bind their own `change` / `input` listeners.
+     * @param {ApplicationRenderContext} context - The render context
+     * @param {RenderOptions} options - Render options
+     * @protected
+     */
+    _onRender(context, options) {
+        super._onRender(context, options)
+
+        const originSelect = this.element?.querySelector('[data-effects-filter="origin"]')
+        originSelect?.addEventListener('change', (event) => {
+            this.effectsFilter.origin = event.currentTarget.value
+            this.render()
+        })
+
+        const searchInput = this.element?.querySelector('[data-effects-filter="query"]')
+        if (!searchInput) return
+
+        searchInput.addEventListener('input', (event) => {
+            this.effectsFilter.query = event.currentTarget.value
+            // The full sheet re-render replaces the input, so the caret is restored below.
+            this._effectsFilterFocus = 'query'
+            this.render()
+        })
+
+        if (this._effectsFilterFocus === 'query') {
+            this._effectsFilterFocus = null
+            searchInput.focus()
+            searchInput.setSelectionRange(searchInput.value.length, searchInput.value.length)
+        }
+    }
+
+    /**
+     * The filter is scoped to one open sheet, so closing it clears the state.
+     * @param {ApplicationClosingOptions} options - The close options
+     * @protected
+     */
+    _onClose(options) {
+        this.effectsFilter = { status: 'all', origin: '', query: '' }
+        return super._onClose(options)
+    }
+
+    /**
+     * Switch the lifetime filter of the Effekte tab.
+     * @param {PointerEvent} event - The click event
+     * @param {HTMLElement} target - The segment button carrying `data-status`
+     */
+    static async onEffectsFilterStatus(event, target) {
+        this.effectsFilter.status = target.dataset.status ?? 'all'
+        return this.render()
+    }
+
+    /**
+     * Clear every Effekte tab filter.
+     */
+    static async onEffectsFilterReset() {
+        this.effectsFilter = { status: 'all', origin: '', query: '' }
+        return this.render()
     }
 
     /**

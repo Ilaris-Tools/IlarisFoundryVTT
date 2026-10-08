@@ -604,10 +604,11 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
         const actorWindow = page.locator('form.application.sheet.ilaris.actor').last()
         await expect(actorWindow).toBeVisible()
         await actorWindow.locator('nav [data-tab="effekte"]').click()
-        const row = actorWindow.locator(
-            `section.tab.effekte a[data-action="itemEdit"][data-itemid="${effectId}"]`,
-        )
+        const row = actorWindow.locator(`tr.effekt-row[data-itemid="${effectId}"]`)
         await expect(row).toContainText('Handlungsunfähig — Ignifaxius')
+        await expect(
+            row.locator(`[data-action="itemEdit"][data-itemid="${effectId}"]`),
+        ).toBeVisible()
         await actorWindow.screenshot({ path: 'test-results/resistance-outcome-effect-row.png' })
     })
 
