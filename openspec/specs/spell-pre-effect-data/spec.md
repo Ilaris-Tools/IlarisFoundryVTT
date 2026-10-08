@@ -297,3 +297,82 @@ The `_source/` spell Items for _Bannschwert_ and _Adamantium Erzstruktur_ SHALL 
 
 - **WHEN** the one-hour Item effect expires or is released
 - **THEN** its Item-specific hardness, damage, and RS changes SHALL cease without changing another Item
+
+### Requirement: Reviewed DH\* spells author limited duration buffs
+
+The `_source/` [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) data for `Movimento Dauerlauf`, `Movimento Dauerlauf (Tiergeist)`, `Weg des Windes`, and `Lied des Wanderers` SHALL create duration-based [ActiveEffects](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) with a semantic prepare-phase DH* multiplier. These data SHALL automate only the DH* bonus; their described general physical-exertion interval, obstacle bonus, listener eligibility, and other rules remain table-managed. Lied des Wanderers SHALL use `system.ziel: "Einzelperson"` and ordinary target selection rather than zone placement. Its visible `system.text` SHALL explain that it is treated as a single-target spell with no zone, that the GM decides which listener within four Schritt has the lowest DH including any tie, and that the spell benefits the one selected listener.
+
+#### Scenario: Movimento variants and Weg des Windes
+
+- **WHEN** either Movimento variant or Weg des Windes succeeds on one selected target
+- **THEN** it SHALL grant factor 2 DH\*, factor 3 from two QS Mächtige Magie, and factor 4 from four or more QS
+- **AND** the Movimento variants SHALL each use `baseDuration: 7680`, while Weg des Windes SHALL use `baseDuration: 23040`, all with owner-turn timing
+
+#### Scenario: Lied des Wanderers
+
+- **WHEN** Lied des Wanderers succeeds and the caster has selected one listener using ordinary target selection
+- **THEN** that listener SHALL receive factor 2 DH\* for `baseDuration: 7680` with owner-turn timing
+- **AND** no Mächtige-Magie-QS SHALL increase that factor
+- **AND** the source Item SHALL have `system.ziel: "Einzelperson"` and a player-visible German rule note stating that no zone is created and assigning listener eligibility, lowest DH, and ties to the GM
+- **AND** casting SHALL NOT create or resolve a zone
+
+#### Scenario: No implicit secondary automation
+
+- **WHEN** any of the four DH\* spells creates its bonus effect
+- **THEN** that effect SHALL NOT create a generic physical-exertion counter, an obstacle-check modifier, or a zone effect
+
+### Requirement: Reviewed creature summoning spell sources author base summons
+
+The fourteen reviewed spell [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) sources SHALL each contain exactly one non-instant `summonCreature` Pre-Effect that selects a creature [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) from the configured [CompendiumCollection](https://foundryvtt.com/api/v14/classes/foundry.documents.collections.CompendiumCollection.html) and creates an unlinked [TokenDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.TokenDocument.html) in the active [Scene](https://foundryvtt.com/api/v14/classes/foundry.documents.Scene.html) through the existing summon behavior. Each payload SHALL have zero base duration, no native changes or Ilaris modifiers, disabled bound-resource and domination automation, and no timed lifetime or fixed source UUID. The source Item SHALL retain its existing rule text.
+
+#### Scenario: Elemental Herbeirufung sources select elementals
+
+- **WHEN** _Herbeirufung des Feuers_, _Herbeirufung des Wassers_, _Herbeirufung der Luft_, _Herbeirufung des Erzes_, _Herbeirufung des Humus_, or _Herbeirufung des Eises_ is examined in `_source`
+- **THEN** its single summon profile SHALL allow only `system.kreaturentyp: "elementar"`
+- **AND** it SHALL not contain a spell-specific element filter; the player SHALL choose an Actor of the intended element
+
+#### Scenario: Elemental Macht sources select elementals
+
+- **WHEN** _Macht des Feuers_, _Macht des Wassers_, _Macht der Luft_, _Macht des Erzes_, or _Macht des Humus_ is examined in `_source`
+- **THEN** its single summon profile SHALL allow only `system.kreaturentyp: "elementar"`
+- **AND** it SHALL not contain a spell-specific element filter
+
+#### Scenario: Daemonic and undead sources select their creature types
+
+- **WHEN** _Invocatio_ or _Macht der Ungeformten_ is examined in `_source`
+- **THEN** its single summon profile SHALL allow only `system.kreaturentyp: "daemon"`
+- **WHEN** _Totes handle!_ is examined in `_source`
+- **THEN** its single summon profile SHALL allow only `system.kreaturentyp: "untot"` and its token SHALL remain until manually removed when the binding ends
+
+#### Scenario: Packed elemental spell summons a selected Actor
+
+- **WHEN** a GM casts the packed _Herbeirufung des Feuers_, selects an elemental creature type, and chooses a Fire elemental Actor in the summon dialog
+- **THEN** the existing summon flow SHALL create an unlinked token for that chosen Actor with summon provenance in the active Scene
+- **AND** the source SHALL not imply automatic element validation, material adjudication, binding, readiness, or tiered spell cost and difficulty resolution
+
+### Requirement: Golem and Chimera creation spells author creature-family summons
+
+_Staub wandle!_, _Stein wandle!_, and _Chimaeroform Hybridgestalt_ [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) sources SHALL each contain exactly one non-instant base `summonCreature` Pre-Effect with zero base duration, empty `changes` and `ilarisModifiers`, disabled bound-resource and domination automation, no fixed source UUID, and no timed lifetime. Existing German rule text SHALL remain unchanged. The type selector SHALL use the existing configured [CompendiumCollection](https://foundryvtt.com/api/v14/classes/foundry.documents.collections.CompendiumCollection.html) lookup for matching [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) sources; a valid selected Actor would use the existing [Scene](https://foundryvtt.com/api/v14/classes/foundry.documents.Scene.html) and [TokenDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.TokenDocument.html) summon flow.
+
+#### Scenario: Golem spells declare the Golem type
+
+- **WHEN** _Staub wandle!_ or _Stein wandle!_ is examined in spell `_source/`
+- **THEN** its single summon profile SHALL allow only `system.kreaturentyp: "golem"`
+- **AND** its source SHALL not imply automatic material selection, one-hour readiness, or bound-resource cost
+
+#### Scenario: Chimaeroform declares the Chimera type
+
+- **WHEN** _Chimaeroform Hybridgestalt_ is examined in spell `_source/`
+- **THEN** its single summon profile SHALL allow only `system.kreaturentyp: "chimaere"`
+- **AND** its source SHALL not change the classification of `Weißer Hetzer` or other `daimonid` Actors
+
+#### Scenario: Default pack has no matching categorized Actor
+
+- **WHEN** a GM opens one of these packed spells with the current `Ilaris.kreaturen` pack and selects `golem` or `chimaere`
+- **THEN** the creature selector SHALL show no matching Actor and the existing no-match warning SHALL be visible
+- **AND** the system SHALL not create a token until a matching creature Actor is available and selected
+
+#### Scenario: Existing creature classifications remain intact
+
+- **WHEN** the creature `_source/` pack is examined after the spell data change
+- **THEN** `Alter Golem` SHALL remain `mythen` and `Weißer Hetzer` SHALL remain `daimonid`

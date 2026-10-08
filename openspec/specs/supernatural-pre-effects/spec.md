@@ -63,7 +63,7 @@ When a structured spell form supplies the effective pre-effect list, the process
 
 ### Requirement: Pre-effect schema
 
-Each pre-effect entry SHALL contain: `baseDuration` (integer turns), `instant` (boolean: skip ActiveEffect creation), `changes` (array of change objects, each with: `key`, `type`, `value`, `amplifiedByMaechtigeMagie` boolean, `maechtigBonus` string, `damageType` string, `diminishedValue` string, `diminishedMaechtigBonus` string, `priority` number), and optional `avoidTest` (enabled, fertigkeit, talent, attribut, diminishedOnly, resistDifficulty). `avoidTest.talent` SHALL be an optional profane talent name associated with `avoidTest.fertigkeit`. `resistDifficulty` SHALL default to 12 (system default difficulty) when not explicitly set. `damageType` SHALL be `"PROFAN"` (wounds) or `"STUMPF"` (Erschöpfung), only used for instant pre-effects targeting health.
+Each pre-effect entry SHALL contain: `baseDuration` (integer turns), `instant` (boolean: skip ActiveEffect creation), `changes` (array of change objects, each with: `key`, `type`, `value`, `amplifiedByMaechtigeMagie` boolean, `maechtigBonus` string, `damageType` string, `diminishedValue` string, `diminishedMaechtigBonus` string, `priority` number), and optional `avoidTest` (enabled, fertigkeit, talent, attribut, diminishedOnly, resistDifficulty). `avoidTest.talent` SHALL be an optional profane talent name associated with `avoidTest.fertigkeit`. `resistDifficulty` SHALL default to 12 (system default difficulty) when not explicitly set. For instant health changes, `damageType` SHALL be `"PROFAN"` (wounds) or `"STUMPF"` (Erschöpfung). A non-instant DOT change SHALL use an existing, non-healing configured damage type matching its wound or exhaustion target key, and newly authored exhaustion DOTs SHALL use `system.gesundheit.erschoepfung`.
 
 A non-instant Pre-Effect MAY define optional `resistanceOutcomes.success` and `resistanceOutcomes.failure` payloads. An enabled payload SHALL contain replacement `changes`, `ilarisModifiers`, `marker`, and `condition` fields. A marker SHALL contain `enabled`, `id`, and `label`; new enabled marker authoring SHALL require its stable id and German label, while legacy enabled markers without them remain valid.
 
@@ -97,6 +97,17 @@ A non-instant Pre-Effect MAY define optional `resistanceOutcomes.success` and `r
 - **WHEN** an existing Pre-Effect has no `resistanceOutcomes` object
 - **THEN** it SHALL remain valid without source migration
 - **AND** the system SHALL retain its current root-result and `diminishedOnly` behavior
+
+#### Scenario: Authored DOT keeps a valid key and type pair
+
+- **WHEN** a non-instant DOT Pre-Effect is materialized from an [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) source into an [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html)
+- **THEN** its health target key and damage type SHALL remain paired for the same health pool
+- **AND** a mismatched, unavailable, or healing type SHALL fail visibly before the effect is created
+
+#### Scenario: Saved plural exhaustion DOT remains readable
+
+- **WHEN** a saved Pre-Effect uses `system.gesundheit.erschoepfungen` with a matching exhaustion-targeting type
+- **THEN** materialization SHALL preserve the legacy data for valid ticking without rewriting the source Item
 
 ### Requirement: Avoid/resist test
 
@@ -743,3 +754,33 @@ for its defended scenario without relying on pre-existing mutable actor state.
 
 - **WHEN** the fixture target successfully resolves its rendered Akrobatik defense
 - **THEN** the deferred target Pre-Effect SHALL not be applied
+
+### Requirement: Semantic DH\* multipliers affect the prepared value
+
+A non-instant pre-effect SHALL support a prepare-phase semantic `dh` multiplier on an [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html). The multiplier SHALL apply after the Actor's normal DH\* calculation, including armor burden for Helden, and SHALL follow existing [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) suppression, expiry, and Ilaris/Foundry supernatural-stacking rules. It SHALL NOT multiply KO, WS, or unrelated derived values.
+
+#### Scenario: Armor burden precedes the bonus
+
+- **WHEN** a Held has a pre-bonus DH* of 3 after armor burden and receives a factor-2 DH* effect
+- **THEN** the prepared DH\* SHALL be 6
+- **AND** the Actor's KO and WS SHALL remain unchanged by this multiplier
+
+#### Scenario: Active effects determine the factor
+
+- **WHEN** a DH\* effect is disabled, suppressed, expired, or removed
+- **THEN** its factor SHALL cease to affect prepared DH\*
+- **AND** competing active supernatural factors SHALL use the existing configured stacking mode
+
+### Requirement: Pre-effects materialize stepped multiplicative amplification
+
+An authorable [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) pre-effect SHALL support a positive base factor and a positive factor increment per configured number of Mächtige-Magie-QS, with an optional maximum factor. The processor SHALL materialize one finite positive factor in the created [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html), and the stacking comparison SHALL use that applied factor. Existing exponential `maechtigFactor` and additive `maechtigBonus` behavior SHALL remain unchanged for other pre-effects. The editor SHALL expose and preserve the stepped fields.
+
+#### Scenario: Two QS steps raise the factor
+
+- **WHEN** a multiplier starts at 2, gains 1 per two QS, is capped at 4, and is cast with 0, 1, 2, 3, 4, or more QS
+- **THEN** its materialized factors SHALL respectively be 2, 2, 3, 3, 4, or 4
+
+#### Scenario: Authoring roundtrip keeps the rule
+
+- **WHEN** a GM saves and reopens a pre-effect with DH\* target and stepped amplification
+- **THEN** target, increment, QS step and maximum SHALL remain editable with the same values
