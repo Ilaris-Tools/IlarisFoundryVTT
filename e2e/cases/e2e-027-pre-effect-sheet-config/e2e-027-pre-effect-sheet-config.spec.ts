@@ -21,6 +21,7 @@ import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    closeOpenApplications,
     createE2ESession,
     foundryConfig,
     loginAndJoinWorld,
@@ -30,6 +31,56 @@ import {
 
 const ACTOR_NAME = 'HatAlles'
 const SPELL_NAME = 'Ignifaxius Flammenstrahl'
+const PROFANE_PACK_ID = 'Ilaris.fertigkeiten-und-talente'
+const PROFANE_SKILL = 'Athletik'
+const PROFANE_TALENT = 'Akrobatik'
+
+async function assertConfiguredProfanePair(page: import('@playwright/test').Page) {
+    await page.evaluate(
+        async ({ packId, skillName, talentName }) => {
+            for (const settingName of ['fertigkeitenPacks', 'talentePacks']) {
+                const raw = game.settings.get('Ilaris', settingName)
+                let selectedPacks: string[]
+                try {
+                    selectedPacks = JSON.parse(raw || '[]')
+                } catch {
+                    throw new Error(`E2E-027 fixture: ${settingName} is not valid JSON: ${raw}`)
+                }
+                if (!Array.isArray(selectedPacks) || !selectedPacks.includes(packId)) {
+                    throw new Error(
+                        `E2E-027 fixture: ${settingName} must include ${packId}; actual value: ${raw}`,
+                    )
+                }
+            }
+
+            const pack = game.packs.get(packId)
+            if (!pack || pack.documentName !== 'Item') {
+                throw new Error(`E2E-027 fixture: Item compendium ${packId} is unavailable`)
+            }
+            const entries = Array.from(
+                await pack.getIndex({ fields: ['system.fertigkeit'] }),
+            ) as any[]
+            if (!entries.some((entry) => entry.name === skillName && entry.type === 'fertigkeit')) {
+                throw new Error(
+                    `E2E-027 fixture: ${packId} lacks profane skill ${skillName} (type fertigkeit)`,
+                )
+            }
+            if (
+                !entries.some(
+                    (entry) =>
+                        entry.name === talentName &&
+                        entry.type === 'talent' &&
+                        entry.system?.fertigkeit === skillName,
+                )
+            ) {
+                throw new Error(
+                    `E2E-027 fixture: ${packId} lacks talent ${talentName} linked to ${skillName}`,
+                )
+            }
+        },
+        { packId: PROFANE_PACK_ID, skillName: PROFANE_SKILL, talentName: PROFANE_TALENT },
+    )
+}
 
 test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
     let snapshot: ActorDefaultSnapshot | undefined
@@ -92,6 +143,19 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
     test.afterEach(async () => {
         const page = session!.page
         await runE2ECleanups([
+            {
+                name: 'close open applications',
+                run: async () => {
+                    await closeOpenApplications(page)
+                    await expect(
+                        page
+                            .locator(
+                                '.window-app.sheet.item:visible, .application.sheet.item:visible',
+                            )
+                            .filter({ hasText: SPELL_NAME }),
+                    ).toHaveCount(0)
+                },
+            },
             {
                 name: 'remove imported spell',
                 run: () =>
@@ -314,6 +378,7 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
 
     test('AvoidTest skill dropdown is populated from compendium', async () => {
         const page = session!.page
+        await assertConfiguredProfanePair(page)
         const itemWindow = await openImportedSpellSheet(page)
         await openPreEffectsTab(itemWindow)
         await addAutomationFeature(itemWindow, 'resistance')
@@ -334,11 +399,15 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         )
         const hasSkills = optionTexts.some((t) => t !== '' && t !== '— Keine —')
         expect(hasSkills || optgroups.length > 0).toBe(true)
+        await expect(skillSelect.locator(`option[value="${PROFANE_SKILL}"]`)).toHaveText(
+            `${PROFANE_SKILL} (fertigkeit)`,
+        )
         expect(optionTexts.some((text) => text.includes('uebernatuerlicheFertigkeit'))).toBe(false)
     })
 
     test('AvoidTest talent dropdown persists a compatible profane talent', async () => {
         const page = session!.page
+        await assertConfiguredProfanePair(page)
         const itemWindow = await openImportedSpellSheet(page)
         await openPreEffectsTab(itemWindow)
         await addAutomationFeature(itemWindow, 'resistance')
@@ -349,10 +418,10 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
             timeout: 10000,
         })
 
-        const skill = await skillSelect
-            .locator('option')
-            .evaluateAll((options) => options.map((option: any) => option.value).find(Boolean))
-        if (!skill) test.skip(true, 'No profane skill option available')
+        const skill = PROFANE_SKILL
+        await expect(skillSelect.locator(`option[value="${skill}"]`)).toHaveText(
+            `${skill} (fertigkeit)`,
+        )
 
         await skillSelect.selectOption(skill)
         await page.waitForFunction(
@@ -374,10 +443,8 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
             .locator('select[name$="avoidTest.talent"]')
             .first()
         await expect(talentSelect).toBeVisible({ timeout: 10000 })
-        const talent = await talentSelect
-            .locator('option')
-            .evaluateAll((options) => options.map((option: any) => option.value).find(Boolean))
-        if (!talent) test.skip(true, 'No compatible profane talent option available')
+        const talent = PROFANE_TALENT
+        await expect(talentSelect.locator(`option[value="${talent}"]`)).toHaveText(talent)
 
         await talentSelect.selectOption(talent)
         await page.waitForFunction(
@@ -397,6 +464,13 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         await page.evaluate((id) => game.items.get(id)?.sheet?.close(), importedItemId)
         const reopenedWindow = await openImportedSpellSheet(page)
         await openPreEffectsTab(reopenedWindow)
+        await expect(
+            reopenedWindow
+                .locator('.pre-effects-list .pre-effect-card')
+                .last()
+                .locator('select[name$="avoidTest.fertigkeit"]')
+                .first(),
+        ).toHaveValue(skill)
         await expect(
             reopenedWindow
                 .locator('.pre-effects-list .pre-effect-card')

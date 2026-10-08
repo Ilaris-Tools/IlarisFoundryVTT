@@ -140,6 +140,7 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
         | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
         | undefined
     let initialEffectIds: string[] | undefined
+    let verifyTiedFixture = false
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -156,6 +157,7 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
         snapshot = undefined
         targetSelectionSetting = undefined
         initialEffectIds = undefined
+        verifyTiedFixture = false
         await captureDiceRandomUniform(page)
         await closeOpenApplications(page).catch(() => {})
         targetSelectionSetting = await enableTargetSelectionForTest(page)
@@ -277,11 +279,63 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
     test.afterEach(async () => {
         const page = session!.page
         await runE2ECleanups([
+            {
+                name: 'close open applications',
+                run: async () => {
+                    await closeOpenApplications(page)
+                    await expect(
+                        page.locator(
+                            '.application.uebernatuerlich-dialog, .application.fertigkeit-dialog, ' +
+                                '.target-selection-dialog, form.application.sheet.ilaris.actor',
+                        ),
+                    ).toHaveCount(0)
+                },
+            },
             { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
             {
                 name: 'restore actor',
                 run: () =>
                     snapshot ? restoreActorFromDefaultSnapshot(page, snapshot) : Promise.resolve(),
+            },
+            {
+                name: 'verify tied-skill Item source restoration',
+                run: () => {
+                    if (!verifyTiedFixture || !snapshot) return Promise.resolve()
+                    const savedItems = snapshot.items.filter(({ source }) => {
+                        const item = source as { name?: string; type?: string }
+                        return (
+                            (item.type === 'zauber' && item.name?.includes(SPELL_NAME)) ||
+                            item.type === 'uebernatuerlicheFertigkeit' ||
+                            item.type === 'uebernatuerliche_fertigkeit'
+                        )
+                    })
+                    return page.evaluate(
+                        ({ actorId, items }) => {
+                            const actor = game.actors.get(actorId)
+                            if (!actor) throw new Error(`Actor ${actorId} is missing after restore`)
+                            for (const saved of items) {
+                                const current = actor.items.get(saved.id)
+                                if (!current) {
+                                    throw new Error(
+                                        `Embedded Item ${saved.id} is missing after restore`,
+                                    )
+                                }
+                                const difference = foundry.utils.diffObject(
+                                    saved.source,
+                                    current.toObject(),
+                                    { bidirectional: true },
+                                )
+                                if (Object.keys(difference).length > 0) {
+                                    throw new Error(
+                                        `Embedded Item ${saved.id} source differs after restore: ` +
+                                            JSON.stringify(difference),
+                                    )
+                                }
+                            }
+                        },
+                        { actorId: snapshot.actorId, items: savedItems },
+                    )
+                },
             },
             {
                 name: 'remove test effects',
@@ -400,35 +454,93 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
 
     test('tied automatic casting rolls immediately without a Fertigkeit choice', async () => {
         const page = session!.page
+        verifyTiedFixture = true
         const tiedSkills = await page.evaluate(
             async ({ name, spellName }) => {
                 const actor = game.actors.getName(name)
-                const skills = Array.from(actor?.uebernatuerlich?.fertigkeiten ?? []) as any[]
-                const groups = new Map<number, string[]>()
-                for (const skill of skills) {
-                    const pw = Number(skill.system?.pw ?? 0)
-                    const group = groups.get(pw) ?? []
-                    group.push(skill.name)
-                    groups.set(pw, group)
-                }
-                const pair = Array.from(groups.values())
-                    .find((group) => group.length >= 2)
-                    ?.slice(0, 2)
-                if (!pair) return []
+                if (!actor) throw new Error(`E2E-026 setup: Actor ${name} is missing`)
                 const spell = actor?.items.find((item: any) => item.name?.includes(spellName))
-                await spell?.update({
+                if (!spell)
+                    throw new Error(`E2E-026 setup: spell ${spellName} is missing on ${name}`)
+
+                const skills = (Array.from(actor.uebernatuerlich?.fertigkeiten ?? []) as any[])
+                    .filter(
+                        (skill) =>
+                            skill.id &&
+                            skill.name &&
+                            !skill.name.includes(',') &&
+                            Number.isFinite(Number(skill.system?.basis)) &&
+                            Number.isFinite(Number(skill.system?.pw)),
+                    )
+                    .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+                const pair = skills
+                    .filter(
+                        (skill, index, all) =>
+                            all.findIndex((entry) => entry.name === skill.name) === index,
+                    )
+                    .slice(0, 2)
+                if (pair.length < 2) {
+                    throw new Error(
+                        `E2E-026 setup: ${name} needs two distinct owned supernatural skill Items ` +
+                            `with numeric basis/PW; found ${JSON.stringify(skills.map((skill) => skill.name))}`,
+                    )
+                }
+
+                const bestPw = Math.max(...pair.map((skill) => Number(skill.system.pw)))
+                const updates = pair
+                    .filter((skill) => Number(skill.system.pw) !== bestPw)
+                    .map((skill) => ({
+                        _id: skill.id,
+                        'system.fw': bestPw - Number(skill.system.basis),
+                    }))
+                if (updates.length > 0) await actor.updateEmbeddedDocuments('Item', updates)
+
+                const preparedPair = pair.map((skill) =>
+                    (actor.uebernatuerlich?.fertigkeiten ?? []).find(
+                        (entry: any) => entry.id === skill.id,
+                    ),
+                )
+                if (preparedPair.some((skill) => !skill || Number(skill.system.pw) !== bestPw)) {
+                    throw new Error(
+                        `E2E-026 setup: equal-best supernatural PW was not established for ` +
+                            `${pair.map((skill) => skill.name).join(', ')}`,
+                    )
+                }
+
+                const names = pair.map((skill) => skill.name)
+                await spell.update({
                     'system.fertigkeit_ausgewaehlt': 'auto',
-                    'system.fertigkeiten': pair.join(', '),
+                    'system.fertigkeiten': names.join(', '),
                 })
-                return pair
+                if (
+                    spell.system.fertigkeit_ausgewaehlt !== 'auto' ||
+                    spell.system.fertigkeiten !== names.join(', ')
+                ) {
+                    throw new Error('E2E-026 setup: spell did not retain the tied auto-skill pair')
+                }
+                return { names, bestPw }
             },
             { name: ACTOR_NAME, spellName: SPELL_NAME },
         )
-        if (tiedSkills.length < 2) test.skip(true, 'No tied supernatural skills on the E2E actor')
+        expect(tiedSkills.names).toHaveLength(2)
 
         const actorWindow = await openActorSheet(page, ACTOR_NAME)
         await openSpellDialog(actorWindow, SPELL_NAME)
         const spellDialog = page.locator('.application.uebernatuerlich-dialog').last()
+        await expect(spellDialog).toBeVisible()
+        const castContext = await page.evaluate(() => {
+            const dialog = Array.from((foundry.applications as any).instances?.values() ?? [])
+                .filter((app: any) => app.element?.classList?.contains('uebernatuerlich-dialog'))
+                .at(-1) as any
+            if (!dialog) throw new Error('E2E-026: visible casting dialog instance is missing')
+            return {
+                castSkill: dialog.getResolvedCastSkill(),
+                basePW: dialog.castSkillContext?.basePW,
+                requiresSelection: dialog.castSkillContext?.requiresSelection,
+            }
+        })
+        expect(tiedSkills.names).toContain(castContext.castSkill)
+        expect(castContext).toMatchObject({ basePW: tiedSkills.bestPw, requiresSelection: false })
         await expect(spellDialog.locator('[name="ilaris-cast-skill"]')).toHaveCount(0)
         await expect(spellDialog.locator('[data-action="angreifen"]')).toBeVisible()
         await spellDialog.screenshot({ path: 'test-results/tied-cast-skill-resolved.png' })
