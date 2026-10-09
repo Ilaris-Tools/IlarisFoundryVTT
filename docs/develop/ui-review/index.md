@@ -361,6 +361,9 @@ Die Mockups sind die Abnahmegrundlage. Die Umsetzung soll je Paket als
 OpenSpec-Change erfolgen (`AGENTS.md`), damit Spezifikation, Aufgaben und Tests zusammen
 vorliegen.
 
+Die Zuordnung aller Review-Bereiche zu den angelegten Changes steht in der
+[OpenSpec-Zuordnung](proposal-map.md).
+
 **Nicht enthalten: alles, was eine Farbänderung wäre.** Befunde zur Farbgebung sind in den
 Fundlisten als `akzeptiert` markiert und gehören in die eigene Story
 „Light-/Dark-Mode-Farbgebung" (siehe [Farben und Themes](#farben-und-themes)). Diese Folgeaufgaben
