@@ -156,6 +156,23 @@ test.describe('E2E-055 Effekte-Tab-Filter', () => {
             `Zeigt ${totalExpected} von ${totalExpected}`,
         )
 
+        // Die Spalten müssen in der tatsächlichen Standardbreite des Held-Sheets
+        // Platz für ihren Inhalt lassen; DOM-Sichtbarkeit allein erkennt übermalte
+        // Nachbarspalten nicht.
+        const columnLayout = await section.locator('.effekte-table').evaluate((table) => {
+            const headers = Array.from(table.querySelectorAll('thead th'))
+            const overflowingCells = Array.from(
+                table.querySelectorAll('tbody tr.effekt-row'),
+            ).flatMap((row, rowIndex) =>
+                Array.from(row.querySelectorAll('td')).flatMap((cell, columnIndex) =>
+                    cell.scrollWidth > cell.clientWidth + 1 ? [`${rowIndex}:${columnIndex}`] : [],
+                ),
+            )
+            return { nameWidth: headers[0]?.getBoundingClientRect().width ?? 0, overflowingCells }
+        })
+        expect(columnLayout.nameWidth).toBeGreaterThan(120)
+        expect(columnLayout.overflowingCells).toEqual([])
+
         const artLabels = await section.locator('tbody tr.effekt-row .effekt-art').allInnerTexts()
         const temporaryIndexes = artLabels.flatMap((text, index) =>
             text.includes('Temporär') ? [index] : [],

@@ -116,6 +116,8 @@ Mockup: [`mockups/04-actor-effects-tab.html`](mockups/04-actor-effects-tab.html)
 
 - **Eine** Liste mit allen Effekten als Zeilen — kein Fließtext mit Rohr-Trennern.
 - Spalten: **Name, Art, Restdauer, Ladungen, Herkunft, Aktionen**.
+- Bei der Standardbreite des Heldenbogens bleiben Überschriften und Zeileninhalte in ihren
+  jeweiligen Spalten; lange Effektnamen umbrechen, statt die Art-Markierung zu überdecken.
 - Spalte _Art_ unterscheidet **Temporär** und **Dauerhaft** sichtbar.
 - **Filterleiste**: Segmente `Alle / Temporär / Dauerhaft` mit Zählwerten, dazu Herkunftsauswahl,
   Freitextsuche und „Filter zurücksetzen“.

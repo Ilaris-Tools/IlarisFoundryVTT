@@ -481,10 +481,26 @@ v14 Build 363):
 
 **Nicht Teil dieses Durchstichs**
 
-- Zeilenhöhe und Spaltenbreiten sind fest gewählt; ein Feinschliff zusammen mit der
-  Light-/Dark-Mode-Story ist möglich.
+- Weitere optische Feinabstimmung von Zeilenhöhe und Farben kann zusammen mit der
+  Light-/Dark-Mode-Story erfolgen.
 - Der Startfilter bleibt `Alle` (die offene Frage aus den Abnahmekriterien ist nicht
   entschieden).
+
+### Nachprüfung des Tabellenlayouts am 9. Oktober 2026
+
+Die [erste Laufzeitaufnahme](img/14-actor-effekte-tab-overlap.png) zeigte einen übersehenen
+Layoutfehler: Die fünf festen Breiten rechts neben _Name_ belegten zusammen 650 px. Im
+verfügbaren Bereich des Heldenbogens blieb für _Name_ praktisch kein Platz; Namen liefen über
+die Art-Markierungen, und die Kopfzeile war kaum lesbar. Die bisherigen E2E-Fälle prüften
+sichtbare Zeilen und Filterfunktionen, aber keine geometrische Trennung der Spalten.
+
+Die Spalten teilen sich die verfügbare Tabellenbreite nun prozentual. Lange Namen und
+Zusatztexte umbrechen innerhalb ihrer Zellen; die Aktionsspalte bleibt breit genug für ihre
+Schaltflächen. Die [erneute Laufzeitaufnahme](img/15-actor-effekte-tab-corrected.png) zeigt
+getrennte Spalten in der Standardbreite. E2E-055 prüft jetzt zusätzlich die Breite der
+Namensspalte und meldet Zellen, deren Inhalt über die eigene Spalte hinausragt. E2E-015 und
+E2E-055 bestanden nach dem Foundry-Neustart. Das vollständige Prüfprotokoll steht in
+`openspec/changes/redesign-actor-effects-tab/runtime-verification.md`.
 
 **Tests, die diesen Stand absichern**
 

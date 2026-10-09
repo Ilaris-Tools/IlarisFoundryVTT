@@ -660,24 +660,35 @@
   vertical-align: top;
 }
 
+.ilaris.sheet.actor.helden .effekte-col-name {
+  width: 25%;
+}
+
 .ilaris.sheet.actor.helden .effekte-col-art {
-  width: 110px;
+  width: 16%;
 }
 
 .ilaris.sheet.actor.helden .effekte-col-dauer {
-  width: 140px;
+  width: 16%;
 }
 
 .ilaris.sheet.actor.helden .effekte-col-ladungen {
-  width: 100px;
+  width: 11%;
 }
 
 .ilaris.sheet.actor.helden .effekte-col-herkunft {
-  width: 170px;
+  width: 15%;
 }
 
 .ilaris.sheet.actor.helden .effekte-col-aktionen {
-  width: 130px;
+  width: 17%;
+}
+
+.ilaris.sheet.actor.helden .effekt-name,
+.ilaris.sheet.actor.helden .effekt-dauer,
+.ilaris.sheet.actor.helden .effekt-ladungen,
+.ilaris.sheet.actor.helden .effekt-herkunft {
+  overflow-wrap: anywhere;
 }
 
 .ilaris.sheet.actor.helden .effekt-name {

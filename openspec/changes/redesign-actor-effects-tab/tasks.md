@@ -60,3 +60,10 @@
 - [x] 8.1 `npm run lint` ausführen
 - [x] 8.2 Den gerenderten Tab gegen die Abnahmekriterien von `docs/develop/ui-review/mockups/04-actor-effects-tab.html` prüfen: Spalten, Reihenfolge, Gruppierung und deutsche Beschriftungen müssen übereinstimmen; CSS-Klassen und Farbwerte des Mockups sind ausdrücklich nicht maßgeblich
 - [x] 8.3 Abweichungen zwischen Umsetzung und Mockup im Review-Dokument `docs/develop/ui-review/index.md` vermerken, damit der nächste Change darauf aufsetzen kann
+
+## 9. Korrektur nach Sichtprüfung am 2026-10-09
+
+- [x] 9.1 Überlagerte Namen und Art-Markierungen im echten Held-Sheet dokumentieren; Ursache anhand der Spaltenbreiten prüfen
+- [x] 9.2 Tabellenbreiten und Zeilenumbruch so korrigieren, dass alle sechs Spalten in der Standardbreite lesbar bleiben
+- [x] 9.3 E2E-055 um eine prüfbare Spalten-Geometrie ergänzen und betroffene E2E-Fälle nach Foundry-Restart ausführen
+- [x] 9.4 Vorher/Nachher-Screenshots prüfen und das Ergebnis in `runtime-verification.md` sowie im UI-Review festhalten; Unit-Tests und Lint erneut ausführen

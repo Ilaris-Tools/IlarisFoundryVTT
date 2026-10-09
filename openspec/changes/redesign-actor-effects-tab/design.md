@@ -83,6 +83,12 @@ Color constraint: color work is deliberately out of scope. Light and dark mode c
 
 Free-text search is a case-insensitive substring match over `name` and `sourceLabel`, trimmed. No fuzzy matching, no cross-field query syntax.
 
+### D8 — Size columns against the actual Held content width
+
+The first runtime screenshot showed that the five fixed-width non-name columns consumed almost the entire content area of the default Held sheet. With `table-layout: fixed`, the remaining name column collapsed and effect names painted over the lifetime badges. Allocate the six columns proportionally within the available width, keep the compact action controls, and allow names and secondary labels to wrap inside their cells. This is a presentation correction only; it does not change effect data, filters, actions, or the column order.
+
+The default-width screenshot and a geometry assertion in E2E-055 SHALL verify that headers and row content stay within their columns. The before/after captures are recorded in `runtime-verification.md`.
+
 ## API Surface
 
 **(a) Foundry classes extended or used**
@@ -113,6 +119,7 @@ None required. `Array.prototype.filter`/`sort`/`toLowerCase` and string comparis
 - **[Counts drift from the rendered rows]** → Compute unfiltered and filtered sets once from the same prepared array.
 - **[Sorting surprises users who rely on the current order]** → Sorting is limited to temporary-before-permanent with a stable sort; everything else keeps `appliedEffects` order.
 - **[Table markup in a sheet]** → A `<table>` with `<thead>` is a deliberate choice for column clarity; if a table proves to fight Foundry sheet styling in the light theme, a list with explicit column labels is an acceptable fallback that keeps the same context shape.
+- **[Fixed columns crowd out the name]** → The sum of fixed widths must not exceed the rendered content area. Check the actual default-width sheet and assert cell containment in E2E, rather than relying on DOM presence alone.
 - **[Origin labels become a second label source]** → `sourceLabel` is defined next to the row shaping and documented; centralizing Ilaris labels system-wide stays out of scope and is tracked by the review, not this change.
 
 ## Migration Plan

@@ -35,6 +35,12 @@ The Held Effekte tab SHALL render every applied effect as its own row in a singl
 - **WHEN** a row action for editing or deleting an effect is activated
 - **THEN** it SHALL carry `data-action`, `data-itemid` and `data-itemclass="effect"` so the existing sheet handlers resolve it without a signature change
 
+#### Scenario: Columns remain readable at the default Held sheet width
+
+- **WHEN** the Effekte tab displays applied effects at the default Held sheet width
+- **THEN** the name, lifetime badge, duration, charges, origin and actions SHALL remain inside their respective columns without overlapping adjacent content
+- **AND** long effect names SHALL wrap within the name column instead of covering the lifetime badge
+
 ## ADDED Requirements
 
 ### Requirement: Effect rows distinguish permanent from temporary effects
