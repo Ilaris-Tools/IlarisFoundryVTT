@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test'
 import { assertE2EBaseline, E2E_BASELINE } from '../../shared/baseline'
 import { runE2ECleanups } from '../../shared/isolation.js'
+import { classifyUIRuntimeDiagnostics } from '../../shared/ui-diagnostics'
 import {
     captureDiceRandomUniform,
     clickResistButton,
@@ -15,6 +16,7 @@ import {
     openActorSheet,
     openChatSidebar,
     openSpellDialog,
+    openItemSheet,
     restoreFoundrySetting,
     restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
@@ -23,6 +25,31 @@ const ACTOR_NAME = 'HatAlles'
 const SPELL_PACK = 'Ilaris.zauberspruche-und-rituale'
 
 async function clearE2EZoneDocuments(page: import('@playwright/test').Page) {
+    const regionIds = await page.evaluate(async () => {
+        const scene = canvas.scene
+        const ids = Array.from(scene?.regions ?? [])
+            .filter((region: any) => region.flags?.Ilaris?.e2eZone === true)
+            .map((region: any) => region.id)
+        if (ids.length && scene) await scene.deleteEmbeddedDocuments('Region', ids)
+        return ids
+    })
+    if (regionIds.length) {
+        // deleteRegion hooks are asynchronous. Keep synthetic Actor parents alive
+        // until effects owned by these exact Regions have finished being deleted.
+        await page.waitForFunction((deletedIds) => {
+            const actors = [
+                ...Array.from(game.actors ?? []),
+                ...Array.from(canvas.scene?.tokens ?? []).map((token: any) => token.actor),
+            ]
+            return actors.every((actor: any) =>
+                Array.from(actor?.effects ?? []).every(
+                    (effect: any) =>
+                        !effect.flags?.ilaris?.passiveZone ||
+                        !deletedIds.includes(effect.flags?.ilaris?.zoneRegionId),
+                ),
+            )
+        }, regionIds)
+    }
     await clearTestOwnedSceneDocuments(page, 'Ilaris', 'e2eZone')
 }
 
@@ -60,7 +87,8 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
         // Console listener einmalig pro Session (nicht pro Test, sonst stapeln sie sich).
         session.page.on('console', (message) => {
             const text = message.text()
-            if (message.type() === 'error') runtimeDiagnostics.push(`console: ${text}`)
+            if (['warning', 'error'].includes(message.type()))
+                runtimeDiagnostics.push(`${message.type()}: ${text}`)
             if (
                 /MeasuredTemplate|Scene#templates|MEASURED_TEMPLATE_TYPES|core\.gridTemplates/.test(
                     text,
@@ -90,16 +118,179 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
         await clearChatLog(page)
     })
 
-    test.afterEach(async () => {
+    test.afterEach(async ({}, testInfo) => {
         const page = session!.page
         await runE2ECleanups([
             { name: 'remove zone documents', run: () => clearE2EZoneDocuments(page) },
             { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
             { name: 'clear chat', run: () => clearChatLog(page) },
             { name: 'template deprecations', run: () => expect(templateDeprecations).toEqual([]) },
-            { name: 'runtime diagnostics', run: () => expect(runtimeDiagnostics).toEqual([]) },
+            {
+                name: 'runtime diagnostics',
+                run: async () => {
+                    const warnings = runtimeDiagnostics
+                        .filter((diagnostic) => diagnostic.startsWith('warning: '))
+                        .map((diagnostic) => diagnostic.replace(/^warning: /, ''))
+                    const classified = classifyUIRuntimeDiagnostics(warnings)
+                    await testInfo.attach('accepted-runtime-diagnostics', {
+                        body: JSON.stringify(classified.accepted, null, 2),
+                        contentType: 'application/json',
+                    })
+                    expect([
+                        ...runtimeDiagnostics.filter(
+                            (diagnostic) => !diagnostic.startsWith('warning: '),
+                        ),
+                        ...classified.unexpected,
+                    ]).toEqual([])
+                },
+            },
             { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
         ])
+    })
+
+    test('zone authoring reveals applicable fields and preserves inactive alternatives', async ({}, testInfo) => {
+        const page = session!.page
+        const name = 'E2E-038 Zonenprofil-Editor'
+        const itemId = await page.evaluate(async (name) => {
+            const item = await Item.create({
+                name,
+                type: 'zauber',
+                system: {
+                    zone: {
+                        shape: 'cone',
+                        distance: 8,
+                        angle: 60,
+                        width: 3,
+                        placement: { anchor: 'free', range: 16 },
+                        lifecycle: 'persistent',
+                        duration: { source: 'fixed', remaining: 7, attribute: 'MU' },
+                        trigger: { onEnter: true },
+                        movementResistance: { enabled: false, attribut: 'KK' },
+                    },
+                    spellModifications: [
+                        {
+                            id: 'zone-form-key',
+                            name: 'Kreisform',
+                            group: '',
+                            effectMode: 'inherit',
+                            zone: {
+                                shape: 'cone',
+                                angle: 45,
+                                width: 2,
+                                lifecycle: 'persistent',
+                                duration: { source: 'fixed', remaining: 9, attribute: 'KL' },
+                                movementResistance: { enabled: false },
+                            },
+                            preEffects: [],
+                        },
+                    ],
+                },
+            })
+            if (!item?.id) throw new Error('Failed to create zone editor fixture')
+            return item.id
+        }, name)
+        try {
+            const itemWindow = await openItemSheet(page, name)
+            const zone = itemWindow.locator('.zone-card')
+            await expect(zone.locator('input[name="system.zone.angle"]')).toBeVisible()
+            await expect(zone.locator('input[name="system.zone.width"]')).toHaveCount(0)
+            await expect(zone.locator('input[name="system.zone.duration.remaining"]')).toHaveValue(
+                '7',
+            )
+            await expect(zone.locator('select[name="system.zone.duration.attribute"]')).toHaveCount(
+                0,
+            )
+            await zone.locator('select[name="system.zone.shape"]').selectOption('rectangle')
+            await expect(zone.locator('input[name="system.zone.width"]')).toHaveValue('3')
+            await expect(zone.locator('input[name="system.zone.angle"]')).toHaveCount(0)
+            await zone.locator('select[name="system.zone.lifecycle"]').selectOption('instant')
+            await expect(zone.locator('.zone-duration-group')).toHaveCount(0)
+            await zone.locator('select[name="system.zone.lifecycle"]').selectOption('persistent')
+            await expect(zone.locator('input[name="system.zone.duration.remaining"]')).toHaveValue(
+                '7',
+            )
+            await zone
+                .locator('select[name="system.zone.duration.source"]')
+                .selectOption('casterAttribute')
+            await expect(zone.locator('select[name="system.zone.duration.attribute"]')).toHaveValue(
+                'MU',
+            )
+            await expect(zone.locator('input[name="system.zone.duration.remaining"]')).toHaveCount(
+                0,
+            )
+            await zone.locator('select[name="system.zone.duration.source"]').selectOption('fixed')
+            await expect(zone.locator('input[name="system.zone.duration.remaining"]')).toHaveValue(
+                '7',
+            )
+            await zone.locator('input[name="system.zone.movementResistance.enabled"]').check()
+            const difficulty = zone.locator(
+                'input[name="system.zone.movementResistance.resistDifficulty"]',
+            )
+            await expect(difficulty).toHaveValue('12')
+            await difficulty.fill('17')
+            await difficulty.dispatchEvent('change')
+            await expect
+                .poll(() =>
+                    page.evaluate(
+                        (id) =>
+                            (game.items.get(id) as any)?.system.zone.movementResistance
+                                .resistDifficulty,
+                        itemId,
+                    ),
+                )
+                .toBe(17)
+            await zone.locator('input[name="system.zone.movementResistance.enabled"]').uncheck()
+            await expect(difficulty).toHaveCount(0)
+            await zone.locator('input[name="system.zone.movementResistance.enabled"]').check()
+            await expect(difficulty).toHaveValue('17')
+            await expect(zone.locator('.zone-movement-resistance .hint')).toContainText(
+                'bei Misserfolg wird die Bewegung gestoppt',
+            )
+            await expect(zone.locator('[data-tooltip*="<div"]')).toHaveCount(0)
+            expect(
+                await zone.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+            ).toBe(true)
+            await itemWindow.screenshot({ path: testInfo.outputPath('zone-profile-editor.png') })
+            await itemWindow.locator('.modifications-area > summary').click()
+            const form = itemWindow.locator('.spell-modification-card')
+            await expect(form.locator('input[name$=".zone.angle"]')).toHaveValue('45')
+            await form.locator('select[name$=".zone.shape"]').selectOption('rectangle')
+            await expect(form.locator('input[name$=".zone.width"]')).toHaveValue('2')
+            await expect(itemWindow.locator('.modifications-area')).toHaveAttribute('open', '')
+            await expect(form.locator('input[name$=".zone.width"]')).toBeVisible()
+            await expect(form.locator('input[name$=".zone.angle"]')).toHaveCount(0)
+            await expect(form.locator('select[name$=".zone.duration.source"]')).toBeVisible()
+            await form
+                .locator('select[name$=".zone.duration.source"]')
+                .selectOption('casterAttribute')
+            await expect(form.locator('select[name$=".zone.duration.attribute"]')).toHaveValue('KL')
+            await expect(itemWindow.locator('.modifications-area')).toHaveAttribute('open', '')
+            await expect(form.locator('select[name$=".zone.duration.attribute"]')).toBeVisible()
+            await expect(form.locator('input[name$=".zone.duration.remaining"]')).toHaveCount(0)
+            await itemWindow.screenshot({
+                path: testInfo.outputPath('structured-zone-profile-editor.png'),
+            })
+            await page.evaluate((id) => game.items.get(id)?.sheet?.close(), itemId)
+            const reopened = await openItemSheet(page, name)
+            await expect(reopened.locator('input[name="system.zone.width"]')).toHaveValue('3')
+            await reopened.locator('select[name="system.zone.shape"]').selectOption('cone')
+            await expect(reopened.locator('input[name="system.zone.angle"]')).toHaveValue('60')
+            await expect(
+                reopened.locator('input[name="system.zone.movementResistance.resistDifficulty"]'),
+            ).toHaveValue('17')
+            const saved = await page.evaluate(
+                (id) => (game.items.get(id) as any)?.system.zone,
+                itemId,
+            )
+            expect(saved).toMatchObject({
+                width: 3,
+                angle: 60,
+                duration: { remaining: 7, attribute: 'MU' },
+                movementResistance: { enabled: true, resistDifficulty: 17 },
+            })
+        } finally {
+            await deleteTemporaryWorldItem(page, itemId)
+        }
     })
 
     test('resolves the cone, circular form, and non-zone Faxius form', async () => {
@@ -470,10 +661,18 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
             await expect(baseZoneCard).toBeVisible()
             await expect(formEditor).toBeVisible()
             await expect(preEffects).toBeVisible()
+            await expect(baseZoneCard.locator('select[name="system.zone.lifecycle"]')).toHaveValue(
+                'instant',
+            )
+            // Instant base zones have no duration authoring; Langer Atem remains persistent.
             await expect(
                 baseZoneCard.locator('select[name="system.zone.duration.source"]'),
-            ).toBeVisible()
+            ).toHaveCount(0)
             await expect(formEditor.locator('select[name$=".zone.duration.source"]')).toHaveCount(1)
+            await expect(formEditor.locator('select[name$=".zone.duration.source"]')).toBeVisible()
+            await expect(
+                formEditor.locator('select[name$=".zone.duration.attribute"]'),
+            ).toHaveValue('KO')
 
             const failure = preEffects.locator('.outcome-payload[data-outcome="failure"]').first()
             await failure.locator('input[name$=".resistanceOutcomes.failure.enabled"]').check()
@@ -1559,7 +1758,6 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                     createPersistentZone,
                     reconcilePersistentPassiveZones,
                     reducePersistentZoneDurations,
-                    updatePersistentZoneMembership,
                 } = await import('/systems/Ilaris/scripts/combat/zones/zone-lifecycle.js')
                 const { createZoneRegionData } =
                     await import('/systems/Ilaris/scripts/combat/zones/zone-region-adapter.js')
@@ -1567,6 +1765,16 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                     x: canvas.dimensions.sceneX + canvas.grid.size * 16,
                     y: canvas.dimensions.sceneY + canvas.grid.size * 16,
                 }
+                const waitForState = (predicate: () => boolean, message: string) =>
+                    new Promise<void>((resolve, reject) => {
+                        const deadline = Date.now() + 15000
+                        const check = () => {
+                            if (predicate()) return resolve()
+                            if (Date.now() >= deadline) return reject(new Error(message))
+                            setTimeout(check, 50)
+                        }
+                        check()
+                    })
                 const [targetToken] = await scene.createEmbeddedDocuments('Token', [
                     {
                         name: 'E2E Passivzonen-Ziel',
@@ -1576,7 +1784,10 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                         flags: { Ilaris: { e2eZone: true } },
                     },
                 ])
-                await new Promise((resolve) => setTimeout(resolve, 500))
+                await waitForState(
+                    () => !!canvas.tokens?.get(targetToken.id)?.actor,
+                    'E2E Passivzonen-Ziel ist nicht auf dem Canvas bereit.',
+                )
                 const targetActor = canvas.tokens?.get(targetToken.id)?.actor as any
                 if (!targetActor)
                     throw new Error('E2E Passivzonen-Ziel ist nicht auf dem Canvas bereit.')
@@ -1603,6 +1814,43 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 const second = (await makeRegion()) as any
                 if (!first || !second)
                     throw new Error('Passive Dunkelheit-Zone wurde nicht erzeugt.')
+                const baselineMemberships = [first, second].map((region: any) =>
+                    (region.flags?.Ilaris?.zone?.membership ?? [])
+                        .filter((tokenId: string) => tokenId !== targetToken.id)
+                        .sort(),
+                )
+                const baselineTokenIds = Array.from(new Set(baselineMemberships.flat()))
+                const unrelatedEffects = () =>
+                    baselineTokenIds
+                        .flatMap((tokenId) =>
+                            Array.from(scene.tokens.get(tokenId)?.actor?.effects ?? [])
+                                .filter(
+                                    (effect: any) =>
+                                        effect.flags?.ilaris?.passiveZone &&
+                                        effect.flags?.ilaris?.targetTokenId === tokenId &&
+                                        [first.id, second.id].includes(
+                                            effect.flags?.ilaris?.zoneRegionId,
+                                        ),
+                                )
+                                .map((effect: any) => ({
+                                    tokenId,
+                                    effectId: effect.id,
+                                    regionId: effect.flags.ilaris.zoneRegionId,
+                                })),
+                        )
+                        .sort((left, right) => left.effectId.localeCompare(right.effectId))
+                const initialUnrelatedEffects = unrelatedEffects()
+                const expectedMemberships = (includeTarget: boolean) =>
+                    baselineMemberships.map((members: string[]) =>
+                        [...members, ...(includeTarget ? [targetToken.id] : [])].sort(),
+                    )
+                const memberships = () =>
+                    [first, second].map((region: any) =>
+                        [...(region.flags?.Ilaris?.zone?.membership ?? [])].sort(),
+                    )
+                const membershipsMatch = (includeTarget: boolean) =>
+                    JSON.stringify(memberships()) ===
+                    JSON.stringify(expectedMemberships(includeTarget))
                 const ownedEffects = (regions = [first, second]) =>
                     Array.from(targetActor.effects ?? []).filter(
                         (effect: any) =>
@@ -1621,22 +1869,36 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 )
                 const token = scene.tokens.get(targetToken.id) as any
                 await token.update({ x: origin.x + canvas.grid.size * 10 })
-                await new Promise((resolve) => setTimeout(resolve, 500))
-                await updatePersistentZoneMembership(scene, token)
+                // Let the actual updateToken hook complete instead of dispatching
+                // a second, competing membership update after a fixed delay.
+                await waitForState(
+                    () => ownedEffects().length === 0 && membershipsMatch(false),
+                    'Passive Wirkungen und Mitgliedschaften wurden beim Verlassen nicht entfernt.',
+                )
                 const afterLeave = {
                     effectRegionIds: ownedEffects().map(
                         (effect: any) => effect.flags.ilaris.zoneRegionId,
                     ),
-                    memberships: [first, second].map(
-                        (region: any) => region.flags?.Ilaris?.zone?.membership ?? [],
-                    ),
+                    memberships: memberships(),
+                    unrelatedEffects: unrelatedEffects(),
                 }
                 await token.update({ x: origin.x })
-                await new Promise((resolve) => setTimeout(resolve, 500))
-                await updatePersistentZoneMembership(scene, token)
+                await waitForState(
+                    () =>
+                        [first, second].every(
+                            (region: any) =>
+                                ownedEffects([region]).length === 1 &&
+                                (region.flags?.Ilaris?.zone?.membership ?? []).includes(
+                                    targetToken.id,
+                                ),
+                        ) && membershipsMatch(true),
+                    'Passive Wirkungen und Mitgliedschaften wurden beim Wiedereintritt nicht wiederhergestellt.',
+                )
                 const afterReentry = ownedEffects().map(
                     (effect: any) => effect.flags.ilaris.zoneRegionId,
                 )
+                const afterReentryMemberships = memberships()
+                const afterReentryUnrelatedEffects = unrelatedEffects()
                 await first.delete()
                 // Foundry does not await asynchronous deleteRegion hook listeners.
                 // Wait for the owned effect to disappear instead of assuming a fixed
@@ -1684,6 +1946,11 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                     secondId: second.id,
                     afterFirstDeletion,
                     afterExpiry,
+                    targetTokenId: targetToken.id,
+                    baselineMemberships,
+                    initialUnrelatedEffects,
+                    afterReentryMemberships,
+                    afterReentryUnrelatedEffects,
                 }
             },
             { actorName: ACTOR_NAME, packId: SPELL_PACK },
@@ -1691,8 +1958,32 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
 
         expect(result.initial.sort()).toEqual([result.firstId, result.secondId].sort())
         expect(result.afterReconciliation.sort()).toEqual([result.firstId, result.secondId].sort())
-        expect(result.afterLeave).toEqual({ effectRegionIds: [], memberships: [[], []] })
+        expect(result.baselineMemberships.flat()).not.toContain(result.targetTokenId)
+        expect(
+            result.initialUnrelatedEffects
+                .map((effect) => [effect.tokenId, effect.regionId].join(':'))
+                .sort(),
+        ).toEqual(
+            result.baselineMemberships
+                .flatMap((members: string[], index: number) =>
+                    members.map((tokenId) =>
+                        [tokenId, [result.firstId, result.secondId][index]].join(':'),
+                    ),
+                )
+                .sort(),
+        )
+        expect(result.afterLeave).toEqual({
+            effectRegionIds: [],
+            memberships: result.baselineMemberships,
+            unrelatedEffects: result.initialUnrelatedEffects,
+        })
         expect(result.afterReentry.sort()).toEqual([result.firstId, result.secondId].sort())
+        expect(result.afterReentryMemberships).toEqual(
+            result.baselineMemberships.map((members: string[]) =>
+                [...members, result.targetTokenId].sort(),
+            ),
+        )
+        expect(result.afterReentryUnrelatedEffects).toEqual(result.initialUnrelatedEffects)
         expect(result.afterFirstDeletion).toEqual([result.secondId])
         expect(result.afterExpiry).toEqual([result.secondId])
     })

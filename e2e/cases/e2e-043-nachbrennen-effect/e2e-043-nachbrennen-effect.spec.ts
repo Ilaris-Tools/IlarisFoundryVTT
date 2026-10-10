@@ -41,14 +41,21 @@ async function cleanup(page: import('@playwright/test').Page, fixture: Fixture |
             wasPaused,
         }) => {
             const scene = canvas.scene as any
+            // Release the layer's target-arrow ticker references before fixture deletion.
+            canvas.tokens.setTargets([], { mode: 'replace' })
+            const fixtureTokenIds = [targetTokenId, companionTokenId].filter(Boolean)
+            if (
+                Array.from(game.user.targets ?? []).some((token: any) =>
+                    fixtureTokenIds.includes(token.id),
+                )
+            )
+                throw new Error('Nachbrennen fixture remains targeted before cleanup')
             if (combatId && game.combats?.has(combatId)) await game.combats.get(combatId)?.delete()
             if (previousActiveCombatIds?.length)
                 await Combat.updateDocuments(
                     previousActiveCombatIds.map((id: string) => ({ _id: id, active: true })),
                 )
             if (wasPaused && !game.paused) await game.togglePause(true)
-            for (const token of game.user.targets ?? [])
-                token.setTarget(false, { releaseOthers: false })
             const tokenIds = [targetTokenId, companionTokenId].filter((tokenId) =>
                 scene?.tokens?.has(tokenId),
             )
@@ -100,17 +107,30 @@ async function createTarget(page: import('@playwright/test').Page): Promise<Fixt
         },
         { casterName: CASTER_NAME, targetName: TARGET_NAME, companionName: COMPANION_NAME },
     )
-    await page.waitForFunction(
-        (tokenId) => Boolean(canvas.tokens?.get(tokenId)),
-        fixture.targetTokenId,
-    )
+    await page.waitForFunction((tokenId) => {
+        const token = canvas.tokens?.get(tokenId)
+        // Canvas collection insertion precedes asynchronous Token drawing.
+        return Boolean(token?.targetArrows && token.targetPips && !token.destroyed)
+    }, fixture.targetTokenId)
     await page.evaluate((tokenId) => {
         canvas.tokens?.get(tokenId)?.setTarget(true, { releaseOthers: true })
     }, fixture.targetTokenId)
     return fixture
 }
 
+async function closeScenarioApplications(page: import('@playwright/test').Page) {
+    await closeOpenApplications(page)
+    // The shared helper keeps core UI open. Verify scenario windows really
+    // disappeared so a swallowed close failure cannot become a later click timeout.
+    await expect(
+        page.locator('.application.ilaris.combat-dialog, .application.ilaris.sheet'),
+    ).toHaveCount(0)
+}
+
 async function showFixtureCombat(page: import('@playwright/test').Page) {
+    // Casting and countercheck dialogs intentionally remain open after rolling.
+    // Finish that UI step before moving to the visible combat tracker.
+    await closeScenarioApplications(page)
     await page.locator('#sidebar-tabs [data-tab="combat"]').first().click()
     const tracker = page.locator('#sidebar .combat-tracker')
     const combatCount = await page.evaluate(() => game.combats?.size ?? 0)
@@ -153,7 +173,7 @@ test.describe('E2E-043 · Nachbrennen', () => {
     test.beforeEach(async () => {
         await assertE2EBaseline(session!.page)
         const page = session!.page
-        await closeOpenApplications(page).catch(() => {})
+        await closeScenarioApplications(page)
         diagnostics = []
         await clearChatLog(page)
         await openChatSidebar(page)
@@ -218,6 +238,7 @@ test.describe('E2E-043 · Nachbrennen', () => {
         const completedFixture = fixture
         fixture = null
         await runE2ECleanups([
+            { name: 'scenario applications', run: () => closeScenarioApplications(page) },
             {
                 name: 'manual elemental effect',
                 run: () =>
@@ -340,7 +361,7 @@ test.describe('E2E-043 · Nachbrennen', () => {
                 }, fixture?.targetTokenId),
             )
             .toBe(4)
-        await closeOpenApplications(page).catch(() => {})
+        await closeScenarioApplications(page)
         await page
             .locator('#sidebar')
             .screenshot({ path: 'test-results/e2e-043-nachbrennen-pending.png' })
@@ -619,7 +640,7 @@ test.describe('E2E-043 · Nachbrennen', () => {
                 }, fixture.targetTokenId)
                 expect(after).toEqual({ x: before.x, y: before.y })
             }
-            await closeOpenApplications(page).catch(() => {})
+            await closeScenarioApplications(page)
             await page
                 .locator('#sidebar')
                 .screenshot({ path: `test-results/e2e-043-${id}-outcome.png` })

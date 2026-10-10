@@ -52,3 +52,25 @@ export function normalizeDamageType(type = {}) {
 export function serializeDefaultDamageTypes() {
     return JSON.stringify(DEFAULT_DAMAGE_TYPES)
 }
+
+/** Add read-only labels for the settings list without changing persisted registry entries. */
+export function prepareDamageTypeRows(types = [], sideEffects = {}) {
+    return types.map((type) => {
+        const behavior = type.behavior || {}
+        const sideEffectKey = behavior.elementalSideEffect
+        const sideEffect = sideEffects[sideEffectKey]
+        return {
+            ...type,
+            behaviorChips: [
+                behavior.healing ? 'Heilung' : 'Schaden',
+                behavior.targetsErschoepfung ? 'Erschöpfung' : 'Wunden',
+                ...(behavior.bypassesArmor ? ['Rüstung ignorieren'] : []),
+            ],
+            sideEffectLabel: sideEffectKey
+                ? sideEffect?.label || `Unbekannter Nebeneffekt (${sideEffectKey})`
+                : '',
+            sideEffectAttribute:
+                behavior.elementalSideEffectAttribute || sideEffect?.attribute || '',
+        }
+    })
+}

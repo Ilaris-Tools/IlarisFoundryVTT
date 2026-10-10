@@ -1,26 +1,30 @@
-<section class="tab changes {{tab.cssClass}}" data-group="sheet" data-tab="ilarisModifiers">
-    <legend>Ilaris-Modifikatoren</legend>
+<section class="tab ilaris-modifiers {{tab.cssClass}}" data-group="sheet" data-tab="ilarisModifiers">
     <p class="hint">Kontextabhängige Modifikatoren werden bei der passenden Probe ausgewertet. Übernatürliche Komponenten werden nur nach den Ilaris-Stapelregeln verglichen.</p>
 
-    <div class="form-group">
-        <label>Quelle</label>
-        <div class="form-fields">
-            {{#if isVorteilSource}}
-                <input type="text" value="Gewöhnlich (Vorteil)" disabled>
-                <input type="hidden" name="system.ilarisSource" value="ordinary">
-            {{else}}
-                <select name="system.ilarisSource">
-                    {{selectOptions ilarisModifierSources selected=ilarisSource}}
-                </select>
-            {{/if}}
+    <fieldset>
+        <legend>Quelle</legend>
+        <div class="form-group">
+            <label>Quelle</label>
+            <div class="form-fields">
+                {{#if isVorteilSource}}
+                    <input type="text" value="Gewöhnlich (Vorteil)" disabled>
+                    <input type="hidden" name="system.ilarisSource" value="ordinary">
+                {{else}}
+                    <select name="system.ilarisSource">
+                        {{selectOptions ilarisModifierSources selected=ilarisSource}}
+                    </select>
+                {{/if}}
+            </div>
+            <p class="hint">Vorteile bleiben immer gewöhnliche, additive Modifikatoren.</p>
         </div>
-        <p class="hint">Vorteile bleiben immer gewöhnliche, additive Modifikatoren.</p>
-    </div>
+    </fieldset>
 
-    {{#each ilarisModifiers}}
+    <fieldset class="ilaris-modifiers-group">
+        <legend>Modifikatoren</legend>
+        {{#each ilarisModifiers}}
         <fieldset class="ilaris-modifier-card">
-            <legend>Ilaris-Modifikator</legend>
-            <button type="button" class="delete-ilaris-modifier" data-index="{{@index}}" aria-label="Ilaris-Modifikator entfernen"><i class="fas fa-trash"></i></button>
+            <legend>Modifikator {{@index}}</legend>
+            <button type="button" class="delete-ilaris-modifier" data-index="{{@index}}" data-tooltip="Modifikator entfernen" aria-label="Ilaris-Modifikator entfernen"><i class="fas fa-trash"></i></button>
             <div class="form-group">
                 <label>Phase</label>
                 <div class="form-fields"><select name="system.ilarisModifiers.{{@index}}.phase">{{selectOptions ../ilarisModifierPhases selected=phase}}</select></div>
@@ -54,7 +58,8 @@
                 <div class="form-fields"><input type="text" name="system.ilarisModifiers.{{@index}}.selector.situation" value="{{selector.situation}}" placeholder="z. B. sozialesDuell"></div>
             </div>
         </fieldset>
-    {{/each}}
+        {{/each}}
 
-    <button type="button" class="add-ilaris-modifier"><i class="fas fa-plus"></i> Ilaris-Modifikator hinzufügen</button>
+        <button type="button" class="add-ilaris-modifier"><i class="fas fa-plus"></i> Modifikator hinzufügen</button>
+    </fieldset>
 </section>

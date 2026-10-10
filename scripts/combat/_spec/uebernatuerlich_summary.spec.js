@@ -120,6 +120,21 @@ describe('UebernatuerlichDialog summary context', () => {
         )
     })
 
+    it('keeps MR guidance visible when target automation is disabled without gating the manual roll', () => {
+        const dialog = createDialog()
+        dialog.item.system.magicResistance = { enabled: true }
+        dialog.spellModificationContext = null
+        expect(dialog._getMagicResistanceTemplateContext()).toEqual(
+            expect.objectContaining({
+                enabled: true,
+                status: 'manual',
+                message: expect.stringContaining('MR des Ziels + 1W20'),
+            }),
+        )
+        expect(dialog._isAutomaticMagicResistance()).toBe(false)
+        expect(dialog._isMagicResistancePending()).toBe(false)
+    })
+
     it('resolves selected session-only Vorteil conditions for the supernatural probe', () => {
         const dialog = createDialog()
         dialog.actor.allApplicableEffects = () => [

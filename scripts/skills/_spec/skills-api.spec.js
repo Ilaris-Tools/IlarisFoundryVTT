@@ -55,6 +55,15 @@ function setupSkillDialogGlobals() {
             randomID: jest.fn().mockReturnValue('random-id'),
         },
         applications: {
+            ux: {
+                FormDataExtended: class {
+                    constructor(form) {
+                        this.object = {
+                            hoheQualitaet: form.querySelector('[name="hoheQualitaet"]')?.value,
+                        }
+                    }
+                },
+            },
             api: {
                 ApplicationV2: MockApplicationV2,
                 HandlebarsApplicationMixin: (Base) => class extends Base {},
@@ -82,6 +91,7 @@ function setupSkillDialogGlobals() {
     }
 
     global.game = {
+        i18n: { localize: jest.fn((key) => key) },
         settings: {
             get: jest.fn((namespace, key) => {
                 if (namespace === 'Ilaris' && key === 'realFumbleCrits') return false
@@ -125,6 +135,7 @@ function createDialogElement(dialogId, overrides = {}) {
         [`input[name="xd20-${dialogId}"]:checked`]: { value: overrides.xd20 ?? '1' },
         [`input[name="schips-${dialogId}"]:checked`]: { value: overrides.schips ?? '0' },
         [`#hohequalitaet-${dialogId}`]: { value: overrides.hoheQualitaet ?? '0' },
+        '[name="hoheQualitaet"]': { value: overrides.hoheQualitaet ?? '0' },
         [`#modifikator-${dialogId}`]: { value: overrides.modifikator ?? '0' },
         [`#rollMode-${dialogId}`]: { value: overrides.rollMode ?? 'roll' },
         [`#situation-${dialogId}`]: { value: overrides.situation ?? '' },
@@ -238,6 +249,67 @@ describe('FertigkeitDialog hooks', () => {
             'Ilaris.skillDialogRendered',
             dialog,
             expect.objectContaining({ reason: 'render', finalPW: 13 }),
+        )
+    })
+
+    it.each([
+        ['-3', true, 10, false],
+        ['-2', false, 10, false],
+        ['-1', false, 14, true],
+        ['0', false, 14, true],
+    ])(
+        'talent selection %s preserves its PW and conscious warning state',
+        async (value, warning, pw, usesTalent) => {
+            actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
+            const dialog = new FertigkeitDialog(actor, {
+                probeType: 'fertigkeit',
+                fertigkeitKey: 0,
+                fertigkeitName: 'Athletik',
+                pw: 10,
+                talentList: { 0: 'Akrobatik' },
+            })
+            dialog.element = createDialogElement(dialog.dialogId, {
+                includeTalentField: true,
+                talentValue: value,
+                hoheQualitaet: '2',
+                modifikator: '3',
+            })
+            const state = dialog._calculateModifiers()
+            expect(state).toEqual(
+                expect.objectContaining({
+                    noTalentSelected: warning,
+                    effectivePW: pw,
+                    usesTalent,
+                    hoheQualitaet: 2,
+                    hoheQualitaetMod: -8,
+                    totalMod: -3,
+                    finalPW: pw - 3,
+                }),
+            )
+            await dialog._updateModifierDisplay()
+            expect(dialog.element.querySelector('.talent-warning').hidden).toBe(!warning)
+            expect(state.modLines.filter((line) => line.label === 'Hohe Qualität')).toEqual([
+                { label: 'Hohe Qualität', value: -8 },
+            ])
+        },
+    )
+
+    it('uses named form data for quality exactly once in the submitted roll', async () => {
+        const dialog = new FertigkeitDialog(actor, { probeType: 'simple', pw: 10 })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            hoheQualitaet: '2',
+            modifikator: '3',
+            xd20: '0',
+        })
+        dialog.element.querySelector(`#hohequalitaet-${dialog.dialogId}`).value = '99'
+        await dialog._executeRoll()
+        expect(Hooks.call).toHaveBeenCalledWith(
+            'Ilaris.preSkillRoll',
+            dialog,
+            expect.objectContaining({
+                formula: '1d20 + 10 + 2 + -8 + 3',
+                modifiers: expect.objectContaining({ hoheQualitaet: 2 }),
+            }),
         )
     })
 

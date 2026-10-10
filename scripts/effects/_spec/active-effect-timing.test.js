@@ -196,6 +196,14 @@ describe('IlarisActiveEffectConfig._getIlarisTimingData', () => {
         })
     })
 
+    test.each(['', 'ownerTurns', 'infinite'])(
+        'reopens a saved Ilaris duration type without changing it (%s)',
+        (durationType) => {
+            const cfg = makeConfig({ ilarisTiming: { durationType } })
+            expect(cfg._getIlarisTimingData().durationType).toBe(durationType)
+        },
+    )
+
     test('adds German hour and day labels only for values above 100 Initiativephasen', () => {
         const cfg = makeConfig({
             ilarisTiming: {
@@ -251,6 +259,92 @@ describe('IlarisActiveEffectConfig._getIlarisTimingData', () => {
         expect(cfg.document.changes).toEqual([
             { key: 'system.modifikatoren.manuellermod', value: '1' },
         ])
+    })
+})
+
+describe('IlarisActiveEffectConfig tabs and duration submission', () => {
+    test('has four unique tabs in the requested order and keeps the footer after tab content', () => {
+        const tabs = IlarisActiveEffectConfig.TABS.sheet.tabs
+        expect(tabs.map((tab) => [tab.id, tab.label])).toEqual([
+            ['details', 'Details'],
+            ['duration', 'Dauer'],
+            ['ilarisModifiers', 'Modifikatoren'],
+            ['changes', 'Änderungen'],
+        ])
+        expect(new Set(tabs.map((tab) => tab.id)).size).toBe(4)
+        expect(tabs[0].icon).toBe('fa-solid fa-circle-info')
+        expect(tabs[1].icon).toBe('fa-solid fa-hourglass-half')
+        expect(tabs[3].icon).toBe('fa-solid fa-pen-to-square')
+        expect(Object.keys(IlarisActiveEffectConfig.PARTS)).toEqual([
+            'header',
+            'tabs',
+            'details',
+            'duration',
+            'ilarisModifiers',
+            'changes',
+            'footer',
+        ])
+    })
+
+    test('submits Ilaris timing alongside editable Foundry duration fields', async () => {
+        const cfg = new IlarisActiveEffectConfig()
+        cfg.document = {
+            parent: null,
+            update: jest.fn(),
+        }
+        const expandObject = global.foundry.utils.expandObject
+        global.foundry.utils.expandObject = (flat) => {
+            const expanded = {}
+            for (const [key, value] of Object.entries(flat)) {
+                global.foundry.utils.setProperty(expanded, key, value)
+            }
+            return expanded
+        }
+        try {
+            await IlarisActiveEffectConfig.DEFAULT_OPTIONS.form.handler.call(cfg, null, null, {
+                object: {
+                    'system.ilarisTiming.durationType': '',
+                    'system.ilarisTiming.originalValue': 3,
+                    'system.ilarisTiming.remaining': 3,
+                    'duration.value': 2,
+                    'duration.units': 'rounds',
+                    'duration.expiry': 'turnEnd',
+                },
+            })
+            expect(cfg.document.update).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    duration: { value: 2, units: 'rounds', expiry: 'turnEnd' },
+                    system: expect.objectContaining({
+                        ilarisTiming: { durationType: '', originalValue: 3, remaining: 3 },
+                    }),
+                }),
+            )
+        } finally {
+            global.foundry.utils.expandObject = expandObject
+        }
+    })
+
+    test('normalizes the blank Core expiry as the Core editor does', async () => {
+        const cfg = new IlarisActiveEffectConfig()
+        cfg.document = { parent: null, update: jest.fn() }
+        const expandObject = global.foundry.utils.expandObject
+        global.foundry.utils.expandObject = (flat) => {
+            const expanded = {}
+            for (const [key, value] of Object.entries(flat)) {
+                global.foundry.utils.setProperty(expanded, key, value)
+            }
+            return expanded
+        }
+        try {
+            await IlarisActiveEffectConfig.DEFAULT_OPTIONS.form.handler.call(cfg, null, null, {
+                object: { 'duration.expiry': '' },
+            })
+            expect(cfg.document.update).toHaveBeenCalledWith(
+                expect.objectContaining({ duration: { expiry: null } }),
+            )
+        } finally {
+            global.foundry.utils.expandObject = expandObject
+        }
     })
 })
 

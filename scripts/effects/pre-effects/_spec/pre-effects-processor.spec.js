@@ -324,7 +324,9 @@ describe('pre-effect processor', () => {
             expect.arrayContaining([
                 expect.objectContaining({
                     transfer: false,
-                    changes: [expect.objectContaining({ key: 'system.rs', mode: 2, value: '2' })],
+                    changes: [
+                        expect.objectContaining({ key: 'system.rs', type: 'add', value: '2' }),
+                    ],
                     flags: {
                         ilaris: expect.objectContaining({
                             applicationId: 'cast-one:caster-id',

@@ -61,7 +61,7 @@ describe('creature packs setting', () => {
     })
 
     it('saves and resets the creature-pack selection with the other compendium settings', async () => {
-        global.SettingsConfig = { reloadConfirm: jest.fn() }
+        global.foundry.applications.settings = { SettingsConfig: { reloadConfirm: jest.fn() } }
         game.settings.get.mockImplementation(() => '[]')
         const checkbox = {
             checked: true,
@@ -84,6 +84,7 @@ describe('creature packs setting', () => {
             IlarisGameSettingNames.kreaturenPacks,
             '["Ilaris.kreaturen"]',
         )
+        expect(foundry.applications.settings.SettingsConfig.reloadConfirm).toHaveBeenCalledTimes(1)
 
         game.settings.set.mockClear()
         await IlarisSettingsDialog.DEFAULT_OPTIONS.actions.resetSettings.call(dialog)

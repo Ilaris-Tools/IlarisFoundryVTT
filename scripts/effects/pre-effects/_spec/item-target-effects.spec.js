@@ -1,6 +1,7 @@
 import {
     getEligibleItemOptions,
     createItemTargetEffects,
+    materializeItemChanges,
     prepareItemTargetEffects,
     releaseItemEffect,
 } from '../item-target-effects.js'
@@ -37,9 +38,9 @@ function makeItem(type = 'ruestung', system = { rs: 1, haerte: 3, gewicht: 4 }) 
 
 function applyChange(item, change) {
     const field = change.key.split('.').at(-1)
-    if (change.mode === 2) item.system[field] += Number(change.value)
-    else if (change.mode === 1) item.system[field] *= Number(change.value)
-    else if (change.mode === 5)
+    if (change.type === 'add') item.system[field] += Number(change.value)
+    else if (change.type === 'multiply') item.system[field] *= Number(change.value)
+    else if (change.type === 'override')
         item.system[field] =
             typeof item.system[field] === 'number' ? Number(change.value) : change.value
 }
@@ -49,9 +50,35 @@ const spell = { uuid: 'Item.spell', name: 'Prüfzauber' }
 
 beforeEach(() => {
     game.settings.get = jest.fn(() => 'ilaris')
+    globalThis.CONST = { ACTIVE_EFFECT_CHANGE_TYPES: { add: 20, multiply: 10, override: 50 } }
 })
 
 describe('Item-target Pre-Effects', () => {
+    it('materializes v14 change types and accepts text only with an override', () => {
+        const sword = makeItem('nahkampfwaffe', {
+            gewicht: 2,
+            haerte: 3,
+            schadenstyp: 'PROFAN',
+            schadenBonus: 0,
+        })
+        expect(
+            materializeItemChanges(sword, {
+                changes: [
+                    { key: 'system.schadenBonus', type: 'add', value: 2 },
+                    { key: 'system.schadenstyp', type: 'override', value: 'MAGISCH' },
+                ],
+            }),
+        ).toEqual([
+            { key: 'system.schadenBonus', type: 'add', value: '2', priority: null },
+            { key: 'system.schadenstyp', type: 'override', value: 'MAGISCH', priority: null },
+        ])
+        expect(() =>
+            materializeItemChanges(sword, {
+                changes: [{ key: 'system.schadenstyp', type: 'add', value: 'MAGISCH' }],
+            }),
+        ).toThrow(/Text-Override/)
+    })
+
     it('sorts eligible owned Items and rejects foreign, wrong type, and overweight selections', async () => {
         const armor = makeItem()
         const heavy = makeItem()
@@ -131,6 +158,10 @@ describe('Item-target Pre-Effects', () => {
             situation: 'banishmentAgainstSummoned',
         })
         expect(item.effects[1].changes).toEqual([])
+        expect(item.effects[0].changes).toEqual([
+            { key: 'system.schadenstyp', type: 'override', value: 'MAGISCH', priority: null },
+        ])
+        expect(item.effects[0].changes[0]).not.toHaveProperty('mode')
     })
 
     it('applies positive and negative ADD, MULTIPLY, and OVERRIDE from source-backed preparation', async () => {
@@ -140,21 +171,21 @@ describe('Item-target Pre-Effects', () => {
                 flags: { ilaris: { itemEffectKind: 'item' } },
                 disabled: false,
                 transfer: false,
-                changes: [{ key: 'system.rs', mode: 2, value: '2' }],
+                changes: [{ key: 'system.rs', type: 'add', value: '2' }],
                 constructor: { applyChange },
             },
             {
                 flags: { ilaris: { itemEffectKind: 'item' } },
                 disabled: false,
                 transfer: false,
-                changes: [{ key: 'system.rs', mode: 2, value: '-1' }],
+                changes: [{ key: 'system.rs', type: 'add', value: '-1' }],
                 constructor: { applyChange },
             },
             {
                 flags: { ilaris: { itemEffectKind: 'item' } },
                 disabled: false,
                 transfer: false,
-                changes: [{ key: 'system.haerte', mode: 1, value: '2' }],
+                changes: [{ key: 'system.haerte', type: 'multiply', value: '2' }],
                 constructor: { applyChange },
             },
         ]
@@ -170,7 +201,7 @@ describe('Item-target Pre-Effects', () => {
                 flags: { ilaris: { itemEffectKind: 'item' } },
                 disabled: false,
                 transfer: false,
-                changes: [{ key: 'system.rs', mode: 2, value: '-1' }],
+                changes: [{ key: 'system.rs', type: 'add', value: '-1' }],
                 constructor: { applyChange },
             },
         ]
@@ -183,7 +214,7 @@ describe('Item-target Pre-Effects', () => {
                 flags: { ilaris: { itemEffectKind: 'item' } },
                 disabled: false,
                 transfer: false,
-                changes: [{ key: 'system.rs', mode: 5, value: '7' }],
+                changes: [{ key: 'system.rs', type: 'override', value: '7' }],
                 constructor: { applyChange },
             },
         ]
@@ -217,17 +248,59 @@ describe('Item-target Pre-Effects', () => {
             constructor: { applyChange },
         })
         armor.effects = [
-            effect({ key: 'system.rs', mode: 5, value: '4', priority: 50 }),
-            effect({ key: 'system.rs', mode: 2, value: '2', priority: 20 }),
+            effect({ key: 'system.rs', type: 'override', value: '4', priority: 50 }),
+            effect({ key: 'system.rs', type: 'add', value: '2', priority: 60 }),
         ]
         armor.resetPrepared()
         prepareItemTargetEffects(armor)
-        expect(armor.system.rs).toBe(4)
-        armor.effects = [effect({ key: 'system.missing', mode: 2, value: '1' })]
+        expect(armor.system.rs).toBe(6)
+        armor.effects = [effect({ key: 'system.missing', type: 'add', value: '1' })]
         armor.resetPrepared()
         expect(() => prepareItemTargetEffects(armor)).toThrow(/Nicht unterstützter Item-Effektpfad/)
-        armor.effects = [effect({ key: 'system.rs', mode: 2, value: '2W6' })]
+        armor.effects = [effect({ key: 'system.rs', type: 'add', value: '2W6' })]
         expect(() => prepareItemTargetEffects(armor)).toThrow(/numerischen Wert/)
+    })
+
+    it('uses v14 type priorities when unset and never reads the deprecated numeric mode', () => {
+        const armor = makeItem()
+        const change = (type, value) => ({
+            key: 'system.rs',
+            type,
+            value,
+            get mode() {
+                throw new Error('numeric ActiveEffect mode was read')
+            },
+        })
+        const effect = (entry) => ({
+            flags: { ilaris: { itemEffectKind: 'item' } },
+            transfer: false,
+            changes: [entry],
+            constructor: { applyChange },
+        })
+        armor.effects = [effect(change('override', '4')), effect(change('add', '2'))]
+        prepareItemTargetEffects(armor)
+        expect(armor.system.rs).toBe(4)
+
+        const sword = makeItem('nahkampfwaffe', { schadenstyp: 'PROFAN', gewicht: 2 })
+        sword.effects = [
+            {
+                flags: { ilaris: { itemEffectKind: 'item' } },
+                transfer: false,
+                changes: [
+                    {
+                        key: 'system.schadenstyp',
+                        type: 'override',
+                        value: 'MAGISCH',
+                        get mode() {
+                            throw new Error('numeric ActiveEffect mode was read')
+                        },
+                    },
+                ],
+                constructor: { applyChange },
+            },
+        ]
+        prepareItemTargetEffects(sword)
+        expect(sword.system.schadenstyp).toBe('MAGISCH')
     })
 
     it('replaces an earlier application only on the same Item in Foundry stacking mode', async () => {

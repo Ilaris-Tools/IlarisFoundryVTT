@@ -1,6 +1,66 @@
-import { DEFAULT_DAMAGE_TYPES, normalizeDamageType } from '../damage-types.js'
+import {
+    DEFAULT_DAMAGE_TYPES,
+    normalizeDamageType,
+    prepareDamageTypeRows,
+    serializeDefaultDamageTypes,
+} from '../damage-types.js'
+import { ELEMENTAL_SIDE_EFFECTS } from '../../effects/elemental-side-effects.js'
 
 describe('damage-type defaults and editing', () => {
+    it('prepares all default rows with separate behavior chips and six localized elemental effects', () => {
+        const persistedDefaults = serializeDefaultDamageTypes()
+        const rows = prepareDamageTypeRows(DEFAULT_DAMAGE_TYPES, ELEMENTAL_SIDE_EFFECTS)
+
+        expect(rows).toHaveLength(14)
+        expect(rows.map((row) => row.value)).toEqual(DEFAULT_DAMAGE_TYPES.map((type) => type.value))
+        expect(rows.find((row) => row.value === 'PROFAN').behaviorChips).toEqual([
+            'Schaden',
+            'Wunden',
+        ])
+        expect(rows.find((row) => row.value === 'TRUE_DAMAGE').behaviorChips).toEqual([
+            'Schaden',
+            'Wunden',
+            'Rüstung ignorieren',
+        ])
+        expect(rows.find((row) => row.value === 'HEALING_EXHAUSTION').behaviorChips).toEqual([
+            'Heilung',
+            'Erschöpfung',
+        ])
+        expect(
+            rows
+                .filter((row) => row.sideEffectLabel)
+                .map((row) => [row.sideEffectLabel, row.sideEffectAttribute]),
+        ).toEqual([
+            ['Nachbrennen', 'KO'],
+            ['Erfrieren', 'KO'],
+            ['Niederschmettern', 'KK'],
+            ['Fesseln', 'GE'],
+            ['Zurückstoßen', 'KK'],
+            ['Ertränken', 'GE'],
+        ])
+        expect(serializeDefaultDamageTypes()).toBe(persistedDefaults)
+        expect(rows[0]).not.toBe(DEFAULT_DAMAGE_TYPES[0])
+    })
+
+    it('keeps an unknown custom side-effect key visible without changing saved registry data', () => {
+        const custom = normalizeDamageType({
+            value: 'CUSTOM',
+            label: 'Eigener Typ',
+            elementalSideEffect: 'custom-effect',
+            elementalSideEffectAttribute: 'MU',
+        })
+        const serialized = JSON.stringify(custom)
+
+        expect(prepareDamageTypeRows([custom], ELEMENTAL_SIDE_EFFECTS)).toEqual([
+            expect.objectContaining({
+                value: 'CUSTOM',
+                label: 'Eigener Typ',
+                sideEffectLabel: 'Unbekannter Nebeneffekt (custom-effect)',
+                sideEffectAttribute: 'MU',
+            }),
+        ])
+        expect(JSON.stringify(custom)).toBe(serialized)
+    })
     it('authors every default elemental side effect explicitly', () => {
         const expected = {
             FEUER: ['nachbrennen', 'KO'],

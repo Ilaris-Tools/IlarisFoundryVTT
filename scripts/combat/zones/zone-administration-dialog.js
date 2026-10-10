@@ -65,8 +65,8 @@ export class IlarisZoneAdministrationDialog extends HandlebarsApplicationMixin(A
                         : `${zone.remaining} Szenenrunde${zone.remaining === 1 ? '' : 'n'}`,
                 effectSummary:
                     zone.effectMode === 'passive'
-                        ? `${zone.membershipCount} Mitglied(er) · passive Wirkungen`
-                        : `${zone.membershipCount} Mitglied(er) · ausgelöste Wirkungen`,
+                        ? `${zone.membershipCount} ${zone.membershipCount === 1 ? 'Mitglied' : 'Mitglieder'} · passive Wirkungen`
+                        : `${zone.membershipCount} ${zone.membershipCount === 1 ? 'Mitglied' : 'Mitglieder'} · ausgelöste Wirkungen`,
                 isSceneRounds: zone.durationType === 'sceneRounds',
             })),
         )

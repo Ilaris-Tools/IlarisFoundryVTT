@@ -9,7 +9,6 @@
     margin-bottom: 0.75rem;
 }
 
-.zone-administration-context h2,
 .zone-administration-row h3,
 .zone-administration-warnings h3 {
     margin: 0 0 0.35rem;
@@ -17,8 +16,13 @@
 
 .zone-administration-context p,
 .zone-administration-summary p,
-.zone-administration-warnings p {
+.zone-administration-warnings li {
     margin: 0.2rem 0;
+}
+
+.zone-administration-warnings ul {
+    margin: 0;
+    padding-left: 1.25rem;
 }
 
 .zone-administration-warnings {

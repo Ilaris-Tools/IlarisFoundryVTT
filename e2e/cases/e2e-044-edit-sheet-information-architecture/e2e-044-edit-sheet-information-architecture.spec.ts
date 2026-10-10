@@ -139,9 +139,13 @@ test.describe('E2E-044 · Edit-Sheet Information Architecture', () => {
         // Fluch des Gewürms ships an active Widerstandsprobe with outcome payloads.
         await expect(card.locator('.avoid-test-section')).toBeVisible()
         await expect(card.locator('.resistance-outcomes-section')).toBeVisible()
-        await expect(
-            card.locator('input[name$=".resistanceOutcomes.failure.marker.id"]').first(),
-        ).toBeVisible()
+        const failure = card.locator('.outcome-payload[data-outcome="failure"]')
+        const markerId = failure.locator('input[name$=".resistanceOutcomes.failure.marker.id"]')
+        // Technical IDs are now disclosed explicitly; active outcomes remain preconfigured.
+        await expect(markerId).toBeHidden()
+        await failure.locator('.authoring-advanced > summary').first().click()
+        await expect(markerId).toBeVisible()
+        await expect(markerId).toHaveValue('handlungsunfaehig')
         // No zone is configured → the add-action is offered, no zone card.
         await expect(itemWindow.locator('.zone-card')).toHaveCount(0)
         await expect(itemWindow.locator('.add-zone-profile')).toBeVisible()
@@ -160,6 +164,10 @@ test.describe('E2E-044 · Edit-Sheet Information Architecture', () => {
         const zoneCard = itemWindow.locator('.zone-card')
         await expect(zoneCard).toBeVisible()
         await expect(zoneCard.locator('select[name$=".shape"]')).toHaveValue('circle')
+        await expect(zoneCard.locator('select[name$=".lifecycle"]')).toHaveValue('instant')
+        await expect(zoneCard.locator('input[name$=".duration.remaining"]')).toHaveCount(0)
+        await zoneCard.locator('select[name$=".lifecycle"]').selectOption('persistent')
+        await expect(zoneCard.locator('input[name$=".duration.remaining"]')).toBeVisible()
         await expect(zoneCard.locator('input[name$=".duration.remaining"]')).toHaveValue('1')
 
         await itemWindow.locator('.clear-zone-profile').click()

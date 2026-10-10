@@ -10,6 +10,7 @@ import {
     foundryConfig,
     loginAndJoinWorld,
     openActorSheet,
+    openChatSidebar,
     openMeleeAttackDialogForWeapon,
     restoreActorFromDefaultSnapshot,
 } from '../../shared/fixtures/foundry'
@@ -58,6 +59,81 @@ test.describe('E2E-006 Fertigkeit Wuerfeldialog Profan', () => {
     test.beforeEach(async () => {
         await assertE2EBaseline(session!.page)
         await closeOpenApplications(session!.page).catch(() => {})
+    })
+
+    test('Talentwahl beendet die Warnung und übermittelt Hohe Qualität genau einmal', async ({}, testInfo) => {
+        const page = session!.page
+        const diagnostics: string[] = []
+        const onConsole = (message: import('@playwright/test').ConsoleMessage) => {
+            if (['warning', 'error'].includes(message.type())) diagnostics.push(message.text())
+        }
+        const onPageError = (error: Error) => diagnostics.push(error.message)
+        page.on('console', onConsole)
+        page.on('pageerror', onPageError)
+        const messageIdsBefore = await page.evaluate(() =>
+            game.messages.contents.map((message: any) => message.id),
+        )
+        try {
+            const skill = await page.evaluate(() => {
+                const actor = game.actors.getName('HatAlles') as any
+                const data = Object.values(actor.profan.fertigkeiten).find(
+                    (entry: any) => entry.system.talente?.length,
+                ) as any
+                if (!data) throw new Error('HatAlles benötigt eine Fertigkeit mit Talent.')
+                return { name: data.name, pw: data.system.pw, pwt: data.system.pwt }
+            })
+            const sheet = await openActorSheet(page, 'HatAlles')
+            await sheet.locator('nav [data-tab="fertigkeiten"]').click()
+            await sheet
+                .locator('section.tab.fertigkeiten tr.main-row')
+                .filter({ hasText: skill.name })
+                .first()
+                .locator('[data-action="rollable"][data-rolltype="fertigkeit_diag"]')
+                .click()
+            const dialog = page.locator('.application.fertigkeit-dialog').last()
+            await expect(dialog).toBeVisible()
+            const talent = dialog.locator('select[id^="talent-"]')
+            const warning = dialog.locator('.talent-warning')
+            await expect(talent).toHaveValue('-3')
+            await expect(warning).toBeVisible()
+            await talent.selectOption('-2')
+            await expect(warning).toBeHidden()
+            await expect(dialog.locator('.base-value')).toContainText(`Basis PW: ${skill.pw}`)
+            await talent.selectOption('-1')
+            await expect(warning).toBeHidden()
+            await expect(dialog.locator('.base-value')).toContainText(`Basis PW(T): ${skill.pwt}`)
+            await talent.selectOption('0')
+            await expect(warning).toBeHidden()
+            const quality = dialog.locator('input[id^="hohequalitaet-"]')
+            await expect(quality).toHaveAttribute('name', 'hoheQualitaet')
+            await quality.fill('2')
+            await dialog.locator('input[name^="xd20-"][value="0"]').check()
+            await expect(
+                dialog.locator('.modifier-item').filter({ hasText: 'Hohe Qualität' }),
+            ).toContainText('-8')
+            await dialog.screenshot({ path: testInfo.outputPath('skill-dialog-quality.png') })
+            await dialog.locator('button[data-action="previewClick"]').click()
+            await openChatSidebar(page)
+            const chat = page.locator('.chat-message').last()
+            await expect(chat).toContainText('Hohe Qualität: 2')
+            const roll = await page.evaluate(() => {
+                const message = game.messages.contents.at(-1)
+                return { formula: message.rolls[0].formula, flavor: message.flavor }
+            })
+            expect(roll.formula).toMatch(/^1d20/)
+            expect(roll.formula.match(/-\s*8/g)).toHaveLength(1)
+            expect(roll.flavor.match(/Hohe Qualität: 2/g)).toHaveLength(1)
+        } finally {
+            await page.evaluate(async (before) => {
+                const ids = game.messages.contents
+                    .filter((message: any) => !before.includes(message.id))
+                    .map((message: any) => message.id)
+                if (ids.length) await foundry.documents.ChatMessage.deleteDocuments(ids)
+            }, messageIdsBefore)
+            page.off('console', onConsole)
+            page.off('pageerror', onPageError)
+        }
+        expect(diagnostics).toEqual([])
     })
 
     test('Fertigkeiten-Tab, erste Fertigkeit oeffnen, alle Wuerfelkombinationen pruefen', async () => {

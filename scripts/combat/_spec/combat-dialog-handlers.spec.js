@@ -1,4 +1,89 @@
 import { jest } from '@jest/globals'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+describe('combat dialog presentation contract', () => {
+    test('empty numeric maneuver remains a numeric zero while selectors retain their empty state', async () => {
+        const { CombatDialog } = await import('../dialogs/combat-dialog.js')
+        const previousDocument = global.document
+        global.document = { getElementById: jest.fn(() => ({ value: '' })) }
+        const dialog = {
+            dialogId: 'numeric',
+            element: { querySelector: jest.fn(() => ({ value: 'public' })) },
+            item: {
+                manoever: [
+                    { id: 'number', inputValue: { field: 'NUMBER', value: 2 } },
+                    { id: 'selector', inputValue: { field: 'SELECTOR', value: 'a' } },
+                ],
+            },
+        }
+        try {
+            await CombatDialog.prototype.manoeverAuswaehlen.call(dialog)
+            expect(dialog.item.manoever[0].inputValue.value).toBe(0)
+            expect(dialog.item.manoever[1].inputValue.value).toBe(false)
+        } finally {
+            global.document = previousDocument
+        }
+    })
+    test('keeps mode values while giving current message modes German labels', async () => {
+        const { getGermanRollModes } = await import('../dialogs/combat-dialog.js')
+        const modes = {
+            public: { label: 'CHAT.MODES.public' },
+            gm: { label: 'CHAT.MODES.gm' },
+            blind: { label: 'CHAT.MODES.blind' },
+            self: { label: 'CHAT.MODES.self' },
+            ic: { label: 'CHAT.MODES.ic' },
+        }
+        expect(getGermanRollModes(modes)).toEqual({
+            public: 'Öffentlich',
+            gm: 'Spielleitung',
+            blind: 'Blindwurf (Spielleitung)',
+            self: 'Selbst',
+            ic: 'Öffentlich als Charakter',
+        })
+        expect(Object.keys(getGermanRollModes(modes))).toEqual(Object.keys(modes))
+    })
+
+    test('keeps Magieresistenz outside target selection and uses semantic result buttons', () => {
+        const template = readFileSync(
+            resolve(process.cwd(), 'scripts/combat/templates/dialogs/uebernatuerlich.hbs'),
+            'utf8',
+        )
+        const selection = template.slice(
+            template.indexOf('{{#if useTargetSelection}}'),
+            template.indexOf('{{#if maneuvers.length}}'),
+        )
+        expect(selection).toMatch(/{{\/if}}\s*{{#if magicResistance.enabled}}/)
+        const summary = readFileSync(
+            resolve(process.cwd(), 'scripts/combat/templates/dialogs/summaries.hbs'),
+            'utf8',
+        )
+        expect(summary).toMatch(/<button[^>]*type="button"[^>]*data-action="{{section.action}}"/)
+        expect(summary).toMatch(/<button[^>]*type="button"[^>]*data-action="{{button.action}}"/)
+    })
+
+    test('localizes added message modes from their documented label field', async () => {
+        game.i18n = { localize: jest.fn((key) => `German ${key}`) }
+        const { getGermanRollModes } = await import('../dialogs/combat-dialog.js')
+        expect(
+            getGermanRollModes({
+                extension: { label: 'Extension.Mode', icon: 'fa-icon' },
+                legacy: 'Legacy.Mode',
+            }),
+        ).toEqual({ extension: 'German Extension.Mode', legacy: 'German Legacy.Mode' })
+        expect(game.i18n.localize).toHaveBeenCalledWith('Extension.Mode')
+    })
+
+    test('preserves the attack action when activated through its button', async () => {
+        const { CombatDialog } = await import('../dialogs/combat-dialog.js')
+        const dialog = { _angreifenKlick: jest.fn() }
+        const event = { preventDefault: jest.fn() }
+        await CombatDialog.DEFAULT_OPTIONS.actions.angreifen.call(dialog, event, {
+            dataset: { action: 'angreifen' },
+        })
+        expect(dialog._angreifenKlick).toHaveBeenCalledTimes(1)
+    })
+})
 
 describe('combat dialog defense prompt handlers', () => {
     beforeEach(() => {

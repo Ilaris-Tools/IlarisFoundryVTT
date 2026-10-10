@@ -1,6 +1,5 @@
 <section class="zone-administration">
     <header class="zone-administration-context">
-        <h2>Ilaris-Zonen verwalten</h2>
         <p><strong>Szene:</strong> {{sceneName}}</p>
         <p class="hint">Zum Verschieben oder Anpassen eine Zone auf der Karte auswählen und die normalen Foundry-Regionwerkzeuge verwenden.</p>
     </header>
@@ -12,9 +11,11 @@
     {{#if malformed.length}}
     <section class="zone-administration-warnings">
         <h3>Unvollständige Ilaris-Zonen</h3>
-        {{#each malformed}}
-        <p><strong>{{name}}</strong>: {{reason}}</p>
-        {{/each}}
+        <ul>
+            {{#each malformed}}
+            <li><strong>{{name}}</strong>: {{reason}}</li>
+            {{/each}}
+        </ul>
     </section>
     {{/if}}
 

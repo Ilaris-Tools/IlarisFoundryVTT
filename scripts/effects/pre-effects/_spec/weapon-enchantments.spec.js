@@ -145,12 +145,25 @@ describe('weapon enchantments', () => {
                 disabled: false,
                 isSuppressed: false,
                 transfer: false,
-                changes: [{ key: 'system.schadenstyp', mode: 5, value: 'PROFAN' }],
+                changes: [
+                    {
+                        key: 'system.schadenstyp',
+                        type: 'override',
+                        value: 'PROFAN',
+                        get mode() {
+                            throw new Error('numeric ActiveEffect mode was read')
+                        },
+                    },
+                ],
             },
         ]
         expect(getWeaponDamageType(sword)).toBe('PROFAN')
 
         sword.effects[0].disabled = true
+        expect(getWeaponDamageType(sword)).toBe('MAGISCH')
+
+        sword.effects[0].disabled = false
+        sword.effects[0].changes[0].type = 'add'
         expect(getWeaponDamageType(sword)).toBe('MAGISCH')
     })
 

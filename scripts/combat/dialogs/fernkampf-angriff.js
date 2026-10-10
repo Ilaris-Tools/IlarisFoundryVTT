@@ -153,6 +153,11 @@ export class FernkampfAngriffDialog extends CombatDialog {
                 value: `${baseFK}`,
                 cssClass: 'modifier-item base-value',
             },
+            {
+                label: 'Größenklasse',
+                value: CONFIG.ILARIS.gzkl_choice[Number(this.item.system.manoever?.gzkl?.selected)],
+                cssClass: 'modifier-item',
+            },
             this._buildSignedModifierData(statusMods, 'Status (Wunden/Furcht)'),
             this._buildSignedModifierData(nahkampfMods, 'Token Status'),
             this._buildSignedModifierData(
@@ -162,9 +167,12 @@ export class FernkampfAngriffDialog extends CombatDialog {
             ...this.getIlarisModifierRows(ilaris),
         ].filter((row) => row)
 
-        const maneuverSection = this._buildModifierSectionData(this.text_at, {
-            sectionTitle: 'Manöver:',
-        })
+        const maneuverSection = this._buildModifierSectionData(
+            this.text_at.replace(/^Größenklasse:.*\n/gm, ''),
+            {
+                sectionTitle: 'Manöver:',
+            },
+        )
         const totalRow = this._buildTotalModifierData(totalMod)
 
         return {
@@ -399,7 +407,7 @@ export class FernkampfAngriffDialog extends CombatDialog {
         else if (gklasse == 3) mod_at -= 4
         else if (gklasse == 4) mod_at -= 8
         else if (gklasse == 5) mod_at -= 12
-        text_at = text_at.concat(`${CONFIG.ILARIS.gzkl_choice[gklasse]}\n`)
+        text_at = text_at.concat(`Größenklasse: ${CONFIG.ILARIS.gzkl_choice[gklasse]}\n`)
 
         // Lichtverhältnisse
         let licht = Number(manoever.lcht.selected)

@@ -4,7 +4,7 @@ import {
     getPreEffectCapabilities,
     PRE_EFFECT_FEATURES,
 } from '../capabilities/pre-effect-capabilities.js'
-import { summarizePreEffect } from './summaries.js'
+import { summarizeDamage, summarizePreEffect } from './summaries.js'
 import {
     IlarisModifierPhase,
     IlarisModifierPhaseLabels,
@@ -49,26 +49,34 @@ export function normalizePreEffect(preEffect) {
         ...(hasElementalSideEffectIds ? { elementalSideEffectIds } : {}),
         changes: toPreEffectArray(preEffect.changes),
         ilarisModifiers: toPreEffectArray(preEffect.ilarisModifiers),
-        summonItem: preEffect.summonItem && {
-            ...preEffect.summonItem,
-            overrides: toPreEffectArray(preEffect.summonItem.overrides),
-        },
-        summonCreature: preEffect.summonCreature && {
-            ...preEffect.summonCreature,
-            overrides: toPreEffectArray(preEffect.summonCreature.overrides),
-            dominationChecks: preEffect.summonCreature.dominationChecks && {
-                ...preEffect.summonCreature.dominationChecks,
-                entries: toPreEffectArray(preEffect.summonCreature.dominationChecks.entries),
+        ...(preEffect.summonItem && {
+            summonItem: {
+                ...preEffect.summonItem,
+                overrides: toPreEffectArray(preEffect.summonItem.overrides),
             },
-        },
-        resistanceOutcomes:
-            preEffect.resistanceOutcomes &&
-            Object.fromEntries(
+        }),
+        ...(preEffect.summonCreature && {
+            summonCreature: {
+                ...preEffect.summonCreature,
+                overrides: toPreEffectArray(preEffect.summonCreature.overrides),
+                ...(preEffect.summonCreature.dominationChecks && {
+                    dominationChecks: {
+                        ...preEffect.summonCreature.dominationChecks,
+                        entries: toPreEffectArray(
+                            preEffect.summonCreature.dominationChecks.entries,
+                        ),
+                    },
+                }),
+            },
+        }),
+        ...(preEffect.resistanceOutcomes && {
+            resistanceOutcomes: Object.fromEntries(
                 Object.entries(preEffect.resistanceOutcomes).map(([outcome, value]) => [
                     outcome,
                     normalizeOutcome(value),
                 ]),
             ),
+        }),
     }
 }
 
@@ -142,10 +150,53 @@ export function normalizeSpellModificationFormData(updateData) {
     return { ...updateData, system }
 }
 
+/** Preserve the inactive alternatives omitted by contextual authoring controls. */
+export function mergeAuthoringFormData(persistedSystem, updateData) {
+    if (!updateData.system) return updateData
+    const system = { ...updateData.system }
+    for (const key of ['preEffects', 'spellModifications', 'spellModificationGroups', 'zone']) {
+        if (system[key] != null) {
+            system[key] = mergePartialPreEffectValue(persistedSystem?.[key], system[key])
+        }
+    }
+    return { ...updateData, system }
+}
+
+/** Editor-only visibility; inherited modes resolve against the base zone. */
+export function prepareZoneEditor(zone = {}, baseZone = {}) {
+    const shape = zone.shape || baseZone?.shape
+    const lifecycle = zone.lifecycle || baseZone?.lifecycle
+    const source = zone.duration?.source || baseZone?.duration?.source || 'fixed'
+    return {
+        zone: {
+            ...zone,
+            movementResistance: {
+                ...zone.movementResistance,
+                resistDifficulty: zone.movementResistance?.resistDifficulty ?? 12,
+            },
+        },
+        showAngle: shape === 'cone',
+        showWidth: shape === 'rectangle',
+        showDuration: lifecycle === 'persistent',
+        showFixedDuration: lifecycle === 'persistent' && source === 'fixed',
+        showAttributeDuration: lifecycle === 'persistent' && source === 'casterAttribute',
+        showMovementResistance: !!zone.movementResistance?.enabled,
+    }
+}
+
 /** Shared ItemSheetV2 lifecycle for the standard system.preEffects editor. */
 export class PreEffectItemSheet extends IlarisItemSheet {
     static DEFAULT_OPTIONS = {
         ...IlarisItemSheet.DEFAULT_OPTIONS,
+        actions: {
+            ...IlarisItemSheet.DEFAULT_OPTIONS.actions,
+            addAuthoringEntry: PreEffectItemSheet.onAuthoringEntry,
+            deleteAuthoringEntry: PreEffectItemSheet.onAuthoringEntry,
+            addPreEffect: PreEffectItemSheet.onAddPreEffect,
+            addAutomationFeature: PreEffectItemSheet.onAddAutomationFeature,
+            addZoneProfile: PreEffectItemSheet.onAddZoneProfile,
+            clearZoneProfile: PreEffectItemSheet.onClearZoneProfile,
+        },
         form: {
             ...IlarisItemSheet.DEFAULT_OPTIONS.form,
             handler: PreEffectItemSheet.#onSubmitForm,
@@ -162,13 +213,70 @@ export class PreEffectItemSheet extends IlarisItemSheet {
     static async #onSubmitForm(event, form, formData) {
         const expanded = foundry.utils.expandObject(formData.object)
         const updateData = normalizePreEffectFormData(normalizeSpellModificationFormData(expanded))
-        if (updateData.system?.preEffects) {
-            updateData.system.preEffects = mergePreEffectFormData(
-                this.document.system?.preEffects,
-                updateData.system.preEffects,
-            )
+        await this.document.update(mergeAuthoringFormData(this.document.system, updateData))
+    }
+
+    static async onAddPreEffect() {
+        const preEffects = this._clonePreEffects()
+        preEffects.push(this._defaultPreEffect())
+        await this.document.update({ 'system.preEffects': preEffects })
+    }
+
+    static async onAddAutomationFeature(event, target) {
+        return this._addAutomationFeature(target.dataset.feature)
+    }
+
+    static async onAddZoneProfile() {
+        await this.document.update({ 'system.zone': this._defaultZone() })
+    }
+
+    static async onClearZoneProfile() {
+        await this.document.update({ 'system.zone': null })
+    }
+
+    /** AppV2 action target contains the complete payload path, including an outcome. */
+    static async onAuthoringEntry(event, target) {
+        const { path, entryIndex, action, entryType } = target.dataset
+        if (!/^system\.(preEffects|spellModifications)(\.\d+|\.[a-zA-Z]+)*$/.test(path || ''))
+            return
+        if (path === 'system.spellModifications') return
+        const root = path.split('.')[1]
+        const entries = toPreEffectArray(foundry.utils.deepClone(this.document.system[root]))
+        const holder = { system: { [root]: entries } }
+        if (path.split('.').length > 2 && !entries[Number(path.split('.')[2])]) return
+        const outcome = path.match(
+            /^(system\.(?:preEffects\.\d+|spellModifications\.\d+\.preEffects\.\d+))\.resistanceOutcomes\.(failure|success)/,
+        )
+        if (outcome) {
+            const preEffect = foundry.utils.getProperty(holder, outcome[1])
+            if (!preEffect) return
+            preEffect.resistanceOutcomes ??= {}
+            preEffect.resistanceOutcomes[outcome[2]] ??= this._defaultResistanceOutcome()
         }
-        await this.document.update(updateData)
+        let list = foundry.utils.getProperty(holder, path)
+        if (!list) {
+            list = []
+            foundry.utils.setProperty(holder, path, list)
+        }
+        list = toPreEffectArray(list)
+        foundry.utils.setProperty(holder, path, list)
+        if (action === 'deleteAuthoringEntry') {
+            const index = Number(entryIndex)
+            if (!Number.isInteger(index) || index < 0 || index >= list.length) return
+            list.splice(index, 1)
+        } else {
+            const defaults = {
+                change: '_defaultChange',
+                modifier: '_defaultIlarisModifier',
+                itemOverride: '_defaultSummonItemOverride',
+                creatureOverride: '_defaultSummonCreatureOverride',
+                dominationCheck: '_defaultDominationCheck',
+            }
+            const factory = defaults[entryType]
+            if (!factory) return
+            list.push(this[factory]())
+        }
+        await this.document.update({ [`system.${root}`]: entries })
     }
 
     /** @override */
@@ -188,6 +296,7 @@ export class PreEffectItemSheet extends IlarisItemSheet {
         context.ilarisModifierTargets = IlarisModifierTargetLabels
         context.ilarisModifierStacking = IlarisModifierStackingLabels
         context.preEffects = this._getEditorPreEffects(this.item.system?.preEffects)
+        context.zoneEditor = prepareZoneEditor(this.item.system?.zone || {})
         context.statusEffectOptions = Object.values(CONFIG.statusEffects || {}).map((effect) => ({
             id: effect.id,
             name: effect.name || effect.label || effect.id,
@@ -238,17 +347,30 @@ export class PreEffectItemSheet extends IlarisItemSheet {
                     selected: toPreEffectArray(preEffect.elementalSideEffectIds).includes(id),
                 }),
             ),
-            changes: toPreEffectArray(preEffect.changes),
+            changes: toPreEffectArray(preEffect.changes).map((change) => ({
+                ...change,
+                summary: summarizeDamage(change, labels),
+            })),
             ilarisModifiers: toPreEffectArray(preEffect.ilarisModifiers),
             resistanceOutcomes: {
                 failure: withDefaults('failure'),
                 success: withDefaults('success'),
             },
         }
+        const summary = summarizePreEffect(prepared, labels)
+        const feature = PRE_EFFECT_FEATURES.find((feature) => {
+            if (feature.id === 'damage') return prepared.changes.length
+            return prepared[feature.id]?.enabled
+        })
         return {
             ...prepared,
             pathPrefix,
-            summary: summarizePreEffect(prepared, labels),
+            summary,
+            title:
+                prepared.marker?.label ||
+                (prepared.changes.length ? 'Schaden' : feature?.label) ||
+                'Pre-Effekt',
+            summaryChips: summary === '—' ? ['Noch keine Wirkung'] : summary.split(' · '),
         }
     }
 
@@ -383,42 +505,14 @@ export class PreEffectItemSheet extends IlarisItemSheet {
     /** @override */
     _onRender(context, options) {
         super._onRender(context, options)
-        this.element.querySelector('.add-pre-effect')?.addEventListener('click', () => {
-            const preEffects = toPreEffectArray(this.document.system.preEffects)
-            preEffects.push(this._defaultPreEffect())
-            this.document.update({ 'system.preEffects': preEffects })
-        })
-        this.element.querySelector('.pre-effects-list')?.addEventListener('click', (event) => {
-            this._handlePreEffectEditorClick(event)
-        })
-        this.element
-            .querySelector('.pre-effects-section')
-            ?.addEventListener('click', (event) => this._handleAutomationAreaClick(event))
         this._injectPreEffectKeySuggestions()
-    }
-
-    _handleAutomationAreaClick(event) {
-        const button = event.target.closest('button')
-        if (!button) return
-        if (button.closest('.add-automation-feature')) {
-            this._addAutomationFeature(button.dataset.feature)
-            return
-        }
-        if (button.closest('.add-zone-profile')) {
-            this.document.update({ 'system.zone': this._defaultZone() })
-            return
-        }
-        if (button.closest('.clear-zone-profile')) {
-            this.document.update({ 'system.zone': null })
-            return
-        }
     }
 
     _addAutomationFeature(featureId) {
         if (!featureId) return
         const preEffects = this._clonePreEffects()
         preEffects.push(this._featurePreEffect(featureId))
-        this.document.update({ 'system.preEffects': preEffects })
+        return this.document.update({ 'system.preEffects': preEffects })
     }
 
     /** Build a fresh pre-effect pre-configured for the chosen automation feature. */
@@ -482,168 +576,8 @@ export class PreEffectItemSheet extends IlarisItemSheet {
         }
     }
 
-    _handlePreEffectEditorClick(event) {
-        const button = event.target.closest('button') || event.target
-        if (!button) return
-        const preEffectCard = button.closest('.pre-effect-card')
-        const preEffectIndex = this._getPreEffectCardIndex(preEffectCard)
-        const outcomeContainer = button.closest('.outcome-payload')
-        const outcome = outcomeContainer?.dataset.outcome || ''
-        const payloadFor = (preEffect) => this._getEditablePayload(preEffect, outcome)
-
-        if (button.closest('.add-change')) {
-            if (preEffectIndex < 0) return
-            const preEffects = this._clonePreEffects()
-            if (!preEffects[preEffectIndex]) return
-            const payload = payloadFor(preEffects[preEffectIndex])
-            payload.changes = toPreEffectArray(payload.changes)
-            payload.changes.push(this._defaultChange())
-            this.document.update({ 'system.preEffects': preEffects })
-            return
-        }
-
-        if (button.closest('.add-ilaris-modifier')) {
-            if (preEffectIndex < 0) return
-            const preEffects = this._clonePreEffects()
-            if (!preEffects[preEffectIndex]) return
-            const payload = payloadFor(preEffects[preEffectIndex])
-            payload.ilarisModifiers = toPreEffectArray(payload.ilarisModifiers)
-            payload.ilarisModifiers.push(this._defaultIlarisModifier())
-            this.document.update({ 'system.preEffects': preEffects })
-            return
-        }
-
-        if (button.closest('.add-summon-item-override')) {
-            if (preEffectIndex < 0) return
-            const preEffects = this._clonePreEffects()
-            if (!preEffects[preEffectIndex]) return
-            preEffects[preEffectIndex].summonItem ??= this._defaultSummonItem()
-            preEffects[preEffectIndex].summonItem.overrides = toPreEffectArray(
-                preEffects[preEffectIndex].summonItem.overrides,
-            )
-            preEffects[preEffectIndex].summonItem.overrides.push(this._defaultSummonItemOverride())
-            this.document.update({ 'system.preEffects': preEffects })
-            return
-        }
-
-        if (button.closest('.add-summon-creature-override')) {
-            if (preEffectIndex < 0) return
-            const preEffects = this._clonePreEffects()
-            const summonCreature = preEffects[preEffectIndex]?.summonCreature
-            if (!summonCreature) return
-            summonCreature.overrides = toPreEffectArray(summonCreature.overrides)
-            summonCreature.overrides.push(this._defaultSummonCreatureOverride())
-            this.document.update({ 'system.preEffects': preEffects })
-            return
-        }
-
-        if (button.closest('.add-domination-check')) {
-            if (preEffectIndex < 0) return
-            const preEffects = this._clonePreEffects()
-            const summonCreature = preEffects[preEffectIndex]?.summonCreature
-            if (!summonCreature) return
-            summonCreature.dominationChecks ??= { enabled: false, entries: [] }
-            summonCreature.dominationChecks.entries = toPreEffectArray(
-                summonCreature.dominationChecks.entries,
-            )
-            summonCreature.dominationChecks.entries.push(this._defaultDominationCheck())
-            this.document.update({ 'system.preEffects': preEffects })
-            return
-        }
-
-        if (button.closest('.delete-pre-effect')) {
-            if (preEffectIndex < 0) return
-            const preEffects = this._clonePreEffects()
-            preEffects.splice(preEffectIndex, 1)
-            this.document.update({ 'system.preEffects': preEffects })
-            return
-        }
-
-        if (button.closest('.delete-ilaris-modifier')) {
-            const modifierCard = button.closest('.ilaris-modifier-card')
-            const modifierIndex = [
-                ...(outcomeContainer || preEffectCard).querySelectorAll('.ilaris-modifier-card'),
-            ].indexOf(modifierCard)
-            if (preEffectIndex < 0 || modifierIndex < 0) return
-            const preEffects = this._clonePreEffects()
-            if (!preEffects[preEffectIndex]) return
-            const payload = payloadFor(preEffects[preEffectIndex])
-            payload.ilarisModifiers = toPreEffectArray(payload.ilarisModifiers)
-            payload.ilarisModifiers.splice(modifierIndex, 1)
-            this.document.update({ 'system.preEffects': preEffects })
-            return
-        }
-
-        if (button.closest('.delete-change')) {
-            const changeCard = button.closest('.change-card')
-            const changeIndex = [
-                ...(outcomeContainer || preEffectCard).querySelectorAll('.change-card'),
-            ].indexOf(changeCard)
-            if (preEffectIndex < 0 || changeIndex < 0) return
-            const preEffects = this._clonePreEffects()
-            if (!preEffects[preEffectIndex]) return
-            const payload = payloadFor(preEffects[preEffectIndex])
-            payload.changes = toPreEffectArray(payload.changes)
-            payload.changes.splice(changeIndex, 1)
-            this.document.update({ 'system.preEffects': preEffects })
-            return
-        }
-
-        if (button.closest('.delete-domination-check')) {
-            const dominationCard = button.closest('.domination-check-card')
-            const dominationIndex = [
-                ...preEffectCard.querySelectorAll('.domination-check-card'),
-            ].indexOf(dominationCard)
-            if (preEffectIndex < 0 || dominationIndex < 0) return
-            const preEffects = this._clonePreEffects()
-            const dominationChecks = preEffects[preEffectIndex]?.summonCreature?.dominationChecks
-            if (!dominationChecks) return
-            dominationChecks.entries = toPreEffectArray(dominationChecks.entries)
-            dominationChecks.entries.splice(dominationIndex, 1)
-            this.document.update({ 'system.preEffects': preEffects })
-            return
-        }
-
-        const isItemOverride = button.closest('.delete-summon-item-override')
-        const isCreatureOverride = button.closest('.delete-summon-creature-override')
-        if (!isItemOverride && !isCreatureOverride) return
-        const overrideCard = button.closest(
-            isItemOverride ? '.summon-item-override-card' : '.summon-creature-override-card',
-        )
-        const overrideIndex = [
-            ...preEffectCard.querySelectorAll(
-                isItemOverride ? '.summon-item-override-card' : '.summon-creature-override-card',
-            ),
-        ].indexOf(overrideCard)
-        if (preEffectIndex < 0 || overrideIndex < 0) return
-        const preEffects = this._clonePreEffects()
-        const summon = isItemOverride
-            ? preEffects[preEffectIndex]?.summonItem
-            : preEffects[preEffectIndex]?.summonCreature
-        if (!summon) return
-        summon.overrides = toPreEffectArray(summon.overrides)
-        summon.overrides.splice(overrideIndex, 1)
-        this.document.update({ 'system.preEffects': preEffects })
-    }
-
-    _getPreEffectCardIndex(preEffectCard) {
-        const list = this.element.querySelector?.('.pre-effects-list')
-        const scoped = list?.querySelectorAll?.('.pre-effect-card')
-        const cards = [...(scoped || [])]
-        if (cards.length) return cards.indexOf(preEffectCard)
-        const fallback = this.element.querySelectorAll?.('.pre-effect-card')
-        return [...(fallback || [])].indexOf(preEffectCard)
-    }
-
     _clonePreEffects() {
         return toPreEffectArray(foundry.utils.deepClone(this.document.system.preEffects))
-    }
-
-    _getEditablePayload(preEffect, outcome = '') {
-        if (!outcome) return preEffect
-        preEffect.resistanceOutcomes ??= {}
-        preEffect.resistanceOutcomes[outcome] ??= this._defaultResistanceOutcome()
-        return preEffect.resistanceOutcomes[outcome]
     }
 
     _injectPreEffectKeySuggestions() {

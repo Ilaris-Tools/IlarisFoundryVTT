@@ -10,6 +10,9 @@ import {
 } from '../hooks/global_combat_hooks.js'
 import { IlarisModifierPhase } from '../../effects/utils/ilaris-modifier-constants.js'
 import { resolveIlarisModifiers } from '../../effects/utils/ilaris-modifier-resolver.js'
+import { getGermanRollModes } from '../../dice/roll-mode-labels.js'
+
+export { getGermanRollModes } from '../../dice/roll-mode-labels.js'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 
@@ -183,12 +186,22 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         }
 
         // damit wird das template gefüttert
-        const maneuvers = this.item.manoever || []
+        const maneuvers = (this.item.manoever || []).map((maneuver) =>
+            maneuver.inputValue.field === 'NUMBER'
+                ? {
+                      ...maneuver,
+                      inputValue: {
+                          ...maneuver.inputValue,
+                          value: Number(maneuver.inputValue.value) || 0,
+                      },
+                  }
+                : maneuver,
+        )
         return {
             ...context,
             config: CONFIG.ILARIS,
             distance_choice: CONFIG.ILARIS.distance_choice,
-            rollModes: CONFIG.ChatMessage.modes,
+            rollModes: getGermanRollModes(CONFIG.ChatMessage.modes),
             rollmode: this.rollmode,
             trefferzonen: CONFIG.ILARIS.trefferzonen,
             item: this.item,
@@ -198,6 +211,8 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
             checked_schips: '0',
             dialogId: this.dialogId,
             maneuvers,
+            modifierValue: Number(this.item.system.manoever?.mod?.selected) || 0,
+            reactionCountValue: Number(this.item.system.manoever?.rkaz?.selected) || 0,
             selectedActors: this.selectedActors || [],
             useTargetSelection: game.settings.get(
                 ConfigureGameSettingsCategories.Ilaris,
@@ -303,9 +318,14 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
         header.classList.toggle('collapsed')
         grid.classList.toggle('collapsed')
+        header.setAttribute('aria-expanded', String(isCollapsed))
 
         if (toggleText) {
             toggleText.textContent = isCollapsed ? 'Einklappen' : 'Ausklappen'
+        }
+        const toggleLabel = header.querySelector('span')
+        if (toggleLabel) {
+            toggleLabel.textContent = isCollapsed ? 'Manöver verbergen' : 'Manöver anzeigen'
         }
     }
 
@@ -598,6 +618,8 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
             const element = document.getElementById(elementId)
             if (manoever.inputValue.field == 'CHECKBOX') {
                 manoever.inputValue.value = element?.checked || false
+            } else if (manoever.inputValue.field === 'NUMBER') {
+                manoever.inputValue.value = Number(element?.value) || 0
             } else {
                 manoever.inputValue.value = element?.value || false
             }

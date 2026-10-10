@@ -302,3 +302,32 @@
 .theme-dark .resistance-outcomes-section {
     background: rgba(255, 255, 255, 0.03);
 }
+
+/* Authoring layout inherits the existing window colors. */
+.pre-effects-section .form-group {
+    display: grid;
+    grid-template-columns: minmax(120px, 2fr) minmax(0, 3fr);
+    align-items: center;
+    gap: 6px 12px;
+    margin: 6px 0;
+    max-width: 520px;
+}
+
+.pre-effects-section .form-group > label { min-width: 0; font-size: 12px; }
+.pre-effects-section .form-group > label:has(input[type='checkbox']),
+.pre-effects-section .form-group > .hint { grid-column: 1 / -1; }
+.pre-effects-section .form-group :is(input:not([type='checkbox']), select, textarea) { width: 100%; min-width: 0; max-width: 280px; }
+.pre-effects-section .authoring-group { min-width: 0; margin: 8px 0; padding: 8px; }
+.pre-effects-section .authoring-card-actions { display: flex; justify-content: flex-end; gap: 4px; margin-bottom: 4px; }
+.pre-effects-section .authoring-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 4px; margin: 0; flex: 0 0 auto; }
+.pre-effects-section button:not(.authoring-icon-button) { width: auto; max-width: 100%; padding: 5px 10px; font-size: 12px; margin: 4px 0; }
+.pre-effects-section .pre-effect-summary { flex-wrap: wrap; }
+.pre-effects-section .authoring-summary-chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.pre-effects-section .authoring-summary-chip { border: 1px solid currentColor; border-radius: 3px; padding: 2px 5px; font-size: 11px; overflow-wrap: anywhere; }
+.pre-effects-section .authoring-effect-entry { position: relative; }
+.pre-effects-section .authoring-effect-entry > .authoring-icon-button { position: absolute; top: 2px; right: 2px; }
+.pre-effects-section .authoring-effect-entry > .change-card > summary { padding-right: 36px; }
+.pre-effects-section .authoring-advanced { margin-top: 8px; padding: 6px 0; }
+.pre-effects-section .authoring-advanced > summary { cursor: pointer; font-size: 12px; font-weight: bold; }
+.pre-effects-section .ilaris-info { display: inline-block; font-size: 12px; vertical-align: middle; cursor: help; }
+.pre-effects-section :is(.spell-modification-card, .spell-modification-group-card) { min-width: 0; margin: 10px 0; }

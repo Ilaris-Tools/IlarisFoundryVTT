@@ -1,5 +1,6 @@
 import { evaluate_roll_with_crit, postRollToChat } from '../../dice/wuerfel_misc.js'
 import { formatDiceFormula } from '../../core/utilities.js'
+import { getGermanRollModes } from '../../dice/roll-mode-labels.js'
 import {
     IlarisModifierPhase,
     IlarisModifierTarget,
@@ -19,6 +20,7 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
  */
 export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     static DEFAULT_OPTIONS = {
+        tag: 'form',
         classes: ['ilaris', 'combat-dialog', 'fertigkeit-dialog'],
         position: { width: 900, height: 'auto' },
         window: {
@@ -27,6 +29,10 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         },
         actions: {
             previewClick: FertigkeitDialog.#onPreviewClick,
+        },
+        form: {
+            handler: FertigkeitDialog.#onSubmitForm,
+            closeOnSubmit: false,
         },
     }
 
@@ -60,7 +66,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         this.initialTalentKey =
             Object.entries(this.talentList).find(
                 ([, talentName]) => talentName === this.initialTalent,
-            )?.[0] ?? '-2'
+            )?.[0] ?? '-3'
         this.speaker = ChatMessage.getSpeaker({ actor: this.actor })
         this.dialogId = `dialog-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`
         this.initialXd20 = options.initialXd20 ?? '1'
@@ -76,6 +82,10 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     static #onPreviewClick(event, target) {
         event.preventDefault()
         this._executeRoll()
+    }
+
+    static async #onSubmitForm() {
+        await this._executeRoll()
     }
 
     static _getDialogTitle(probeType, options) {
@@ -120,13 +130,14 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             pw: this.pw,
             talentList: this.talentList,
             selectedTalentKey: this.initialTalentKey,
+            noTalentSelected: this.initialTalentKey === '-3',
             hasTalents: Object.keys(this.talentList).length > 0,
             choices_xd20: CONFIG.ILARIS.xd20_choice,
             checked_xd20: this.initialXd20,
             choices_schips: CONFIG.ILARIS.schips_choice,
             checked_schips: '0',
             hasSchips,
-            rollModes: CONFIG.ChatMessage.modes,
+            rollModes: getGermanRollModes(CONFIG.ChatMessage.modes),
             defaultRollMode: game.settings.get('core', 'messageMode'),
             dialogId: this.dialogId,
             situationOptions: IlarisSkillSituationOptions,
@@ -202,11 +213,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         // Update talent warning visibility in template
         const talentWarning = this.element.querySelector('.talent-warning')
         if (talentWarning) {
-            if (noTalentSelected) {
-                talentWarning.style.display = ''
-            } else {
-                talentWarning.style.display = 'none'
-            }
+            talentWarning.hidden = !noTalentSelected
         }
 
         this.summary = this._buildSummaryContext(modifierState)
@@ -508,8 +515,8 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         let diceFormula = this._getDiceFormula(diceCount, selectedSchipsChoice)
 
         // Hohe Qualität
-        let hoheQualitaet =
-            Number(html.querySelector(`#hohequalitaet-${this.dialogId}`)?.value) || 0
+        const formData = new foundry.applications.ux.FormDataExtended(html).object
+        let hoheQualitaet = Number(formData.hoheQualitaet) || 0
         if (hoheQualitaet !== 0) {
             modLines.push({ label: 'Hohe Qualität', value: hoheQualitaet * -4 })
         }
@@ -528,12 +535,12 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
 
         if (this.probeType === 'fertigkeit' && this.fertigkeitKey !== null) {
             const talentChoice = Number(html.querySelector(`#talent-${this.dialogId}`)?.value)
-            if (talentChoice === -2) {
+            if (talentChoice === -3 || talentChoice === -2) {
                 // ohne Talent - use pw
                 effectivePW =
                     this.actor.profan.fertigkeiten[this.fertigkeitKey]?.system.pw || this.pw
                 // Show warning if talents are available but none selected
-                noTalentSelected = hasTalents
+                noTalentSelected = hasTalents && talentChoice === -3
             } else if (talentChoice === -1) {
                 // mit Talent - use pwt
                 effectivePW =

@@ -15,6 +15,43 @@ const { UebernatuerlichTalentSheet } = require('../uebernatuerlich-talent.js')
 const { PreEffectItemSheet } = require('../pre-effect-item.js')
 
 describe('UebernatuerlichTalentSheet shared Pre-Effect composition', () => {
+    it('uses group designations as option labels and retains stable serialized references', () => {
+        const sheet = Object.create(UebernatuerlichTalentSheet.prototype)
+        sheet.item = {
+            system: {
+                spellModificationGroups: [
+                    { id: 'anti', label: 'Antimagie' },
+                    { id: 'blank', label: '' },
+                ],
+                spellModifications: [
+                    {
+                        id: 'form-key',
+                        name: 'Gegenzauber',
+                        group: 'anti',
+                        profile: { cost: { mode: 'set', value: 4 } },
+                    },
+                    { id: 'blank-form', name: '' },
+                ],
+            },
+        }
+        expect(sheet._getSpellModificationGroups()).toEqual([
+            expect.objectContaining({ id: 'anti', title: 'Antimagie' }),
+            expect.objectContaining({ id: 'blank', title: 'Neue Gruppe' }),
+        ])
+        const [form, blank] = sheet._getSpellModificationForms()
+        expect(form).toMatchObject({
+            id: 'form-key',
+            title: 'Gegenzauber',
+            group: 'anti',
+            groupOptions: [
+                { value: 'anti', label: 'Antimagie' },
+                { value: 'blank', label: 'Neue Gruppe' },
+            ],
+            profile: { cost: { mode: 'set', value: 4 } },
+        })
+        expect(blank.title).toBe('Neue Zaubermodifikation')
+    })
+
     it('keeps the supernatural form while inheriting the shared Pre-Effects part', () => {
         expect(UebernatuerlichTalentSheet.prototype).toBeInstanceOf(PreEffectItemSheet)
         expect(UebernatuerlichTalentSheet.PARTS).toMatchObject({
@@ -48,7 +85,7 @@ describe('UebernatuerlichTalentSheet shared Pre-Effect composition', () => {
         expect(resistanceIndex).toBeGreaterThan(roundIndex)
         expect(removalIndex).toBeGreaterThan(-1)
         expect(modificationIndex).toBeGreaterThan(removalIndex)
-        expect(zoneTemplate).toContain('Zu Rundenbeginn ausloesen')
+        expect(zoneTemplate).toContain('Zu Rundenbeginn auslösen')
         expect(zoneTemplate.indexOf('{{pathPrefix}}.movementResistance.enabled')).toBeGreaterThan(
             zoneTemplate.indexOf('{{pathPrefix}}.trigger.onRoundStart'),
         )
@@ -225,37 +262,10 @@ describe('UebernatuerlichTalentSheet summon-item options', () => {
 })
 
 describe('UebernatuerlichTalentSheet Ilaris modifier removal', () => {
-    it('removes a modifier when Foundry supplies object-indexed pre-effect form data', () => {
+    it('removes a modifier when Foundry supplies object-indexed pre-effect form data', async () => {
         const sheet = new UebernatuerlichTalentSheet()
         const firstModifier = { target: 'at', value: '1' }
         const secondModifier = { target: 'vt', value: '2' }
-        const modifierCard = {}
-        const preEffectCard = {
-            querySelectorAll: jest.fn(() => [modifierCard]),
-        }
-        const clickHandlers = []
-        const preEffectsList = {
-            addEventListener: jest.fn((eventName, handler) => {
-                if (eventName === 'click') clickHandlers.push(handler)
-            }),
-        }
-        const deleteButton = {
-            closest: jest.fn((selector) => {
-                if (selector === '.delete-ilaris-modifier') return deleteButton
-                if (selector === '.ilaris-modifier-card') return modifierCard
-                if (selector === '.pre-effect-card') return preEffectCard
-                return null
-            }),
-        }
-
-        sheet.element = {
-            querySelector: jest.fn((selector) =>
-                selector === '.pre-effects-list' ? preEffectsList : null,
-            ),
-            querySelectorAll: jest.fn((selector) =>
-                selector === '.pre-effect-card' ? [preEffectCard] : [],
-            ),
-        }
         sheet.document = {
             system: {
                 preEffects: {
@@ -270,8 +280,17 @@ describe('UebernatuerlichTalentSheet Ilaris modifier removal', () => {
             update: jest.fn(),
         }
 
-        sheet._onRender({}, {})
-        clickHandlers.forEach((handler) => handler({ target: deleteButton }))
+        await PreEffectItemSheet.DEFAULT_OPTIONS.actions.deleteAuthoringEntry.call(
+            sheet,
+            {},
+            {
+                dataset: {
+                    action: 'deleteAuthoringEntry',
+                    path: 'system.preEffects.0.ilarisModifiers',
+                    entryIndex: '0',
+                },
+            },
+        )
 
         expect(sheet.document.update).toHaveBeenCalledWith({
             'system.preEffects': [{ ilarisModifiers: [secondModifier] }],
@@ -280,6 +299,36 @@ describe('UebernatuerlichTalentSheet Ilaris modifier removal', () => {
 })
 
 describe('UebernatuerlichTalentSheet structured spell forms', () => {
+    it('reorders complete forms with their group references, costs and IDs', async () => {
+        const sheet = new UebernatuerlichTalentSheet()
+        const first = {
+            id: 'first',
+            name: 'Erste Form',
+            group: 'group-key',
+            profile: { cost: { value: 2 } },
+        }
+        const second = {
+            id: 'second',
+            name: 'Zweite Form',
+            group: 'group-key',
+            profile: { cost: { value: 4 } },
+        }
+        sheet.document = { system: { spellModifications: [first, second] }, update: jest.fn() }
+        const button = {
+            dataset: { formIndex: '1', direction: '-1' },
+            closest: (selector) =>
+                selector === 'button' || selector === '.move-spell-modification' ? button : null,
+        }
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.spellModificationAction.call(
+            sheet,
+            {},
+            button,
+        )
+        expect(sheet.document.update).toHaveBeenCalledWith({
+            'system.spellModifications': [second, first],
+        })
+    })
+
     it('builds form pre-effect view models with form-scoped path prefixes', () => {
         global.CONFIG = { ILARIS: { attribute: [] }, statusEffects: {} }
         const sheet = new UebernatuerlichTalentSheet()
@@ -297,17 +346,6 @@ describe('UebernatuerlichTalentSheet structured spell forms', () => {
     })
     it('persists group/form array edits and exposes the nested Pre-Effect authoring controls', async () => {
         const sheet = new UebernatuerlichTalentSheet()
-        const clickHandlers = []
-        const editor = {
-            addEventListener: jest.fn((_eventName, handler) => clickHandlers.push(handler)),
-        }
-        sheet.element = {
-            querySelector: jest.fn((selector) => {
-                if (selector === '.spell-modification-editor') return editor
-                return null
-            }),
-            querySelectorAll: jest.fn(() => []),
-        }
         sheet.document = {
             system: {
                 spellModificationGroups: { 0: { id: 'attribute', label: 'Attribut' } },
@@ -334,9 +372,16 @@ describe('UebernatuerlichTalentSheet structured spell forms', () => {
             }),
         }
 
-        sheet._onRender({}, {})
-        await clickHandlers[0]({ target: addGroup })
-        await clickHandlers[0]({ target: addNestedPreEffect })
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.spellModificationAction.call(
+            sheet,
+            {},
+            addGroup,
+        )
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.spellModificationAction.call(
+            sheet,
+            {},
+            addNestedPreEffect,
+        )
 
         expect(sheet.document.update).toHaveBeenNthCalledWith(1, {
             'system.spellModificationGroups': [

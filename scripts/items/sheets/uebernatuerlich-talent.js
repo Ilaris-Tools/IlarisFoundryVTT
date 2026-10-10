@@ -1,4 +1,4 @@
-import { PreEffectItemSheet, toPreEffectArray } from './pre-effect-item.js'
+import { PreEffectItemSheet, prepareZoneEditor, toPreEffectArray } from './pre-effect-item.js'
 import { getPreEffectCapabilities } from '../capabilities/pre-effect-capabilities.js'
 import { summarizeZone } from './summaries.js'
 
@@ -7,6 +7,11 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
     static DEFAULT_OPTIONS = {
         ...PreEffectItemSheet.DEFAULT_OPTIONS,
         classes: [...PreEffectItemSheet.DEFAULT_OPTIONS.classes, 'uebernatuerlich-talent'],
+        actions: {
+            ...PreEffectItemSheet.DEFAULT_OPTIONS.actions,
+            spellModificationAction: UebernatuerlichTalentSheet.onSpellModificationAction,
+            generatePreEffect: UebernatuerlichTalentSheet.onGeneratePreEffect,
+        },
     }
 
     /** @override */
@@ -26,6 +31,7 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
         context.canAuthorSpellModifications = true
         context.formPreEffectCapabilities = getPreEffectCapabilities(this.document.type, 'form')
         context.spellModificationForms = this._getSpellModificationForms()
+        context.spellModificationGroups = this._getSpellModificationGroups()
         context.zoneSummary = summarizeZone(this.item.system?.zone)
         context.hasLLMPreEffectGeneration =
             game.user.isGM &&
@@ -36,8 +42,18 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
 
     /** Editor view model for structured forms: pathPrefix + summary per nested pre-effect. */
     _getSpellModificationForms() {
+        const groupOptions = this._getSpellModificationGroups().map((group) => ({
+            value: group.id,
+            label: group.title,
+        }))
         return toPreEffectArray(this.item.system?.spellModifications).map((form, formIndex) => ({
             ...form,
+            title: form.name?.trim() || 'Neue Zaubermodifikation',
+            groupOptions:
+                form.group && !groupOptions.some((option) => option.value === form.group)
+                    ? [...groupOptions, { value: form.group, label: 'Nicht verfügbare Gruppe' }]
+                    : groupOptions,
+            zoneEditor: prepareZoneEditor(form.zone || {}, this.item.system?.zone),
             preEffects: toPreEffectArray(form.preEffects).map((preEffect, preEffectIndex) =>
                 this._prepareEditorPreEffect(
                     preEffect,
@@ -47,17 +63,19 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
         }))
     }
 
-    /** @override */
-    _onRender(context, options) {
-        super._onRender(context, options)
-        this.element.querySelector('.generate-pre-effect')?.addEventListener('click', async () => {
-            await this.#handleLLMGenerate()
-        })
-        this.element
-            .querySelector('.spell-modification-editor')
-            ?.addEventListener('click', (event) => {
-                this.#handleSpellModificationEditorClick(event)
-            })
+    _getSpellModificationGroups() {
+        return toPreEffectArray(this.item.system?.spellModificationGroups).map((group) => ({
+            ...group,
+            title: group.label?.trim() || 'Neue Gruppe',
+        }))
+    }
+
+    static async onSpellModificationAction(event, target) {
+        await this.#handleSpellModificationEditorClick({ target })
+    }
+
+    static async onGeneratePreEffect() {
+        await this.#handleLLMGenerate()
     }
 
     #cloneSpellModifications() {
@@ -142,10 +160,6 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
             await updateForms(forms)
             return
         }
-        if (button.closest('.clear-zone-profile')) {
-            await this.document.update({ 'system.zone': null })
-            return
-        }
         if (button.closest('.delete-spell-modification')) {
             const forms = this.#cloneSpellModifications()
             forms.splice(formIndex, 1)
@@ -174,64 +188,6 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
             forms[formIndex].zone = this._defaultZone()
             await updateForms(forms)
             return
-        }
-        if (button.closest('.add-spell-modification-domination-check')) {
-            const preEffectIndex = Number(button.dataset.preEffectIndex)
-            const forms = this.#cloneSpellModifications()
-            const summonCreature = forms[formIndex]?.preEffects?.[preEffectIndex]?.summonCreature
-            if (!summonCreature) return
-            summonCreature.dominationChecks ??= { enabled: false, entries: [] }
-            summonCreature.dominationChecks.entries = toPreEffectArray(
-                summonCreature.dominationChecks.entries,
-            )
-            summonCreature.dominationChecks.entries.push(this._defaultDominationCheck())
-            await updateForms(forms)
-            return
-        }
-        if (button.closest('.add-spell-modification-summon-creature-override')) {
-            const preEffectIndex = Number(button.dataset.preEffectIndex)
-            const forms = this.#cloneSpellModifications()
-            const summonCreature = forms[formIndex]?.preEffects?.[preEffectIndex]?.summonCreature
-            if (!summonCreature) return
-            summonCreature.overrides = toPreEffectArray(summonCreature.overrides)
-            summonCreature.overrides.push(this._defaultSummonCreatureOverride())
-            await updateForms(forms)
-            return
-        }
-        if (button.closest('.delete-spell-modification-summon-creature-override')) {
-            const preEffectIndex = Number(button.dataset.preEffectIndex)
-            const overrideIndex = Number(button.dataset.overrideIndex)
-            const forms = this.#cloneSpellModifications()
-            const overrides =
-                forms[formIndex]?.preEffects?.[preEffectIndex]?.summonCreature?.overrides
-            if (!overrides) return
-            forms[formIndex].preEffects[preEffectIndex].summonCreature.overrides =
-                toPreEffectArray(overrides)
-            forms[formIndex].preEffects[preEffectIndex].summonCreature.overrides.splice(
-                overrideIndex,
-                1,
-            )
-            await updateForms(forms)
-            return
-        }
-        if (button.closest('.delete-spell-modification-domination-check')) {
-            const preEffectIndex = Number(button.dataset.preEffectIndex)
-            const checkIndex = Number(button.dataset.dominationCheckIndex)
-            const forms = this.#cloneSpellModifications()
-            const checks =
-                forms[formIndex]?.preEffects?.[preEffectIndex]?.summonCreature?.dominationChecks
-            if (!checks) return
-            checks.entries = toPreEffectArray(checks.entries)
-            checks.entries.splice(checkIndex, 1)
-            await updateForms(forms)
-            return
-        }
-        if (button.closest('.delete-spell-modification-pre-effect')) {
-            const forms = this.#cloneSpellModifications()
-            if (!forms[formIndex]) return
-            forms[formIndex].preEffects = toPreEffectArray(forms[formIndex].preEffects)
-            forms[formIndex].preEffects.splice(Number(button.dataset.preEffectIndex), 1)
-            await updateForms(forms)
         }
     }
 

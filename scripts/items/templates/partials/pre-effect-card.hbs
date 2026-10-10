@@ -3,16 +3,11 @@
     capabilities (flag set), preEffectIndex, isFormPreEffect (optional), formIndex (optional). }}
 <fieldset class="pre-effect-card">
     <legend>Pre-Effekt</legend>
-    <details class="pre-effect-accordion" {{#if preEffect.changes.length}}open{{else if preEffect.avoidTest.enabled}}open{{else if preEffect.condition.enabled}}open{{/if}}>
-        <summary class="pre-effect-summary">
-            {{#unless isFormPreEffect}}
-            <button type="button" class="delete-pre-effect">✕</button>
-            {{else}}
-            <button type="button" class="delete-spell-modification-pre-effect" data-form-index="{{formIndex}}" data-pre-effect-index="{{preEffectIndex}}">✕</button>
-            {{/unless}}
-            <span>{{preEffect.summary}}</span>
-        </summary>
+    <div class="authoring-card-actions"><button type="button" class="{{#if isFormPreEffect}}delete-spell-modification-pre-effect{{else}}delete-pre-effect{{/if}} authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{#if isFormPreEffect}}system.spellModifications.{{formIndex}}.preEffects{{else}}system.preEffects{{/if}}" data-entry-index="{{preEffectIndex}}" aria-label="Pre-Effekt löschen" data-tooltip="Pre-Effekt löschen"><i class="fas fa-trash" aria-hidden="true"></i></button></div>
+    <details data-sync="{{pathPrefix}}" class="pre-effect-accordion" {{#if preEffect.changes.length}}open{{else if preEffect.avoidTest.enabled}}open{{else if preEffect.condition.enabled}}open{{/if}}>
+        <summary class="pre-effect-summary"><strong class="authoring-card-title">{{preEffect.title}}</strong><span class="authoring-summary-chips">{{#each preEffect.summaryChips}}<span class="authoring-summary-chip">{{this}}</span>{{/each}}</span></summary>
         <div class="pre-effect-card-body">
+<fieldset class="authoring-group trigger-duration-group"><legend>Auslöser und Dauer</legend>
             {{#if capabilities.allowActivationTrigger}}
             <div class="form-group">
                 <label>Auslöser:</label>
@@ -21,13 +16,13 @@
                     <option value="onSuccessfulDefense" {{#if (ifEq preEffect.activation "onSuccessfulDefense")}}selected{{/if}}>Erfolgreiche Verteidigung</option>
                 </select>
             </div>
-            <div class="form-group">
+            <details data-sync="{{pathPrefix}}.activation.advanced" class="authoring-advanced"><summary>Erweitert</summary><div class="form-group">
                 <label>Manöver-Operation:</label>
                 <select name="{{pathPrefix}}.operation">
                     <option value="">— Keine —</option>
                     <option value="deselectEquippedWeapon" {{#if (ifEq preEffect.operation "deselectEquippedWeapon")}}selected{{/if}}>Ausgewählte Waffe abwählen</option>
                 </select>
-            </div>
+            </div></details>
             <div class="form-group">
                 <label>Befreiungsprobe:</label>
                 <select name="{{pathPrefix}}.ilarisEnding.type">
@@ -39,7 +34,7 @@
 
             {{#if capabilities.allowDuration}}
             <div class="form-group">
-                <label>Dauer (Runden):</label>
+                <label>Dauer (Initiativephasen):</label>
                 <input type="number" name="{{pathPrefix}}.baseDuration" value="{{preEffect.baseDuration}}" data-dtype="Number" />
             </div>
             {{/if}}
@@ -48,12 +43,14 @@
             <div class="form-group">
                 <label>
                     <input type="checkbox" name="{{pathPrefix}}.instant" {{checked preEffect.instant}} />
-                    Sofort (kein Effekt, direkter Schaden)
+                    Sofortwirkung (direkter Schaden ohne bleibenden Effekt)
                 </label>
             </div>
             {{/if}}
 
-            {{#if capabilities.allowCondition}}
+            </fieldset>
+<fieldset class="authoring-group effects-group"><legend>Wirkungen</legend>
+{{#if capabilities.allowCondition}}
             {{#if preEffect.condition.enabled}}
             <div class="form-group">
                 <input type="hidden" name="{{pathPrefix}}.condition.enabled" value="true" />
@@ -70,15 +67,12 @@
 
             {{#if capabilities.allowMarker}}
             {{#if preEffect.marker.enabled}}
-            <div class="form-group">
-                <input type="hidden" name="{{pathPrefix}}.marker.enabled" value="true" />
-                <label>Marker-ID:</label>
-                <input type="text" name="{{pathPrefix}}.marker.id" value="{{preEffect.marker.id}}" />
-            </div>
+            <input type="hidden" name="{{pathPrefix}}.marker.enabled" value="true" />
             <div class="form-group">
                 <label>Marker-Anzeige:</label>
                 <input type="text" name="{{pathPrefix}}.marker.label" value="{{preEffect.marker.label}}" />
             </div>
+            <details data-sync="{{pathPrefix}}.marker.advanced" class="authoring-advanced"><summary>Erweitert</summary><div class="form-group"><label>Marker-ID:</label><input type="text" name="{{pathPrefix}}.marker.id" value="{{preEffect.marker.id}}" /></div></details>
             {{/if}}
             {{/if}}
 
@@ -88,6 +82,7 @@
             {{/if}}
             {{/if}}
 
+            </fieldset>
             {{#if capabilities.allowIlarisModifiers}}
             {{#if (or (hasItems preEffect.ilarisModifiers) (hasItems preEffect.changes))}}
             <div class="ilaris-modifiers-list">
@@ -95,7 +90,7 @@
                 {{#each preEffect.ilarisModifiers}}
                 <fieldset class="ilaris-modifier-card">
                     <legend>Ilaris-Modifikator</legend>
-                    <button type="button" class="delete-ilaris-modifier">✕</button>
+                    <button type="button" class="delete-ilaris-modifier authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{../pathPrefix}}.ilarisModifiers" data-entry-index="{{@index}}" data-tooltip="Eintrag löschen" aria-label="Eintrag löschen"><i class="fas fa-trash" aria-hidden="true"></i></button>
                     <div class="form-group">
                         <label>Phase:</label>
                         <select name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.phase">
@@ -108,13 +103,7 @@
                             {{selectOptions @root.ilarisModifierTargets selected=target}}
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label>Operation:</label>
-                        <select name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.operation">
-                            <option value="add" {{#unless (ifEq operation "multiply")}}selected{{/unless}}>Addieren</option>
-                            <option value="multiply" {{#if (ifEq operation "multiply")}}selected{{/if}}>Multiplizieren</option>
-                        </select>
-                    </div>
+
                     <div class="form-group">
                         <label>Wert:</label>
                         <input type="text" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.value" value="{{value}}" placeholder="z. B. +2, +1W6 oder Faktor 2" />
@@ -172,10 +161,11 @@
                         <label>Abgeschwächter Mächtig-Bonus:</label>
                         <input type="text" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.diminishedMaechtigBonus" value="{{diminishedMaechtigBonus}}" />
                     </div>
+<details data-sync="{{../pathPrefix}}.ilarisModifiers.{{@index}}.advanced" class="authoring-advanced"><summary>Erweitert</summary><div class="form-group"><label>Operation:</label><select name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.operation"><option value="add" {{#unless (ifEq operation "multiply")}}selected{{/unless}}>Addieren</option><option value="multiply" {{#if (ifEq operation "multiply")}}selected{{/if}}>Multiplizieren</option></select></div></details>
                 </fieldset>
                 {{/each}}
                 {{#unless isFormPreEffect}}
-                <button type="button" class="add-ilaris-modifier">+ Ilaris-Modifikator hinzufügen</button>
+                <button type="button" class="add-ilaris-modifier" data-action="addAuthoringEntry" data-path="{{pathPrefix}}.ilarisModifiers" data-entry-type="modifier">+ Ilaris-Modifikator hinzufügen</button>
                 {{/unless}}
             </div>
             {{/if}}
@@ -186,13 +176,13 @@
             <div class="physical-exertion-section">
                 <input type="hidden" name="{{pathPrefix}}.physicalExertion.enabled" value="true" />
                 <h4>Körperliche Erschöpfung</h4>
-                <div class="form-group">
+                <details data-sync="{{pathPrefix}}.physicalExertion.advanced" class="authoring-advanced"><summary>Erweitert</summary><div class="form-group">
                     <label>Actor-Systempfad als Intervallquelle:</label>
                     <div class="physical-exertion-source-field">
                         <input type="text" name="{{pathPrefix}}.physicalExertion.intervalSource" value="{{preEffect.physicalExertion.intervalSource}}" placeholder="system.abgeleitete.dh" />
                         <p class="hint">Der Wert an diesem Pfad wird in jeder berechtigten Kampfphase neu gelesen. Leer verwendet das beim Wirken gespeicherte DH*.</p>
                     </div>
-                </div>
+                </div></details>
             </div>
             {{/if}}
             {{/if}}
@@ -223,7 +213,7 @@
                     {{#each preEffect.summonItem.overrides}}
                     <fieldset class="summon-item-override-card">
                         <legend>Überschreibung</legend>
-                        <button type="button" class="delete-summon-item-override">✕</button>
+                        <button type="button" class="delete-summon-item-override authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{../pathPrefix}}.summonItem.overrides" data-entry-index="{{@index}}" data-tooltip="Eintrag löschen" aria-label="Eintrag löschen"><i class="fas fa-trash" aria-hidden="true"></i></button>
                         <div class="form-group">
                             <label>Datenpfad:</label>
                             <input type="text" name="{{../pathPrefix}}.summonItem.overrides.{{@index}}.path" value="{{path}}" placeholder="z. B. system.tp" />
@@ -241,7 +231,7 @@
                         </div>
                     </fieldset>
                     {{/each}}
-                    <button type="button" class="add-summon-item-override">+ Überschreibung hinzufügen</button>
+                    <button type="button" class="add-summon-item-override" data-action="addAuthoringEntry" data-path="{{pathPrefix}}.summonItem.overrides" data-entry-type="itemOverride">+ Überschreibung hinzufügen</button>
                     {{/unless}}
                 </div>
             </div>
@@ -265,9 +255,9 @@
                     <fieldset class="summon-creature-override-card">
                         <legend>Überschreibung</legend>
                         {{#if isFormPreEffect}}
-                        <button type="button" class="delete-spell-modification-summon-creature-override" data-form-index="{{formIndex}}" data-pre-effect-index="{{preEffectIndex}}" data-override-index="{{@index}}">✕</button>
+                        <button type="button" class="delete-spell-modification-summon-creature-override authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{../pathPrefix}}.summonCreature.overrides" data-entry-index="{{@index}}" data-tooltip="Eintrag löschen" aria-label="Eintrag löschen"><i class="fas fa-trash" aria-hidden="true"></i></button>
                         {{else}}
-                        <button type="button" class="delete-summon-creature-override">✕</button>
+                        <button type="button" class="delete-summon-creature-override authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{../pathPrefix}}.summonCreature.overrides" data-entry-index="{{@index}}" data-tooltip="Eintrag löschen" aria-label="Eintrag löschen"><i class="fas fa-trash" aria-hidden="true"></i></button>
                         {{/if}}
                         <div class="form-group"><label>Datenpfad:</label><input type="text" name="{{../pathPrefix}}.summonCreature.overrides.{{@index}}.path" value="{{path}}" placeholder="z. B. items.0.system.at" /></div>
                         <div class="form-group"><label>Zusatzwert:</label><input type="text" name="{{../pathPrefix}}.summonCreature.overrides.{{@index}}.value" value="{{value}}" /></div>
@@ -276,9 +266,9 @@
                     </fieldset>
                     {{/each}}
                     {{#if isFormPreEffect}}
-                    <button type="button" class="add-spell-modification-summon-creature-override" data-form-index="{{formIndex}}" data-pre-effect-index="{{preEffectIndex}}">+ Überschreibung hinzufügen</button>
+                    <button type="button" class="add-spell-modification-summon-creature-override" data-action="addAuthoringEntry" data-path="{{pathPrefix}}.summonCreature.overrides" data-entry-type="creatureOverride">+ Überschreibung hinzufügen</button>
                     {{else}}
-                    <button type="button" class="add-summon-creature-override">+ Überschreibung hinzufügen</button>
+                    <button type="button" class="add-summon-creature-override" data-action="addAuthoringEntry" data-path="{{pathPrefix}}.summonCreature.overrides" data-entry-type="creatureOverride">+ Überschreibung hinzufügen</button>
                     {{/if}}
                 </div>
                 <div class="form-group">
@@ -302,9 +292,9 @@
                     <fieldset class="domination-check-card">
                         <legend>Beherrschungsprobe</legend>
                         {{#if isFormPreEffect}}
-                        <button type="button" class="delete-spell-modification-domination-check" data-form-index="{{formIndex}}" data-pre-effect-index="{{preEffectIndex}}" data-domination-check-index="{{@index}}">✕</button>
+                        <button type="button" class="delete-spell-modification-domination-check authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{../pathPrefix}}.summonCreature.dominationChecks.entries" data-entry-index="{{@index}}" data-tooltip="Eintrag löschen" aria-label="Eintrag löschen"><i class="fas fa-trash" aria-hidden="true"></i></button>
                         {{else}}
-                        <button type="button" class="delete-domination-check">✕</button>
+                        <button type="button" class="delete-domination-check authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{../pathPrefix}}.summonCreature.dominationChecks.entries" data-entry-index="{{@index}}" data-tooltip="Eintrag löschen" aria-label="Eintrag löschen"><i class="fas fa-trash" aria-hidden="true"></i></button>
                         {{/if}}
                         <div class="form-group"><label>Kreaturentyp:</label><input type="text" name="{{../pathPrefix}}.summonCreature.dominationChecks.entries.{{@index}}.kreaturentyp" value="{{kreaturentyp}}" placeholder="z. B. daemon" /></div>
                         <div class="form-group"><label>Schwierigkeit:</label><input type="number" min="0" name="{{../pathPrefix}}.summonCreature.dominationChecks.entries.{{@index}}.difficulty" value="{{difficulty}}" /></div>
@@ -318,9 +308,9 @@
                     </fieldset>
                     {{/each}}
                     {{#if isFormPreEffect}}
-                    <button type="button" class="add-spell-modification-domination-check" data-form-index="{{formIndex}}" data-pre-effect-index="{{preEffectIndex}}">+ Beherrschungsprobe hinzufügen</button>
+                    <button type="button" class="add-spell-modification-domination-check" data-action="addAuthoringEntry" data-path="{{pathPrefix}}.summonCreature.dominationChecks.entries" data-entry-type="dominationCheck">+ Beherrschungsprobe hinzufügen</button>
                     {{else}}
-                    <button type="button" class="add-domination-check">+ Beherrschungsprobe hinzufügen</button>
+                    <button type="button" class="add-domination-check" data-action="addAuthoringEntry" data-path="{{pathPrefix}}.summonCreature.dominationChecks.entries" data-entry-type="dominationCheck">+ Beherrschungsprobe hinzufügen</button>
                     {{/if}}
                 </div>
                 {{/if}}
@@ -336,7 +326,7 @@
                 <div class="form-group"><label>Schadenswürfel:</label><input type="number" min="1" name="{{pathPrefix}}.spellSphere.baseDice" value="{{preEffect.spellSphere.baseDice}}" /></div>
                 <div class="form-group"><label>Zusätzliche Würfel je Mächtige Magie:</label><input type="number" min="0" name="{{pathPrefix}}.spellSphere.dicePerQs" value="{{preEffect.spellSphere.dicePerQs}}" /></div>
                 <div class="form-group"><label>Entfernung je entferntem niedrigstem Würfel (Schritt):</label><input type="number" min="0.1" step="0.1" name="{{pathPrefix}}.spellSphere.stepDistance" value="{{preEffect.spellSphere.stepDistance}}" /></div>
-                <div class="form-group"><label>Wirkungsdauer (Initiativphasen):</label><input type="number" min="1" name="{{pathPrefix}}.spellSphere.durationTurns" value="{{preEffect.spellSphere.durationTurns}}" /></div>
+                <div class="form-group"><label>Wirkungsdauer (Initiativephasen):</label><input type="number" min="1" name="{{pathPrefix}}.spellSphere.durationTurns" value="{{preEffect.spellSphere.durationTurns}}" /></div>
                 <div class="form-group"><label>Schadenstyp:</label><input type="text" name="{{pathPrefix}}.spellSphere.damageType" value="{{preEffect.spellSphere.damageType}}" placeholder="FEUER" /></div>
             </div>
             {{/if}}
@@ -344,15 +334,13 @@
 
             {{#if capabilities.allowArmedCombat}}
             {{#if preEffect.armedCombat.enabled}}
-            <details class="armed-combat-section" open>
+            <details data-sync="{{pathPrefix}}.armedCombat" class="armed-combat-section" open>
                 <input type="hidden" name="{{pathPrefix}}.armedCombat.enabled" value="true" />
                 <summary class="block-summary">Bewaffneter Kampfeffekt</summary>
                 <div class="armed-combat-body">
                     <div class="form-group">
                         <label>Auslösung:</label>
-                        <select name="{{pathPrefix}}.armedCombat.trigger">
-                            <option value="nextSuccessfulAttack" {{#if (ifEq preEffect.armedCombat.trigger "nextSuccessfulAttack")}}selected{{/if}}>Nächster erfolgreicher Angriff</option>
-                        </select>
+                        <span>Nächster erfolgreicher Angriff</span><input type="hidden" name="{{pathPrefix}}.armedCombat.trigger" value="{{preEffect.armedCombat.trigger}}" />
                     </div>
                     <div class="form-group">
                         <label>Angriffsart:</label>
@@ -363,8 +351,8 @@
                         </select>
                     </div>
                     <div class="form-group"><label>AT-Bonus:</label><input type="number" name="{{pathPrefix}}.armedCombat.attackBonus" value="{{preEffect.armedCombat.attackBonus}}" /></div>
-                    <details class="armed-combat-advanced">
-                        <summary>Erweiterte Eingaben <span class="ilaris-info" data-tooltip="<div style='max-width: 380px; text-align: left;'><strong>Erweiterte Eingaben</strong><p>Technische Eingabeschlüssel für den Kampfdialog. Nur für Spezialfälle wie vorherige Treffer erforderlich.</p><p>Beispiel: Eingabeschlüssel previousHits, Schaden-Eingabe W6.</p></div>">ⓘ</span></summary>
+                    <details data-sync="{{pathPrefix}}.armedCombat.advanced" class="armed-combat-advanced">
+                        <summary>Erweitert <span class="ilaris-info" data-tooltip="Technische Eingaben für besondere Kampfeffekte">ⓘ</span></summary><p class="hint">Technische Eingabeschlüssel für den Kampfdialog, etwa previousHits für vorherige Treffer.</p>
                         <div class="form-group"><label>Eingabeschlüssel:</label><input type="text" name="{{pathPrefix}}.armedCombat.inputs.0.key" value="{{preEffect.armedCombat.inputs.0.key}}" placeholder="z. B. previousHits" /></div>
                         <div class="form-group"><label>Eingabelabel:</label><input type="text" name="{{pathPrefix}}.armedCombat.inputs.0.label" value="{{preEffect.armedCombat.inputs.0.label}}" /></div>
                         <div class="form-group"><label>Standard:</label><input type="number" name="{{pathPrefix}}.armedCombat.inputs.0.default" value="{{preEffect.armedCombat.inputs.0.default}}" /></div>
@@ -490,14 +478,14 @@
                     <div class="form-group"><label><input type="checkbox" name="{{../pathPrefix}}.resistanceOutcomes.failure.enabled" {{checked enabled}} /> Eigene Wirkung verwenden</label></div>
                     {{#if enabled}}
                     <div class="form-group"><label><input type="checkbox" name="{{../pathPrefix}}.resistanceOutcomes.failure.marker.enabled" {{checked marker.enabled}} /> Hinweis-Effekt</label></div>
-                    <div class="form-group"><label>Marker-ID:</label><input type="text" name="{{../pathPrefix}}.resistanceOutcomes.failure.marker.id" value="{{marker.id}}" /></div>
+                    <details data-sync="{{../pathPrefix}}.resistanceOutcomes.failure.marker.advanced" class="authoring-advanced"><summary>Erweitert</summary><div class="form-group"><label>Marker-ID:</label><input type="text" name="{{../pathPrefix}}.resistanceOutcomes.failure.marker.id" value="{{marker.id}}" /></div></details>
                     <div class="form-group"><label>Marker-Anzeige:</label><input type="text" name="{{../pathPrefix}}.resistanceOutcomes.failure.marker.label" value="{{marker.label}}" /></div>
                     <div class="form-group"><label><input type="checkbox" name="{{../pathPrefix}}.resistanceOutcomes.failure.tableManagedDisplacement.enabled" {{checked tableManagedDisplacement.enabled}} /> Zurückstoßen (Spielleitung)</label><p class="hint">Wendet die konfigurierte Wirkung an und informiert Zielbesitzende sowie Spielleitungen, dass die Token-Position manuell angepasst wird.</p></div>
                     <div class="form-group"><label><input type="checkbox" name="{{../pathPrefix}}.resistanceOutcomes.failure.condition.enabled" {{checked condition.enabled}} /> Zustand anwenden</label><select name="{{../pathPrefix}}.resistanceOutcomes.failure.condition.statusId"><option value="">-- Zustand wählen --</option>{{#each @root.statusEffectOptions}}<option value="{{id}}" {{#if (ifEq id ../condition.statusId)}}selected{{/if}}>{{name}}</option>{{/each}}</select></div>
-                    {{#each changes}}<fieldset class="change-card"><button type="button" class="delete-change">✕</button><div class="form-group"><label>Key:</label><input type="text" name="{{../../pathPrefix}}.resistanceOutcomes.failure.changes.{{@index}}.key" value="{{key}}" /></div><div class="form-group"><label>Wert:</label><input type="text" name="{{../../pathPrefix}}.resistanceOutcomes.failure.changes.{{@index}}.value" value="{{value}}" /></div></fieldset>{{/each}}
-                    {{#unless isFormPreEffect}}<button type="button" class="add-change">+ Änderung hinzufügen</button>{{/unless}}
-                    {{#each ilarisModifiers}}<fieldset class="ilaris-modifier-card"><button type="button" class="delete-ilaris-modifier">✕</button><div class="form-group"><label>Ziel:</label><select name="{{../../pathPrefix}}.resistanceOutcomes.failure.ilarisModifiers.{{@index}}.target">{{selectOptions @root.ilarisModifierTargets selected=target}}</select></div><div class="form-group"><label>Wert:</label><input type="text" name="{{../../pathPrefix}}.resistanceOutcomes.failure.ilarisModifiers.{{@index}}.value" value="{{value}}" /></div></fieldset>{{/each}}
-                    {{#unless isFormPreEffect}}<button type="button" class="add-ilaris-modifier">+ Ilaris-Modifikator hinzufügen</button>{{/unless}}
+                    {{#each changes}}<fieldset class="change-card"><button type="button" class="delete-change authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{../../pathPrefix}}.resistanceOutcomes.failure.changes" data-entry-index="{{@index}}" data-tooltip="Eintrag löschen" aria-label="Eintrag löschen"><i class="fas fa-trash" aria-hidden="true"></i></button><details data-sync="{{../../pathPrefix}}.resistanceOutcomes.failure.changes.{{@index}}.advanced" class="authoring-advanced"><summary>Erweitert</summary><div class="form-group"><label>Systempfad:</label><input type="text" name="{{../../pathPrefix}}.resistanceOutcomes.failure.changes.{{@index}}.key" value="{{key}}" /></div></details><div class="form-group"><label>Wert:</label><input type="text" name="{{../../pathPrefix}}.resistanceOutcomes.failure.changes.{{@index}}.value" value="{{value}}" /></div></fieldset>{{/each}}
+                    {{#unless isFormPreEffect}}<button type="button" class="add-change" data-action="addAuthoringEntry" data-path="{{../pathPrefix}}.resistanceOutcomes.failure.changes" data-entry-type="change">+ Änderung hinzufügen</button>{{/unless}}
+                    {{#each ilarisModifiers}}<fieldset class="ilaris-modifier-card"><button type="button" class="delete-ilaris-modifier authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{../../pathPrefix}}.resistanceOutcomes.failure.ilarisModifiers" data-entry-index="{{@index}}" data-tooltip="Eintrag löschen" aria-label="Eintrag löschen"><i class="fas fa-trash" aria-hidden="true"></i></button><div class="form-group"><label>Ziel:</label><select name="{{../../pathPrefix}}.resistanceOutcomes.failure.ilarisModifiers.{{@index}}.target">{{selectOptions @root.ilarisModifierTargets selected=target}}</select></div><div class="form-group"><label>Wert:</label><input type="text" name="{{../../pathPrefix}}.resistanceOutcomes.failure.ilarisModifiers.{{@index}}.value" value="{{value}}" /></div></fieldset>{{/each}}
+                    {{#unless isFormPreEffect}}<button type="button" class="add-ilaris-modifier" data-action="addAuthoringEntry" data-path="{{../pathPrefix}}.resistanceOutcomes.failure.ilarisModifiers" data-entry-type="modifier">+ Ilaris-Modifikator hinzufügen</button>{{/unless}}
                     {{/if}}
                 </fieldset>
                 {{/with}}
@@ -507,13 +495,13 @@
                     <div class="form-group"><label><input type="checkbox" name="{{../pathPrefix}}.resistanceOutcomes.success.enabled" {{checked enabled}} /> Eigene Wirkung verwenden</label></div>
                     {{#if enabled}}
                     <div class="form-group"><label><input type="checkbox" name="{{../pathPrefix}}.resistanceOutcomes.success.marker.enabled" {{checked marker.enabled}} /> Hinweis-Effekt</label></div>
-                    <div class="form-group"><label>Marker-ID:</label><input type="text" name="{{../pathPrefix}}.resistanceOutcomes.success.marker.id" value="{{marker.id}}" /></div>
+                    <details data-sync="{{../pathPrefix}}.resistanceOutcomes.success.marker.advanced" class="authoring-advanced"><summary>Erweitert</summary><div class="form-group"><label>Marker-ID:</label><input type="text" name="{{../pathPrefix}}.resistanceOutcomes.success.marker.id" value="{{marker.id}}" /></div></details>
                     <div class="form-group"><label>Marker-Anzeige:</label><input type="text" name="{{../pathPrefix}}.resistanceOutcomes.success.marker.label" value="{{marker.label}}" /></div>
                     <div class="form-group"><label><input type="checkbox" name="{{../pathPrefix}}.resistanceOutcomes.success.condition.enabled" {{checked condition.enabled}} /> Zustand anwenden</label><select name="{{../pathPrefix}}.resistanceOutcomes.success.condition.statusId"><option value="">-- Zustand wählen --</option>{{#each @root.statusEffectOptions}}<option value="{{id}}" {{#if (ifEq id ../condition.statusId)}}selected{{/if}}>{{name}}</option>{{/each}}</select></div>
-                    {{#each changes}}<fieldset class="change-card"><button type="button" class="delete-change">✕</button><div class="form-group"><label>Key:</label><input type="text" name="{{../../pathPrefix}}.resistanceOutcomes.success.changes.{{@index}}.key" value="{{key}}" /></div><div class="form-group"><label>Wert:</label><input type="text" name="{{../../pathPrefix}}.resistanceOutcomes.success.changes.{{@index}}.value" value="{{value}}" /></div></fieldset>{{/each}}
-                    {{#unless isFormPreEffect}}<button type="button" class="add-change">+ Änderung hinzufügen</button>{{/unless}}
-                    {{#each ilarisModifiers}}<fieldset class="ilaris-modifier-card"><button type="button" class="delete-ilaris-modifier">✕</button><div class="form-group"><label>Ziel:</label><select name="{{../../pathPrefix}}.resistanceOutcomes.success.ilarisModifiers.{{@index}}.target">{{selectOptions @root.ilarisModifierTargets selected=target}}</select></div><div class="form-group"><label>Wert:</label><input type="text" name="{{../../pathPrefix}}.resistanceOutcomes.success.ilarisModifiers.{{@index}}.value" value="{{value}}" /></div></fieldset>{{/each}}
-                    {{#unless isFormPreEffect}}<button type="button" class="add-ilaris-modifier">+ Ilaris-Modifikator hinzufügen</button>{{/unless}}
+                    {{#each changes}}<fieldset class="change-card"><button type="button" class="delete-change authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{../../pathPrefix}}.resistanceOutcomes.success.changes" data-entry-index="{{@index}}" data-tooltip="Eintrag löschen" aria-label="Eintrag löschen"><i class="fas fa-trash" aria-hidden="true"></i></button><details data-sync="{{../../pathPrefix}}.resistanceOutcomes.success.changes.{{@index}}.advanced" class="authoring-advanced"><summary>Erweitert</summary><div class="form-group"><label>Systempfad:</label><input type="text" name="{{../../pathPrefix}}.resistanceOutcomes.success.changes.{{@index}}.key" value="{{key}}" /></div></details><div class="form-group"><label>Wert:</label><input type="text" name="{{../../pathPrefix}}.resistanceOutcomes.success.changes.{{@index}}.value" value="{{value}}" /></div></fieldset>{{/each}}
+                    {{#unless isFormPreEffect}}<button type="button" class="add-change" data-action="addAuthoringEntry" data-path="{{../pathPrefix}}.resistanceOutcomes.success.changes" data-entry-type="change">+ Änderung hinzufügen</button>{{/unless}}
+                    {{#each ilarisModifiers}}<fieldset class="ilaris-modifier-card"><button type="button" class="delete-ilaris-modifier authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{../../pathPrefix}}.resistanceOutcomes.success.ilarisModifiers" data-entry-index="{{@index}}" data-tooltip="Eintrag löschen" aria-label="Eintrag löschen"><i class="fas fa-trash" aria-hidden="true"></i></button><div class="form-group"><label>Ziel:</label><select name="{{../../pathPrefix}}.resistanceOutcomes.success.ilarisModifiers.{{@index}}.target">{{selectOptions @root.ilarisModifierTargets selected=target}}</select></div><div class="form-group"><label>Wert:</label><input type="text" name="{{../../pathPrefix}}.resistanceOutcomes.success.ilarisModifiers.{{@index}}.value" value="{{value}}" /></div></fieldset>{{/each}}
+                    {{#unless isFormPreEffect}}<button type="button" class="add-ilaris-modifier" data-action="addAuthoringEntry" data-path="{{../pathPrefix}}.resistanceOutcomes.success.ilarisModifiers" data-entry-type="modifier">+ Ilaris-Modifikator hinzufügen</button>{{/unless}}
                     {{/if}}
                 </fieldset>
                 {{/with}}

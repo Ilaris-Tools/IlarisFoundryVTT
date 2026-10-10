@@ -285,7 +285,7 @@ export class UebernatuerlichDialog extends CombatDialog {
         const rollDisabled = this._isRollDisabled()
         return {
             action: rollDisabled ? null : 'angreifen',
-            cssClass: `modifier-summary talent-summary ${rollDisabled ? 'zone-roll-disabled' : 'clickable-summary'}`,
+            cssClass: `modifier-summary spell-summary talent-summary ${rollDisabled ? 'zone-roll-disabled' : 'clickable-summary'}`,
             heading: `${icon} ${itemType}: ${finalFormula}`,
             rows: [
                 {
@@ -643,7 +643,16 @@ export class UebernatuerlichDialog extends CombatDialog {
     }
 
     _getMagicResistanceTemplateContext() {
-        if (!this._isAutomaticMagicResistance()) return { enabled: false }
+        if (!this._isAutomaticMagicResistance()) {
+            return this.getEffectiveSpellProfile().magicResistance?.enabled
+                ? {
+                      enabled: true,
+                      status: 'manual',
+                      message:
+                          'Ohne automatische Zielauswahl wird Magieresistenz manuell abgewickelt: MR des Ziels + 1W20.',
+                  }
+                : { enabled: false }
+        }
         const target = this._resolveMagicResistanceTarget()
         if (!target) {
             return {

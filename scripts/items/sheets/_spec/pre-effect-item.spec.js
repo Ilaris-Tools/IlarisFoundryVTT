@@ -12,6 +12,8 @@ const {
     normalizePreEffect,
     normalizePreEffectFormData,
     normalizeSpellModificationFormData,
+    prepareZoneEditor,
+    mergeAuthoringFormData,
     PreEffectItemSheet,
 } = require('../pre-effect-item.js')
 const {
@@ -23,6 +25,342 @@ const {
 } = require('../../capabilities/pre-effect-capabilities.js')
 
 describe('PreEffectItemSheet', () => {
+    it('shows configured damage labels in card chips and nested damage summaries', () => {
+        global.game.settings.get.mockImplementation((_scope, key) =>
+            key === 'damageTypes' ? '[{"value":"TRUE_DAMAGE","label":"SP-Schaden"}]' : '[]',
+        )
+        const sheet = Object.create(PreEffectItemSheet.prototype)
+        const source = { changes: [{ damageType: 'TRUE_DAMAGE', value: '4W6' }] }
+        const prepared = sheet._prepareEditorPreEffect(source, 'system.preEffects.0')
+        expect(prepared.title).toBe('Schaden')
+        expect(prepared.summaryChips).toContain('SP-Schaden')
+        expect(prepared.changes[0].summary).toBe('4W6 · SP-Schaden')
+        expect(source.changes[0]).toEqual({ damageType: 'TRUE_DAMAGE', value: '4W6' })
+    })
+
+    it('routes nested deletion by explicit payload path without removing base modifiers', async () => {
+        const sheet = Object.create(PreEffectItemSheet.prototype)
+        sheet.document = {
+            system: {
+                preEffects: [
+                    {
+                        ilarisModifiers: [{ value: '+2' }],
+                        resistanceOutcomes: {
+                            success: { ilarisModifiers: [{ value: '+1' }, { value: '+3' }] },
+                        },
+                    },
+                ],
+            },
+            update: jest.fn(),
+        }
+        const target = {
+            dataset: {
+                action: 'deleteAuthoringEntry',
+                path: 'system.preEffects.0.resistanceOutcomes.success.ilarisModifiers',
+                entryIndex: '0',
+            },
+        }
+        await PreEffectItemSheet.DEFAULT_OPTIONS.actions.deleteAuthoringEntry.call(
+            sheet,
+            {},
+            target,
+        )
+        expect(sheet.document.update).toHaveBeenCalledWith({
+            'system.preEffects': [
+                expect.objectContaining({
+                    ilarisModifiers: [{ value: '+2' }],
+                    resistanceOutcomes: { success: { ilarisModifiers: [{ value: '+3' }] } },
+                }),
+            ],
+        })
+    })
+
+    it('deletes only the selected structured form effect and preserves base effects', async () => {
+        const sheet = Object.create(PreEffectItemSheet.prototype)
+        const base = [{ changes: [{ value: '4W6' }] }]
+        sheet.document = {
+            system: {
+                preEffects: base,
+                spellModifications: [
+                    {
+                        id: 'first',
+                        preEffects: [
+                            { marker: { label: 'Entfernen' } },
+                            { marker: { label: 'Behalten' } },
+                        ],
+                    },
+                    { id: 'second', preEffects: [{ changes: [{ value: '2W6' }] }] },
+                ],
+            },
+            update: jest.fn(),
+        }
+        await PreEffectItemSheet.DEFAULT_OPTIONS.actions.deleteAuthoringEntry.call(
+            sheet,
+            {},
+            {
+                dataset: {
+                    action: 'deleteAuthoringEntry',
+                    path: 'system.spellModifications.0.preEffects',
+                    entryIndex: '0',
+                },
+            },
+        )
+        expect(sheet.document.update).toHaveBeenCalledWith({
+            'system.spellModifications': [
+                { id: 'first', preEffects: [{ marker: { label: 'Behalten' } }] },
+                { id: 'second', preEffects: [{ changes: [{ value: '2W6' }] }] },
+            ],
+        })
+        expect(sheet.document.system.preEffects).toEqual(base)
+    })
+
+    it('submits saved technical values and visible values through the actual form handler', async () => {
+        const originalExpandObject = foundry.utils.expandObject
+        foundry.utils.expandObject = (flat) => {
+            const expanded = {}
+            for (const [path, value] of Object.entries(flat))
+                foundry.utils.setProperty(expanded, path, value)
+            return expanded
+        }
+        const sheet = Object.create(PreEffectItemSheet.prototype)
+        sheet.document = {
+            system: {
+                preEffects: [
+                    {
+                        changes: [{ key: 'system.old', value: '2', type: 'add', priority: 5 }],
+                        baseDuration: 4,
+                    },
+                ],
+            },
+            update: jest.fn(),
+        }
+        try {
+            await PreEffectItemSheet.DEFAULT_OPTIONS.form.handler.call(
+                sheet,
+                {},
+                {},
+                {
+                    object: {
+                        'system.preEffects.0.changes.0.key': 'system.new',
+                        'system.preEffects.0.baseDuration': 8,
+                    },
+                },
+            )
+            expect(sheet.document.update).toHaveBeenCalledWith({
+                system: {
+                    preEffects: [
+                        expect.objectContaining({
+                            baseDuration: 8,
+                            changes: [{ key: 'system.new', value: '2', type: 'add', priority: 5 }],
+                        }),
+                    ],
+                },
+            })
+        } finally {
+            foundry.utils.expandObject = originalExpandObject
+        }
+    })
+
+    it.each([
+        ['base', {}],
+        ['structured form', {}],
+        ['base with unchecked creature', { 'summonCreature.enabled': false }],
+        ['structured form with unchecked creature', { 'summonCreature.enabled': false }],
+    ])(
+        'retains omitted inactive payloads when the actual %s handler saves another field',
+        async (scope, branchFields) => {
+            const originalExpandObject = foundry.utils.expandObject
+            foundry.utils.expandObject = (flat) => {
+                const expanded = {}
+                for (const [path, value] of Object.entries(flat))
+                    foundry.utils.setProperty(expanded, path, value)
+                return expanded
+            }
+            const inactive = {
+                summonItem: {
+                    enabled: false,
+                    sourceUuid: 'Item.saved-item',
+                    overrides: [{ path: 'system.tp', value: '2W6' }],
+                },
+                summonCreature: {
+                    enabled: false,
+                    sourceUuid: 'Actor.saved-creature',
+                    overrides: [{ path: 'system.name', value: 'Gefährte' }],
+                    dominationChecks: {
+                        enabled: false,
+                        entries: [{ probeType: 'attribut', attribut: 'MU', difficulty: 18 }],
+                    },
+                },
+                resistanceOutcomes: {
+                    failure: { enabled: false, changes: [{ key: 'system.saved', value: '5' }] },
+                    success: { enabled: false, ilarisModifiers: [{ target: 'dh', value: '3' }] },
+                },
+            }
+            const payload = { baseDuration: 4, ...inactive }
+            const sheet = Object.create(PreEffectItemSheet.prototype)
+            sheet.document = {
+                system: scope.startsWith('base')
+                    ? { preEffects: [payload] }
+                    : { spellModifications: [{ id: 'saved-form', preEffects: [payload] }] },
+                update: jest.fn(),
+            }
+            const path = scope.startsWith('base')
+                ? 'system.preEffects.0'
+                : 'system.spellModifications.0.preEffects.0'
+            try {
+                await PreEffectItemSheet.DEFAULT_OPTIONS.form.handler.call(
+                    sheet,
+                    {},
+                    {},
+                    {
+                        object: {
+                            [`${path}.baseDuration`]: 9,
+                            ...Object.fromEntries(
+                                Object.entries(branchFields).map(([key, value]) => [
+                                    `${path}.${key}`,
+                                    value,
+                                ]),
+                            ),
+                        },
+                    },
+                )
+                const submitted = sheet.document.update.mock.calls[0][0]
+                const saved = foundry.utils.getProperty(submitted, path)
+                expect(saved.baseDuration).toBe(9)
+                expect(saved.summonItem).toEqual(inactive.summonItem)
+                expect(saved.summonCreature).toEqual(inactive.summonCreature)
+                expect(saved.resistanceOutcomes).toEqual(inactive.resistanceOutcomes)
+                expect(payload.baseDuration).toBe(4)
+            } finally {
+                foundry.utils.expandObject = originalExpandObject
+            }
+        },
+    )
+
+    it('retains explicit null clears, unchecked flags, and empty strings during normalization and merge', () => {
+        const saved = mergeAuthoringFormData(
+            {
+                preEffects: [
+                    {
+                        summonItem: { enabled: true },
+                        summonCreature: { enabled: true },
+                        resistanceOutcomes: { failure: { enabled: true } },
+                        marker: { enabled: true, label: 'Saved' },
+                    },
+                ],
+            },
+            normalizePreEffectFormData({
+                system: {
+                    preEffects: [
+                        {
+                            summonItem: null,
+                            summonCreature: null,
+                            resistanceOutcomes: null,
+                            marker: { enabled: false, label: '' },
+                        },
+                    ],
+                },
+            }),
+        )
+        expect(saved.system.preEffects[0]).toMatchObject({
+            summonItem: null,
+            summonCreature: null,
+            resistanceOutcomes: null,
+            marker: { enabled: false, label: '' },
+        })
+    })
+
+    it('preserves hidden zone and nested form values while saving visible inputs', () => {
+        const persisted = {
+            zone: {
+                shape: 'rectangle',
+                width: 3,
+                angle: 60,
+                duration: { source: 'fixed', remaining: 8, attribute: 'MU' },
+                movementResistance: { enabled: true, resistDifficulty: 17 },
+            },
+            spellModifications: [
+                {
+                    id: 'stable',
+                    group: 'group-key',
+                    profile: { cost: { mode: 'set', value: 2 } },
+                    zone: { shape: 'cone', angle: 45, width: 2 },
+                    preEffects: [{ changes: [{ key: 'system.test', value: '2', priority: 7 }] }],
+                },
+            ],
+        }
+        const saved = mergeAuthoringFormData(
+            persisted,
+            normalizeSpellModificationFormData({
+                system: {
+                    zone: { shape: 'circle', movementResistance: { enabled: false } },
+                    spellModifications: {
+                        0: {
+                            profile: { cost: { value: 4 } },
+                            zone: { shape: 'circle' },
+                            preEffects: { 0: { changes: { 0: { value: '3' } } } },
+                        },
+                    },
+                },
+            }),
+        )
+        expect(saved.system.zone).toEqual({
+            ...persisted.zone,
+            shape: 'circle',
+            movementResistance: { enabled: false, resistDifficulty: 17 },
+        })
+        expect(saved.system.spellModifications[0]).toMatchObject({
+            id: 'stable',
+            group: 'group-key',
+            profile: { cost: { mode: 'set', value: 4 } },
+            zone: { shape: 'circle', angle: 45, width: 2 },
+            preEffects: [{ changes: [{ key: 'system.test', value: '3', priority: 7 }] }],
+        })
+        expect(persisted.zone.shape).toBe('rectangle')
+    })
+
+    it('derives zone fields from shape, lifecycle, duration source and enabled resistance', () => {
+        expect(prepareZoneEditor({ shape: 'cone', lifecycle: 'instant' })).toMatchObject({
+            showAngle: true,
+            showWidth: false,
+            showDuration: false,
+            showMovementResistance: false,
+        })
+        expect(
+            prepareZoneEditor({
+                shape: 'rectangle',
+                lifecycle: 'persistent',
+                duration: { source: 'fixed' },
+                movementResistance: { enabled: true },
+            }),
+        ).toMatchObject({
+            showAngle: false,
+            showWidth: true,
+            showDuration: true,
+            showFixedDuration: true,
+            showAttributeDuration: false,
+            showMovementResistance: true,
+            zone: { movementResistance: { resistDifficulty: 12 } },
+        })
+        expect(
+            prepareZoneEditor({
+                lifecycle: 'persistent',
+                duration: { source: 'casterAttribute' },
+                movementResistance: { enabled: true, resistDifficulty: 18 },
+            }),
+        ).toMatchObject({
+            showFixedDuration: false,
+            showAttributeDuration: true,
+            zone: { movementResistance: { resistDifficulty: 18 } },
+        })
+        expect(
+            prepareZoneEditor(
+                { lifecycle: '', duration: {} },
+                { lifecycle: 'persistent', duration: { source: 'fixed' } },
+            ),
+        ).toMatchObject({ showDuration: true, showFixedDuration: true })
+    })
+
     it('preserves a DH* factor rule and live interval path across a partial editor submission', () => {
         const persisted = [
             {
@@ -392,17 +730,36 @@ describe('PreEffectItemSheet', () => {
         })
     })
 
-    it('creates an isolated nested outcome payload when editing a legacy pre-effect', () => {
+    it('creates an isolated nested outcome payload when editing a legacy pre-effect', async () => {
         const sheet = Object.create(PreEffectItemSheet.prototype)
         const preEffect = { changes: [{ key: 'system.test' }] }
 
-        const success = sheet._getEditablePayload(preEffect, 'success')
-        success.changes.push({ key: 'system.success' })
+        sheet.document = { system: { preEffects: [preEffect] }, update: jest.fn() }
+        await PreEffectItemSheet.DEFAULT_OPTIONS.actions.addAuthoringEntry.call(
+            sheet,
+            {},
+            {
+                dataset: {
+                    action: 'addAuthoringEntry',
+                    path: 'system.preEffects.0.resistanceOutcomes.success.changes',
+                    entryType: 'change',
+                },
+            },
+        )
 
         expect(preEffect.changes).toEqual([{ key: 'system.test' }])
-        expect(preEffect.resistanceOutcomes.success).toMatchObject({
-            enabled: false,
-            changes: [{ key: 'system.success' }],
+        expect(sheet.document.update).toHaveBeenCalledWith({
+            'system.preEffects': [
+                expect.objectContaining({
+                    changes: [{ key: 'system.test' }],
+                    resistanceOutcomes: {
+                        success: expect.objectContaining({
+                            enabled: false,
+                            changes: [expect.objectContaining({ key: '', value: '' })],
+                        }),
+                    },
+                }),
+            ],
         })
     })
 
@@ -434,26 +791,24 @@ describe('PreEffectItemSheet', () => {
         expect(prepared.summary).toContain('KO · Schwierigkeit 12')
     })
 
-    it('adds a change at the selected nested outcome path', () => {
+    it('adds a change at the selected nested outcome path', async () => {
         const sheet = Object.create(PreEffectItemSheet.prototype)
-        const preEffectCard = {}
-        const outcomeContainer = { dataset: { outcome: 'success' } }
-        const addButton = {
-            closest: jest.fn((selector) => {
-                if (selector === 'button') return addButton
-                if (selector === '.add-change') return addButton
-                if (selector === '.pre-effect-card') return preEffectCard
-                if (selector === '.outcome-payload') return outcomeContainer
-                return null
-            }),
-        }
-        sheet.element = { querySelectorAll: jest.fn(() => [preEffectCard]) }
         sheet.document = {
             system: { preEffects: [{ changes: [], resistanceOutcomes: { success: {} } }] },
             update: jest.fn(),
         }
 
-        sheet._handlePreEffectEditorClick({ target: addButton })
+        await PreEffectItemSheet.DEFAULT_OPTIONS.actions.addAuthoringEntry.call(
+            sheet,
+            {},
+            {
+                dataset: {
+                    action: 'addAuthoringEntry',
+                    path: 'system.preEffects.0.resistanceOutcomes.success.changes',
+                    entryType: 'change',
+                },
+            },
+        )
 
         expect(sheet.document.update).toHaveBeenCalledWith({
             'system.preEffects': [
@@ -521,22 +876,8 @@ describe('PreEffectItemSheet', () => {
         })
     })
 
-    it('persists a creature override without touching summon-item authoring', () => {
+    it('persists a creature override without touching summon-item authoring', async () => {
         const sheet = new PreEffectItemSheet()
-        const preEffectCard = {}
-        const addOverride = {
-            closest: jest.fn((selector) => {
-                if (selector === 'button' || selector === '.add-summon-creature-override')
-                    return addOverride
-                if (selector === '.pre-effect-card') return preEffectCard
-                return null
-            }),
-        }
-        sheet.element = {
-            querySelectorAll: jest.fn((selector) =>
-                selector === '.pre-effect-card' ? [preEffectCard] : [],
-            ),
-        }
         sheet.document = {
             system: {
                 preEffects: [
@@ -549,7 +890,17 @@ describe('PreEffectItemSheet', () => {
             update: jest.fn(),
         }
 
-        sheet._handlePreEffectEditorClick({ target: addOverride })
+        await PreEffectItemSheet.DEFAULT_OPTIONS.actions.addAuthoringEntry.call(
+            sheet,
+            {},
+            {
+                dataset: {
+                    action: 'addAuthoringEntry',
+                    path: 'system.preEffects.0.summonCreature.overrides',
+                    entryType: 'creatureOverride',
+                },
+            },
+        )
 
         expect(sheet.document.update).toHaveBeenCalledWith({
             'system.preEffects': [
@@ -563,22 +914,8 @@ describe('PreEffectItemSheet', () => {
         })
     })
 
-    it('persists a creature override without touching summon-item authoring', () => {
+    it('persists a creature override without touching summon-item authoring', async () => {
         const sheet = new PreEffectItemSheet()
-        const preEffectCard = {}
-        const addOverride = {
-            closest: jest.fn((selector) => {
-                if (selector === 'button' || selector === '.add-summon-creature-override')
-                    return addOverride
-                if (selector === '.pre-effect-card') return preEffectCard
-                return null
-            }),
-        }
-        sheet.element = {
-            querySelectorAll: jest.fn((selector) =>
-                selector === '.pre-effect-card' ? [preEffectCard] : [],
-            ),
-        }
         sheet.document = {
             system: {
                 preEffects: [
@@ -591,7 +928,17 @@ describe('PreEffectItemSheet', () => {
             update: jest.fn(),
         }
 
-        sheet._handlePreEffectEditorClick({ target: addOverride })
+        await PreEffectItemSheet.DEFAULT_OPTIONS.actions.addAuthoringEntry.call(
+            sheet,
+            {},
+            {
+                dataset: {
+                    action: 'addAuthoringEntry',
+                    path: 'system.preEffects.0.summonCreature.overrides',
+                    entryType: 'creatureOverride',
+                },
+            },
+        )
 
         expect(sheet.document.update).toHaveBeenCalledWith({
             'system.preEffects': [
@@ -618,42 +965,25 @@ describe('PreEffectItemSheet', () => {
         })
     })
 
-    it('normalizes indexed pre-effects before adding and removing entries', () => {
+    it('normalizes indexed pre-effects before adding and removing entries', async () => {
         const sheet = new PreEffectItemSheet()
-        const preEffectCard = {}
-        const handlers = []
-        const list = {
-            addEventListener: jest.fn((_eventName, handler) => handlers.push(handler)),
-        }
-        const addButton = {
-            addEventListener: jest.fn(),
-            closest: jest.fn((selector) => (selector === '.add-pre-effect' ? addButton : null)),
-        }
-        const deleteButton = {
-            closest: jest.fn((selector) => {
-                if (selector === '.delete-pre-effect') return deleteButton
-                if (selector === '.pre-effect-card') return preEffectCard
-                return null
-            }),
-        }
-        sheet.element = {
-            querySelector: jest.fn((selector) => {
-                if (selector === '.add-pre-effect') return addButton
-                if (selector === '.pre-effects-list') return list
-                return null
-            }),
-            querySelectorAll: jest.fn((selector) =>
-                selector === '.pre-effect-card' ? [preEffectCard] : [],
-            ),
-        }
         sheet.document = {
             system: { preEffects: { 0: { changes: [] } } },
             update: jest.fn(),
         }
 
-        sheet._onRender({}, {})
-        addButton.addEventListener.mock.calls[0][1]()
-        handlers.forEach((handler) => handler({ target: deleteButton }))
+        await PreEffectItemSheet.DEFAULT_OPTIONS.actions.addPreEffect.call(sheet)
+        await PreEffectItemSheet.DEFAULT_OPTIONS.actions.deleteAuthoringEntry.call(
+            sheet,
+            {},
+            {
+                dataset: {
+                    action: 'deleteAuthoringEntry',
+                    path: 'system.preEffects',
+                    entryIndex: '0',
+                },
+            },
+        )
 
         expect(sheet.document.update).toHaveBeenNthCalledWith(1, {
             'system.preEffects': [expect.objectContaining({ changes: [] }), expect.any(Object)],

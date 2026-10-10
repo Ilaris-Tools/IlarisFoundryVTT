@@ -18,6 +18,13 @@ function toArray(value) {
     return []
 }
 
+function inheritedTab(id, label) {
+    const coreTab = foundry.applications.sheets.ActiveEffectConfig.TABS.sheet.tabs.find(
+        (tab) => tab.id === id,
+    )
+    return { ...coreTab, id, label }
+}
+
 function formatIlarisDuration(phases) {
     if (!Number.isFinite(phases) || phases <= 100) return ''
 
@@ -39,6 +46,10 @@ function formatIlarisDuration(phases) {
 export class IlarisActiveEffectConfig extends foundry.applications.sheets.ActiveEffectConfig {
     static DEFAULT_OPTIONS = {
         ...foundry.applications.sheets.ActiveEffectConfig.DEFAULT_OPTIONS,
+        classes: [
+            ...(foundry.applications.sheets.ActiveEffectConfig.DEFAULT_OPTIONS?.classes || []),
+            'ilaris-effect-config',
+        ],
         form: {
             ...(foundry.applications.sheets.ActiveEffectConfig.DEFAULT_OPTIONS?.form ?? {}),
             handler: IlarisActiveEffectConfig.#onSubmitForm,
@@ -47,37 +58,37 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
         },
     }
 
-    /**
-     * Add the Ilaris Dauer part alongside core parts.
-     * Core parts: header, tabs, details, duration, changes, footer
-     * @override
-     */
+    /** Keep Core parts in their visual order, with the submit footer last. @override */
     static PARTS = {
-        ...foundry.applications.sheets.ActiveEffectConfig.PARTS,
+        header: foundry.applications.sheets.ActiveEffectConfig.PARTS.header,
+        tabs: foundry.applications.sheets.ActiveEffectConfig.PARTS.tabs,
+        details: foundry.applications.sheets.ActiveEffectConfig.PARTS.details,
         duration: {
+            ...foundry.applications.sheets.ActiveEffectConfig.PARTS.duration,
             template: 'systems/Ilaris/scripts/effects/templates/ilaris-duration-tab.hbs',
+            scrollable: [''],
         },
         ilarisModifiers: {
             template: 'systems/Ilaris/scripts/effects/templates/ilaris-modifiers-tab.hbs',
+            scrollable: [''],
         },
+        changes: foundry.applications.sheets.ActiveEffectConfig.PARTS.changes,
+        footer: foundry.applications.sheets.ActiveEffectConfig.PARTS.footer,
     }
 
-    /**
-     * Add Ilaris Dauer tab to the existing sheet tab group.
-     * Core tabs: details, duration, changes
-     * @override
-     */
+    /** One entry per tab, retaining Core IDs and their rendering parts. @override */
     static TABS = {
         sheet: {
             ...foundry.applications.sheets.ActiveEffectConfig.TABS.sheet,
             tabs: [
-                ...foundry.applications.sheets.ActiveEffectConfig.TABS.sheet.tabs,
-                { id: 'duration', icon: 'fa-solid fa-clock', label: 'Ilaris Dauer' },
+                inheritedTab('details', 'Details'),
+                inheritedTab('duration', 'Dauer'),
                 {
                     id: 'ilarisModifiers',
                     icon: 'fa-solid fa-wand-magic-sparkles',
-                    label: 'Ilaris-Modifikatoren',
+                    label: 'Modifikatoren',
                 },
+                inheritedTab('changes', 'Änderungen'),
             ],
         },
     }
@@ -87,39 +98,16 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
         const context = await super._prepareContext(options)
         context.ilarisTiming = this._getIlarisTimingData()
         context.ilarisDurationTypes = {
+            '': 'Keine (Standard)',
             ownerTurns: 'Eigener Zug',
             infinite: 'Unbegrenzt',
-            '': 'Keine (Standard)',
         }
         context.ilarisExpiresOnOptions = {
             turnEnd: 'Rundenende',
             turnStart: 'Rundenbeginn',
         }
         this.#prepareIlarisModifierContext(context)
-        context.tabs = this._prepareTabs('sheet')
         return context
-    }
-
-    /** @override */
-    async _preparePartContext(partId, context) {
-        if (partId === 'duration') {
-            context.ilarisTiming = this._getIlarisTimingData()
-            context.ilarisDurationTypes = {
-                '': 'Keine (Standard)',
-                ownerTurns: 'Eigener Zug',
-                infinite: 'Unbegrenzt',
-            }
-            context.ilarisExpiresOnOptions = {
-                turnEnd: 'Rundenende',
-                turnStart: 'Rundenbeginn',
-            }
-            context.tab = context.tabs[partId]
-        }
-        if (partId === 'ilarisModifiers') {
-            this.#prepareIlarisModifierContext(context)
-            context.tab = context.tabs[partId]
-        }
-        return super._preparePartContext(partId, context)
     }
 
     /** @override */
@@ -194,7 +182,7 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
         const timing = this.document.system?.ilarisTiming || {}
         const remaining = timing.remaining ?? 0
         const originalValue = timing.originalValue ?? 0
-        const durationType = timing.durationType || 'ownerTurns'
+        const durationType = timing.durationType ?? 'ownerTurns'
         return {
             durationType,
             remaining,
@@ -248,6 +236,7 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
 
     static async #onSubmitForm(event, form, formData) {
         const updateData = foundry.utils.expandObject(formData.object)
+        if (updateData.duration?.expiry === '') updateData.duration.expiry = null
         const sheet = this
         const isVorteilSource = sheet.document.parent?.type === 'vorteil'
         const modifiers = toArray(updateData.system?.ilarisModifiers).map((modifier) => ({

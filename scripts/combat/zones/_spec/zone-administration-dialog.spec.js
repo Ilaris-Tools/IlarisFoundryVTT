@@ -65,6 +65,34 @@ beforeEach(() => {
 })
 
 describe('IlarisZoneAdministrationDialog', () => {
+    test.each([
+        [0, '0 Mitglieder'],
+        [1, '1 Mitglied'],
+        [2, '2 Mitglieder'],
+    ])(
+        'formats %i members grammatically and retains malformed warning context',
+        async (count, label) => {
+            const { region, scene } = setupDialogGlobals()
+            region.flags.Ilaris.zone.membership = Array.from(
+                { length: count },
+                (_, index) => `token-${index}`,
+            )
+            scene.regions.set('broken', {
+                id: 'broken',
+                name: 'Defekte Zone',
+                flags: { Ilaris: { zone: {} } },
+            })
+            const context = await new IlarisZoneAdministrationDialog()._prepareContext()
+            expect(context.zones[0].effectSummary).toBe(`${label} · ausgelöste Wirkungen`)
+            expect(context.malformed).toEqual([
+                {
+                    id: 'broken',
+                    name: 'Defekte Zone',
+                    reason: 'Unvollständige Ilaris-Zonenmetadaten',
+                },
+            ])
+        },
+    )
     test('prepares named registry rows for the active scene', async () => {
         const dialog = new IlarisZoneAdministrationDialog()
 

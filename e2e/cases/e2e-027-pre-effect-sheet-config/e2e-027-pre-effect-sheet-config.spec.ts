@@ -18,6 +18,7 @@
 import { expect, test } from '@playwright/test'
 import { assertE2EBaseline } from '../../shared/baseline'
 import { runE2ECleanups } from '../../shared/isolation.js'
+import { classifyUIRuntimeDiagnostics } from '../../shared/ui-diagnostics'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
@@ -91,7 +92,8 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
         session.page.on('console', (message) => {
-            if (message.type() === 'error') runtimeDiagnostics.push(`console: ${message.text()}`)
+            if (['warning', 'error'].includes(message.type()))
+                runtimeDiagnostics.push(`${message.type()}: ${message.text()}`)
         })
         session.page.on('pageerror', (error) =>
             runtimeDiagnostics.push(`pageerror: ${error.stack || error.message}`),
@@ -129,6 +131,10 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
                 const doc = await spellPack.getDocument(entry._id)
                 const source = doc.toObject()
                 delete source._id
+                // A unique disposable name identifies the actual v14 sidebar entry even
+                // when the dedicated world contains another copy of this spell.
+                source.name = `${spellName} [E2E-027 ${foundry.utils.randomID(8)}]`
+                source.folder = null
                 const [created] = await Item.createDocuments([source])
                 return created?.id ?? null
             },
@@ -140,7 +146,7 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         }
     })
 
-    test.afterEach(async () => {
+    test.afterEach(async ({}, testInfo) => {
         const page = session!.page
         await runE2ECleanups([
             {
@@ -162,7 +168,10 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
                     importedItemId
                         ? page.evaluate((id) => {
                               const item = game.items.get(id)
-                              return item?.delete()
+                              return item?.delete().then(() => {
+                                  if (game.items.has(id))
+                                      throw new Error(`Imported item ${id} remains after cleanup`)
+                              })
                           }, importedItemId)
                         : Promise.resolve(),
             },
@@ -171,17 +180,44 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
                 run: () =>
                     snapshot ? restoreActorFromDefaultSnapshot(page, snapshot) : Promise.resolve(),
             },
-            { name: 'runtime diagnostics', run: () => expect(runtimeDiagnostics).toEqual([]) },
+            {
+                name: 'runtime diagnostics',
+                run: async () => {
+                    // Only console warnings can be accepted as known baseline noise.
+                    // Errors and page errors stay failures even if they contain similar text.
+                    const warnings = runtimeDiagnostics
+                        .filter((diagnostic) => diagnostic.startsWith('warning: '))
+                        .map((diagnostic) => diagnostic.replace(/^warning: /, ''))
+                    const classified = classifyUIRuntimeDiagnostics(warnings)
+                    await testInfo.attach('accepted-runtime-diagnostics', {
+                        body: JSON.stringify(classified.accepted, null, 2),
+                        contentType: 'application/json',
+                    })
+                    expect([
+                        ...runtimeDiagnostics.filter(
+                            (diagnostic) => !diagnostic.startsWith('warning: '),
+                        ),
+                        ...classified.unexpected,
+                    ]).toEqual([])
+                },
+            },
         ])
     })
 
     async function openImportedSpellSheet(page: import('@playwright/test').Page) {
-        // Open via Foundry API using the imported world item id (avoids directory flakiness).
-        await page.evaluate((id) => {
+        const importedName = await page.evaluate((id) => {
             const item = game.items.get(id)
-            if (!item?.sheet) throw new Error(`Imported item not found: ${id}`)
-            item.sheet.render(true)
+            if (!item) throw new Error(`Imported item not found: ${id}`)
+            return item.name
         }, importedItemId)
+        await page.locator('[data-tab="items"]').first().click()
+        // The v14 snapshot exposes a list item with an image named for the Item.
+        // Use that observed accessible structure instead of a legacy document-id dataset.
+        const entry = page.getByRole('listitem').filter({
+            has: page.getByRole('img', { name: importedName, exact: true }),
+        })
+        await expect(entry).toBeVisible()
+        await entry.dblclick()
 
         const itemWindow = page
             .locator('.window-app, .application')
@@ -190,6 +226,210 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         await expect(itemWindow).toBeVisible({ timeout: 15000 })
         return itemWindow
     }
+
+    async function assertAuthoringContainment(itemWindow: import('@playwright/test').Locator) {
+        const overflow = await itemWindow.locator('.pre-effects-section').evaluate((section) => {
+            const bounds = section.getBoundingClientRect()
+            return Array.from(section.querySelectorAll('input, select, textarea, button'))
+                .filter((element: HTMLElement) => element.getClientRects().length)
+                .filter((element) => {
+                    const rect = element.getBoundingClientRect()
+                    return rect.left < bounds.left - 1 || rect.right > bounds.right + 1
+                })
+                .map((element) => element.getAttribute('name') || element.textContent)
+        })
+        expect(overflow).toEqual([])
+    }
+
+    test('semantic cards save advanced fields and keep deletion outside disclosure', async ({}, testInfo) => {
+        const page = session!.page
+        const itemWindow = await openImportedSpellSheet(page)
+        await openPreEffectsTab(itemWindow)
+        const card = itemWindow.locator('.pre-effects-list .pre-effect-card').first()
+        await expect(card.locator('.authoring-card-title')).toHaveText('Schaden')
+        await expect(card.locator('.trigger-duration-group > legend')).toHaveText(
+            'Auslöser und Dauer',
+        )
+        await expect(card.locator('.effects-group > legend')).toHaveText('Wirkungen')
+        await expect(card.locator('.ilaris-modifiers-list h4')).toHaveText('Ilaris-Modifikatoren')
+        await card.locator('select[name$=".changes.0.damageType"]').selectOption('TRUE_DAMAGE')
+        const label = await card
+            .locator('select[name$=".changes.0.damageType"] option:checked')
+            .textContent()
+        await expect(card.locator('.authoring-summary-chips')).toContainText(label!.trim())
+        await expect(card.locator('.change-summary').first()).toContainText(label!.trim())
+        await expect(card.locator('.pre-effect-summary')).not.toContainText('TRUE_DAMAGE')
+        const advanced = card.locator('.change-advanced').first()
+        await expect(advanced.locator('input[name$=".key"]')).toBeHidden()
+        await advanced.locator('> summary').click()
+        await advanced.locator('input[name$=".priority"]').fill('8')
+        await advanced.locator('input[name$=".priority"]').dispatchEvent('change')
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (id) => (game.items.get(id) as any)?.system.preEffects[0].changes[0].priority,
+                    importedItemId,
+                ),
+            )
+            .toBe(8)
+        await expect(advanced).toHaveAttribute('open', '')
+        await expect(advanced.locator('input[name$=".priority"]')).toBeVisible()
+        await assertAuthoringContainment(itemWindow)
+        await itemWindow.screenshot({ path: testInfo.outputPath('pre-effect-authoring.png') })
+        await page.evaluate((id) => game.items.get(id)?.sheet?.close(), importedItemId)
+        const reopened = await openImportedSpellSheet(page)
+        await openPreEffectsTab(reopened)
+        const saved = reopened.locator('.pre-effects-list .pre-effect-card').first()
+        await saved.locator('.change-advanced > summary').first().click()
+        await expect(saved.locator('input[name$=".changes.0.priority"]')).toHaveValue('8')
+        await expect(saved.locator('select[name$=".changes.0.damageType"]')).toHaveValue(
+            'TRUE_DAMAGE',
+        )
+        const deletion = saved.locator('.delete-pre-effect')
+        await expect(deletion).toHaveAttribute('data-tooltip', 'Pre-Effekt löschen')
+        expect(await deletion.evaluate((button) => button.closest('summary') === null)).toBe(true)
+        const before = await reopened.locator('.pre-effects-list .pre-effect-card').count()
+        await saved.locator('.pre-effect-accordion > summary').click()
+        await deletion.click()
+        await expect(reopened.locator('.pre-effects-list .pre-effect-card')).toHaveCount(before - 1)
+        await addAutomationFeature(reopened, 'damage')
+        await expect(reopened.locator('.pre-effects-list .pre-effect-card')).toHaveCount(before)
+    })
+
+    test('named forms retain cost and group IDs when reordered and reopened', async ({}, testInfo) => {
+        const page = session!.page
+        await page.evaluate(
+            (id) =>
+                game.items.get(id)?.update({
+                    'system.spellModificationGroups': [
+                        { id: 'anti-key', label: 'Antimagie', required: false },
+                        { id: 'damage-key', label: 'Schadensform', required: false },
+                    ],
+                    'system.spellModifications': [
+                        {
+                            id: 'counter-key',
+                            name: 'Gegenzauber',
+                            group: 'anti-key',
+                            effectMode: 'inherit',
+                            profile: { cost: { mode: 'set', value: 2 } },
+                            preEffects: [],
+                        },
+                        {
+                            id: 'damage-form-key',
+                            name: 'Schadenszauber',
+                            group: 'damage-key',
+                            effectMode: 'inherit',
+                            profile: { cost: { mode: 'add', value: 1 } },
+                            preEffects: [],
+                        },
+                    ],
+                }),
+            importedItemId,
+        )
+        const itemWindow = await openImportedSpellSheet(page)
+        await itemWindow.locator('.modifications-area > summary').click()
+        const editor = itemWindow.locator('.spell-modification-editor')
+        await expect(editor.locator('.spell-modification-group-card > legend').first()).toHaveText(
+            'Antimagie',
+        )
+        const form = editor.locator('.spell-modification-card').first()
+        await expect(form.locator('> legend')).toHaveText('Gegenzauber')
+        await expect(form.locator('input[name$=".id"]')).toBeHidden()
+        await expect(form.locator('select[name$=".group"] option[value="damage-key"]')).toHaveText(
+            'Schadensform',
+        )
+        await form.locator('select[name$=".group"]').selectOption('damage-key')
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (id) => (game.items.get(id) as any)?.system.spellModifications[0].group,
+                    importedItemId,
+                ),
+            )
+            .toBe('damage-key')
+        const cost = form.locator('input[name$=".profile.cost.value"]')
+        await expect(cost.locator('..').locator('label')).toHaveText('Kostenwert')
+        await cost.fill('7')
+        await cost.dispatchEvent('change')
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (id) =>
+                        (game.items.get(id) as any)?.system.spellModifications[0].profile.cost
+                            .value,
+                    importedItemId,
+                ),
+            )
+            .toBe(7)
+        await form.getByRole('button', { name: 'Form nach unten verschieben', exact: true }).click()
+        await expect(editor.locator('.spell-modification-card > legend').last()).toHaveText(
+            'Gegenzauber',
+        )
+        await assertAuthoringContainment(itemWindow)
+        await itemWindow.screenshot({ path: testInfo.outputPath('structured-spell-forms.png') })
+        await page.evaluate((id) => game.items.get(id)?.sheet?.close(), importedItemId)
+        const reopened = await openImportedSpellSheet(page)
+        await reopened.locator('.modifications-area > summary').click()
+        const saved = reopened.locator('.spell-modification-card').last()
+        await expect(saved.locator('select[name$=".group"]')).toHaveValue('damage-key')
+        await expect(saved.locator('input[name$=".profile.cost.value"]')).toHaveValue('7')
+        await saved.locator(':scope > .authoring-advanced > summary').click()
+        await expect(saved.locator('input[name$=".id"]')).toHaveValue('counter-key')
+        const stored = await page.evaluate(
+            (id) => (game.items.get(id) as any)?.system.spellModifications.map((entry) => entry.id),
+            importedItemId,
+        )
+        expect(stored).toEqual(['damage-form-key', 'counter-key'])
+    })
+
+    test('outcome modifier deletion preserves the base modifier and other outcome entries', async ({}, testInfo) => {
+        const page = session!.page
+        await page.evaluate(
+            (id) =>
+                game.items.get(id)?.update({
+                    'system.preEffects': [
+                        {
+                            baseDuration: 3,
+                            instant: false,
+                            changes: [],
+                            ilarisModifiers: [
+                                { phase: 'prepare', target: 'at', value: '2', operation: 'add' },
+                            ],
+                            avoidTest: { enabled: true, attribut: 'KO', resistDifficulty: 12 },
+                            resistanceOutcomes: {
+                                success: {
+                                    enabled: true,
+                                    changes: [],
+                                    ilarisModifiers: [
+                                        { target: 'at', value: '1' },
+                                        { target: 'vt', value: '3' },
+                                    ],
+                                },
+                            },
+                        },
+                    ],
+                }),
+            importedItemId,
+        )
+        const itemWindow = await openImportedSpellSheet(page)
+        await openPreEffectsTab(itemWindow)
+        const card = itemWindow.locator('.pre-effects-list .pre-effect-card')
+        const outcome = card.locator('.outcome-payload[data-outcome="success"]')
+        await expect(outcome.locator('.ilaris-modifier-card')).toHaveCount(2)
+        await outcome.locator('.delete-ilaris-modifier').first().click()
+        await expect(outcome.locator('.ilaris-modifier-card')).toHaveCount(1)
+        await expect(outcome.locator('input[name$=".value"]')).toHaveValue('3')
+        await expect(card.locator('.ilaris-modifiers-list input[name$=".value"]')).toHaveValue('2')
+        const saved = await page.evaluate(
+            (id) => (game.items.get(id) as any)?.system.preEffects[0],
+            importedItemId,
+        )
+        expect(saved.ilarisModifiers).toEqual([expect.objectContaining({ value: '2' })])
+        expect(saved.resistanceOutcomes.success.ilarisModifiers).toEqual([
+            expect.objectContaining({ value: '3' }),
+        ])
+        await itemWindow.screenshot({ path: testInfo.outputPath('nested-outcome-action.png') })
+    })
 
     async function addAutomationFeature(
         itemWindow: import('@playwright/test').Locator,
@@ -269,6 +509,11 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         if ((await accordion.getAttribute('open')) === null) {
             await accordion.locator('> summary').click()
         }
+        // Marker IDs now belong to collapsed technical controls; the active payload remains editable.
+        await card
+            .locator('.outcome-payload[data-outcome="failure"] .authoring-advanced > summary')
+            .first()
+            .click()
         await expect(
             card
                 .locator('.outcome-payload[data-outcome="failure"]')

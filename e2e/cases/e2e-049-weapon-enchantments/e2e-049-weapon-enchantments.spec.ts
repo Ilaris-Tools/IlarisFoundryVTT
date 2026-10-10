@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test'
 import { assertE2EBaseline } from '../../shared/baseline'
 import { runE2ECleanups } from '../../shared/isolation.js'
+import { classifyUIRuntimeDiagnostics } from '../../shared/ui-diagnostics'
 
 import {
     ActorDefaultSnapshot,
@@ -103,9 +104,12 @@ test.describe('E2E-049 · weapon enchantments', () => {
 
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
-        session.page.on('pageerror', (error) => diagnostics.push(error.stack || error.message))
+        session.page.on('pageerror', (error) =>
+            diagnostics.push(`pageerror: ${error.stack || error.message}`),
+        )
         session.page.on('console', (message) => {
-            if (message.type() === 'error') diagnostics.push(message.text())
+            if (['warning', 'error'].includes(message.type()))
+                diagnostics.push(`${message.type()}: ${message.text()}`)
         })
     })
 
@@ -132,9 +136,9 @@ test.describe('E2E-049 · weapon enchantments', () => {
                     ['nahkampfwaffe', 'fernkampfwaffe'].includes(item.type),
                 ) as any[]
                 const first = weapons.find((item) => item.type === 'nahkampfwaffe')
-                const second = weapons.find((item) => item.id !== first?.id)
+                const second = weapons.find((item) => item.type === 'fernkampfwaffe')
                 if (!first || !second)
-                    throw new Error('E2E benötigt zwei eigene Waffen, davon eine Nahkampfwaffe.')
+                    throw new Error('E2E benötigt eine eigene Nahkampf- und Fernkampfwaffe.')
                 const data = source.toObject()
                 delete data._id
                 data.name = spellName
@@ -177,7 +181,7 @@ test.describe('E2E-049 · weapon enchantments', () => {
         await clearChatLog(page)
     })
 
-    test.afterEach(async () => {
+    test.afterEach(async ({}, testInfo) => {
         const page = session!.page
         await runE2ECleanups([
             { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
@@ -192,6 +196,24 @@ test.describe('E2E-049 · weapon enchantments', () => {
             },
             { name: 'clear chat', run: () => clearChatLog(page) },
             { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+            {
+                name: 'runtime diagnostics',
+                run: async () => {
+                    const warnings = diagnostics
+                        .filter((diagnostic) => diagnostic.startsWith('warning: '))
+                        .map((diagnostic) => diagnostic.replace(/^warning: /, ''))
+                    const classified = classifyUIRuntimeDiagnostics(warnings)
+                    if (classified.accepted.length)
+                        await testInfo.attach('known-v14-baseline-diagnostics', {
+                            body: JSON.stringify(classified.accepted, null, 2),
+                            contentType: 'application/json',
+                        })
+                    expect([
+                        ...diagnostics.filter((diagnostic) => !diagnostic.startsWith('warning: ')),
+                        ...classified.unexpected,
+                    ]).toEqual([])
+                },
+            },
         ])
     })
 
@@ -329,6 +351,185 @@ test.describe('E2E-049 · weapon enchantments', () => {
             },
             { timeout: 15000 },
         )
-        expect(diagnostics).toEqual([])
+    })
+
+    test('melee and ranged sheets group legacy and Item enchantments once', async ({}, testInfo) => {
+        const page = session!.page
+        await page.evaluate(
+            async ({ actorName, weapons }) => {
+                const actor = game.actors?.getName(actorName) as any
+                for (const weaponData of weapons) {
+                    const weapon = actor?.items.get(weaponData.id) as any
+                    if (!weapon) throw new Error(`E2E weapon ${weaponData.id} missing`)
+                    await weapon.update({
+                        'system.eigenschaften': [],
+                        'flags.ilaris.weaponEnchantments': [
+                            {
+                                applicationId: `e2e-legacy-${weapon.id}`,
+                                source: { spellName: 'Alte Bindung' },
+                                magisch: true,
+                                lifecycle: { type: 'persistent' },
+                            },
+                        ],
+                    })
+                    await weapon.createEmbeddedDocuments('ActiveEffect', [
+                        {
+                            name: 'Neue Bindung',
+                            transfer: false,
+                            changes: [],
+                            flags: {
+                                ilaris: {
+                                    applicationId: `e2e-item-${weapon.id}`,
+                                    itemEffectKind: 'override',
+                                    spellName: 'Neue Bindung',
+                                },
+                            },
+                            system: { ilarisTiming: { durationType: 'infinite' } },
+                        },
+                    ])
+                }
+            },
+            { actorName: ACTOR_NAME, weapons: setup.weapons },
+        )
+
+        for (const weapon of setup.weapons) {
+            await closeOpenApplications(page)
+            const actorSheet = await openActorSheet(page, ACTOR_NAME)
+            await actorSheet.locator('nav [data-tab="kampf"]').click()
+            await actorSheet
+                .locator(`section.tab.kampf [data-action="itemEdit"][data-itemid="${weapon.id}"]`)
+                .click()
+            const weaponSheet = page.locator('.application.waffe').last()
+            await expect(weaponSheet).toBeVisible()
+            const enchantments = weaponSheet.locator('section.item-effect-applications')
+            await expect(enchantments).toHaveCount(1)
+            await expect(enchantments.locator('h3')).toHaveText('Aktive Verzauberungen')
+            await expect(enchantments.locator('.weapon-enchantment-entry')).toContainText(
+                'Alte Bindung',
+            )
+            await expect(enchantments.locator('.item-effect-entry')).toContainText('Neue Bindung')
+            await expect(
+                enchantments.locator('[data-action="releaseWeaponEnchantment"]'),
+            ).toHaveCount(1)
+            await expect(enchantments.locator('[data-action="releaseItemEffect"]')).toHaveCount(1)
+            await expect(weaponSheet.locator('.weapon-properties-empty')).toBeVisible()
+            const readGeometry = () =>
+                weaponSheet.evaluate((sheet) => {
+                    const content = sheet.querySelector('.window-content') as HTMLElement
+                    const viewport = content.getBoundingClientRect()
+                    const left = viewport.left + content.clientLeft
+                    const right = left + content.clientWidth
+                    const selectors = [
+                        '.sheet-header',
+                        '.sheet-header input[name="name"]',
+                        '.weapon-properties-empty',
+                        '.add-eigenschaft',
+                        '.item-effect-applications h3',
+                        '[data-action="releaseWeaponEnchantment"]',
+                        '[data-action="releaseItemEffect"]',
+                    ]
+                    return {
+                        scrollWidth: content.scrollWidth,
+                        clientWidth: content.clientWidth,
+                        scrollLeft: content.scrollLeft,
+                        left,
+                        right,
+                        bounds: selectors.map((selector) => {
+                            const element = sheet.querySelector(selector) as HTMLElement
+                            const rect = element.getBoundingClientRect()
+                            const text = document.createRange()
+                            text.selectNodeContents(element)
+                            const textRect = text.getBoundingClientRect()
+                            return {
+                                selector,
+                                left: rect.left,
+                                right: rect.right,
+                                textLeft: textRect.width ? textRect.left : rect.left,
+                                textRight: textRect.width ? textRect.right : rect.right,
+                                ancestors: Array.from(
+                                    (function* () {
+                                        let ancestor = element.parentElement
+                                        while (ancestor && ancestor !== sheet) {
+                                            yield ancestor
+                                            ancestor = ancestor.parentElement
+                                        }
+                                    })(),
+                                ).map((ancestor) => {
+                                    const bounds = ancestor.getBoundingClientRect()
+                                    return {
+                                        tag: ancestor.tagName,
+                                        classes: ancestor.className,
+                                        scrollLeft: ancestor.scrollLeft,
+                                        left: bounds.left + ancestor.clientLeft,
+                                        right:
+                                            bounds.left +
+                                            ancestor.clientLeft +
+                                            ancestor.clientWidth,
+                                        overflowX: getComputedStyle(ancestor).overflowX,
+                                    }
+                                }),
+                            }
+                        }),
+                    }
+                })
+            const geometry = await readGeometry()
+            await testInfo.attach(`${weapon.type}-sheet-geometry`, {
+                body: JSON.stringify(geometry, null, 2),
+                contentType: 'application/json',
+            })
+            expect(geometry.scrollLeft).toBe(0)
+            expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth + 1)
+            for (const bounds of geometry.bounds) {
+                expect(
+                    bounds.left,
+                    `${weapon.type}: ${bounds.selector} left edge`,
+                ).toBeGreaterThanOrEqual(geometry.left - 1)
+                expect(
+                    bounds.right,
+                    `${weapon.type}: ${bounds.selector} right edge`,
+                ).toBeLessThanOrEqual(geometry.right + 1)
+            }
+            await expect(
+                page.locator('#notifications .notification.info').filter({
+                    hasText: /Bindung wurde gelöst/,
+                }),
+            ).toHaveCount(0)
+            await weaponSheet.screenshot({
+                path: testInfo.outputPath(`${weapon.type}-mixed-enchantments.png`),
+            })
+            const afterCapture = await readGeometry()
+            await testInfo.attach(`${weapon.type}-sheet-geometry-after-capture`, {
+                body: JSON.stringify(afterCapture, null, 2),
+                contentType: 'application/json',
+            })
+            expect(afterCapture.scrollLeft).toBe(0)
+            expect(afterCapture.scrollWidth).toBeLessThanOrEqual(afterCapture.clientWidth + 1)
+            for (const bounds of afterCapture.bounds) {
+                expect(
+                    bounds.textLeft,
+                    `${weapon.type}: ${bounds.selector} visible text left`,
+                ).toBeGreaterThanOrEqual(afterCapture.left - 1)
+                expect(
+                    bounds.textRight,
+                    `${weapon.type}: ${bounds.selector} visible text right`,
+                ).toBeLessThanOrEqual(afterCapture.right + 1)
+                for (const ancestor of bounds.ancestors) {
+                    expect(
+                        ancestor.scrollLeft,
+                        `${weapon.type}: ${bounds.selector} ancestor ${ancestor.classes}`,
+                    ).toBe(0)
+                    if (['auto', 'scroll', 'hidden', 'clip'].includes(ancestor.overflowX)) {
+                        expect(
+                            bounds.textLeft,
+                            `${weapon.type}: ${bounds.selector} ancestor clip left`,
+                        ).toBeGreaterThanOrEqual(ancestor.left - 1)
+                        expect(
+                            bounds.textRight,
+                            `${weapon.type}: ${bounds.selector} ancestor clip right`,
+                        ).toBeLessThanOrEqual(ancestor.right + 1)
+                    }
+                }
+            }
+        }
     })
 })

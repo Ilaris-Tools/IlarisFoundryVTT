@@ -6,6 +6,16 @@ import { runE2ECleanups } from '../../shared/isolation.js'
 
 const FLAG_KEY = 'e2eZoneAdministration'
 
+async function waitForUnobscuredWorld(page: import('@playwright/test').Page) {
+    // Canvas initialization is a documented Promise; ready/loading describe
+    // actual scene state, including a redraw caused by a UI theme update.
+    await page.evaluate(async () => {
+        await canvas.initializing
+    })
+    await expect.poll(() => page.evaluate(() => canvas.ready && !canvas.loading)).toBe(true)
+    await expect(page.getByText('Loading Foundry Virtual Tabletop', { exact: false })).toBeHidden()
+}
+
 type ZoneFixture = {
     targetRegionId: string
     comparisonRegionId: string
@@ -188,11 +198,13 @@ test.describe('E2E-040 · Zone administration', () => {
 
     test.beforeEach(async ({ page }) => {
         diagnostics = []
+        await loginAndJoinWorld(page, foundryConfig)
+        await waitForUnobscuredWorld(page)
         page.on('pageerror', (error) => diagnostics.push(`pageerror: ${error.message}`))
         page.on('console', (message) => {
-            if (message.type() === 'error') diagnostics.push(`console: ${message.text()}`)
+            if (['warning', 'error'].includes(message.type()))
+                diagnostics.push(`console: ${message.text()}`)
         })
-        await loginAndJoinWorld(page, foundryConfig)
         savedUiConfig = await page.evaluate(() =>
             foundry.utils.deepClone(game.settings.get('core', 'uiConfig')),
         )
@@ -221,7 +233,7 @@ test.describe('E2E-040 · Zone administration', () => {
 
     test('lets a GM select, extend, reconcile, and dismiss only the chosen Zone', async ({
         page,
-    }) => {
+    }, testInfo) => {
         const currentFixture = await createZoneAdministrationFixture(page)
         fixture = currentFixture
         const regionsControl = page
@@ -238,7 +250,12 @@ test.describe('E2E-040 · Zone administration', () => {
         const manager = page.locator('.zone-administration-dialog').last()
         await expect(manager).toBeVisible()
         await expect(manager).toContainText('Ilaris-Zonen verwalten')
-        await expect(manager).toContainText('E2E Unvollständige Zone')
+        await expect(
+            manager.getByRole('heading', { name: 'Ilaris-Zonen verwalten', exact: true }),
+        ).toHaveCount(1)
+        await expect(manager.locator('.zone-administration-warnings ul > li')).toContainText(
+            'E2E Unvollständige Zone',
+        )
         const targetRow = manager
             .locator(`[data-zone-id="${currentFixture.targetRegionId}"]`)
             .first()
@@ -247,11 +264,14 @@ test.describe('E2E-040 · Zone administration', () => {
             .first()
         await expect(targetRow).toContainText('E2E Verwaltungszone Alpha')
         await expect(comparisonRow).toContainText('E2E Verwaltungszone Beta')
+        await expect(comparisonRow).toContainText('1 Mitglied · passive Wirkungen')
+        await expect(manager).not.toContainText('Mitglied(er)')
         await expect(targetRow.locator('[data-action="selectZone"]')).toBeVisible()
         await expect(targetRow.locator('[data-action="editZone"]')).toBeVisible()
         await expect(targetRow.locator('[data-action="saveDuration"]')).toBeVisible()
         await expect(targetRow.locator('[data-action="dismissZone"]')).toBeVisible()
-        await manager.screenshot({ path: 'test-results/e2e-040-zone-administration-light.png' })
+        await waitForUnobscuredWorld(page)
+        await manager.screenshot({ path: testInfo.outputPath('zone-administration-light.png') })
 
         await targetRow.locator('[data-action="selectZone"]').click()
         await expect
@@ -305,6 +325,9 @@ test.describe('E2E-040 · Zone administration', () => {
         )
         expect(afterReconciliation.membership).toContain(currentFixture.targetTokenId)
         expect(afterReconciliation.messageIds).toEqual(currentFixture.messageIds)
+        await expect(
+            page.getByText('Ilaris-Zonen wurden abgeglichen.', { exact: true }),
+        ).toBeHidden()
 
         for (const theme of ['light', 'dark']) {
             await page.evaluate(
@@ -321,8 +344,9 @@ test.describe('E2E-040 · Zone administration', () => {
             )
             await expect(page.locator(`body.theme-${theme}`)).toBeVisible()
             await expect(manager).toBeVisible()
+            await waitForUnobscuredWorld(page)
             await manager.screenshot({
-                path: `test-results/e2e-040-zone-administration-${theme}.png`,
+                path: testInfo.outputPath(`zone-administration-${theme}.png`),
             })
         }
 

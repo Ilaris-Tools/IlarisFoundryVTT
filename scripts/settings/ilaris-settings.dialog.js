@@ -3,7 +3,11 @@ import {
     IlarisAutomatisierungSettingNames,
     ConfigureGameSettingsCategories,
 } from './configure-game-settings.model.js'
-import { normalizeDamageType, serializeDefaultDamageTypes } from './damage-types.js'
+import {
+    normalizeDamageType,
+    prepareDamageTypeRows,
+    serializeDefaultDamageTypes,
+} from './damage-types.js'
 import { ELEMENTAL_SIDE_EFFECTS } from '../effects/elemental-side-effects.js'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
@@ -63,8 +67,8 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
             initial: TAB_IDS.USED_COMPENDIEN,
             tabs: [
                 { id: TAB_IDS.USED_COMPENDIEN, label: 'Benutzte Kompendien' },
-                { id: TAB_IDS.GENERAL, label: 'Allgemein' },
                 { id: TAB_IDS.AUTOMATION, label: 'Automatisierung' },
+                { id: TAB_IDS.GENERAL, label: 'Allgemein' },
             ],
         },
     }
@@ -155,6 +159,7 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
         }
 
         context.damageTypes = this.damageTypes ??= this._parseDamageTypes()
+        context.damageTypeRows = prepareDamageTypeRows(context.damageTypes, ELEMENTAL_SIDE_EFFECTS)
 
         return context
     }
@@ -574,7 +579,7 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
         }
 
         await this.close()
-        if (hasChanges) SettingsConfig.reloadConfirm()
+        if (hasChanges) foundry.applications.settings.SettingsConfig.reloadConfirm()
     }
 
     static async #onResetSettings(event, target) {

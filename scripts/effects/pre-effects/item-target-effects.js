@@ -2,7 +2,7 @@
 import { IlarisGameSettingNames } from '../../settings/configure-game-settings.model.js'
 import { IlarisSupernaturalStackingMode } from '../utils/ilaris-modifier-constants.js'
 
-const CHANGE_MODES = Object.freeze({ add: 2, multiply: 1, override: 5 })
+const SUPPORTED_CHANGE_TYPES = new Set(['add', 'multiply', 'override'])
 const NUMERIC_FIELDS = new Set(['system.haerte', 'system.rs', 'system.schadenBonus'])
 const TEXT_FIELDS = new Set(['system.schadenstyp'])
 
@@ -72,30 +72,34 @@ export function materializeItemChanges(item, profile, maechtigeQs = 0) {
         )
         .map((change) => {
             const key = String(change.key || '')
-            const mode = CHANGE_MODES[change.type]
-            if (!mode || !(NUMERIC_FIELDS.has(key) || TEXT_FIELDS.has(key)))
+            const type = String(change.type || '')
+            if (
+                !SUPPORTED_CHANGE_TYPES.has(type) ||
+                !(NUMERIC_FIELDS.has(key) || TEXT_FIELDS.has(key))
+            )
                 throw new TypeError(`Nicht unterstützter Item-Effektpfad: ${key}`)
             const prepared = foundry.utils.getProperty(item, key)
             if (prepared === undefined)
                 throw new TypeError(`Der Item-Effektpfad ${key} existiert nicht.`)
             if (NUMERIC_FIELDS.has(key) && typeof prepared !== 'number')
                 throw new TypeError(`Der Item-Effektpfad ${key} muss numerisch sein.`)
-            if (
-                TEXT_FIELDS.has(key) &&
-                (mode !== CHANGE_MODES.override || typeof prepared !== 'string')
-            )
+            if (TEXT_FIELDS.has(key) && (type !== 'override' || typeof prepared !== 'string'))
                 throw new TypeError(`Der Item-Effektpfad ${key} erfordert einen Text-Override.`)
             const value = NUMERIC_FIELDS.has(key)
                 ? String(numericValue(change, maechtigeQs))
                 : String(change.value || '').trim()
             if (TEXT_FIELDS.has(key) && !value)
                 throw new TypeError(`Der Item-Effektpfad ${key} benötigt einen Textwert.`)
-            return { key, mode, value, priority: Number(change.priority) || null }
+            return { key, type, value, priority: Number(change.priority) || null }
         })
 }
 
 function effectiveDuration(profile, fallback) {
     return Math.max(0, Math.trunc(Number(fallback ?? profile.baseDuration) || 0))
+}
+
+function changePriority(change) {
+    return Number(change.priority) || globalThis.CONST.ACTIVE_EFFECT_CHANGE_TYPES[change.type]
 }
 
 function getStackingMode() {
@@ -199,11 +203,7 @@ export function prepareItemTargetEffects(item) {
         .filter((effect) => effect.flags?.ilaris?.itemEffectKind === 'item')
         .filter((effect) => !effect.disabled && !effect.isSuppressed && !effect.transfer)
         .flatMap((effect) => asArray(effect.changes).map((change) => ({ effect, change })))
-        .sort(
-            (left, right) =>
-                (Number(left.change.priority) || left.change.mode * 10) -
-                (Number(right.change.priority) || right.change.mode * 10),
-        )
+        .sort((left, right) => changePriority(left.change) - changePriority(right.change))
     for (const { effect, change } of changes) {
         const key = String(change.key || '')
         if (!(NUMERIC_FIELDS.has(key) || TEXT_FIELDS.has(key)))
@@ -216,10 +216,7 @@ export function prepareItemTargetEffects(item) {
             (!Number.isFinite(Number(change.value)) || typeof prepared !== 'number')
         )
             throw new TypeError(`Der Item-Effektpfad ${key} benötigt einen numerischen Wert.`)
-        if (
-            TEXT_FIELDS.has(key) &&
-            (change.mode !== CHANGE_MODES.override || typeof prepared !== 'string')
-        )
+        if (TEXT_FIELDS.has(key) && (change.type !== 'override' || typeof prepared !== 'string'))
             throw new TypeError(`Der Item-Effektpfad ${key} erfordert einen Text-Override.`)
         effect.constructor.applyChange(item, change, { modifyTarget: true })
     }

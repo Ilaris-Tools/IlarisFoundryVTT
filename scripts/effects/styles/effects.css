@@ -72,3 +72,25 @@
   color: #666;
   font-style: italic;
 }
+
+.ilaris-effect-config .tab.duration,
+.ilaris-effect-config .tab.ilaris-modifiers {
+  min-height: 0;
+}
+
+.ilaris-effect-config .tab fieldset {
+  margin-bottom: 10px;
+}
+
+.ilaris-effect-config .ilaris-modifier-card {
+  position: relative;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid var(--color-border-light-tertiary);
+  border-radius: 4px;
+}
+
+.ilaris-effect-config .ilaris-modifier-card .delete-ilaris-modifier {
+  width: auto;
+  float: right;
+}

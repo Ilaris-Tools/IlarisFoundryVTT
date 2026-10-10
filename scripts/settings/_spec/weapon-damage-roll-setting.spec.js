@@ -68,7 +68,7 @@ describe('weapon damage roll expansion setting', () => {
             return false
         })
         game.settings.set.mockResolvedValue(undefined)
-        global.SettingsConfig = { reloadConfirm: jest.fn() }
+        global.foundry.applications.settings = { SettingsConfig: { reloadConfirm: jest.fn() } }
         const dialog = new IlarisSettingsDialog()
         dialog.element = {
             querySelectorAll: jest.fn().mockReturnValue([]),
@@ -88,6 +88,7 @@ describe('weapon damage roll expansion setting', () => {
             IlarisGameSettingNames.expandWeaponDamageMultipliers,
             true,
         )
+        expect(foundry.applications.settings.SettingsConfig.reloadConfirm).toHaveBeenCalledTimes(1)
     })
 
     it('resets the setting to disabled for the world', async () => {

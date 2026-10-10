@@ -9,10 +9,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { assertE2EBaseline } from '../../shared/baseline'
 import { runE2ECleanups } from '../../shared/isolation.js'
+import { serializeDefaultDamageTypes } from '../../../scripts/settings/damage-types.js'
 import {
     closeOpenApplications,
     createE2ESession,
     restoreFoundrySetting,
+    setFoundrySettingForTest,
 } from '../../shared/fixtures/foundry'
 
 async function dismissReloadDialog(page: Page) {
@@ -41,7 +43,8 @@ test.describe('E2E-031 · Damage Type Settings', () => {
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
         session.page.on('console', (message) => {
-            if (message.type() === 'error') runtimeDiagnostics.push(`console: ${message.text()}`)
+            if (['warning', 'error'].includes(message.type()))
+                runtimeDiagnostics.push(`console: ${message.text()}`)
         })
         session.page.on('pageerror', (error) =>
             runtimeDiagnostics.push(`pageerror: ${error.stack || error.message}`),
@@ -87,6 +90,90 @@ test.describe('E2E-031 · Damage Type Settings', () => {
             },
             { name: 'runtime diagnostics', run: () => expect(runtimeDiagnostics).toEqual([]) },
         ])
+    })
+
+    test('shows all default damage types, elemental names and three settings tabs', async ({}, testInfo) => {
+        const page = session!.page
+        // The published world can retain an older, house-ruled 14-entry registry.
+        // This case verifies the current system defaults and restores the exact world value.
+        const defaults = serializeDefaultDamageTypes()
+        await setFoundrySettingForTest(
+            page,
+            damageTypesSetting.namespace,
+            damageTypesSetting.key,
+            defaults,
+        )
+        expect(await page.evaluate(() => game.settings.get('Ilaris', 'damageTypes'))).toBe(defaults)
+        await page.locator('#sidebar-tabs [data-tab="settings"]').click()
+        await page.locator('#settings button[data-action="openApp"][data-app="configure"]').click()
+        const coreSettings = page.locator('#settings-config')
+        await expect(coreSettings).toBeVisible()
+        await coreSettings.locator('nav [data-tab="system"]').click()
+        await coreSettings
+            .locator('button[data-action="openSubmenu"][data-key="Ilaris.ilarisSettingsMenu"]')
+            .click()
+
+        const dialog = page.locator('.settings-dialog').last()
+        await expect(dialog).toBeVisible({ timeout: 15000 })
+        const navigation = dialog.locator('nav[data-group="primary"] [data-tab]')
+        await expect(navigation).toHaveCount(3)
+        await expect(navigation).toHaveText(['Benutzte Kompendien', 'Automatisierung', 'Allgemein'])
+        await navigation.filter({ hasText: 'Automatisierung' }).click()
+        await expect(dialog.locator('.automation-settings-group .setting-row')).toHaveCount(2)
+        await expect(dialog.locator('.automation .setting-group-hint')).toBeVisible()
+
+        await navigation.filter({ hasText: 'Allgemein' }).click()
+        const table = dialog.locator('.damage-type-table')
+        await expect(table.locator('thead th')).toHaveText([
+            'Anzeigename',
+            'Wirkung',
+            'Elementarer Nebeneffekt',
+            'Schlüssel',
+            'Aktionen',
+        ])
+        await expect(table.locator('tbody tr')).toHaveCount(14)
+        for (const [key, name, attribute] of [
+            ['FEUER', 'Nachbrennen', 'KO'],
+            ['EIS', 'Erfrieren', 'KO'],
+            ['ERZ', 'Niederschmettern', 'KK'],
+            ['HUMUS', 'Fesseln', 'GE'],
+            ['LUFT', 'Zurückstoßen', 'KK'],
+            ['WASSER', 'Ertränken', 'GE'],
+        ]) {
+            const row = table
+                .locator('tbody tr')
+                .filter({ has: page.locator(`td:text-is("${key}")`) })
+            await expect(row.locator('.damage-type-side-effect')).toContainText(
+                `${name} (${attribute})`,
+            )
+            await expect(row.locator('.damage-type-behavior .damage-type-chip')).toHaveCount(2)
+        }
+        await expect(table.locator('.damage-type-row').first().locator('td').first()).toHaveText(
+            'Profan (Wunden)',
+        )
+        await expect(table.locator('.damage-type-row').first().locator('td').nth(3)).toHaveText(
+            'PROFAN',
+        )
+        await expect(table.locator('.edit-damage-type').first()).toHaveAttribute(
+            'data-tooltip',
+            'Bearbeiten',
+        )
+        const alignment = await table.evaluate((element) => {
+            const headers = Array.from(element.querySelectorAll('thead th'))
+            const rows = Array.from(element.querySelectorAll('tbody tr'))
+            return rows.every((row) =>
+                Array.from(row.querySelectorAll('td')).every(
+                    (cell, index) =>
+                        Math.abs(
+                            cell.getBoundingClientRect().left -
+                                headers[index].getBoundingClientRect().left,
+                        ) < 2,
+                ),
+            )
+        })
+        expect(alignment).toBe(true)
+        await table.scrollIntoViewIfNeeded()
+        await dialog.screenshot({ path: testInfo.outputPath('settings-damage-types.png') })
     })
 
     test('supports edit, add, delete, behavior persistence, and reopening', async () => {

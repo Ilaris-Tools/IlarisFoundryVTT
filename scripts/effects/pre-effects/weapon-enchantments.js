@@ -76,9 +76,7 @@ export function getWeaponDamageType(item) {
         (effect) =>
             effect.transfer !== true &&
             asArray(effect.changes).some(
-                (change) =>
-                    change?.key === 'system.schadenstyp' &&
-                    Number(change.mode) === (globalThis.CONST?.ACTIVE_EFFECT_MODES?.OVERRIDE ?? 5),
+                (change) => change?.key === 'system.schadenstyp' && change.type === 'override',
             ),
     )
     if (hasItemOverride || preparedType !== 'PROFAN') return preparedType

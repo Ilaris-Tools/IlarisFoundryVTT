@@ -83,6 +83,45 @@
 }
 
 /* Multiple summaries layout */
+.ilaris.combat-dialog [data-application-part="summaries"] button.modifier-summary {
+  display: block;
+  height: auto;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  line-height: normal;
+  font: inherit;
+  color: inherit;
+}
+
+.ilaris.combat-dialog [data-application-part="summaries"] .summary-heading {
+  display: block;
+  font-weight: bold;
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(120, 46, 34, 0.3);
+  color: #782e22;
+}
+
+.ilaris.combat-dialog [data-application-part="summaries"] .modifier-section {
+  display: block;
+}
+
+.ilaris.combat-dialog [data-application-part="summaries"] .summary-divider {
+  display: block;
+  border-top: 1px solid rgba(120, 46, 34, 0.2);
+  margin: 8px 0;
+}
+
+.ilaris.combat-dialog .maneuver-header {
+  height: auto;
+  justify-content: space-between;
+}
+
+.ilaris.combat-dialog .banishment-group {
+  margin: 0.75rem 0;
+}
+
 .ilaris.combat-dialog [data-application-part="summaries"] .all-summaries {
   display: flex;
   flex-direction: column;
@@ -103,7 +142,7 @@
   border-color: rgba(139, 0, 0, 0.3) !important;
 }
 
-.ilaris.combat-dialog [data-application-part="summaries"] .attack-summary h4 {
+.ilaris.combat-dialog [data-application-part="summaries"] .attack-summary :is(h4, .summary-heading) {
   color: #8b0000;
   border-bottom-color: #8b0000;
 }
@@ -118,7 +157,7 @@
   border-color: rgba(0, 100, 0, 0.3) !important;
 }
 
-.ilaris.combat-dialog [data-application-part="summaries"] .defense-summary h4 {
+.ilaris.combat-dialog [data-application-part="summaries"] .defense-summary :is(h4, .summary-heading) {
   color: #006400;
   border-bottom-color: #006400;
 }
@@ -139,7 +178,7 @@
   border-color: rgba(204, 68, 0, 0.3) !important;
 }
 
-.ilaris.combat-dialog [data-application-part="summaries"] .damage-summary h4 {
+.ilaris.combat-dialog [data-application-part="summaries"] .damage-summary :is(h4, .summary-heading) {
   color: #cc4400;
   border-bottom-color: #cc4400;
 }
@@ -167,19 +206,31 @@
   border-color: rgba(65, 105, 225, 0.3) !important;
 }
 
-.ilaris.combat-dialog [data-application-part="summaries"] .energy-summary h4 {
+.ilaris.combat-dialog [data-application-part="summaries"] .energy-summary :is(h4, .summary-heading) {
   color: #4169e1;
   border-bottom-color: #4169e1;
 }
 
-.ilaris.combat-dialog [data-application-part="summaries"] .talent-summary {
+.ilaris.combat-dialog [data-application-part="summaries"] .talent-summary,
+.ilaris.combat-dialog [data-application-part="summaries"] .spell-summary {
   border-left: 4px solid #8a2be2 !important;
   border-color: rgba(138, 43, 226, 0.3) !important;
 }
 
-.ilaris.combat-dialog [data-application-part="summaries"] .talent-summary h4 {
+.ilaris.combat-dialog [data-application-part="summaries"] .talent-summary :is(h4, .summary-heading),
+.ilaris.combat-dialog [data-application-part="summaries"] .spell-summary :is(h4, .summary-heading) {
   color: #8a2be2;
   border-bottom-color: #8a2be2;
+}
+
+.ilaris.fertigkeit-dialog .talent-warning {
+  color: #b8860b;
+  font-style: italic;
+  margin-bottom: 0.5em;
+}
+
+.ilaris.fertigkeit-dialog .talent-warning[hidden] {
+  display: none;
 }
 
 /* Clickable summary styling */
@@ -343,7 +394,7 @@
     transform: translateY(-1px);
 }
 
-.ilaris.combat-dialog .clickable-summary h4 {
+.ilaris.combat-dialog .clickable-summary :is(h4, .summary-heading) {
     cursor: pointer;
     font-weight: bold;
 }
@@ -353,7 +404,7 @@
     box-shadow: 0 0 8px rgba(139, 0, 0, 0.3);
 }
 
-.ilaris.combat-dialog .clickable-summary.angreifen:hover h4 {
+.ilaris.combat-dialog .clickable-summary.angreifen:hover :is(h4, .summary-heading) {
     color: #8b0000 !important;
     text-shadow: 0 0 3px rgba(139, 0, 0, 0.5);
 }
@@ -363,7 +414,7 @@
     box-shadow: 0 0 8px rgba(0, 100, 0, 0.3);
 }
 
-.ilaris.combat-dialog .clickable-summary.verteidigen:hover h4 {
+.ilaris.combat-dialog .clickable-summary.verteidigen:hover :is(h4, .summary-heading) {
     color: #006400 !important;
     text-shadow: 0 0 3px rgba(0, 100, 0, 0.5);
 }
@@ -373,7 +424,7 @@
     box-shadow: 0 0 8px rgba(204, 68, 0, 0.3);
 }
 
-.ilaris.combat-dialog .clickable-summary.schaden:hover h4 {
+.ilaris.combat-dialog .clickable-summary.schaden:hover :is(h4, .summary-heading) {
     color: #cc4400 !important;
     text-shadow: 0 0 3px rgba(204, 68, 0, 0.5);
 }
