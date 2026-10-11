@@ -13,7 +13,7 @@ The damage-type registry already stores key, label and behavior for 14 defaults.
 1. Build presentation rows in the existing settings context from the configured registry, using the existing `ELEMENTAL_SIDE_EFFECTS` display-name/check-attribute source. Do not infer names by title-casing keys.
 2. Render a semantic five-column table/list with bounded chips and responsive wrapping inside cells. Preserve edit/delete actions and all 14 default entries; keep custom entries visible too.
 3. Use the `TABS`/context label as the single navigation caption. Move controls next to labels via local layout CSS; remove inline widths. Retain the three existing tabs required by the current settings spec and shown by mockup 06. Add a short introductory hint to the sparse automation tab and group its two controls compactly.
-4. Use `data-tooltip` plus accessible labels on icon buttons. Keep existing colors.
+4. Use `data-tooltip` plus accessible labels on icon buttons. The 2026-10-11 screenshot exposed an unreadable light-on-light table header because two global `tr` rules in `scripts/actors/styles/sidebar.css` painted beige over Foundry's dark header. Scope those rules to `.table`, which is used by the current hero-sheet tables, so Foundry's `--table-header-bg-color` and inherited header text can render normally. Do not introduce a system-specific palette or alter the registry rows and actions.
 
 ## API Surface
 
@@ -37,4 +37,4 @@ None blocking. Keep the current automation setting names and tab.
 
 ## Testing Strategy
 
-Unit-test display model from registry and side-effect map. E2E checks 14 defaults, six side effects, edit/save/reopen and restored settings state; existing CRUD case remains authoritative.
+Unit-test display model from registry and side-effect map. E2E checks 14 defaults, six side effects, edit/save/reopen and restored settings state; existing CRUD case remains authoritative. The header capture and rendered foreground/background check verify dark-theme heading legibility.

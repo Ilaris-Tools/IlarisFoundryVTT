@@ -31,6 +31,7 @@ Nine approved OpenSpec changes implement the UI review's [acceptance criteria](a
 - A passive-zone case initially measured a different pre-existing token in the world. The corrected case asserts the exact fixture target and preserves unrelated region membership and effects.
 - A Nachbrennen regression left its own casting dialog open before switching to combat. The test now closes and verifies scenario windows during transition and teardown, without forced clicks or weakened outcome assertions.
 - Weapon sections were adjusted after real-sheet screenshot review. Both melee and ranged cases check the combined heading, actions, empty property state, and content geometry before and after capture.
+- A later settings screenshot exposed pale headings on a beige table header. Two global actor-table stripe selectors had overpainted Foundry's dark header; scoping them to actor `.table` elements restored the theme header. E2E-031 now captures the headings and checks rendered contrast at 4.5:1 or higher.
 
 ## Remaining boundary
 

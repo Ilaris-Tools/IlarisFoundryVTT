@@ -172,7 +172,43 @@ test.describe('E2E-031 · Damage Type Settings', () => {
             )
         })
         expect(alignment).toBe(true)
-        await table.scrollIntoViewIfNeeded()
+        const header = table.locator('thead')
+        await header.scrollIntoViewIfNeeded()
+        await expect(header).toBeInViewport()
+        const readability = await header
+            .locator('th')
+            .first()
+            .evaluate((cell) => {
+                const parseColor = (value: string) => {
+                    const channels = value.match(/[\d.]+/g)?.map(Number)
+                    if (!channels || channels.length < 3)
+                        throw new Error(`Invalid CSS color: ${value}`)
+                    return channels
+                }
+                const backgrounds = [cell, cell.parentElement!, cell.closest('thead')!]
+                const backgroundColor = backgrounds
+                    .map((element) => getComputedStyle(element).backgroundColor)
+                    .find((color) => (parseColor(color)[3] ?? 1) > 0)
+                if (!backgroundColor)
+                    throw new Error('No painted damage-type table header background')
+                const textColor = getComputedStyle(cell).color
+                const luminance = (color: string) => {
+                    const channels = parseColor(color)
+                        .slice(0, 3)
+                        .map((channel) => {
+                            const value = channel / 255
+                            return value <= 0.04045
+                                ? value / 12.92
+                                : ((value + 0.055) / 1.055) ** 2.4
+                        })
+                    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
+                }
+                const [lighter, darker] = [luminance(textColor), luminance(backgroundColor)].sort(
+                    (a, b) => b - a,
+                )
+                return { contrast: (lighter + 0.05) / (darker + 0.05), textColor, backgroundColor }
+            })
+        expect(readability.contrast, JSON.stringify(readability)).toBeGreaterThanOrEqual(4.5)
         await dialog.screenshot({ path: testInfo.outputPath('settings-damage-types.png') })
     })
 
