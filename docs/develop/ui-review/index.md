@@ -4,13 +4,20 @@ Review der Oberflächenänderungen des Branches `feature/effect-extension-2` geg
 `develop`. Grundlage sind die tatsächlich gerenderten Foundry-Oberflächen (Screenshots in
 [`img/`](img/)) sowie der Quellcode der betroffenen Templates, Stylesheets und Dialoge.
 
+> **Historischer Review-Stand:** Die Befunde und vorgeschlagenen Aufgaben unten beschreiben
+> die Ausgangslage vor der Umsetzung. Alle zehn zugehörigen OpenSpec-Changes wurden am 11. Oktober 2026 synchronisiert und archiviert. Der aktuelle Nachweis steht im
+> [Umsetzungsbericht](implementation.md), die Zuordnung im
+> [Change-Verzeichnis](proposal-map.md) und die neuen Screenshots in
+> [`implemented/`](implemented/README.md). Aus dieser Aufgabenliste entsteht kein offener
+> UI-Auftrag.
+
 > **Die Mockups sind keine Umsetzungsvorlage.** Die Dateien in
 > [`mockups/`](mockups/index.html) zeigen den **Soll-Zustand** der Oberfläche. Sie sind bewusst
 > als statisches HTML mit eigenem CSS geschrieben und dürfen **nicht** in das System kopiert
-> werden. Die spätere Umsetzung erfolgt als Handlebars-Template plus Foundry-CSS und muss
+> werden. Die Umsetzung erfolgte als Handlebars-Template plus Foundry-CSS und musste
 > Foundry-Konventionen verwenden (`fieldset`, `.form-group`, `.form-fields`, `data-action`,
-> `data-tooltip`, `--color-*`-Variablen). Die Mockups sind Diskussions- und Abnahmegrundlage für
-> Folgeaufgaben, nicht deren Ergebnis.
+> `data-tooltip`, `--color-*`-Variablen) verwenden. Die Mockups waren Diskussions- und
+> Abnahmegrundlage für die archivierten Changes, nicht deren Ergebnis.
 >
 > Was genau übernommen werden muss und was frei ist, steht in den
 > [**Abnahmekriterien**](acceptance-criteria.md) — je Mockup eine Liste aus
@@ -18,16 +25,15 @@ Review der Oberflächenänderungen des Branches `feature/effect-extension-2` geg
 
 ## Farben und Themes
 
-Diese Einordnung gilt für jede Bewertung und jede Folgeaufgabe in diesem Dokument:
+Diese Einordnung galt für die ursprüngliche Bewertung und die daraus entstandenen Changes:
 
-- **Farbgebung wird derzeit pauschal akzeptiert.** Befunde, deren Behebung eine Farbänderung oder
-  die Einführung von Farbvariablen wäre, werden nicht in den UI-Changes umgesetzt; sie sind in den
+- **Farbgebung wurde für diesen Review akzeptiert.** Befunde, deren Behebung eine Farbänderung oder
+  die Einführung von Farbvariablen erfordert hätte, wurden nicht in den UI-Changes umgesetzt; sie sind in den
   Fundlisten mit **`akzeptiert`** markiert.
-- **Light- und Dark-Mode-Farbgebungen werden in einer eigenen Story behandelt.** Solange die
-  nicht existiert, bleibt jede vorhandene Färbung wie sie ist, und es werden keine neuen
-  Farbpaletten angelegt.
+- **Light- und Dark-Mode-Farbgebungen blieben außerhalb dieses Reviews.** Diese Einordnung
+  begründet hier keinen neuen Arbeitsauftrag.
 - **Ein großer Teil der Farben stammt direkt von Foundry** und wurde vom System nicht angepasst.
-  Diese Farben bleiben unverändert, bis es eine einheitliche Dark-Mode-Schicht gibt.
+  Eine allgemeine Farbüberarbeitung gehörte nicht zum Umfang dieser Changes.
 - **Neue Elemente orientieren sich an den vorhandenen Farben** des jeweiligen Fensters. Es wird
   keine neue Farbpalette und keine vorzeitige Token-Schicht eingeführt.
 - **Das Held-Sheet rendert hell und kennt keine Umschaltung.** Es gibt derzeit weder einen
@@ -90,8 +96,8 @@ Schweregrade:
 - **P1** – deutliche Usability-Schwäche, hoher Nutzen bei überschaubarem Aufwand.
 - **P2** – Politur, Konsistenz, Wartbarkeit.
 - **akzeptiert** – erkannt, aber **bewusst nicht in diesen Changes**. Betrifft ausschließlich
-  Farbgebung. Light- und Dark-Mode-Farbgebungen werden in einer **eigenen Story** behandelt
-  (siehe [Farben und Themes](#farben-und-themes)); bis dahin bleibt jede Färbung wie sie ist.
+  Farbgebung. Eine allgemeine Light-/Dark-Mode-Überarbeitung gehörte nicht zum Umfang
+  des Reviews (siehe [Farben und Themes](#farben-und-themes)).
 
 ### A · Pre-Effect-Authoring (Item-Sheets)
 
@@ -171,8 +177,8 @@ Formularausführung ist die schwächste Stelle des Branches.
   Zauber/Talent `#8a2be2`, Energie `#4169e1`, Angriff `#8b0000`, Verteidigung `#006400`, Schaden
   `#cc4400` (Quelle: `scripts/combat/styles/combat-dialogs.css`,
   `scripts/items/styles/manoever.css`). Kartenhintergrund, Rahmenstärke und Radius folgen dem
-  Foundry-Look. Die Umsetzung soll hier nichts neutralisieren und keine Farben „aufräumen",
-  solange es keine einheitliche Dark-Mode-Schicht gibt.
+  Foundry-Look. Die damals geplanten Changes sollten hier weder neutralisieren noch Farben
+  „aufräumen"; das gehörte nicht zu ihrem Umfang.
 
 | #   | Schwere | Beobachtung                                                                                                                                                                                | Beleg                                   |
 | --- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
@@ -346,8 +352,8 @@ Review an anderer Stelle bemängelt.
    `addEventListener`. Das ist der Hauptgrund für die fragile DOM-Suche in
    `pre-effect-item.js`.
 3. **Farben kommen überwiegend von Foundry selbst.** Der größte Teil der in den Screenshots
-   sichtbaren Farben stammt aus Foundry und wurde vom System nicht angepasst — das bleibt so,
-   solange es keine einheitliche Dark-Mode-Schicht gibt. Systemeigene harte Farben gibt es dort,
+   sichtbaren Farben stammt aus Foundry und wurde vom System nicht angepasst. Systemeigene
+   harte Farben gab es dort,
    wo bewusst Akzente gesetzt wurden (`combat-dialogs.css`: `#8b0000`, `#006400`, `#cc4400`;
    `fertigkeit.hbs`: `#b8860b`), dazu die nirgends definierten `--ilaris-*`-Variablen.
    Handlungsempfehlung ist deshalb **kein** Token-Umbau, sondern: bestehenden Farbgebrauch
@@ -355,19 +361,20 @@ Review an anderer Stelle bemängelt.
 4. **Barrierefreiheit.** Icon-only-Schaltflächen ohne Beschriftung, klickbare `div`s statt
    `<button>`, `title` statt `data-tooltip`, fehlende `name`-Attribute.
 
-## Vorgeschlagene Folgeaufgaben
+## Historischer Umsetzungsplan
 
-Die Mockups sind die Abnahmegrundlage. Die Umsetzung soll je Paket als
-OpenSpec-Change erfolgen (`AGENTS.md`), damit Spezifikation, Aufgaben und Tests zusammen
-vorliegen.
+Die Mockups waren die Abnahmegrundlage. Die Umsetzung erfolgte je Paket als
+OpenSpec-Change (`AGENTS.md`); alle zehn Changes sind inzwischen synchronisiert und
+archiviert. Die folgende Liste hält den ursprünglichen Plan fest und ist keine offene
+Aufgabenliste. Den abgeschlossenen Stand und die Laufzeitnachweise dokumentiert der
+[Umsetzungsbericht](implementation.md).
 
 Die Zuordnung aller Review-Bereiche zu den angelegten Changes steht in der
 [OpenSpec-Zuordnung](proposal-map.md).
 
-**Nicht enthalten: alles, was eine Farbänderung wäre.** Befunde zur Farbgebung sind in den
-Fundlisten als `akzeptiert` markiert und gehören in die eigene Story
-„Light-/Dark-Mode-Farbgebung" (siehe [Farben und Themes](#farben-und-themes)). Diese Folgeaufgaben
-enthalten bewusst nur Struktur, Layout, Text, Markup und Verhalten.
+**Nicht enthalten waren Farbänderungen.** Befunde zur Farbgebung sind in den
+Fundlisten als `akzeptiert` markiert (siehe [Farben und Themes](#farben-und-themes)). Die
+archivierten Changes betrafen Struktur, Layout, Text, Markup und Verhalten.
 
 ### Paket 1 – P0-Korrekturen (klein, hohe Wirkung)
 
@@ -393,12 +400,12 @@ enthalten bewusst nur Struktur, Layout, Text, Markup und Verhalten.
    Betrifft A6, A8, C1.
 8. Abhängige Felder nur bei Relevanz rendern (Zone, Kosten, Talent). Betrifft C2–C4, G3.
 9. Gruppenzuordnung als Auswahl statt Freitext/Datalist. Betrifft A9, B3.
-10. **Verschoben – Farbgebung.** Die undefinierten `--ilaris-*`-Tokene, die Warnfarbe `#b8860b` in
-    `fertigkeit.hbs` und die Akzente der Ergebnis-Karten werden **nicht** in diesen Changes
-    angefasst; sie gehören in die eigene Story „Light-/Dark-Mode-Farbgebung". Betrifft A11, G2,
+10. **Ausgeklammert – Farbgebung.** Die undefinierten `--ilaris-*`-Tokene, die Warnfarbe `#b8860b` in
+    `fertigkeit.hbs` und die Akzente der Ergebnis-Karten wurden in diesen Changes
+    nicht angefasst. Betrifft A11, G2,
     J2 — in den Fundlisten als `akzeptiert` markiert.
-    Bleibt hier: `.ilaris-info` (A13) erhält überhaupt erst eine Gestaltung; dabei sind die
-    vorhandenen Fensterfarben zu verwenden.
+    Im damaligen Umfang blieb `.ilaris-info` (A13); dafür waren die vorhandenen
+    Fensterfarben zu verwenden.
 11. Beschriftungen vereinheitlichen und aus einer Quelle beziehen: Tab-Labels
     (_Details · Dauer · Modifikatoren · Änderungen_), doppelte `TABS`-Einträge mit gleicher
     `id` auflösen, Würfelmodus und Foundry-Strings über `game.i18n` lokalisieren.
@@ -444,7 +451,9 @@ enthalten bewusst nur Struktur, Layout, Text, Markup und Verhalten.
 
 ## Umsetzungsstand: Effekte-Tab
 
-Stand: erster Durchstich des Changes `redesign-actor-effects-tab`. Referenz für das Aussehen ist
+Historischer Stand des ersten Durchstichs im inzwischen archivierten Change
+[`redesign-actor-effects-tab`](../../../openspec/changes/archive/2026-10-11-redesign-actor-effects-tab/proposal.md).
+Referenz für das Aussehen war
 [mockups/04-actor-effects-tab.html](mockups/04-actor-effects-tab.html); die dortigen CSS-Klassen
 und Farbwerte sind ausdrücklich **nicht** maßgeblich (siehe
 [Abnahmekriterien](acceptance-criteria.md#4--effekte-tab-am-held)).
@@ -480,14 +489,13 @@ v14 Build 363):
 | Kopfzeile                  | Keine zweite Gesamtzahl neben der Überschrift.                                                        | Die Segmente nennen die Zahlen bereits; „Effekte 5 Effekte“ war Doppelung.                                                                                                                        |
 | Aktionen (Layout)          | Buttons nutzen `inline-flex` statt Foundrys `display: flex`.                                          | Foundry rendert `button` als Block-Element; in einer Tabellenzelle stapelten sich die Symbole sonst untereinander (am laufenden System geprüft).                                                  |
 | Debug-Ausgabe              | Das `{{log 'effekte' this}}` am Anfang des Templates wurde entfernt.                                  | Durch das Neurendern bei jeder Eingabe hätte es die Konsole geflutet.                                                                                                                             |
-| Farben                     | Nur Farben, die das Held-Sheet bereits verwendet. Keine neue Palette, keine Token-Schicht.            | Siehe [Farben und Themes](#farben-und-themes); die Farbgebung bleibt eine eigene Story.                                                                                                           |
+| Farben                     | Nur Farben, die das Held-Sheet bereits verwendet. Keine neue Palette, keine Token-Schicht.            | Siehe [Farben und Themes](#farben-und-themes); eine umfassende Farbüberarbeitung gehörte nicht zu diesem Review.                                                                                  |
 
-**Nicht Teil dieses Durchstichs**
+**Historische Grenzen dieses Durchstichs**
 
-- Weitere optische Feinabstimmung von Zeilenhöhe und Farben kann zusammen mit der
-  Light-/Dark-Mode-Story erfolgen.
-- Der Startfilter bleibt `Alle` (die offene Frage aus den Abnahmekriterien ist nicht
-  entschieden).
+- Weitere optische Feinabstimmung von Zeilenhöhe und Farben gehörte nicht dazu und wird
+  hier nicht als offene Aufgabe geführt.
+- Der Startfilter blieb `Alle`; eine Änderung war nicht Teil der Abnahme.
 
 ### Nachprüfung des Tabellenlayouts am 9. Oktober 2026
 
@@ -503,7 +511,7 @@ Schaltflächen. Die [erneute Laufzeitaufnahme](img/15-actor-effekte-tab-correcte
 getrennte Spalten in der Standardbreite. E2E-055 prüft jetzt zusätzlich die Breite der
 Namensspalte und meldet Zellen, deren Inhalt über die eigene Spalte hinausragt. E2E-015 und
 E2E-055 bestanden nach dem Foundry-Neustart. Das vollständige Prüfprotokoll steht in
-`openspec/changes/redesign-actor-effects-tab/runtime-verification.md`.
+[`runtime-verification.md`](../../../openspec/changes/archive/2026-10-11-redesign-actor-effects-tab/runtime-verification.md).
 
 **Tests, die diesen Stand absichern**
 
@@ -526,11 +534,11 @@ E2E-055 bestanden nach dem Foundry-Neustart. Das vollständige Prüfprotokoll st
   das Held-Sheet ist sein helles Erscheinungsbild der Bezugspunkt.
 - Die Prüfwelt ist die **E2E-Welt** mit Beispieldaten. Objekte und Mengen können von
   produktiven Welten abweichen.
-- Die **Foundry-v14-API-Dokumentation war in dieser Sitzung nicht abrufbar** (Zugriff blockiert).
-  Aussagen über Foundry-Verhalten sind deshalb gegen die **Client-Quelle der laufenden Instanz**
-  (Build 363) und gegen dieses Repository belegt: belastbar für das Verhalten, aber ohne die
-  Doku-Seiten als Referenz. Die Umsetzung soll die betroffenen Klassen trotzdem gegen
-  <https://foundryvtt.com/api/v14/> verifizieren; offene Punkte stehen in Bereich I.
+- Die **Foundry-v14-API-Dokumentation war während des ursprünglichen Reviews nicht abrufbar**
+  (Zugriff blockiert). Die damaligen Aussagen über Foundry-Verhalten wurden gegen die
+  **Client-Quelle der laufenden Instanz** (Build 363) und gegen dieses Repository belegt. Die
+  späteren API-Prüfungen stehen in den archivierten Changes; die damals offenen Fragen in
+  Bereich I sind historische Prüfaufträge.
 
 ## Screenshots reproduzieren
 

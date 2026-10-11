@@ -1,5 +1,11 @@
 # Abnahmekriterien der Mockups
 
+> Diese Kriterien dokumentieren die Abnahme der zehn am 11. Oktober 2026
+> [archivierten OpenSpec-Changes](proposal-map.md). Die Abschnitte „Offen“ halten
+> damalige Entwurfsfragen fest; sie sind keine aktuelle Aufgabenliste. Den
+> umgesetzten Stand und die Laufzeitnachweise zeigt der
+> [Umsetzungsbericht](implementation.md).
+
 Diese Liste ist die Brücke zwischen Mockup und Umsetzung. Sie ist bewusst **nicht** pixelgenau:
 Die Mockups in [`mockups/`](mockups/index.html) sind statisches HTML mit eigenen `mk-*`-Klassen
 und eigenem CSS. Maßgeblich ist die **Informationsarchitektur** — welche Elemente es gibt, in
@@ -12,19 +18,20 @@ setzt das mit Foundry-Klassen um.
 | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
 | **Muss übereinstimmen** | Abnahmerelevant. Fehlt oder weicht einer dieser Punkte ab, ist die Umsetzung nicht fertig.                 |
 | **Darf abweichen**      | Ausdrücklich frei: Klassennamen, Maße, Icon-Wahl, konkrete CSS-Umsetzung, Feldbreiten. Farben siehe unten. |
-| **Offen**               | Punkte, die vor der Umsetzung noch eine Entscheidung brauchen.                                             |
+| **Offen**               | Punkte, die bei der ursprünglichen Planung noch eine Entscheidung brauchten.                               |
 
-Ein Change verlinkt das für ihn maßgebliche Mockup im Proposal und übernimmt die
-**Muss**-Punkte als Abnahmegrundlage.
+Soweit für einen Bereich ein HTML-Mockup existierte, verlinkt der archivierte
+Change es im Proposal; die zugehörigen **Muss**-Punkte dienten als
+Abnahmegrundlage. Für Zonenverwaltung und Waffen-Sheets gab es kein HTML-Mockup.
 
 ## Farben und Themes (gilt für alle Mockups)
 
-**Farbgebung ist kein Abnahmekriterium.** Sie wird derzeit pauschal akzeptiert und in einer
-eigenen Story („Light-/Dark-Mode-Farbgebung") behandelt. Kein Change aus diesem Review darf
-Farben ändern oder eine Farbpalette einführen.
+**Farbgebung war kein Abnahmekriterium dieser Changes.** Die entsprechenden Befunde
+wurden für diesen Review akzeptiert. Eine allgemeine Light-/Dark-Mode-Überarbeitung
+war nicht Teil der archivierten Changes und ist hier kein offener Auftrag.
 
 - Ein großer Teil der Farben stammt **direkt von Foundry** und wurde vom System nicht angepasst.
-  Diese Farben bleiben unverändert, bis es eine einheitliche Dark-Mode-Schicht gibt.
+  Eine allgemeine Farbüberarbeitung gehörte nicht zum Umfang dieser Changes.
 - Neue Elemente orientieren sich an den **vorhandenen** Farben des jeweiligen Fensters. Es wird
   keine neue Farbpalette und keine vorzeitige Token-Schicht eingeführt.
 - Das **Helden-Sheet rendert hell und kennt keine Umschaltung** — es gibt derzeit weder Hell- noch
@@ -152,8 +159,8 @@ Mockup: [`mockups/05-combat-dialog.html`](mockups/05-combat-dialog.html) · Befu
   Farben in diesem Dialog stammt direkt von Foundry und wurde vom System nicht angepasst —
   systemeigene Zutat sind die Akzente. Akzente: Zauber/Talent `#8a2be2`, Energie `#4169e1`,
   Angriff `#8b0000`, Verteidigung `#006400`, Schaden `#cc4400`. Kartenhintergrund, Rahmenstärke
-  und Radius folgen dem Foundry-Look. Nichts davon wird geändert oder „aufgeräumt", solange es
-  keine einheitliche Dark-Mode-Schicht gibt.
+  und Radius folgen dem Foundry-Look. Diese Farben und Formen waren für die damalige
+  Abnahme kein Änderungsziel.
 
 **Darf abweichen**
 
