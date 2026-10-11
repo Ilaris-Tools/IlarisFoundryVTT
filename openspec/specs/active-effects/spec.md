@@ -30,22 +30,27 @@ The system SHALL provide `IlarisActiveEffect` extending `ActiveEffect` with supp
 
 ### Requirement: ActiveEffect configuration dialog
 
-The system SHALL provide `IlarisActiveEffectConfig` extending `ActiveEffectConfig` (AppV2) with a fourth tab "Ilaris Dauer" for Ilaris-specific effect timing configuration.
+The system SHALL provide `IlarisActiveEffectConfig` extending [ActiveEffectConfig](https://foundryvtt.com/api/v14/classes/foundry.applications.sheets.ActiveEffectConfig.html) with exactly four uniquely identified tabs in this order: `Details`, `Dauer`, `Modifikatoren`, `Änderungen`. The `Dauer` tab SHALL expose both Ilaris timing and editable Core Foundry duration fields, with the Core fields clearly marked as having no effect on Ilaris Initiativephase mechanics. Tab names SHALL be the main headings, subgroup legends SHALL be inside fieldsets, and the submit footer SHALL remain outside scrollable tab content.
 
-#### Scenario: Ilaris Dauer tab renders
+#### Scenario: Four tabs render
 
 - **WHEN** an IlarisActiveEffect configuration sheet is opened
-- **THEN** the sheet SHALL render a fourth tab labeled "Ilaris Dauer" alongside the core Details, Duration, and Changes tabs
+- **THEN** the sheet SHALL render exactly four tabs in the stated order with one label and one ID each
 
 #### Scenario: Duration type selection
 
 - **WHEN** the user configures Ilaris timing on the effect
-- **THEN** the UI SHALL offer duration type choices: `ownerTurns` (reduced on owner's turn) and `infinite` (never expires)
+- **THEN** the UI SHALL offer `Keine (Standard)`, `Eigener Zug` (`ownerTurns`) and `Unbegrenzt` (`infinite`)
 
 #### Scenario: Expiry point selection
 
 - **WHEN** `durationType` is `ownerTurns`
 - **THEN** the UI SHALL offer `expiresOn` choices: `turnStart` (expires at beginning of owner's turn) and `turnEnd` (expires at end of owner's turn)
+
+#### Scenario: Core duration remains editable
+
+- **WHEN** the user edits `duration.value`, `duration.units` or `duration.expiry`, saves and reopens the effect
+- **THEN** those [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) values SHALL persist and a visible note SHALL state that Ilaris mechanics use Initiativephasen instead
 
 #### Scenario: Attribute key autocomplete
 
@@ -68,6 +73,11 @@ The system SHALL provide `IlarisActiveEffectConfig` extending `ActiveEffectConfi
 
 - **WHEN** an owner-turn effect has an original or remaining value of 100 Initiativephasen or fewer
 - **THEN** the duration tab SHALL not render a supplementary hours/days value for that field
+
+#### Scenario: Long tab content does not displace save action
+
+- **WHEN** a user scrolls a long modifier or duration tab
+- **THEN** the submit footer SHALL remain outside the scrolling content and each `<legend>` SHALL belong to a `<fieldset>`
 
 ### Requirement: Owner-scoped turn timing
 
@@ -289,26 +299,6 @@ The owner-turn timing lifecycle SHALL reduce and remove timed condition sources 
 - **WHEN** an owner-turn source is the final source on a condition and reaches its configured expiry
 - **THEN** the system SHALL delete the condition ActiveEffect at its configured expiry point
 
-## Data Model
-
-### IlarisActiveEffectDataModel (`system.ilarisTiming`)
-
-| Field          | Type        | Description                                          |
-| -------------- | ----------- | ---------------------------------------------------- |
-| `durationType` | StringField | `"ownerTurns"` or `"infinite"`                       |
-| `expiresOn`    | StringField | `"turnStart"` or `"turnEnd"` (only for `ownerTurns`) |
-| `remaining`    | NumberField | Turns remaining (decremented on owner's turn)        |
-| `original`     | NumberField | Original value for display/reference                 |
-
-### DOT Changes
-
-DOT changes use core `ActiveEffectChange` with `type: "dot"` and `key` starting with `system.gesundheit.wunden` or `system.gesundheit.erschoepfungen`.
-
-## Cross-References
-
-- [combat](../combat/spec.md) — Combat hooks that trigger turn timing processing
-- [actor-sheets](../actor-sheets/spec.md) — Actor data models that provide attribute keys for autocomplete
-
 ### Requirement: ActiveEffects retain passive Zone provenance
 
 The system SHALL store passive Zone ownership separately from ordinary supernatural spell-cast provenance in `flags.ilaris`. A passive Zone effect SHALL retain its Region ID, Region application identity, target Token ID, spell UUID, and Pre-Effect index so that only its owning Region lifecycle can remove it.
@@ -341,3 +331,23 @@ ActiveEffects created by persistent zone triggers SHALL retain the originating R
 
 - **WHEN** the originating Region is deleted or expires
 - **THEN** no new ActiveEffect or resistance prompt SHALL be created from that zone
+
+## Data Model
+
+### IlarisActiveEffectDataModel (`system.ilarisTiming`)
+
+| Field          | Type        | Description                                          |
+| -------------- | ----------- | ---------------------------------------------------- |
+| `durationType` | StringField | `"ownerTurns"` or `"infinite"`                       |
+| `expiresOn`    | StringField | `"turnStart"` or `"turnEnd"` (only for `ownerTurns`) |
+| `remaining`    | NumberField | Turns remaining (decremented on owner's turn)        |
+| `original`     | NumberField | Original value for display/reference                 |
+
+### DOT Changes
+
+DOT changes use core `ActiveEffectChange` with `type: "dot"` and `key` starting with `system.gesundheit.wunden` or `system.gesundheit.erschoepfungen`.
+
+## Cross-References
+
+- [combat](../combat/spec.md) — Combat hooks that trigger turn timing processing
+- [actor-sheets](../actor-sheets/spec.md) — Actor data models that provide attribute keys for autocomplete
