@@ -62,9 +62,13 @@ describe('summaries (accordion headers)', () => {
                 trigger: 'nextSuccessfulAttack',
                 scope: 'melee',
                 attackBonus: 2,
+                attackBonusAmplification: {
+                    amplifiedByMaechtigeMagie: true,
+                    maechtigBonus: 2,
+                },
                 charges: { base: 3 },
             }),
-        ).toBe('Nächster erfolgreicher Angriff · Nahkampf · AT +2 · 3 Ladungen')
+        ).toBe('Nächster passender Angriff · Nahkampf · AT +2 (+2 je Mächtige QS) · 3 Ladungen')
     })
 
     it('returns fallback for disabled or absent condition/marker', () => {

@@ -39,12 +39,17 @@ export function materializeArmedCombat(armedCombat, submittedValues = {}, maecht
         ? Math.max(0, asInteger(chargeConfig.maechtigBonus, 0)) *
           Math.max(0, asInteger(maechtigeQs, 0))
         : 0
+    const attackBonusAmplification = armedCombat.attackBonusAmplification
+    const amplifiedAttackBonus = attackBonusAmplification?.amplifiedByMaechtigeMagie
+        ? Math.max(0, asInteger(attackBonusAmplification.maechtigBonus, 0)) *
+          Math.max(0, asInteger(maechtigeQs, 0))
+        : 0
 
     return {
         trigger: 'nextSuccessfulAttack',
         scope: ATTACK_SCOPES.has(armedCombat.scope) ? armedCombat.scope : 'any',
         inputs,
-        attackBonus: asInteger(armedCombat.attackBonus, 0),
+        attackBonus: asInteger(armedCombat.attackBonus, 0) + amplifiedAttackBonus,
         damage: armedCombat.damage?.perInput
             ? {
                   input: armedCombat.damage.input,
@@ -99,7 +104,9 @@ export function getArmedDamageFormula(context) {
     return (context?.effects || [])
         .map(({ damage }) => {
             const units = Math.max(0, asInteger(damage?.units, 0))
-            return units && damage?.perInput ? `${units}${damage.perInput}` : ''
+            return units && damage?.perInput
+                ? `${units}${damage.perInput}`.replace(/[Ww]/g, 'd')
+                : ''
         })
         .filter(Boolean)
         .join(' + ')

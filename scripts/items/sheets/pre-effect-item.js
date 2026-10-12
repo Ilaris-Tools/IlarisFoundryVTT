@@ -615,6 +615,10 @@ export class PreEffectItemSheet extends IlarisItemSheet {
                 trigger: 'nextSuccessfulAttack',
                 scope: 'any',
                 attackBonus: 0,
+                attackBonusAmplification: {
+                    amplifiedByMaechtigeMagie: false,
+                    maechtigBonus: 0,
+                },
                 damage: { input: '', perInput: 'W6' },
                 inputs: [],
                 charges: { base: 1, amplifiedByMaechtigeMagie: false, maechtigBonus: 0 },

@@ -28,6 +28,7 @@
           "trigger": "nextSuccessfulAttack",
           "scope": "any",
           "attackBonus": 0,
+          "attackBonusAmplification": { "amplifiedByMaechtigeMagie": true, "maechtigBonus": 2 },
           "inputs": [
             {
               "key": "previousHits",

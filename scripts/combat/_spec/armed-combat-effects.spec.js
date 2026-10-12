@@ -45,7 +45,7 @@ describe('armed combat attack resolution', () => {
         const { actor } = createActor(1)
         const context = getArmedAttackContext(actor, 'melee')
         await expect(resolveArmedAttack(actor, context, { confirmedHit: true })).resolves.toBe(
-            '4W6',
+            '4d6',
         )
         expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledWith('ActiveEffect', ['armed-effect'])
         expect(actor.updateEmbeddedDocuments).not.toHaveBeenCalled()

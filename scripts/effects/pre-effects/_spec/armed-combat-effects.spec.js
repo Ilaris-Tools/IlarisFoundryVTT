@@ -16,6 +16,46 @@ const nineStrokes = {
 }
 
 describe('armed combat effects', () => {
+    it('adds +2 AT per purchased Mächtige QS without changing its one charge', () => {
+        const falkenauge = {
+            enabled: true,
+            trigger: 'nextSuccessfulAttack',
+            scope: 'ranged',
+            attackBonus: 4,
+            attackBonusAmplification: {
+                amplifiedByMaechtigeMagie: true,
+                maechtigBonus: 2,
+            },
+            charges: { base: 1, amplifiedByMaechtigeMagie: false, maechtigBonus: 0 },
+        }
+
+        expect(materializeArmedCombat(falkenauge, {}, 0)).toMatchObject({
+            attackBonus: 4,
+            remainingCharges: 1,
+        })
+        expect(materializeArmedCombat(falkenauge, {}, 1)).toMatchObject({
+            attackBonus: 6,
+            remainingCharges: 1,
+        })
+        expect(materializeArmedCombat(falkenauge, {}, 2)).toMatchObject({
+            attackBonus: 8,
+            remainingCharges: 1,
+        })
+        expect(
+            materializeArmedCombat(
+                {
+                    ...falkenauge,
+                    attackBonusAmplification: {
+                        amplifiedByMaechtigeMagie: false,
+                        maechtigBonus: 2,
+                    },
+                },
+                {},
+                2,
+            ),
+        ).toMatchObject({ attackBonus: 4, remainingCharges: 1 })
+    })
+
     it('clamps submitted inputs and only amplifies charges when configured', () => {
         expect(materializeArmedCombat(nineStrokes, { previousHits: 12 }, 2)).toMatchObject({
             inputs: { previousHits: 8 },
@@ -46,8 +86,16 @@ describe('armed combat effects', () => {
         }
         const context = getArmedAttackContext(actor, 'ranged')
         expect(getArmedAttackBonus(context)).toBe(4)
-        expect(getArmedDamageFormula(context)).toBe('5W6')
+        expect(getArmedDamageFormula(context)).toBe('5d6')
         expect(getArmedAttackContext(actor, 'melee').effects).toEqual([])
+    })
+
+    it('turns the authored Ilaris W6 damage into a Foundry-rollable dice term', () => {
+        const context = {
+            effects: [{ damage: { units: 5, perInput: 'W6' } }],
+        }
+
+        expect(getArmedDamageFormula(context)).toBe('5d6')
     })
 
     it('consumes one snapshotted charge on a miss and deletes only the final charge', async () => {
@@ -64,7 +112,7 @@ describe('armed combat effects', () => {
         ])
         effect.system.ilarisArmedCombat.remainingCharges = 1
         await expect(resolveArmedAttack(actor, context, { confirmedHit: true })).resolves.toBe(
-            '3W6',
+            '3d6',
         )
         expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledWith('ActiveEffect', ['armed'])
     })

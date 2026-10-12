@@ -631,6 +631,13 @@ describe('PreEffectItemSheet', () => {
         expect(template).toContain('name="{{../pathPrefix}}.resistanceOutcomes.failure.enabled"')
         expect(template).toContain('name="{{../pathPrefix}}.resistanceOutcomes.success.enabled"')
         expect(template).toContain('name="{{pathPrefix}}.avoidTest.enabled" value="true"')
+        expect(template).toContain('Nächster passender Angriff')
+        expect(template).toContain(
+            'name="{{pathPrefix}}.armedCombat.attackBonusAmplification.amplifiedByMaechtigeMagie"',
+        )
+        expect(template).toContain(
+            'name="{{pathPrefix}}.armedCombat.attackBonusAmplification.maechtigBonus"',
+        )
         for (const feature of [
             'condition.enabled',
             'marker.enabled',

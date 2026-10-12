@@ -28,6 +28,7 @@
           "trigger": "nextSuccessfulAttack",
           "scope": "ranged",
           "attackBonus": 4,
+          "attackBonusAmplification": { "amplifiedByMaechtigeMagie": true, "maechtigBonus": 2 },
           "charges": { "base": 1, "amplifiedByMaechtigeMagie": false, "maechtigBonus": 0 }
         }
       }

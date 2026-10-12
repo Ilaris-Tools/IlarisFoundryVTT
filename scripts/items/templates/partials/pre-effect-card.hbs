@@ -340,7 +340,7 @@
                 <div class="armed-combat-body">
                     <div class="form-group">
                         <label>Auslösung:</label>
-                        <span>Nächster erfolgreicher Angriff</span><input type="hidden" name="{{pathPrefix}}.armedCombat.trigger" value="{{preEffect.armedCombat.trigger}}" />
+                        <span>Nächster passender Angriff</span><input type="hidden" name="{{pathPrefix}}.armedCombat.trigger" value="{{preEffect.armedCombat.trigger}}" />
                     </div>
                     <div class="form-group">
                         <label>Angriffsart:</label>
@@ -351,6 +351,8 @@
                         </select>
                     </div>
                     <div class="form-group"><label>AT-Bonus:</label><input type="number" name="{{pathPrefix}}.armedCombat.attackBonus" value="{{preEffect.armedCombat.attackBonus}}" /></div>
+                    <div class="form-group"><label><input type="checkbox" name="{{pathPrefix}}.armedCombat.attackBonusAmplification.amplifiedByMaechtigeMagie" {{checked preEffect.armedCombat.attackBonusAmplification.amplifiedByMaechtigeMagie}} /> AT-Bonus durch Mächtige Magie/Liturgie verstärken</label></div>
+                    <div class="form-group"><label>AT-Bonus je QS:</label><input type="number" min="0" name="{{pathPrefix}}.armedCombat.attackBonusAmplification.maechtigBonus" value="{{preEffect.armedCombat.attackBonusAmplification.maechtigBonus}}" /></div>
                     <details data-sync="{{pathPrefix}}.armedCombat.advanced" class="armed-combat-advanced">
                         <summary>Erweitert <span class="ilaris-info" data-tooltip="Technische Eingaben für besondere Kampfeffekte">ⓘ</span></summary><p class="hint">Technische Eingabeschlüssel für den Kampfdialog, etwa previousHits für vorherige Treffer.</p>
                         <div class="form-group"><label>Eingabeschlüssel:</label><input type="text" name="{{pathPrefix}}.armedCombat.inputs.0.key" value="{{preEffect.armedCombat.inputs.0.key}}" placeholder="z. B. previousHits" /></div>

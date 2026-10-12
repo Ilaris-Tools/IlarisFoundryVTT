@@ -6,6 +6,8 @@ import {
     normalizeZoneProfile,
 } from '../../../combat/zones/zone-profile.js'
 import { resolveIlarisModifiers } from '../../utils/ilaris-modifier-resolver.js'
+import { handleModifications } from '../../../combat/dialogs/shared-dialog-helpers.js'
+import { materializeArmedCombat } from '../armed-combat-effects.js'
 
 const spellSourceDirectory = join(
     process.cwd(),
@@ -471,14 +473,65 @@ describe('reviewed supported spell pre-effect source data', () => {
         expect(falkenauge.system.preEffects?.[0].armedCombat).toMatchObject({
             scope: 'ranged',
             attackBonus: 4,
-            charges: { base: 1 },
+            attackBonusAmplification: {
+                amplifiedByMaechtigeMagie: true,
+                maechtigBonus: 2,
+            },
+            charges: { base: 1, amplifiedByMaechtigeMagie: false },
         })
         expect(neunStreiche.system.preEffects?.[0].armedCombat).toMatchObject({
             scope: 'any',
             inputs: [expect.objectContaining({ key: 'previousHits', min: 0, max: 8 })],
             damage: { input: 'previousHits', perInput: 'W6' },
-            charges: { base: 1 },
+            attackBonusAmplification: {
+                amplifiedByMaechtigeMagie: true,
+                maechtigBonus: 2,
+            },
+            charges: { base: 1, amplifiedByMaechtigeMagie: false },
         })
+    })
+    it('passes Mächtige Liturgie QS through the real maneuver pipeline to Neun Streiche', () => {
+        const liturgy = readLiturgy('Neun_Streiche_in_einem_G1Ei7UA4kqCYhF8r.json')
+        const maneuver = JSON.parse(
+            readFileSync(
+                join(
+                    process.cwd(),
+                    'comp_packs',
+                    'manover',
+                    '_source',
+                    'M_chtige_Liturgie_wxO3RaUQFgMcP859.json',
+                ),
+                'utf8',
+            ),
+        )
+        const result = handleModifications(
+            Object.values(maneuver.system.modifications).map((modification) => ({
+                modification,
+                manoever: maneuver,
+                number: 1,
+            })),
+            {
+                mod_at: 0,
+                mod_vt: 0,
+                mod_dm: 0,
+                mod_energy: 0,
+                text_at: '',
+                text_vt: '',
+                text_dm: '',
+                text_energy: '',
+                nodmg: { name: '', value: false },
+            },
+        )
+
+        expect(result[0]).toBe(-4)
+        expect(result[14]).toBe(1)
+        expect(
+            materializeArmedCombat(
+                liturgy.system.preEffects[0].armedCombat,
+                { previousHits: 5 },
+                result[14],
+            ),
+        ).toMatchObject({ attackBonus: 2, remainingCharges: 1, damage: { units: 5 } })
     })
     it('configures Axxeleratus Blitzgeschwind (Tiergeist) like its supported base spell', () => {
         const spell = readSpell('Axxeleratus_Blitzgeschwind__Tiergeist__NZax4EdnXTHTpt8F.json')

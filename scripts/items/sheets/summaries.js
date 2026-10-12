@@ -81,20 +81,28 @@ export function summarizeResistance(avoidTest) {
 }
 
 /**
- * Summarize an armed-combat effect, e.g. "Nächster erfolgreicher Angriff · Nahkampf · AT +2".
+ * Summarize an armed-combat effect, e.g. "Nächster passender Angriff · Nahkampf · AT +2".
  * @param {object} armedCombat Armed-combat object.
  * @returns {string}
  */
 export function summarizeArmedCombat(armedCombat) {
     if (!armedCombat || typeof armedCombat !== 'object') return FALLBACK
-    const triggerLabels = { nextSuccessfulAttack: 'Nächster erfolgreicher Angriff' }
+    const triggerLabels = { nextSuccessfulAttack: 'Nächster passender Angriff' }
     const scopeLabels = { any: 'beliebig', melee: 'Nahkampf', ranged: 'Fernkampf' }
     const parts = [
         triggerLabels[armedCombat.trigger] || armedCombat.trigger || FALLBACK,
         scopeLabels[armedCombat.scope] || armedCombat.scope || FALLBACK,
     ]
-    if (armedCombat.attackBonus != null && armedCombat.attackBonus !== 0) {
-        parts.push(`AT ${armedCombat.attackBonus > 0 ? '+' : ''}${armedCombat.attackBonus}`)
+    const bonusAmplification = armedCombat.attackBonusAmplification
+    if (
+        armedCombat.attackBonus != null &&
+        (armedCombat.attackBonus !== 0 || bonusAmplification?.amplifiedByMaechtigeMagie)
+    ) {
+        let bonusLabel = `AT ${armedCombat.attackBonus > 0 ? '+' : ''}${armedCombat.attackBonus}`
+        if (bonusAmplification?.amplifiedByMaechtigeMagie && bonusAmplification.maechtigBonus > 0) {
+            bonusLabel += ` (+${bonusAmplification.maechtigBonus} je Mächtige QS)`
+        }
+        parts.push(bonusLabel)
     }
     if (armedCombat.charges?.base != null) {
         parts.push(
