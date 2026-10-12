@@ -38,7 +38,7 @@ The existing armed pre-effect stores a base `attackBonus`, separately amplifies 
 
 ## Migration Plan
 
-Repack the three `_source/` Items and restart Foundry. Existing user-owned spell and maneuver copies require reimport to receive authored data. The added optional field defaults to disabled for old Items. Rollback reverts code and source JSON, repacks, and restarts; existing ActiveEffects can be removed/recast.
+Repack the three `_source/` Items and restart Foundry. For this beta, refresh existing owned spell and maneuver copies only in the dedicated test world to receive the authored data; no player-world migration is part of this unreleased feature. The added optional field defaults to disabled for old Items. Rollback reverts code and source JSON, repacks, and restarts; existing ActiveEffects can be removed/recast.
 
 ## Open Questions
 
