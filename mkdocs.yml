@@ -21,6 +21,7 @@ nav:
     - Entwicklung:
           - ModelData und Migration: develop/modeldata-migration.md
           - Pre-Effect-Lücken: develop/pre-effect-coverage-gaps.md
+          - Zauber- und Liturgie-Machbarkeit: develop/spell-liturgy-pre-effect-feasibility.md
           - Release: develop/release.md
           - E2E-Tests: develop/e2e-testing.md
           - Hooks: develop/hooks.md
