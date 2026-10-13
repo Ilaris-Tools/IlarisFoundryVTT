@@ -28,7 +28,7 @@ The model now supports persistent and crossing-triggered Zones, non-round geomet
 - **Windhose** is a moving, persistent contact zone with repeated damage, knockback, and a concentration requirement.
 - **Igniplano Flächenbrand** and **Lodernder Zorn** combine area damage with Nachbrennen, terrain/fire interaction, immunity, or distance-sensitive damage.
 - **Fluch der Verwirrung** and **Melodie der Verwirrung** require a Magieresistenz counter-check, which the current numeric pre-effect avoid-test flow does not initiate. **Große Verwirrung** also needs an attribute-conditional modifier rather than a global modifier.
-- The 32 **Mirakel** apply to the next relevant roll only; the current timed ActiveEffect model cannot consume an effect after that one roll. The proposed `generalize-next-roll-consumption` change covers their shared consumption rule.
+- The 32 **Mirakel** apply to the next relevant roll only; the current timed ActiveEffect model cannot consume an effect after that one roll. This is a shared runtime gap, also relevant to `Aufpeitschender Klang`.
 - **Zerschmetternder Bannstrahl** still needs an Astralenergie drain and its own targeting/source-data review; a generic target-category filter now exists.
 
 These entries remain in the compendium. A family name or shared geometry does not by itself prove that every rule effect is automated; see the family audit for the current split between authored base effects, planned data work, and manual beta rules.
