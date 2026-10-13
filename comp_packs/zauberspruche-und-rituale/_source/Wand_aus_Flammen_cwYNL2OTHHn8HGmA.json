@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Feuer",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Eine 3 Schritt hohe und bis zu 4 Schritt lange Wand aus lodernden Flammen wächst entlang einer von dir bestimmten Linie aus dem Boden. Wer sich der Wand nähert, erleidet bei misslungener Konterprobe (KO, 12) Nachbrennen (S. 98). Die Durchquerung verursacht 4W6 SP.",
+    "text": "Eine 3 Schritt hohe und bis zu 4 Schritt lange Wand aus lodernden Flammen wächst entlang einer von dir bestimmten Linie aus dem Boden. Wer sich der Wand nähert, erleidet bei misslungener Konterprobe (KO, 12) Nachbrennen (S. 98). Die Durchquerung verursacht 4W6 SP.\n\nHinweis für die Anwendung in Foundry: Die Zone wird für 16 Minuten platziert und wächst mit Mächtiger Magie. Das Betreten gilt hier als Annähern und löst KO 12 sowie bei Misslingen Nachbrennen aus; erkannte Bewegungen in die Wand oder aus ihr heraus lösen den Durchquerungsschaden aus. Foundry blockiert keine Tokenbewegung; die Spielleitung entscheidet über die Bewegung am Tisch.",
     "maechtig": "Der Schaden beim Durchqueren der Wand steigt um 2W6, die maximale Länge um 2 Schritt und die Höhe um 1 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "",

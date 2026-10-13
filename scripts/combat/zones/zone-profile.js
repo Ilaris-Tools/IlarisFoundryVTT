@@ -69,11 +69,32 @@ export function resolvePersistentZoneDuration(profile, caster) {
 }
 
 function normalizeTraversal(source = {}) {
+    if (source.event !== undefined && !['enter', 'enterOrExit'].includes(source.event)) return null
+    const event = source.event || 'enterOrExit'
+    let flatExhaustion = null
+    if (source.flatExhaustion !== undefined) {
+        if (!source.flatExhaustion || typeof source.flatExhaustion !== 'object') return null
+        const base = source.flatExhaustion.base ?? 0
+        const perMaechtigeQs = source.flatExhaustion.perMaechtigeQs ?? 0
+        if (
+            !Number.isInteger(base) ||
+            base < 0 ||
+            !Number.isInteger(perMaechtigeQs) ||
+            perMaechtigeQs < 0
+        )
+            return null
+        flatExhaustion = { base, perMaechtigeQs }
+    }
     const avoidTest = source.avoidTest || {}
     const attribut = typeof avoidTest.attribut === 'string' ? avoidTest.attribut : ''
     const fertigkeit = typeof avoidTest.fertigkeit === 'string' ? avoidTest.fertigkeit : ''
-    if (!attribut && !fertigkeit) return { avoidTest: { enabled: false } }
+    const normalized = {
+        event,
+        ...(flatExhaustion ? { flatExhaustion } : {}),
+    }
+    if (!attribut && !fertigkeit) return { ...normalized, avoidTest: { enabled: false } }
     return {
+        ...normalized,
         avoidTest: {
             enabled: true,
             attribut,
@@ -142,6 +163,10 @@ export function materializeZoneGeometry(profile, maechtigeMagieQs = 0) {
             numeric(resolved[dimension]) + qs * numeric(scaling[`${dimension}PerQs`])
     }
     resolved.resolvedMaechtigeMagieQs = qs
+    if (resolved.traversal?.flatExhaustion) {
+        const { base, perMaechtigeQs } = resolved.traversal.flatExhaustion
+        resolved.traversal.flatExhaustion.points = base + qs * perMaechtigeQs
+    }
     return resolved
 }
 

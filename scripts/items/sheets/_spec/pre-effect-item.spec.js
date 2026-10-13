@@ -319,6 +319,26 @@ describe('PreEffectItemSheet', () => {
         expect(persisted.zone.shape).toBe('rectangle')
     })
 
+    it('retains source-authored wall traversal fields when another Zone control is saved', () => {
+        const persisted = {
+            zone: {
+                shape: 'rectangle',
+                distance: 4,
+                width: 1,
+                scaling: { distancePerQs: 2, heightPerQs: 1 },
+                traversal: { event: 'enter', flatExhaustion: { base: 2, perMaechtigeQs: 1 } },
+            },
+        }
+        const saved = mergeAuthoringFormData(persisted, {
+            system: { zone: { distance: 6 } },
+        })
+        expect(saved.system.zone).toEqual({
+            ...persisted.zone,
+            distance: 6,
+        })
+        expect(persisted.zone.distance).toBe(4)
+    })
+
     it('derives zone fields from shape, lifecycle, duration source and enabled resistance', () => {
         expect(prepareZoneEditor({ shape: 'cone', lifecycle: 'instant' })).toMatchObject({
             showAngle: true,

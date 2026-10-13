@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eis",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Eine 3 Schritt hohe und bis zu 4 Schritt lange Wand aus blankem Eis wächst entlang einer von dir bestimmten Linie aus dem Boden. Sie verfügt über eine Härte von 16. Wer sich der Wand nähert, erleidet bei misslungener Konterprobe (KO, 12) Erfrieren (S. 98).",
+    "text": "Eine 3 Schritt hohe und bis zu 4 Schritt lange Wand aus blankem Eis wächst entlang einer von dir bestimmten Linie aus dem Boden. Sie verfügt über eine Härte von 16. Wer sich der Wand nähert, erleidet bei misslungener Konterprobe (KO, 12) Erfrieren (S. 98).\n\nHinweis für die Anwendung in Foundry: Die Zone wird für 16 Minuten platziert und wächst mit Mächtiger Magie. Das Betreten gilt hier als Annähern: KO 12 und bei Misslingen Erfrieren werden automatisch ausgelöst. Die Spielleitung verwaltet Härte und eine mögliche Bewegungssperre; Foundry hält Token nicht automatisch auf.",
     "maechtig": "Die Härte der Wand steigt um 8, die maximale Länge um 2 Schritt und die Höhe um 1 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,23 @@
     "kosten": "8 AsP",
     "erlernen": "Dru 16; Mag 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "zone": {
+      "shape": "rectangle",
+      "distance": 4,
+      "width": 1,
+      "height": 3,
+      "scaling": { "distancePerQs": 2, "widthPerQs": 0, "heightPerQs": 1 },
+      "placement": { "anchor": "free", "range": 8, "pivot": "topLeft" },
+      "lifecycle": "persistent",
+      "duration": { "remaining": 256, "originalValue": 256 },
+      "trigger": { "triggerOnCreate": false, "onEnter": false, "onTraverse": true },
+      "proximity": {
+        "enabled": true,
+        "avoidTest": { "attribut": "KO", "resistDifficulty": 12 },
+        "elementalSideEffectIds": ["erfrieren"]
+      }
+    }
   },
   "effects": [],
   "folder": null,

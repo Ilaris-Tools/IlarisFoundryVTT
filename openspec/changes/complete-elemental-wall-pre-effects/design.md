@@ -36,6 +36,7 @@ The rule texts are not interchangeable: _Gletscherwand_ has an entry-triggered _
 - **Wasser/Dornen timed exits are not modeled** → Avoid an incorrect automatic exhaustion or countdown; state exact manual cadence and consequence at the source and in the guide.
 - **Fixed exhaustion could duplicate on repeated movement updates** → Use the existing Region/Token/movement window deduplication and assert exact one-time updates.
 - **Existing Dornen failure chat is spell-specific** → Remove the hard-coded GE/2W6 text or make it data-driven before adding Wasser; regress both prompts.
+- **Manual Token resets are movement in Foundry v14** → An ordinary `TokenDocument.update({x, y})` after a failed traversal can trigger another eligible boundary crossing, including Orkan's exhaustion. The Item notes and Zone guide warn the GM to correct any resulting extra consequence; this beta does not infer a reset intent from movement data.
 - **Rule text and source notes could diverge** → Preserve the rulebook wording and append a distinct German Foundry automation note rather than editing its rules.
 
 ## Migration Plan

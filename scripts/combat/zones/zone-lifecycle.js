@@ -22,6 +22,8 @@ const DRAFT_FLAG_KEY = 'zoneDraft'
 const pendingTurnStartDispatches = new Map()
 const pendingRoundStartDispatches = new Map()
 const pendingTraversalDispatches = new Map()
+const completedTraversalDispatches = new WeakMap()
+const completedFlatExhaustionMovements = new WeakMap()
 const pendingMovementResistanceDispatches = new Map()
 
 function activeGM() {
@@ -237,8 +239,10 @@ async function sendTraversalFailureNotice(actor, traversal, token = null) {
     await ChatMessage.create({
         speaker: ChatMessage.getSpeaker({ actor }),
         ...(recipients.length ? { whisper: recipients } : {}),
-        content:
-            '<div class="ilaris-zone-traversal-failure"><p><strong>Die Durchquerung ist misslungen.</strong> Bitte den Token vor der Wand platzieren; ein weiterer Durchquerungsversuch löst erneut GE 16 und 2W6 TP aus.</p></div>',
+        content: await foundry.applications.handlebars.renderTemplate(
+            'systems/Ilaris/scripts/combat/zones/templates/traversal-failure-notice.hbs',
+            {},
+        ),
         flags: {
             ilaris: {
                 zoneTraversalFailure: {
@@ -424,7 +428,30 @@ async function dispatchZoneTraversal(region, token, attempt) {
     const zone = await hydrateZoneState(zoneState(region))
     const target = selectedTargetForToken(token)
     if (!zone || !target || !isZoneTargetEligible(token, zone.profile?.targetFilter)) return
+    if (zone.profile.traversal?.event === 'enter' && !attempt.entered) return
     const applicationId = `${zone.applicationId}:traverse:${attempt.window}`
+    const flatExhaustion = zone.profile.traversal?.flatExhaustion
+    if (flatExhaustion) {
+        const completed = completedFlatExhaustionMovements.get(region) || new Set()
+        if (!completed.has(attempt.window)) {
+            const points =
+                flatExhaustion.points ??
+                flatExhaustion.base + flatExhaustion.perMaechtigeQs * (zone.maechtigeMagieQs || 0)
+            if (points > 0) {
+                const current = Number(token.actor.system?.gesundheit?.erschoepfung) || 0
+                await token.actor.update({ 'system.gesundheit.erschoepfung': current + points })
+                completed.add(attempt.window)
+                completedFlatExhaustionMovements.set(region, completed)
+                await ChatMessage.create({
+                    speaker: ChatMessage.getSpeaker({ actor: token.actor }),
+                    content: await foundry.applications.handlebars.renderTemplate(
+                        'systems/Ilaris/scripts/combat/zones/templates/traversal-exhaustion-notice.hbs',
+                        { spellName: zone.spellItem.name, targetName: token.actor.name, points },
+                    ),
+                })
+            }
+        }
+    }
     const unconditionalPreEffects = (zone.preEffects || []).filter(
         (preEffect) => preEffect?.instant === true && !preEffect?.avoidTest?.enabled,
     )
@@ -554,6 +581,8 @@ export async function dispatchPersistentZoneTraversal(token, movement) {
         if (zone?.initializing || !hasTraversalTrigger(zone)) continue
         const attempt = classifyZoneTraversalMovement(region, token, movement)
         if (!attempt) continue
+        if (zone.profile.traversal?.event === 'enter' && !attempt.entered) continue
+        if (completedTraversalDispatches.get(region)?.has(attempt.window)) continue
         const pending = pendingTraversalDispatches.get(attempt.window)
         if (pending) {
             await pending
@@ -563,6 +592,9 @@ export async function dispatchPersistentZoneTraversal(token, movement) {
         pendingTraversalDispatches.set(attempt.window, dispatch)
         try {
             await dispatch
+            const completed = completedTraversalDispatches.get(region) || new Set()
+            completed.add(attempt.window)
+            completedTraversalDispatches.set(region, completed)
         } finally {
             if (pendingTraversalDispatches.get(attempt.window) === dispatch)
                 pendingTraversalDispatches.delete(attempt.window)

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Humus",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Eine 3 Schritt hohe und bis zu 4 Schritt lange Wand aus spitzen Dornen wächst entlang einer von dir bestimmten Linie aus dem Boden. Sie hat eine Härte von 16 und verfügt über Regeneration I (S. 97). Um sie zu durchqueren, musst du sie mit einer Konterprobe (GE, 16) betreten. Nach je 4 Initiativephasen kannst du eine Konterprobe (GE, 16) ablegen, um die Wand zu verlassen. Durch den Versuch erleidest du 2W6 TP.",
+    "text": "Eine 3 Schritt hohe und bis zu 4 Schritt lange Wand aus spitzen Dornen wächst entlang einer von dir bestimmten Linie aus dem Boden. Sie hat eine Härte von 16 und verfügt über Regeneration I (S. 97). Um sie zu durchqueren, musst du sie mit einer Konterprobe (GE, 16) betreten. Nach je 4 Initiativephasen kannst du eine Konterprobe (GE, 16) ablegen, um die Wand zu verlassen. Durch den Versuch erleidest du 2W6 TP.\n\nHinweis für die Anwendung in Foundry: Die Zone wird für 16 Minuten platziert und wächst mit Mächtiger Magie. Der bisherige Bewegungsablauf prüft GE 16 und verursacht 2W6 TP bei einer erkannten Bewegung in die Wand oder aus ihr heraus. Die Spielleitung verwaltet Härte, Regeneration I, die Wartezeit von 4 Initiativephasen vor Befreiungsversuchen und jede Bewegungssperre manuell. Achtung: Ein manuelles Zurücksetzen des Tokens als normale Bewegung kann GE 16 und 2W6 TP erneut auslösen; die Spielleitung prüft und korrigiert unbeabsichtigte Auslösungen.",
     "maechtig": "Die Höhe der Wand steigt um 1 Schritt, die Länge um bis zu 2 Schritt, und die Härte um 8.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -21,6 +21,8 @@
       "shape": "rectangle",
       "distance": 4,
       "width": 1,
+      "height": 3,
+      "scaling": { "distancePerQs": 2, "widthPerQs": 0, "heightPerQs": 1 },
       "placement": { "anchor": "free", "range": 8, "pivot": "topLeft" },
       "lifecycle": "persistent",
       "duration": { "remaining": 256, "originalValue": 256 },

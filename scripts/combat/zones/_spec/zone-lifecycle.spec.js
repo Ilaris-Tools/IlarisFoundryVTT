@@ -18,6 +18,7 @@ import {
     resolveZoneTraversalResistance,
     updatePersistentZoneMembership,
 } from '../zone-lifecycle.js'
+import { readFileSync } from 'node:fs'
 
 describe('persistent zone duration', () => {
     beforeEach(() => {
@@ -410,6 +411,194 @@ describe('persistent zone duration', () => {
         expect(global.ChatMessage.create).toHaveBeenCalledTimes(1)
         expect(global.ChatMessage.create.mock.calls[0][0].content).toContain(
             'Widerstand leisten (GE)',
+        )
+    })
+
+    test.each([0, 1, 2])('adds exact Orkan exhaustion once at %i purchased QS', async (qs) => {
+        global.CONST = {
+            REGION_MOVEMENT_SEGMENTS: { ENTER: 1, MOVE: 2, EXIT: 3 },
+            DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 },
+        }
+        global.ChatMessage.create = jest.fn().mockResolvedValue(undefined)
+        const actor = {
+            id: 'target-actor',
+            name: 'Target',
+            uuid: 'Actor.target',
+            isToken: true,
+            system: { gesundheit: { erschoepfung: 5 }, abgeleitete: { ws: 20 } },
+            testUserPermission: jest.fn(() => true),
+            update: jest.fn(async (change) => {
+                actor.system.gesundheit.erschoepfung = change['system.gesundheit.erschoepfung']
+            }),
+        }
+        const token = {
+            id: 'target-token',
+            actor,
+            actorLink: false,
+            segmentizeRegionMovementPath: jest.fn(() => [
+                { type: 1, action: 'walk' },
+                { type: 3, action: 'walk' },
+            ]),
+        }
+        const zone = {
+            applicationId: `cast-wind-${qs}`,
+            spellUuid: 'Item.wind',
+            casterUuid: 'Actor.caster',
+            maechtigeMagieQs: qs,
+            profile: {
+                shape: 'rectangle',
+                lifecycle: 'persistent',
+                effectMode: 'triggered',
+                trigger: { onTraverse: true, onEnter: false },
+                traversal: {
+                    event: 'enterOrExit',
+                    flatExhaustion: { base: 2, perMaechtigeQs: 1, points: 2 + qs },
+                    avoidTest: { enabled: false },
+                },
+                proximity: {
+                    enabled: true,
+                    avoidTest: { enabled: true, attribut: 'KK', resistDifficulty: 16 },
+                    elementalSideEffectIds: ['zurueckstossen'],
+                },
+            },
+            preEffects: [],
+        }
+        const scene = { id: 'scene-a', regions: [] }
+        scene.regions = [{ id: `wind-region-${qs}`, parent: scene, flags: { Ilaris: { zone } } }]
+        token.parent = scene
+        global.canvas.tokens.get = jest.fn(() => ({ actor }))
+        global.foundry.utils.fromUuid.mockImplementation((uuid) =>
+            uuid === 'Item.wind'
+                ? { uuid, name: 'Orkanwand' }
+                : uuid === 'Actor.caster'
+                  ? { uuid, id: 'caster', name: 'Caster' }
+                  : null,
+        )
+        const movement = {
+            id: `wind-movement-${qs}`,
+            origin: { x: 0, y: 0 },
+            passed: { waypoints: [{ x: 100, y: 0, action: 'walk' }] },
+        }
+        await Promise.all([
+            dispatchPersistentZoneTraversal(token, movement),
+            dispatchPersistentZoneTraversal(token, movement),
+        ])
+        await dispatchPersistentZoneTraversal(token, movement)
+        expect(actor.update).toHaveBeenCalledTimes(1)
+        expect(actor.update).toHaveBeenCalledWith({ 'system.gesundheit.erschoepfung': 7 + qs })
+        expect(global.foundry.applications.handlebars.renderTemplate).toHaveBeenCalledWith(
+            'systems/Ilaris/scripts/combat/zones/templates/traversal-exhaustion-notice.hbs',
+            { spellName: 'Orkanwand', targetName: 'Target', points: 2 + qs },
+        )
+        expect(
+            global.ChatMessage.create.mock.calls.some(([message]) =>
+                message.content?.includes('Widerstand leisten (KK)'),
+            ),
+        ).toBe(true)
+    })
+
+    test('prompts Wasserwand on entry but neither prompts nor adds exhaustion on an ordinary exit', async () => {
+        global.CONST = {
+            REGION_MOVEMENT_SEGMENTS: { ENTER: 1, MOVE: 2, EXIT: 3 },
+            DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 },
+        }
+        global.ChatMessage.create = jest.fn().mockResolvedValue(undefined)
+        const actor = {
+            id: 'target-actor',
+            name: 'Target',
+            isToken: true,
+            system: { gesundheit: { erschoepfung: 0 } },
+            update: jest.fn(),
+        }
+        const token = {
+            id: 'target-token',
+            actor,
+            actorLink: false,
+            segmentizeRegionMovementPath: jest.fn(() => [{ type: 1, action: 'walk' }]),
+        }
+        const zone = {
+            applicationId: 'cast-water',
+            spellUuid: 'Item.water',
+            casterUuid: 'Actor.caster',
+            profile: {
+                shape: 'rectangle',
+                lifecycle: 'persistent',
+                effectMode: 'triggered',
+                trigger: { onTraverse: true, onEnter: false },
+                traversal: {
+                    event: 'enter',
+                    avoidTest: { enabled: true, attribut: 'KO', resistDifficulty: 16 },
+                },
+            },
+            preEffects: [],
+        }
+        const scene = { id: 'scene-a', regions: [] }
+        scene.regions = [{ id: 'water-region', parent: scene, flags: { Ilaris: { zone } } }]
+        token.parent = scene
+        global.foundry.utils.fromUuid.mockImplementation((uuid) =>
+            uuid === 'Item.water'
+                ? { uuid, name: 'Wasserwand' }
+                : uuid === 'Actor.caster'
+                  ? { uuid, id: 'caster', name: 'Caster' }
+                  : null,
+        )
+        await dispatchPersistentZoneTraversal(token, {
+            id: 'entry',
+            origin: { x: 0, y: 0 },
+            passed: { waypoints: [{ x: 100, y: 0, action: 'walk' }] },
+        })
+        expect(global.ChatMessage.create).toHaveBeenCalledTimes(1)
+        expect(global.ChatMessage.create.mock.calls[0][0].content).toContain(
+            'Widerstand leisten (KO)',
+        )
+        token.segmentizeRegionMovementPath.mockReturnValue([{ type: 3, action: 'walk' }])
+        await dispatchPersistentZoneTraversal(token, {
+            id: 'exit',
+            origin: { x: 100, y: 0 },
+            passed: { waypoints: [{ x: 0, y: 0, action: 'walk' }] },
+        })
+        expect(global.ChatMessage.create).toHaveBeenCalledTimes(1)
+        expect(actor.update).not.toHaveBeenCalled()
+    })
+
+    test('uses a spell-neutral traversal failure notice for Wasserwand', async () => {
+        global.CONST = { DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 } }
+        global.ChatMessage.create = jest.fn().mockResolvedValue(undefined)
+        const template = readFileSync(
+            'scripts/combat/zones/templates/traversal-failure-notice.hbs',
+            'utf8',
+        )
+        global.foundry.applications.handlebars.renderTemplate.mockResolvedValue(template)
+        const actor = {
+            id: 'target-actor',
+            name: 'Target',
+            effects: [],
+            createEmbeddedDocuments: jest.fn(async (_type, [data]) => {
+                actor.effects.push({ id: 'water-marker', ...data })
+                return [actor.effects.at(-1)]
+            }),
+        }
+        const region = { id: 'water-region', flags: { Ilaris: { zone: {} } } }
+        global.game.scenes = { get: jest.fn(() => ({ regions: new Map([[region.id, region]]) })) }
+        await resolveZoneTraversalResistance(
+            actor,
+            {
+                sceneId: 'scene-a',
+                regionId: 'water-region',
+                tokenId: 'target-token',
+                applicationId: 'cast-water',
+                spellUuid: 'Item.water',
+                spellName: 'Wasserwand',
+            },
+            false,
+        )
+        expect(actor.createEmbeddedDocuments).toHaveBeenCalledTimes(1)
+        const notice = global.ChatMessage.create.mock.calls[0][0].content
+        expect(notice).toContain('Bitte den Token vor der Wand platzieren')
+        expect(notice).not.toMatch(/GE 16|2W6|zwei Initiativephasen/i)
+        expect(global.foundry.applications.handlebars.renderTemplate).toHaveBeenCalledWith(
+            'systems/Ilaris/scripts/combat/zones/templates/traversal-failure-notice.hbs',
+            {},
         )
     })
 

@@ -213,6 +213,67 @@ describe('zone profiles', () => {
         ).toBeNull()
     })
 
+    it('keeps legacy traversal events and materializes valid fixed exhaustion without mutating source', () => {
+        const authored = {
+            shape: 'rectangle',
+            distance: 4,
+            width: 1,
+            lifecycle: 'persistent',
+            duration: { remaining: 256 },
+            trigger: { triggerOnCreate: false, onTraverse: true },
+            traversal: { event: 'enter', flatExhaustion: { base: 2, perMaechtigeQs: 1 } },
+        }
+        const profile = normalizeZoneProfile(authored)
+        expect(profile.traversal).toMatchObject({
+            event: 'enter',
+            flatExhaustion: { base: 2, perMaechtigeQs: 1 },
+        })
+        expect(materializeZoneGeometry(profile, 2).traversal.flatExhaustion).toEqual({
+            base: 2,
+            perMaechtigeQs: 1,
+            points: 4,
+        })
+        expect(profile.traversal.flatExhaustion).not.toHaveProperty('points')
+        expect(authored.traversal.flatExhaustion).toEqual({ base: 2, perMaechtigeQs: 1 })
+        expect(normalizeZoneProfile({ ...authored, traversal: {} }).traversal.event).toBe(
+            'enterOrExit',
+        )
+    })
+
+    it.each([-1, 0.5, Infinity, NaN, 'wrong'])('rejects invalid fixed exhaustion %s', (amount) => {
+        const source = {
+            shape: 'rectangle',
+            distance: 4,
+            width: 1,
+            lifecycle: 'persistent',
+            duration: { remaining: 256 },
+            trigger: { triggerOnCreate: false, onTraverse: true },
+        }
+        expect(
+            normalizeZoneProfile({ ...source, traversal: { flatExhaustion: { base: amount } } }),
+        ).toBeNull()
+        expect(
+            normalizeZoneProfile({
+                ...source,
+                traversal: { flatExhaustion: { base: 2, perMaechtigeQs: amount } },
+            }),
+        ).toBeNull()
+    })
+
+    it('rejects unsupported traversal event values', () => {
+        expect(
+            normalizeZoneProfile({
+                shape: 'rectangle',
+                distance: 4,
+                width: 1,
+                lifecycle: 'persistent',
+                duration: { remaining: 256 },
+                trigger: { triggerOnCreate: false, onTraverse: true },
+                traversal: { event: 'exit' },
+            }),
+        ).toBeNull()
+    })
+
     it('normalizes an opt-in movement resistance without changing other profiles', () => {
         expect(
             normalizeZoneProfile({

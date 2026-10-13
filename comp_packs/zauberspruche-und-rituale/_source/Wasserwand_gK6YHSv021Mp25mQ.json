@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Wasser",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Eine 3 Schritt hohe und bis zu 4 Schritt lange Wand aus rauschenden Wogen quillt entlang einer von dir bestimmten Linie aus dem Boden. Um die Wand zu durchqueren, musst du sie mit einer Konterprobe (KO, 16) betreten. Dann kannst du alle 2 Initiativphasen eine Konterprobe (KO, 16) zum Verlassen der Wand ablegen und erleidest dabei 1 Punkt Erschöpfung (egal ob die Probe gelingt).",
+    "text": "Eine 3 Schritt hohe und bis zu 4 Schritt lange Wand aus rauschenden Wogen quillt entlang einer von dir bestimmten Linie aus dem Boden. Um die Wand zu durchqueren, musst du sie mit einer Konterprobe (KO, 16) betreten. Dann kannst du alle 2 Initiativphasen eine Konterprobe (KO, 16) zum Verlassen der Wand ablegen und erleidest dabei 1 Punkt Erschöpfung (egal ob die Probe gelingt).\n\nHinweis für die Anwendung in Foundry: Die Zone wird für 16 Minuten platziert und wächst mit Mächtiger Magie. Beim ersten Betreten wird KO 16 automatisch geprüft; nach einem Misserfolg setzt die Spielleitung den Token vor die Wand zurück. Spätere Versuche zum Verlassen sind nur alle 2 Initiativphasen erlaubt: Die Spielleitung prüft dann KO 16 und erhöht die Erschöpfung pro Versuch unabhängig vom Ergebnis um 1 Punkt manuell. Ein gewöhnliches Verlassen löst in Foundry keine weitere Probe und keine Erschöpfung aus; die Region blockiert keine Bewegung.",
     "maechtig": "Die Höhe steigt um 1 Schritt und die Länge um bis zu 2 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,23 @@
     "kosten": "8 AsP",
     "erlernen": "Geo 16; Mag 18; Dru 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "zone": {
+      "shape": "rectangle",
+      "distance": 4,
+      "width": 1,
+      "height": 3,
+      "scaling": { "distancePerQs": 2, "widthPerQs": 0, "heightPerQs": 1 },
+      "placement": { "anchor": "free", "range": 8, "pivot": "topLeft" },
+      "lifecycle": "persistent",
+      "duration": { "remaining": 256, "originalValue": 256 },
+      "trigger": { "triggerOnCreate": false, "onEnter": false, "onTraverse": true },
+      "traversal": {
+        "event": "enter",
+        "avoidTest": { "attribut": "KO", "resistDifficulty": 16 },
+        "failureMarker": { "name": "Durchquerung fehlgeschlagen" }
+      }
+    }
   },
   "effects": [],
   "folder": null,

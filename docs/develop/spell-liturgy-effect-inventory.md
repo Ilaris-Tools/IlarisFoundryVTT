@@ -15,7 +15,7 @@ This inventory contains the compendium entries whose currently supported behavio
 - **Pandämonium** — persistent passive Zone: `2W6` PROFAN DOT at the affected actor's turn end; Mächtige Magie `+1W6`; `+4 Schritt` radius per QS; GE 16 movement resistance and _Unheilig_ source filter. Failed movement still needs GM adjudication.
 - **Seelenfeuer** — `2W6` TRUE_DAMAGE; Mächtige Magie `+4`; one-time approximation only
 - **Tlalucs Odem Pestgestank** — `2W6` TRUE_DAMAGE; Mächtige Magie `+1W6`; separate timed global `-4` after failed Zähigkeit resistance
-- **Wand aus Flammen** — persistent rectangular Zone; crossing causes `4W6` SP (`+2W6` per Mächtige-Magie QS). Entering is the beta interpretation of „Annähern“ and requests KO 12, with Nachbrennen on failure. No automatic Token blockade.
+- **Wand aus Flammen** — persistent rectangular Zone, length `4+2/QS` and height `3+1/QS`; crossing causes `4W6` SP (`+2W6` per Mächtige-Magie QS). Entering is the beta interpretation of „Annähern“ and requests KO 12, with Nachbrennen on failure. No automatic Token blockade.
 - **Zorn der Elemente** — `2W6` PROFAN damage
 
 ## Structured simple buffs and debuffs
@@ -34,7 +34,11 @@ This inventory contains the compendium entries whose currently supported behavio
 
 ## Structured persistent zones and spell spheres
 
-- **Wand aus Dornen** — persistent rectangular Zone with a GE-16 traversal check and failure marker. Size scaling, hardness, regeneration, prolonged entrapment, and repeated exit attempts are not yet fully authored.
+- **Gletscherwand** — persistent rectangular Zone, length `4+2/QS` and height `3+1/QS`; entering requests KO 12, with Erfrieren on failure. Hardness `16+8/QS` and movement enforcement stay manual.
+- **Orkanwand** — persistent rectangular Zone, length `4+2/QS` and height `8+4/QS`; entering requests KK 16, with Zurückstoßen on failure. Each eligible traversal directly adds `2+QS` exhaustion points. The GM handles physical displacement.
+- **Wasserwand** — persistent rectangular Zone, length `4+2/QS` and height `3+1/QS`; only initial entry requests KO 16 and can create a neutral failure marker. The KO 16 exit attempts every two initiative phases and their one exhaustion point per attempt remain manual. An ordinary exit does not trigger them.
+- **Wand aus Erz** — persistent rectangular Zone, length `4+2/QS` and height `3+1/QS`, used as a position and duration marker. Hardness `32+16/QS`, climbing at 20 over eight actions, and movement enforcement remain manual.
+- **Wand aus Dornen** — persistent rectangular Zone, length `4+2/QS` and height `3+1/QS`; existing GE-16 traversal check, neutral failure marker, and movement-triggered `2W6` TP remain. Hardness, regeneration, prolonged entrapment, and four-phase exit timing remain manual.
 - **Schutzkreis gegen Daimonide, Dämonen, Elementare und Untote** — four persistent Zone markers with a `system.kreaturentyp` filter. Beschwörungsschwierigkeit, actual entry prohibition, and the _Bannkreis_ modification stay manual for beta.
 - **Ignisphaero, Aquasphaero, Archosphaero, Frigisphaero, Humosphaero, and Orcanosphaero** — caster-owned spell spheres with their respective FEUER, WASSER, ERZ, EIS, HUMUS, and LUFT damage types. They detonate on deliberate activation, natural duration expiry, or concentration loss; damage decreases with distance and configured elemental side effects apply. Controlled movement, Blickkontakt loss, and _Vorgegebene Bewegung_ remain manual.
 

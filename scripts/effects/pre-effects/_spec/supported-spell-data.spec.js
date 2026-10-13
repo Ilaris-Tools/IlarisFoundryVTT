@@ -968,6 +968,131 @@ describe('reviewed supported spell pre-effect source data', () => {
         })
     })
 
+    it('authors all six elemental walls with their rulebook dimensions and persistent placement', () => {
+        const walls = [
+            ['Gletscherwand_GOVA4g6e7Zp0pJFB.json', 3, 1],
+            ['Orkanwand_ZNXGKNW5t2adVYRI.json', 8, 4],
+            ['Wasserwand_gK6YHSv021Mp25mQ.json', 3, 1],
+            ['Wand_aus_Erz_Md3mm6gleZv4U4Sq.json', 3, 1],
+            ['Wand_aus_Dornen_XthRIeEiC9Te02tL.json', 3, 1],
+            ['Wand_aus_Flammen_cwYNL2OTHHn8HGmA.json', 3, 1],
+        ]
+
+        for (const [filename, height, heightPerQs] of walls) {
+            const spell = readSpell(filename).system
+            expect(spell).toMatchObject({
+                ziel: 'Zone',
+                reichweite: '8 Schritt',
+                wirkungsdauer: '16 Minuten',
+                zone: {
+                    shape: 'rectangle',
+                    distance: 4,
+                    width: 1,
+                    height,
+                    scaling: { distancePerQs: 2, heightPerQs },
+                    placement: { anchor: 'free', range: 8, pivot: 'topLeft' },
+                    lifecycle: 'persistent',
+                    duration: { remaining: 256, originalValue: 256 },
+                },
+            })
+            expect(spell.text).toContain('\n\nHinweis für die Anwendung in Foundry:')
+            const profile = normalizeZoneProfile(spell.zone)
+            expect(profile).not.toBeNull()
+            expect(materializeZoneGeometry(profile, 1)).toMatchObject({
+                distance: 6,
+                height: height + heightPerQs,
+            })
+        }
+    })
+
+    it('authors cold and wind entry effects independently of wind traversal exhaustion', () => {
+        const gletscher = readSpell('Gletscherwand_GOVA4g6e7Zp0pJFB.json').system
+        const orkan = readSpell('Orkanwand_ZNXGKNW5t2adVYRI.json').system
+
+        expect(gletscher.text).toContain('Härte von 16')
+        expect(gletscher.maechtig).toContain('Härte der Wand steigt um 8')
+        expect(gletscher.zone).toMatchObject({
+            trigger: { triggerOnCreate: false, onEnter: false, onTraverse: true },
+            proximity: {
+                enabled: true,
+                avoidTest: { attribut: 'KO', resistDifficulty: 12 },
+                elementalSideEffectIds: ['erfrieren'],
+            },
+        })
+        expect(gletscher.zone.traversal?.flatExhaustion).toBeUndefined()
+        expect(gletscher.preEffects ?? []).toEqual([])
+
+        expect(orkan.text).toContain('Durchqueren verursacht 2 Punkte Erschöpfung')
+        expect(orkan.maechtig).toContain('1 weiteren Punkt Erschöpfung')
+        expect(orkan.zone).toMatchObject({
+            trigger: { triggerOnCreate: false, onEnter: false, onTraverse: true },
+            proximity: {
+                enabled: true,
+                avoidTest: { attribut: 'KK', resistDifficulty: 16 },
+                elementalSideEffectIds: ['zurueckstossen'],
+            },
+            traversal: { flatExhaustion: { base: 2, perMaechtigeQs: 1 } },
+        })
+        expect(orkan.preEffects ?? []).toEqual([])
+    })
+
+    it('limits Wasserwand automation to its initial KO-16 entry', () => {
+        const wasser = readSpell('Wasserwand_gK6YHSv021Mp25mQ.json').system
+
+        expect(wasser.text).toContain('alle 2 Initiativphasen')
+        expect(wasser.text).toContain('1 Punkt Erschöpfung (egal ob die Probe gelingt)')
+        expect(wasser.text).toMatch(
+            /Hinweis für die Anwendung in Foundry:[\s\S]*alle 2 Initiativphasen[\s\S]*Erschöpfung[\s\S]*manuell/i,
+        )
+        expect(wasser.zone).toMatchObject({
+            trigger: { triggerOnCreate: false, onEnter: false, onTraverse: true },
+            traversal: {
+                event: 'enter',
+                avoidTest: { attribut: 'KO', resistDifficulty: 16 },
+                failureMarker: { name: 'Durchquerung fehlgeschlagen' },
+            },
+        })
+        expect(wasser.zone.traversal.flatExhaustion).toBeUndefined()
+        expect(wasser.preEffects ?? []).toEqual([])
+    })
+
+    it('keeps Erz as a placement-only wall and thorn/fire traversal behavior intact', () => {
+        const erz = readSpell('Wand_aus_Erz_Md3mm6gleZv4U4Sq.json').system
+        const dornen = readSpell('Wand_aus_Dornen_XthRIeEiC9Te02tL.json').system
+        const flammen = readSpell('Wand_aus_Flammen_cwYNL2OTHHn8HGmA.json').system
+
+        expect(erz.text).toContain('Härte von 32')
+        expect(erz.text).toContain('Konterprobe (Klettern, 20) in 8 Aktionen')
+        expect(erz.maechtig).toContain('Härte der Wand steigt um 16')
+        expect(erz.zone.trigger).toMatchObject({
+            triggerOnCreate: false,
+            onEnter: false,
+            onTraverse: false,
+        })
+        expect(erz.zone.traversal).toBeUndefined()
+        expect(erz.preEffects ?? []).toEqual([])
+
+        expect(dornen.zone).toMatchObject({
+            height: 3,
+            scaling: { distancePerQs: 2, heightPerQs: 1 },
+            trigger: { triggerOnCreate: false, onEnter: false, onTraverse: true },
+            traversal: { avoidTest: { attribut: 'GE', resistDifficulty: 16 } },
+        })
+        expect(dornen.zone.traversal.event).toBeUndefined()
+        expectDamageChange(dornen.preEffects[0], { value: '2W6', damageType: 'PROFAN' })
+
+        expect(flammen.zone.traversal).toBeUndefined()
+        expect(flammen.zone.proximity).toMatchObject({
+            avoidTest: { attribut: 'KO', resistDifficulty: 12 },
+            elementalSideEffectIds: ['nachbrennen'],
+        })
+        expectDamageChange(flammen.preEffects[0], {
+            value: '4W6',
+            damageType: 'TRUE_DAMAGE',
+            maechtigBonus: '+2W6',
+        })
+    })
+
     it('authors Ignisphaero as a concentrated, caster-owned detonation with radial fire falloff', () => {
         const spell = readSpell('Ignisphaero_ZnouAzs7EYK1n6GY.json').system
         expect(spell.requiresConcentration).toBe(true)

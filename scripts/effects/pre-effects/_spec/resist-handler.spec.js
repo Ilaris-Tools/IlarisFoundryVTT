@@ -6,6 +6,7 @@ import {
     resolveResistTargetActor,
     sendResistPrompt,
 } from '../resist-handler.js'
+import { readFileSync } from 'node:fs'
 
 const effectCreate = jest.fn().mockResolvedValue([])
 let hookCallbacks
@@ -181,6 +182,11 @@ describe('resist result listener', () => {
     })
 
     it('resolves a wall traversal through its narrow Zone marker lifecycle', async () => {
+        const noticeTemplate = readFileSync(
+            'scripts/combat/zones/templates/traversal-failure-notice.hbs',
+            'utf8',
+        )
+        global.foundry.applications.handlebars.renderTemplate.mockResolvedValueOnce(noticeTemplate)
         const actor = {
             id: 'target',
             name: 'Target',
@@ -228,6 +234,10 @@ describe('resist result listener', () => {
         expect(effectCreate).not.toHaveBeenCalled()
         expect(global.ChatMessage.create).toHaveBeenCalledWith(
             expect.objectContaining({ content: expect.stringContaining('Token vor der Wand') }),
+        )
+        expect(global.foundry.applications.handlebars.renderTemplate).toHaveBeenCalledWith(
+            'systems/Ilaris/scripts/combat/zones/templates/traversal-failure-notice.hbs',
+            {},
         )
     })
 
