@@ -1,15 +1,29 @@
 # Hausregeln
 
-Das System unterstützt Hausregeln bisher nur sehr begrenzt. Bei der Entwicklung
-werden Hausregeln bei Design-Entscheidungen zwar berücksichtigt, ein direkter
-Import von einer Hausregeldatenbank ist allerdings noch nicht direkt möglich.
-Einige Komponenten des Systems sind allerdings modular genug aufgebaut, dass
-sie bereits in Foundry angepasst oder erweitert werden können.
-Was möglich ist und wie es funktioniert ist im Folgendem beschrieben.
+Das System unterstützt eigene Inhalte in Spielwelt-Kompendien. XML-Regeldaten
+können in eigene Kompendien importiert oder dort aktualisiert werden. Die
+Automatisierung einzelner Hausregel-Einträge muss trotzdem geprüft und bei
+Bedarf im jeweiligen Item eingerichtet werden. Was möglich ist und wie es
+funktioniert, ist im Folgenden beschrieben.
 
 > Als SL können die mitinstallierten System-Kompendien zwar entsperrt und
 > bearbeitet werden, aber diese werden bei Updates möglicherweise wieder
 > überschrieben. Es empfiehlt sich eigene Kompendien anzulegen.
+
+## Zauber und Liturgien in der Pre-Effect-Beta
+
+Die [Beta-Liste](pre-effect-beta.md) zeigt für jeden mitgelieferten Zauber und
+jede Liturgie, welche Wirkung Foundry übernimmt und was am Spieltisch bleibt.
+Ein gleichnamiges Item in einem eigenen Hausregel-Kompendium erhält diese
+Effekte nicht automatisch. Maßgeblich sind die Pre-Effects, Zauberformen und
+Zonen des tatsächlich verwendeten Items.
+
+Der XML-Regelimport erstellt für eigene Zauber und Liturgien keine Pre-Effects;
+bei einer XML-Aktualisierung werden `preEffects` und Zonen derzeit nicht gezielt
+bewahrt. Vor dem Aktualisieren eigener Kompendien oder dem Neuimport auf
+Charaktere deshalb eigene Anpassungen sichern und die Effektkonfiguration
+vergleichen. Bei nur teilweise umgesetzten Wirkungen nennt der mitgelieferte
+Itemtext unter **Automatisierung:** die manuellen Schritte.
 
 ## Vorteile
 

@@ -102,3 +102,4 @@
 - [x] 8.1 Run `npm run lint`, inspect source/test/docs diff, and verify every in-scope ledger row has a reviewed outcome, supported/manual boundary, and evidence; the 75 excluded source files and all unrelated data or LevelDB files are unchanged.
 - [x] 8.2 Record Foundry runtime verification results, migration/reimport notice, Hausregel review guidance, and any genuinely deferred follow-ups.
 - [x] 8.3 Run `openspec validate author-feasible-spell-liturgy-pre-effects --type change --strict`, complete an independent risk-based review, and commit only this change's verified files after required E2E passes.
+- [x] 8.4 Publish a German beta coverage list from the reviewed ledger and source-visible automation notes; explain Hausregel behavior, reimport, and manual Encounter limits, then verify the generated list matches all 814 source IDs.

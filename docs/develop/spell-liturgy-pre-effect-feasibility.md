@@ -2,6 +2,8 @@
 
 **Reviewed:** 14 October 2026. **Scope:** 814 non-Zaubertrick sources from the spell and liturgy compendiums, including each variant as a distinct source. The [coverage ledger](../../openspec/changes/author-feasible-spell-liturgy-pre-effects/coverage-ledger.md) lists every name and stable pack/ID, the source rule assessment, the actual supported effect, the manual remainder, and the evidence for the reviewed decision. It supersedes the preliminary feasibility labels used to start this change.
 
+Die [deutsche Beta-Liste](../pre-effect-beta.md) zeigt Spielern und Spielleitern den geprüften Stand. Für teilweise umgesetzte Wirkungen und reine Marker übernimmt sie den genauen `Automatisierung:`-Hinweis aus dem Item. Der geprüfte Stand umfasst 7 `complete`, 10 `verified-existing`, 282 `bounded-partial`, 93 `marker-only`, 71 `manual-only`, 269 `deferred-after-review`, 75 `excluded` und 7 `no-effect`. Gezählt werden einzelne Quell-Items, nicht unterschiedliche Zaubernamen; die Zahlen bedeuten keine Vollautomatisierung aller Einträge.
+
 ## Decision model
 
 | Reviewed decision       | Meaning                                                                                                                                           |

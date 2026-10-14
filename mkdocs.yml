@@ -16,6 +16,7 @@ theme:
 
 nav:
     - FoundryVTT: index.md
+    - Pre-Effect-Beta: pre-effect-beta.md
     - Grundlagen: foundry-basics.md
     - FAQ: faq.md
     - Entwicklung:
