@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Wildnis, Winter",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Gesegnete kann in tiefstem Schnee und auf Eis laufen, als würde er über festen Boden gehen. Erlaubt Aufrechterhalten.",
+    "text": "Der Gesegnete kann in tiefstem Schnee und auf Eis laufen, als würde er über festen Boden gehen. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Laufen auf Schnee und Eis sowie Eiskletterer bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Eiskletterer (–4; der Gesegnete kann an Eiswänden wie auf Fels klettern.)",
@@ -16,7 +16,19 @@
     "kosten": "4 KaP",
     "erlernen": "Fir, Ifi 12",
     "pw": 0,
-    "gruppe": 28
+    "gruppe": 28,
+    "preEffects": [
+      {
+        "baseDuration": 3840,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

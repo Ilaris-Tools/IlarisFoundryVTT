@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Opfer verliert die Kontrolle über seinen Körper. Es beginnt wie wild zu tanzen und erleidet nach dem Ende der Wirkungsdauer 2 Punkte Erschöpfung. Angriffe auf das Opfer haben eine Schwierigkeit von 16.",
+    "text": "Dein Opfer verliert die Kontrolle über seinen Körper. Es beginnt wie wild zu tanzen und erleidet nach dem Ende der Wirkungsdauer 2 Punkte Erschöpfung. Angriffe auf das Opfer haben eine Schwierigkeit von 16.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 4 Minuten. Manuell: erzwungener Tanz, 2 Erschöpfung am Ende und Angriffsschwierigkeit 16; Mächtige-Wirkung: Das Opfer erleidet einen weiteren Punkt Erschöpfung.",
     "maechtig": "Das Opfer erleidet einen weiteren Punkt Erschöpfung.",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,18 @@
     "kosten": "16 AsP",
     "erlernen": "Dru 8; Geo 12",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

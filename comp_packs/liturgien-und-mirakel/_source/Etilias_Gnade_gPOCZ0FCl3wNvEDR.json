@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Tod",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Ein Sterbender leidet keine Schmerzen mehr.",
+    "text": "Ein Sterbender leidet keine Schmerzen mehr.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Schmerzlinderung und die Todesverzögerung der Modifikation Marbos Aufschub bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Marbos Aufschub (–8, 1 Stunde, 16 KaP; ein langsamer Tod durch Siechtum oder Schwäche verzögert sich zusätzlich um 1 Woche. Der Gesegnete ist jedoch nicht immun gegen einen gewaltsamen Tod.)",
@@ -16,7 +16,19 @@
     "kosten": "4 KaP",
     "erlernen": "Brn 8",
     "pw": 0,
-    "gruppe": 22
+    "gruppe": 22,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Erz",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Eine 3 Schritt hohe und bis zu 4 Schritt lange Wand aus massivem Erz wächst entlang einer von dir bestimmten Linie aus dem Boden. Sie verfügt über eine Härte von 32. Sie kann mit einer Konterprobe (Klettern, 20) in 8 Aktionen überwunden werden.\n\nHinweis für die Anwendung in Foundry: Die Zone wird für 16 Minuten platziert und wächst mit Mächtiger Magie. Die Spielleitung verwaltet Härte, die Klettern-20-Probe in 8 Aktionen und jede Bewegungssperre manuell. Die Region zeigt Ort und Dauer der Wand, blockiert aber keine Tokenbewegung und löst keine automatische Probe aus.",
+    "text": "Eine 3 Schritt hohe und bis zu 4 Schritt lange Wand aus massivem Erz wächst entlang einer von dir bestimmten Linie aus dem Boden. Sie verfügt über eine Härte von 32. Sie kann mit einer Konterprobe (Klettern, 20) in 8 Aktionen überwunden werden.\n\nHinweis für die Anwendung in Foundry: Die Zone wird für 16 Minuten platziert und wächst mit Mächtiger Magie. Die Spielleitung verwaltet Härte, die Klettern-20-Probe in 8 Aktionen und jede Bewegungssperre manuell. Die Region zeigt Ort und Dauer der Wand, blockiert aber keine Tokenbewegung und löst keine automatische Probe aus.\n\nAutomatisierung: Die Wand wird in Größe und Wirkungsdauer als Zone platziert. Manuell: Härte, Klettern-20-Probe in 8 Aktionen und tatsächliche Bewegungssperre.",
     "maechtig": "Die Höhe steigt um 1 Schritt. Die Länge der Wand steigt um bis zu 2 Schritt. Die Härte der Wand steigt um 16.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -22,11 +22,26 @@
       "distance": 4,
       "width": 1,
       "height": 3,
-      "scaling": { "distancePerQs": 2, "widthPerQs": 0, "heightPerQs": 1 },
-      "placement": { "anchor": "free", "range": 8, "pivot": "topLeft" },
+      "scaling": {
+        "distancePerQs": 2,
+        "widthPerQs": 0,
+        "heightPerQs": 1
+      },
+      "placement": {
+        "anchor": "free",
+        "range": 8,
+        "pivot": "topLeft"
+      },
       "lifecycle": "persistent",
-      "duration": { "remaining": 256, "originalValue": 256 },
-      "trigger": { "triggerOnCreate": false, "onEnter": false, "onTraverse": false }
+      "duration": {
+        "remaining": 256,
+        "originalValue": 256
+      },
+      "trigger": {
+        "triggerOnCreate": false,
+        "onEnter": false,
+        "onTraverse": false
+      }
     }
   },
   "effects": [],

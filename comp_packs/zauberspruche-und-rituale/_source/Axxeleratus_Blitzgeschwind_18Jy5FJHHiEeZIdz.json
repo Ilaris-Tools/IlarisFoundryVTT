@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die GS deines Zieles erhöht sich um +4 und alle AT und VT sind um +2 erleichtert, Ausweichen um weitere +2.",
+    "text": "Die GS deines Zieles erhöht sich um +4 und alle AT und VT sind um +2 erleichtert, Ausweichen um weitere +2.\n\nAutomatisierung: GS, AT und VT werden erhöht. Die zusätzlichen +2 auf Ausweichen werden manuell berücksichtigt.",
     "maechtig": "Die GS steigt um weitere +2.",
     "schwierigkeit": "12",
     "modifikationen": "",

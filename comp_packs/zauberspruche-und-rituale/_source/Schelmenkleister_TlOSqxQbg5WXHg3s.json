@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Umwelt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Untergrund in einem Kreis von 4 Schritt Radius wird zäh und klebrig. Die GS aller Wesen darauf sinkt um 2 Punkte. Fällt sie auf 0, bleibt das betroffene Wesen am Boden kleben.",
+    "text": "Der Untergrund in einem Kreis von 4 Schritt Radius wird zäh und klebrig. Die GS aller Wesen darauf sinkt um 2 Punkte. Fällt sie auf 0, bleibt das betroffene Wesen am Boden kleben.\n\nAutomatisierung: Eine feste Zone mit Wirkungsdauer und GS-Senkung wird verwaltet. Manuell: Klebrigkeit und Festkleben bei GS 0 sowie Schelmenschleim; die GS-Senkung im Grundzauber wirkt automatisch.",
     "maechtig": "Die GS sinkt um 1 weiteren Punkt und der Radius steigt um 2 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "Schelmenschleim (–4; der Untergrund wird stattdessen glitschig und schleimig. Alle Proben, um auf den Beinen zu bleiben, sind um +4 erschwert.)",
@@ -16,7 +16,50 @@
     "kosten": "8 AsP",
     "erlernen": "Sch 14",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "prepare",
+            "target": "gs",
+            "value": "-2",
+            "stacking": "strongest-supernatural",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "-1"
+          }
+        ]
+      }
+    ],
+    "zone": {
+      "shape": "circle",
+      "distance": 4,
+      "scaling": {
+        "distancePerQs": 2
+      },
+      "placement": {
+        "anchor": "free",
+        "range": 4,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 16,
+        "originalValue": 16
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

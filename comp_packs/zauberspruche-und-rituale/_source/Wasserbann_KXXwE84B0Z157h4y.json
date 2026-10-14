@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Luft, Ringrituale, Wasser",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Eine Luftschicht schützt dich vor jeglichem Wasser. Du kannst unter Wasser atmen und hältst Druck und Strömungen stand, dafür sinkst du zu Boden und bewegst dich gehend fort. Erlaubt Aufrechterhalten.",
+    "text": "Eine Luftschicht schützt dich vor jeglichem Wasser. Du kannst unter Wasser atmen und hältst Druck und Strömungen stand, dafür sinkst du zu Boden und bewegst dich gehend fort. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Wasserschutz, Atmen, Druck und Strömung, Absinken, Fortbewegung und Ausdehnung durch Mächtige Magie bleiben manuell.",
     "maechtig": "Du kannst den Schutz auf eine Person oder einen ähnlich großen Gegenstand ausdehnen.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 AsP",
     "erlernen": "Geo 12",
     "pw": 0,
-    "gruppe": 13
+    "gruppe": 13,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

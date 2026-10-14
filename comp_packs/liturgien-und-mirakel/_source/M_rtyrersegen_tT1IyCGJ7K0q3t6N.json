@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Winter, Zwölfgöttlicher Ritus, Guter Kampf",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Gesegnete gewinnt an Tapferkeit. Auf ihm lastende Furcht-Effekte gelten als 1 Stufe niedriger.",
+    "text": "Der Gesegnete gewinnt an Tapferkeit. Auf ihm lastende Furcht-Effekte gelten als 1 Stufe niedriger.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: um eine Stufe verringerte Furcht-Effekte.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 KaP",
     "erlernen": "Fir, Kor 4; Ang, Aves, Brn, Eff, Hes, Ifi, Ing, Nan, Per, Phe, Pra, Rah, Ron, Tra, Tsa, Swa 8",
     "pw": 0,
-    "gruppe": 20
+    "gruppe": 20,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

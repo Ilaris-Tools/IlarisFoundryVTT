@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Neubeginn",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du milderst den Wehenschmerz der Gesegneten.",
+    "text": "Du milderst den Wehenschmerz der Gesegneten.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Milderung des Wehenschmerzes und der Krankheitsschutz durch Salajanas Schutz bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Salajanas Schutz (–8, Wirkungsdauer 1 Jahr, 8 KaP; die Gesegnete bleibt während der Schwangerschaft vor Krankheiten verschont)",
@@ -16,7 +16,19 @@
     "kosten": "4 KaP",
     "erlernen": "Tsa 8",
     "pw": 0,
-    "gruppe": 51
+    "gruppe": 51,
+    "preEffects": [
+      {
+        "baseDuration": 23040,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Erz, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du harmonierst mit dem Element Erz. Du bist immun gegen Erzschaden und dein RS gegen Metallwaffen steigt um 1.",
+    "text": "Du harmonierst mit dem Element Erz. Du bist immun gegen Erzschaden und dein RS gegen Metallwaffen steigt um 1.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Erzschaden und +1 RS gegen Metallwaffen; Modifikationen: Reise ins Element, Begleiter, Leib aus Erz.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Reise ins Element (–4; du kannst dich mit 1 Schritt pro Initiativephase durch Stein und Erz bewegen, als würdest du darin tauchen. Im Erz brauchst du nicht zu atmen.)\nBegleiter (–4; der Zauber betrifft auch eine weitere Person, mit der du permanent Hautkontakt halten musst.)\nLeib aus Erz (–8; Deine Kreaturenklasse wird zu \"Elementar\" mit allen entsprechenden Eigenschaften (S. 99). Du kannst während der Wirkungsdauer keine Zauber wirken.)",
@@ -16,7 +16,18 @@
     "kosten": "16 AsP",
     "erlernen": "Elf 18; Geo, Dru 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Nächtlicher Schatten",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du passt dich deiner Umgebung an. Du erhältst den Vorteil Tarnung (S. 98) und deine Heimlichkeits-Proben sind um +4 erleichtert.",
+    "text": "Du passt dich deiner Umgebung an. Du erhältst den Vorteil Tarnung (S. 98) und deine Heimlichkeits-Proben sind um +4 erleichtert.\n\nAutomatisierung: +4 Heimlichkeit mit +2 je Mächtige-Stufe; sichtbarer Marker bei dir für 1 Stunde. Manuell: Anwendung des Vorteils Tarnung und seine Voraussetzungen am Spieltisch.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,30 @@
     "kosten": "8 KaP",
     "erlernen": "Phe 14",
     "pw": 0,
-    "gruppe": 39
+    "gruppe": 39,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "roll",
+            "target": "probe",
+            "value": "4",
+            "stacking": "strongest-supernatural",
+            "selector": {
+              "fertigkeit": "Heimlichkeit"
+            },
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "+2"
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -6,7 +6,7 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du schärfst deine Sinne auf magische Weise. Alle Proben auf Sinnenschärfe und Wachsamkeit sind um +4 erleichtert.",
+    "text": "Du schärfst deine Sinne auf magische Weise. Alle Proben auf Sinnenschärfe und Wachsamkeit sind um +4 erleichtert.\n\nAutomatisierung: Der Bonus auf Sinnenschärfe und Wachsamkeit wirkt automatisch. Die Modifikation Einzelsinn und ihre Einschränkung auf einen Sinn werden manuell verwaltet.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "Einzelsinn (–4, Wirkungsdauer 1 Stunde; nur ein Sinn ist betroffen.)",
@@ -30,7 +30,9 @@
             "value": "4",
             "stacking": "strongest-supernatural",
             "comparisonValue": "",
-            "selector": { "talent": ["Sinnenschärfe", "Wachsamkeit"] },
+            "selector": {
+              "talent": ["Sinnenschärfe", "Wachsamkeit"]
+            },
             "amplifiedByMaechtigeMagie": true,
             "maechtigBonus": "+2",
             "diminishedValue": "",

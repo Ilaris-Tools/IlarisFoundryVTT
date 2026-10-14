@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Winter",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du segnest eine Nahkampfwaffe. Diese gilt als geweiht und verursacht Erfrieren (S. 98).",
+    "text": "Du segnest eine Nahkampfwaffe. Diese gilt als geweiht und verursacht Erfrieren (S. 98).\n\nAutomatisierung: Eine ausgewählte eigene Nahkampfwaffe verursacht für 1 Tag geweihten Schaden; Mächtige Liturgie erhöht ihren Waffenschaden um je 1. Manuell: Erfrieren bei einem Treffer und die Segnung einer fremden Waffe.",
     "maechtig": "Erhöht den Waffenschaden um +1.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,32 @@
     "kosten": "8 KaP",
     "erlernen": "Fir 14",
     "pw": 0,
-    "gruppe": 29
+    "gruppe": 29,
+    "preEffects": [
+      {
+        "baseDuration": 23040,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "itemTarget": {
+          "enabled": true,
+          "types": ["nahkampfwaffe"],
+          "lifecycle": { "type": "ownerTurns" },
+          "changes": [
+            { "key": "system.schadenstyp", "type": "override", "value": "GEWEIHT" },
+            {
+              "key": "system.schadenBonus",
+              "type": "add",
+              "value": "0",
+              "amplifiedByMaechtigeMagie": true,
+              "maechtigBonus": "+1"
+            }
+          ],
+          "ilarisModifiers": []
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

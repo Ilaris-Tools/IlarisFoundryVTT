@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Magiebann, Heiliges Feuer, Heerführung, Tod, Gutes Gold",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du segnest eine Waffe. Diese gilt als geweiht.",
+    "text": "Du segnest eine Waffe. Diese gilt als geweiht.\n\nAutomatisierung: Eine ausgewählte eigene Waffe verursacht geweihten Schaden. Die Weihe einer fremden Waffe muss manuell eingetragen werden.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,20 @@
     "kosten": "8 KaP, davon 2 gKaP",
     "erlernen": "Ron 12; Ang, Ing, Kor 14; Brn, Pra 18",
     "pw": 0,
-    "gruppe": 22
+    "gruppe": 22,
+    "preEffects": [
+      {
+        "itemTarget": {
+          "enabled": true,
+          "types": ["nahkampfwaffe", "fernkampfwaffe"],
+          "lifecycle": { "type": "persistent" },
+          "changes": [{ "key": "system.schadenstyp", "type": "override", "value": "GEWEIHT" }],
+          "ilarisModifiers": []
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

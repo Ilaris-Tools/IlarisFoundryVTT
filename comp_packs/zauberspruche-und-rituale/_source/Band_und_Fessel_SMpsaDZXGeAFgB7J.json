@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Opfer kann einen kreisförmigen Bereich von 4 Schritt Radius nicht verlassen. Alle zwei Stunden darf es versuchen, sich mit einer Konterprobe (MU, 16) vom Zauber zu befreien. Dabei handelt es sich um eine mentale Barriere. Wird das Ziel mit Gewalt über die Barriere getragen – wogegen es sich wehren wird – endet der Effekt.",
+    "text": "Dein Opfer kann einen kreisförmigen Bereich von 4 Schritt Radius nicht verlassen. Alle zwei Stunden darf es versuchen, sich mit einer Konterprobe (MU, 16) vom Zauber zu befreien. Dabei handelt es sich um eine mentale Barriere. Wird das Ziel mit Gewalt über die Barriere getragen – wogegen es sich wehren wird – endet der Effekt.\n\nAutomatisierung: Sichtbarer Marker auf dem gewählten Wesen für 8 Stunden. Manuell: 4-Schritt-Barriere; MU-16-Befreiungsprobe alle zwei Stunden; Ende beim gewaltsamen Hinaustragen.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Elf 14; Hex 16; Dru, Mag 18; Ach, Bor, Geo 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 7680,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

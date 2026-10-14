@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Luft, Umwelt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die Luft in einem Quader von 4 Schritt Kantenlänge wird so dicht wie Wasser. In der Zone kann man sich nur schwimmend fortbewegen und Kämpfer gelten als unter Wasser (–8).",
+    "text": "Die Luft in einem Quader von 4 Schritt Kantenlänge wird so dicht wie Wasser. In der Zone kann man sich nur schwimmend fortbewegen und Kämpfer gelten als unter Wasser (–8).\n\nAutomatisierung: Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Schwimmen statt Gehen und die Erschwernis −8 für Kämpfer in der dichten Luft.",
     "maechtig": "Die Kantenlänge steigt um 2 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,47 @@
     "kosten": "8 AsP",
     "erlernen": "Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ],
+    "zone": {
+      "shape": "rectangle",
+      "distance": 4,
+      "width": 4,
+      "height": 4,
+      "scaling": {
+        "distancePerQs": 2,
+        "widthPerQs": 2,
+        "heightPerQs": 2
+      },
+      "placement": {
+        "anchor": "free",
+        "range": 16,
+        "pivot": "topLeft"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 960,
+        "originalValue": 960
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

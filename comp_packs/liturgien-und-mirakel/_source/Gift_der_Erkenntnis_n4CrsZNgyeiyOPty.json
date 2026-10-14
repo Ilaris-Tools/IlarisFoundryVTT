@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Wissen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du lässt dich von einer Schlange beißen. Solange das Gift wirkt, erhältst einen ungefähren Eindruck von den Gedanken deines Gegenübers. Weiß das Ziel, dass seine Gedanken gelesen werden, kann es dich mit einer Konterprobe (Willenskraft, 20) in die Irre führen.",
+    "text": "Du lässt dich von einer Schlange beißen. Solange das Gift wirkt, erhältst einen ungefähren Eindruck von den Gedanken deines Gegenübers. Weiß das Ziel, dass seine Gedanken gelesen werden, kann es dich mit einer Konterprobe (Willenskraft, 20) in die Irre führen.\n\nAutomatisierung: Sichtbarer Marker bei dir. Manuell: Gedankeneindruck solange das Gift wirkt und Willenskraft-20-Täuschung des Gegenübers; Mächtige-Wirkung: Du erhältst einen deutlichen/klaren/vollständigen Eindruck in die Gedanken deines Ziels; Modifikationen: Tiefentelepathie; Ende des Markers.",
     "maechtig": "Du erhältst einen deutlichen/klaren/vollständigen Eindruck in die Gedanken deines Ziels.",
     "schwierigkeit": "12",
     "modifikationen": "Tiefentelepathie (–16, 8 KaP; du erhältst einen Einblick in innerste Vorgänge.)",
@@ -16,7 +16,19 @@
     "kosten": "4 KaP",
     "erlernen": "Hes 18",
     "pw": 0,
-    "gruppe": 31
+    "gruppe": 31,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

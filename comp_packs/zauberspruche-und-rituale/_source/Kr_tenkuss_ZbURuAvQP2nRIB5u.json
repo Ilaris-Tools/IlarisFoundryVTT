@@ -19,7 +19,34 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 16",
     "pw": 0,
-    "gruppe": 9
+    "gruppe": 9,
+    "preEffects": [
+      {
+        "baseDuration": 23040,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "roll",
+            "target": "talent",
+            "value": "-4",
+            "stacking": "strongest-supernatural",
+            "selector": { "talent": ["Überreden", "Rhetorik"] },
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "-2"
+          },
+          {
+            "phase": "roll",
+            "target": "talent",
+            "value": "-8",
+            "stacking": "strongest-supernatural",
+            "selector": { "talent": ["Betören"] },
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "-4"
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

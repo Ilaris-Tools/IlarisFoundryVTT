@@ -794,6 +794,7 @@ export class UebernatuerlichDialog extends CombatDialog {
     }
 
     async _discardZoneDraft() {
+        if (this._zoneDraftDiscardPromise) return this._zoneDraftDiscardPromise
         const draftId = this.zonePlacement?.draftId
         if (!draftId) {
             this.zonePlacement = null
@@ -806,11 +807,18 @@ export class UebernatuerlichDialog extends CombatDialog {
             ownerUserId: game.user.id,
             dialogId: this.dialogId,
         }
-        if (game.user.isGM) await deleteZoneDraftRegion({ scene: canvas.scene, ...request })
-        else game.socket.emit('system.Ilaris', { type: 'deleteZoneDraft', data: request })
-        this.zonePlacement = null
-        this.zoneCasterTokenId = ''
-        return true
+        this._zoneDraftDiscardPromise = (async () => {
+            if (game.user.isGM) await deleteZoneDraftRegion({ scene: canvas.scene, ...request })
+            else game.socket.emit('system.Ilaris', { type: 'deleteZoneDraft', data: request })
+            this.zonePlacement = null
+            this.zoneCasterTokenId = ''
+            return true
+        })()
+        try {
+            return await this._zoneDraftDiscardPromise
+        } finally {
+            this._zoneDraftDiscardPromise = null
+        }
     }
 
     async _resolveSuccessfulSpellEffects(rollResult) {
@@ -1066,7 +1074,7 @@ export class UebernatuerlichDialog extends CombatDialog {
     /**
      * Parse maneuver selections from the dialog form.
      */
-    async manoeverAuswaehlen() {
+    async manoeverAuswaehlen({ notifyErrors = true } = {}) {
         if (!this.element) {
             return false
         }
@@ -1074,7 +1082,7 @@ export class UebernatuerlichDialog extends CombatDialog {
         this._updateSpellModificationSelection()
         const spellModificationContext = this.getEffectiveSpellModificationContext()
         if (!spellModificationContext.valid) {
-            ui.notifications.error(spellModificationContext.errors.join(' '))
+            if (notifyErrors) ui.notifications.error(spellModificationContext.errors.join(' '))
             return false
         }
         // Ensure manoever exists

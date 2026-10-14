@@ -6,7 +6,7 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du kannst dir sämtliche Bilder, Schriftstücke, Inschriften und ähnliches für immer einprägen. Eine Seite eines Buches kostet dich etwa eine Minute.",
+    "text": "Du kannst dir sämtliche Bilder, Schriftstücke, Inschriften und ähnliches für immer einprägen. Eine Seite eines Buches kostet dich etwa eine Minute.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Das dauerhafte Einprägen von Wahrnehmungen, die Seitenzeit und Drachengedächtnis bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Drachengedächtnis (–8, Wirkungsdauer 16 Initiativphasen; alles, was du während der Wirkungsdauer siehst, ist dir für immer ins Gedächtnis gebrannt.)",
@@ -17,7 +17,19 @@
     "kosten": "8 AsP",
     "erlernen": "Alch, Mag 16; Dru 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

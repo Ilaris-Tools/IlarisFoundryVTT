@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Feuer, Verwandlung, Zaubermelodien",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Flammen im Radius von 4 Schritt lodern heller und spenden mehr Wärme. In ihrer Umgebung steigt die Temperaturstufe um eins (siehe S. 35).",
+    "text": "Flammen im Radius von 4 Schritt lodern heller und spenden mehr Wärme. In ihrer Umgebung steigt die Temperaturstufe um eins (siehe S. 35).\n\nAutomatisierung: Feste Zone mit 4 Schritt Radius für 1 Stunde. Manuell: Betroffene Flammen und Temperaturstufe; Modifikation Innere Wärme für Zuhörer ohne Feuer.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Innere Wärme (–8; auch ohne Feuer steigt die Temperaturstufe für alle Zuhörer um eins.)",
@@ -16,7 +16,16 @@
     "kosten": "8 AsP",
     "erlernen": "Bard 16",
     "pw": 0,
-    "gruppe": 18
+    "gruppe": 18,
+    "zone": {
+      "shape": "circle",
+      "distance": 4,
+      "placement": { "anchor": "free", "range": 0, "pivot": "center" },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": { "remaining": 960, "originalValue": 960 },
+      "trigger": { "triggerOnCreate": false, "onEnter": false }
+    }
   },
   "effects": [],
   "folder": null,

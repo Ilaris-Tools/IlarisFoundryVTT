@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Antimagie, Dämonisch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du legst bannende Zauber auf eine Waffe mit Reichweite 0. Die Waffe gilt als magisch und erleichtert die Bannung von beschworenen Wesenheiten um +2. Gilt als Objektritual.",
+    "text": "Du legst bannende Zauber auf eine Waffe mit Reichweite 0. Die Waffe gilt als magisch und erleichtert die Bannung von beschworenen Wesenheiten um +2. Gilt als Objektritual.\n\nAutomatisierung: Eine ausgewählte eigene Waffe erhält die Schadensart magisch und +2 auf Bannungsangriffe gegen beschworene Wesenheiten; die Reichweite aus Mächtiger Magie wird bei der Auswahl berücksichtigt. Fremde Waffen und Voraussetzungen des Objektrituals werden manuell geprüft.",
     "maechtig": "Für 2/4 Stufen kannst du eine Waffe mit Reichweite 1/2 verzaubern.",
     "schwierigkeit": "12",
     "modifikationen": "",

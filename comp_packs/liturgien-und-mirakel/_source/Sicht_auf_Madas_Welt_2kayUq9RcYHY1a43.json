@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Abu al'Mada, Magie, Magiebann",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du nimmst magische Kraft in deiner Umgebung als silbernen Schimmer wahr. Das entspricht einem Analysegrad von 1 für die Intensitätsanalyse.",
+    "text": "Du nimmst magische Kraft in deiner Umgebung als silbernen Schimmer wahr. Das entspricht einem Analysegrad von 1 für die Intensitätsanalyse.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Erkennung magischer Kraft und Analysegrad samt Mächtiger Magie bleiben manuell.",
     "maechtig": "Der Anyalsegrad steigt um 1.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "4 KaP",
     "erlernen": "Hes 8; Pra 12; Phe 18",
     "pw": 0,
-    "gruppe": 30
+    "gruppe": 30,
+    "preEffects": [
+      {
+        "baseDuration": 4,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

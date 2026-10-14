@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Erz",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der RS deines Zieles steigt um 1.",
+    "text": "Der RS deines Zieles steigt um 1.\n\nAutomatisierung: Der allgemeine RS-Bonus wirkt automatisch. Körperschild und die Beschränkung auf eine Trefferzone bleiben manuell.",
     "maechtig": "Je zwei Stufen verleihen +1 RS.",
     "schwierigkeit": "12",
     "modifikationen": "Körperschild (–4, 1 AsP; der Armatrutz schützt nur eine Trefferzone.)",

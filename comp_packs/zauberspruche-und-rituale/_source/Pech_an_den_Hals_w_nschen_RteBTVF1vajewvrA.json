@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Hexenflüche",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Opfer wird vom Unglück verfolgt. Seine Chance auf einen Patzer steigt um 1 auf dem W20 (zum Beispiel von 1 auf 1–2).",
+    "text": "Dein Opfer wird vom Unglück verfolgt. Seine Chance auf einen Patzer steigt um 1 auf dem W20 (zum Beispiel von 1 auf 1–2).\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: um 1 erhöhte Patzerchance; Mächtige-Wirkung: Je zwei Stufen steigern die Chance auf einen Patzer um einen weiteren Punkt.",
     "maechtig": "Je zwei Stufen steigern die Chance auf einen Patzer um einen weiteren Punkt.",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 18",
     "pw": 0,
-    "gruppe": 9
+    "gruppe": 9,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

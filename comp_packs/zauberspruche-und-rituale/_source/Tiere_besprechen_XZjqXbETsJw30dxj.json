@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Humus, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel erhält 4W6+8 Heilpunkte, für jede Überschreitung der WS wird eine Wunde geheilt.",
+    "text": "Dein Ziel erhält 4W6+8 Heilpunkte, für jede Überschreitung der WS wird eine Wunde geheilt.\n\nAutomatisierung: 4W6+8 Heilpunkte werden in geheilte Wunden umgerechnet; Mächtige Magie wird berücksichtigt. Manuell: Blutung stoppen und Bann des Siechtums.",
     "maechtig": "Erhöht die Heilpunkte um 8.",
     "schwierigkeit": "12+Wund-Mod des Ziels",
     "modifikationen": "Blutung stoppen (Probenschwierigkeit 16, 8 Aktionen; du stoppst eine Blutung.)\nBann des Siechtums (Du beendest ein Gift oder eine Krankheit bis maximal Stufe 16. Mächtige Magie erhöht die maximal aufgehobene Gift-/Krankheitsstufe um 4.)",

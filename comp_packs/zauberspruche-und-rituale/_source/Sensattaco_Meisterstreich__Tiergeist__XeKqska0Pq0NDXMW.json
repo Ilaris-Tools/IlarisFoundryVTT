@@ -6,7 +6,7 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel erkennt intuitiv die Lücken in der Verteidigung des Gegners. Seine AT sind um +2 erleichtert und seine Chance auf einen Triumph bei einer AT steigt um 1 auf dem W20 (zum Beispiel von 20 auf 19–20).",
+    "text": "Dein Ziel erkennt intuitiv die Lücken in der Verteidigung des Gegners. Seine AT sind um +2 erleichtert und seine Chance auf einen Triumph bei einer AT steigt um 1 auf dem W20 (zum Beispiel von 20 auf 19–20).\n\nAutomatisierung: +2 AT mit +1 je Mächtige-Stufe; sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: um 1 erhöhte Triumphchance bei AT.",
     "maechtig": "Der Bonus steigt um +1.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -17,7 +17,28 @@
     "kosten": "8 AsP",
     "erlernen": "Mag 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "roll",
+            "target": "at",
+            "value": "2",
+            "stacking": "strongest-supernatural",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "+1"
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

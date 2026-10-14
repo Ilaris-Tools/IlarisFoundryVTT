@@ -6,7 +6,7 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du ignorierst eine Stufe Dunkelheit, aber grelles Licht erschwert alle Proben um –2. Bei absoluter Dunkelheit ist der Zauber wirkungslos.",
+    "text": "Du ignorierst eine Stufe Dunkelheit, aber grelles Licht erschwert alle Proben um –2. Bei absoluter Dunkelheit ist der Zauber wirkungslos.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: eine ignorierte Dunkelheitsstufe, −2 bei grellem Licht und Wirkungslosigkeit in absoluter Dunkelheit; Mächtige-Wirkung: Du ignorierst 2/3 Stufen Dunkelheit.",
     "maechtig": "Du ignorierst 2/3 Stufen Dunkelheit.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -17,7 +17,18 @@
     "kosten": "4 AsP",
     "erlernen": "Hex 16; Elf 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

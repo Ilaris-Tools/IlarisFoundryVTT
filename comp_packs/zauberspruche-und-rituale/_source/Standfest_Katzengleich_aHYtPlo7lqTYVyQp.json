@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Deine Geschicklichkeit erhöht sich. Alle Proben, um auf den Beinen zu bleiben, sind um +4 erleichtert und deine Patzerchance im Kampf sinkt um 1 auf dem W20.",
+    "text": "Deine Geschicklichkeit erhöht sich. Alle Proben, um auf den Beinen zu bleiben, sind um +4 erleichtert und deine Patzerchance im Kampf sinkt um 1 auf dem W20.\n\nAutomatisierung: Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: +4 zum Auf-den-Beinen-Bleiben und um 1 verringerte Kampf-Patzerchance; Mächtige-Wirkung: Der Bonus steigt um +2.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 AsP",
     "erlernen": "Elf 14; Ach 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

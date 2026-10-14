@@ -6,7 +6,7 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der RS deines Zieles steigt um 1.",
+    "text": "Der RS deines Zieles steigt um 1.\n\nAutomatisierung: Der allgemeine RS-Bonus wird angewendet. Die Modifikation „Körperschild“ mit Beschränkung auf eine Trefferzone muss manuell abgewickelt werden.",
     "maechtig": "Je zwei Stufen verleihen +1 RS.",
     "schwierigkeit": "12",
     "modifikationen": "Körperschild (–4, 1 AsP; der Armatrutz schützt nur eine Trefferzone.)",
@@ -17,7 +17,26 @@
     "kosten": "4 AsP",
     "erlernen": "Elf, Mag 12; Alch 16; Dru, Hex 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "prepare",
+            "target": "rs",
+            "value": "1",
+            "stacking": "strongest-supernatural",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "+1",
+            "maechtigEvery": 2
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

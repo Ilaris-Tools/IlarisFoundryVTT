@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Wildnis",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du rufst Firuns Ring herbei, der dir den Aufenthaltsort von Lebewesen im Radius von 16 Meilen offenbart. Du kannst außerdem Tiere von Humanoiden unterscheiden.",
+    "text": "Du rufst Firuns Ring herbei, der dir den Aufenthaltsort von Lebewesen im Radius von 16 Meilen offenbart. Du kannst außerdem Tiere von Humanoiden unterscheiden.\n\nAutomatisierung: Firuns Ring wird als Gegenstand beschworen. Manuell: Lebewesen im Radius von 16 Meilen orten und Tiere von Humanoiden unterscheiden.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",

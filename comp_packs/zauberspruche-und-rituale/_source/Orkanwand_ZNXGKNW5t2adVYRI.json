@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Luft",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Eine 8 Schritt hohe und bis zu 4 Schritt lange Wand aus rasenden Windhosen wächst entlang einer von dir bestimmten Linie aus dem Boden. Um sich ihr zu nähern, muss dir eine Konterprobe (KK, 16)  gelingen, sonst wirst du zurückgestoßen (S. 98). Das Durchqueren verursacht 2 Punkte Erschöpfung.\n\nHinweis für die Anwendung in Foundry: Die Zone wird für 16 Minuten platziert und wächst mit Mächtiger Magie. Das Betreten gilt hier als Annähern: KK 16 und bei Misslingen Zurückstoßen werden ausgelöst; die Spielleitung setzt den Token gegebenenfalls um. Jede erkannte Bewegung in die Wand oder aus ihr heraus erhöht die Erschöpfung automatisch um 2 Punkte plus 1 pro Mächtige-Magie-QS. Foundry blockiert keine Bewegung. Achtung: Ein manuelles Zurücksetzen des Tokens als normale Bewegung kann die Durchquerung erneut auslösen und zusätzliche Erschöpfung verursachen; die Spielleitung prüft und korrigiert unbeabsichtigte Auslösungen.",
+    "text": "Eine 8 Schritt hohe und bis zu 4 Schritt lange Wand aus rasenden Windhosen wächst entlang einer von dir bestimmten Linie aus dem Boden. Um sich ihr zu nähern, muss dir eine Konterprobe (KK, 16)  gelingen, sonst wirst du zurückgestoßen (S. 98). Das Durchqueren verursacht 2 Punkte Erschöpfung.\n\nHinweis für die Anwendung in Foundry: Die Zone wird für 16 Minuten platziert und wächst mit Mächtiger Magie. Das Betreten gilt hier als Annähern: KK 16 und bei Misslingen Zurückstoßen werden ausgelöst; die Spielleitung setzt den Token gegebenenfalls um. Jede erkannte Bewegung in die Wand oder aus ihr heraus erhöht die Erschöpfung automatisch um 2 Punkte plus 1 pro Mächtige-Magie-QS. Foundry blockiert keine Bewegung. Achtung: Ein manuelles Zurücksetzen des Tokens als normale Bewegung kann die Durchquerung erneut auslösen und zusätzliche Erschöpfung verursachen; die Spielleitung prüft und korrigiert unbeabsichtigte Auslösungen.\n\nAutomatisierung: Zone, KK 16 beim Betreten, Zurückstoßen als Effekt und Erschöpfung bei erkannter Durchquerung werden verwaltet. Manuell: Token nach Zurückstoßen versetzen, Bewegungssperre und unbeabsichtigte erneute Auslösung beim Zurücksetzen korrigieren.",
     "maechtig": "Die Höhe steigt um 4 Schritt, die Länge steigt um bis zu 2 Schritt und das Durchqueren verursacht 1 weiteren Punkt Erschöpfung.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -22,15 +22,38 @@
       "distance": 4,
       "width": 1,
       "height": 8,
-      "scaling": { "distancePerQs": 2, "widthPerQs": 0, "heightPerQs": 4 },
-      "placement": { "anchor": "free", "range": 8, "pivot": "topLeft" },
+      "scaling": {
+        "distancePerQs": 2,
+        "widthPerQs": 0,
+        "heightPerQs": 4
+      },
+      "placement": {
+        "anchor": "free",
+        "range": 8,
+        "pivot": "topLeft"
+      },
       "lifecycle": "persistent",
-      "duration": { "remaining": 256, "originalValue": 256 },
-      "trigger": { "triggerOnCreate": false, "onEnter": false, "onTraverse": true },
-      "traversal": { "flatExhaustion": { "base": 2, "perMaechtigeQs": 1 } },
+      "duration": {
+        "remaining": 256,
+        "originalValue": 256
+      },
+      "trigger": {
+        "triggerOnCreate": false,
+        "onEnter": false,
+        "onTraverse": true
+      },
+      "traversal": {
+        "flatExhaustion": {
+          "base": 2,
+          "perMaechtigeQs": 1
+        }
+      },
       "proximity": {
         "enabled": true,
-        "avoidTest": { "attribut": "KK", "resistDifficulty": 16 },
+        "avoidTest": {
+          "attribut": "KK",
+          "resistDifficulty": 16
+        },
         "elementalSideEffectIds": ["zurueckstossen"]
       }
     }

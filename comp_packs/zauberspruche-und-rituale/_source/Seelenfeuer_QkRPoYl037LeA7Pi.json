@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Kraft, Ringrituale",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Kalt leuchtendes Licht schießt in einem Radius von 4 Schritt aus dem Boden. Es erstarrt in der von dir gewünschten Form und verbrennt alle Humanoiden, die es berühren, mit 2W6 SP pro Initiativephase.",
+    "text": "Kalt leuchtendes Licht schießt in einem Radius von 4 Schritt aus dem Boden. Es erstarrt in der von dir gewünschten Form und verbrennt alle Humanoiden, die es berühren, mit 2W6 SP pro Initiativephase.\n\nAutomatisierung: Der Schaden von 2W6 SP (+4 je Mächtige-Stufe) kann bisher nur auf das gewählte Einzelziel angewendet werden. Manuell: freie Form und Radius des Seelenfeuers, weitere berührte Humanoide sowie 2W6 SP pro Initiativephase während der vier Phasen.",
     "maechtig": "Erhöht den Schaden um +4 SP und den Radius um 2 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "",

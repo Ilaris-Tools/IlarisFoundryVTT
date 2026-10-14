@@ -361,6 +361,27 @@ describe('FertigkeitDialog hooks', () => {
         )
     })
 
+    it('allows a resistance check to explicitly start without a talent', () => {
+        actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitKey: 0,
+            fertigkeitName: 'Athletik',
+            pw: 10,
+            talentList: { 0: 'Akrobatik' },
+            initialTalentKey: '-2',
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            includeTalentField: true,
+            talentValue: dialog.initialTalentKey,
+        })
+
+        expect(dialog.initialTalentKey).toBe('-2')
+        expect(dialog._calculateModifiers()).toEqual(
+            expect.objectContaining({ effectivePW: 10, label: 'Athletik', usesTalent: false }),
+        )
+    })
+
     it('applies semantic attribute modifiers only to matching probes and honors social-duel selectors', () => {
         actor.allApplicableEffects = () => [
             {

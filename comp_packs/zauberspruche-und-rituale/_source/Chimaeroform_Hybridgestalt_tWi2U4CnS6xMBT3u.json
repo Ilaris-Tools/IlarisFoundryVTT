@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Dämonisch, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erschaffst eine Chimäre aus zwei oder mehr Lebewesen (mehr zu Beschwörungen siehe S. 81). Eines dieser Lebewesen kann durch einen Dämon ersetzt werden. Die Chimäre hat sich nach 1 Stunde an ihre Existenz gewöhnt und ist einsatzfähig.",
+    "text": "Du erschaffst eine Chimäre aus zwei oder mehr Lebewesen (mehr zu Beschwörungen siehe S. 81). Eines dieser Lebewesen kann durch einen Dämon ersetzt werden. Die Chimäre hat sich nach 1 Stunde an ihre Existenz gewöhnt und ist einsatzfähig.\n\nAutomatisierung: Eine Chimären-Kreatur wird ausgewählt und als Token beschworen. Manuell: Komponenten der Chimäre, möglicher Dämonenanteil, Kontrolle und die Stunde bis zur Einsatzfähigkeit.",
     "maechtig": "",
     "schwierigkeit": "nach Chimäre",
     "modifikationen": "",
@@ -26,8 +26,14 @@
         "summonCreature": {
           "enabled": true,
           "kreaturentypen": ["chimaere"],
-          "boundResourceCost": { "enabled": false, "resource": "gasp", "amount": 0 },
-          "dominationChecks": { "enabled": false }
+          "boundResourceCost": {
+            "enabled": false,
+            "resource": "gasp",
+            "amount": 0
+          },
+          "dominationChecks": {
+            "enabled": false
+          }
         }
       }
     ]

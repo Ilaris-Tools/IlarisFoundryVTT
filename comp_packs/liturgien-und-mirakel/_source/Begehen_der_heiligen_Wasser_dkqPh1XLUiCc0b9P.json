@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Wind und Wogen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du kannst auf der Wasseroberfläche gehen, als würdest du von einer Welle getragen. Du erleidest keine Abzüge durch ungünstige Position und wirst nicht durch Wellen und Strömungen beeinflusst. Erlaubt Aufrechterhalten.",
+    "text": "Du kannst auf der Wasseroberfläche gehen, als würdest du von einer Welle getragen. Du erleidest keine Abzüge durch ungünstige Position und wirst nicht durch Wellen und Strömungen beeinflusst. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Gehen auf Wasser, entfallende Positions-, Wellen- und Strömungsabzüge sowie Aufrechterhalten bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "4 KaP",
     "erlernen": "Eff 12",
     "pw": 0,
-    "gruppe": 26
+    "gruppe": 26,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

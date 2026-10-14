@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Humus, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel erhält 2W6+4 Heilpunkte, für jede Überschreitung der WS heilst du eine Wunde.",
+    "text": "Dein Ziel erhält 2W6+4 Heilpunkte, für jede Überschreitung der WS heilst du eine Wunde.\n\nAutomatisierung: Die sofortige Wundheilung wird abgewickelt. Blutung stoppen und Sofortige Regeneration bleiben manuell.",
     "maechtig": "Erhöht die Heilpunkte um 4.",
     "schwierigkeit": "12+Wund-Mod. des Ziels",
     "modifikationen": "Blutung stoppen (Probenschwierigkeit 16, 8 Aktionen; stoppt eine Blutung)\nSofortige Regeneration (–16, 4 Aktionen, 32 AsP; das Ziel erhält für 32 Initiativephasen den Vorteil Regeneration I (S. 97).)",

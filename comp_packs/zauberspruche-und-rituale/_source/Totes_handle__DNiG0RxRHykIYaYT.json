@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Dämonisch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erschaffst aus einer Leiche einen untoten Diener (mehr zu Beschwörungen siehe S. 81). Der Untote hat sich nach 1 Stunde an seine Existenz gewöhnt und ist einsatzfähig.",
+    "text": "Du erschaffst aus einer Leiche einen untoten Diener (mehr zu Beschwörungen siehe S. 81). Der Untote hat sich nach 1 Stunde an seine Existenz gewöhnt und ist einsatzfähig.\n\nAutomatisierung: Der Kreaturentyp Untoter ist für die Beschwörung auswählbar. Manuell: Leiche und Material, Stunde bis zur Einsatzbereitschaft und Beherrschung.",
     "maechtig": "",
     "schwierigkeit": "nach Untotem",
     "modifikationen": "",
@@ -26,8 +26,14 @@
         "summonCreature": {
           "enabled": true,
           "kreaturentypen": ["untot"],
-          "boundResourceCost": { "enabled": false, "resource": "gasp", "amount": 0 },
-          "dominationChecks": { "enabled": false }
+          "boundResourceCost": {
+            "enabled": false,
+            "resource": "gasp",
+            "amount": 0
+          },
+          "dominationChecks": {
+            "enabled": false
+          }
         }
       }
     ]

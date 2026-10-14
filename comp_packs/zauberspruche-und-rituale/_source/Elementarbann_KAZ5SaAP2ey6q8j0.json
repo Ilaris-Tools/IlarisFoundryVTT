@@ -4,7 +4,11 @@
   "img": "systems/Ilaris/assets/images/skills/magic-talent.svg",
   "system": {
     "spellModificationGroups": [
-      { "id": "antiMagicForm", "label": "Antimagieform", "required": true }
+      {
+        "id": "antiMagicForm",
+        "label": "Antimagieform",
+        "required": true
+      }
     ],
     "spellModifications": [
       {
@@ -15,7 +19,10 @@
         "effectMode": "replace",
         "profile": {
           "difficulty": 0,
-          "cost": { "mode": "set", "value": 4 },
+          "cost": {
+            "mode": "set",
+            "value": 4
+          },
           "target": "Zauber in Vorbereitung",
           "range": "16 Schritt",
           "duration": "augenblicklich"
@@ -30,7 +37,10 @@
         "effectMode": "replace",
         "profile": {
           "difficulty": 0,
-          "cost": { "mode": "set", "value": 8 },
+          "cost": {
+            "mode": "set",
+            "value": 8
+          },
           "target": "Zone",
           "range": "8 Schritt",
           "duration": "1 Stunde"
@@ -38,12 +48,24 @@
         "zone": {
           "shape": "circle",
           "distance": 16,
-          "placement": { "anchor": "free", "range": 8, "pivot": "center" },
+          "placement": {
+            "anchor": "free",
+            "range": 8,
+            "pivot": "center"
+          },
           "lifecycle": "persistent",
           "effectMode": "passive",
-          "duration": { "remaining": 960, "originalValue": 960 },
-          "trigger": { "triggerOnCreate": true, "onEnter": true },
-          "targeting": { "includeCaster": true }
+          "duration": {
+            "remaining": 960,
+            "originalValue": 960
+          },
+          "trigger": {
+            "triggerOnCreate": true,
+            "onEnter": true
+          },
+          "targeting": {
+            "includeCaster": true
+          }
         },
         "preEffects": [
           {
@@ -57,7 +79,9 @@
                 "target": "probe",
                 "value": "-8",
                 "stacking": "strongest-supernatural",
-                "selector": { "fertigkeit": "Eis, Erz, Feuer, Humus, Luft, Wasser" },
+                "selector": {
+                  "fertigkeit": "Eis, Erz, Feuer, Humus, Luft, Wasser"
+                },
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "-4"
               }
@@ -98,7 +122,7 @@
     ],
     "fertigkeiten": "Antimagie, Eis, Erz, Feuer, Humus, Luft, Wasser",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Wirkt gegen Zauber der Fertigkeiten Eis, Erz, Feuer, Humus, Luft und Wasser, sowie gegen Elementare, in die keine gAsP geflossen sind. Spezielle Antimagie-Modifikationen siehe S. 126.",
+    "text": "Wirkt gegen Zauber der Fertigkeiten Eis, Erz, Feuer, Humus, Luft und Wasser, sowie gegen Elementare, in die keine gAsP geflossen sind. Spezielle Antimagie-Modifikationen siehe S. 126.\n\nAutomatisierung: Die Form Magie unterdrücken platziert eine Fertigkeitszone mit dem Probenmalus aus Mächtiger Magie. Manuell: Gegenzauber, Zauber aufheben und Wesenheit bannen mit Zielwahl, Konterprobe, Kosten und Ergebnis.",
     "maechtig": "",
     "schwierigkeit": "",
     "modifikationen": "",

@@ -36,6 +36,8 @@
                 "phase": "roll",
                 "target": "mu",
                 "value": "+2",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+2",
                 "stacking": "strongest-supernatural",
                 "selector": {}
               },
@@ -43,6 +45,8 @@
                 "phase": "roll",
                 "target": "probe",
                 "value": "+1",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+1",
                 "stacking": "strongest-supernatural",
                 "selector": { "attribute": ["MU"] }
               }
@@ -67,6 +71,8 @@
                 "phase": "roll",
                 "target": "kl",
                 "value": "+2",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+2",
                 "stacking": "strongest-supernatural",
                 "selector": {}
               },
@@ -74,6 +80,8 @@
                 "phase": "roll",
                 "target": "probe",
                 "value": "+1",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+1",
                 "stacking": "strongest-supernatural",
                 "selector": { "attribute": ["KL"] }
               }
@@ -98,6 +106,8 @@
                 "phase": "roll",
                 "target": "in",
                 "value": "+2",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+2",
                 "stacking": "strongest-supernatural",
                 "selector": {}
               },
@@ -105,6 +115,8 @@
                 "phase": "roll",
                 "target": "probe",
                 "value": "+1",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+1",
                 "stacking": "strongest-supernatural",
                 "selector": { "attribute": ["IN"] }
               }
@@ -129,6 +141,8 @@
                 "phase": "roll",
                 "target": "ch",
                 "value": "+2",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+2",
                 "stacking": "strongest-supernatural",
                 "selector": {}
               },
@@ -136,6 +150,8 @@
                 "phase": "roll",
                 "target": "probe",
                 "value": "+1",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+1",
                 "stacking": "strongest-supernatural",
                 "selector": { "attribute": ["CH"] }
               }
@@ -160,6 +176,8 @@
                 "phase": "roll",
                 "target": "ff",
                 "value": "+2",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+2",
                 "stacking": "strongest-supernatural",
                 "selector": {}
               },
@@ -167,6 +185,8 @@
                 "phase": "roll",
                 "target": "probe",
                 "value": "+1",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+1",
                 "stacking": "strongest-supernatural",
                 "selector": { "attribute": ["FF"] }
               }
@@ -191,6 +211,8 @@
                 "phase": "roll",
                 "target": "ge",
                 "value": "+2",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+2",
                 "stacking": "strongest-supernatural",
                 "selector": {}
               },
@@ -198,6 +220,8 @@
                 "phase": "roll",
                 "target": "probe",
                 "value": "+1",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+1",
                 "stacking": "strongest-supernatural",
                 "selector": { "attribute": ["GE"] }
               }
@@ -222,6 +246,8 @@
                 "phase": "roll",
                 "target": "ko",
                 "value": "+2",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+2",
                 "stacking": "strongest-supernatural",
                 "selector": {}
               },
@@ -229,6 +255,8 @@
                 "phase": "roll",
                 "target": "probe",
                 "value": "+1",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+1",
                 "stacking": "strongest-supernatural",
                 "selector": { "attribute": ["KO"] }
               }
@@ -253,6 +281,8 @@
                 "phase": "roll",
                 "target": "kk",
                 "value": "+2",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+2",
                 "stacking": "strongest-supernatural",
                 "selector": {}
               },
@@ -260,6 +290,8 @@
                 "phase": "roll",
                 "target": "probe",
                 "value": "+1",
+                "amplifiedByMaechtigeMagie": true,
+                "maechtigBonus": "+1",
                 "stacking": "strongest-supernatural",
                 "selector": { "attribute": ["KK"] }
               }

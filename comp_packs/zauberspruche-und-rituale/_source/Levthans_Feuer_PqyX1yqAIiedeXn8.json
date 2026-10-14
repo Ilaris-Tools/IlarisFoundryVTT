@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss, Verständigung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Ziel entbrennt in heißer Leidenschaft für dich. Auf einer Skala von abstoßend/uninteressant/neutral/begehrenswert/unwiderstehlich steigt seine Einstellung dir gegenüber um eine Stufe. In einem folgenden Liebesspiel kannst du deine gesamte Wund- und AsP-Regeneration auf das Ziel übertragen oder die gesamte Regeneration des Ziels stehlen.",
+    "text": "Das Ziel entbrennt in heißer Leidenschaft für dich. Auf einer Skala von abstoßend/uninteressant/neutral/begehrenswert/unwiderstehlich steigt seine Einstellung dir gegenüber um eine Stufe. In einem folgenden Liebesspiel kannst du deine gesamte Wund- und AsP-Regeneration auf das Ziel übertragen oder die gesamte Regeneration des Ziels stehlen.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Einstellungsstufen einschließlich Mächtiger Magie und Übertragung oder Entzug der Regeneration bleiben manuell.",
     "maechtig": "Steigert die Einstellung um eine weitere Stufe.",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,19 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 16",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 3840,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

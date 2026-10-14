@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Humus",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erschaffst eine elementare Kugel, die du mit Konzentration und Blickkontakt 16 Schritt pro Initiativephase bewegen kannst. Die Kugel explodiert, wenn du die Konzentration oder den Blickkontakt verlierst, du sie absichtlich zündest oder die Wirkungsdauer endet. Die Explosion richtet 4W6 TP an und verursacht Fesseln (S. 98). Pro Schritt Entfernung fällt der niedrigste Würfel weg.",
+    "text": "Du erschaffst eine elementare Kugel, die du mit Konzentration und Blickkontakt 16 Schritt pro Initiativephase bewegen kannst. Die Kugel explodiert, wenn du die Konzentration oder den Blickkontakt verlierst, du sie absichtlich zündest oder die Wirkungsdauer endet. Die Explosion richtet 4W6 TP an und verursacht Fesseln (S. 98). Pro Schritt Entfernung fällt der niedrigste Würfel weg.\n\nAutomatisierung: Explosion, Humusschaden, Entfernungsabfall und Konzentrationsabbruch werden abgewickelt. Manuell: Kontrollierte Bewegung, Blickkontaktverlust und Vorgegebene Bewegung.",
     "maechtig": "Die TP steigen um 1W6.",
     "schwierigkeit": "12",
     "modifikationen": "Vorgegebene Bewegung (–4; du gibst der Kugel die Bewegung bis zur Explosion vor, Konzentration und Blickkontakt zur Kugel sind nicht nötig.)",

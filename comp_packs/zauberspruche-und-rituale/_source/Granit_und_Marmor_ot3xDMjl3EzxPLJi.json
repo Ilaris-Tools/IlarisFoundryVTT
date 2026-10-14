@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Dämonisch, Erz, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Opfer verwandelt sich im Verlauf einer Stunde in eine Statue aus natürlichem Gestein. Es gilt nicht mehr als Lebewesen und nimmt die Zeit als Statue nicht wahr. Schäden an der Statue werden direkt in Wunden und Verstümmelungen am Opfer übersetzt.",
+    "text": "Dein Opfer verwandelt sich im Verlauf einer Stunde in eine Statue aus natürlichem Gestein. Es gilt nicht mehr als Lebewesen und nimmt die Zeit als Statue nicht wahr. Schäden an der Statue werden direkt in Wunden und Verstümmelungen am Opfer übersetzt.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Versteinerung, Verlust der Lebewesen-Eigenschaft, Umrechnung von Statuenschäden, Rückverwandlung sowie Statuenträume und Permanenz bleiben manuell; ein Monat ist als 30 Tage hinterlegt.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,19 @@
     "kosten": "16 AsP",
     "erlernen": "Bor, Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 691200,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

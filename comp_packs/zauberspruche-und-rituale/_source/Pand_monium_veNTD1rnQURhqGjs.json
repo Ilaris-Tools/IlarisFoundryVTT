@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Dämonisch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "In einem Radius von 2 Schritt um das Ziel brechen Klauen, Mäuler und Tentakel hervor. Jedes Wesen ohne den Vorteil Unheilig erleidet 2W6 TP pro Initiativephase und kann sich nur mit einer Konterprobe (GE, 16) fortbewegen.",
+    "text": "In einem Radius von 2 Schritt um das Ziel brechen Klauen, Mäuler und Tentakel hervor. Jedes Wesen ohne den Vorteil Unheilig erleidet 2W6 TP pro Initiativephase und kann sich nur mit einer Konterprobe (GE, 16) fortbewegen.\n\nAutomatisierung: Gefilterte Zone, periodischer Schaden und GE-Probe zur Bewegung werden abgewickelt. Manuell: Tokenbewegung und weitere Auswirkungen der Klauen, Mäuler und Tentakel.",
     "maechtig": "Der Schaden steigt um 1W6 TP und der Radius erhöht sich um 4 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -47,19 +47,35 @@
     "zone": {
       "shape": "circle",
       "distance": 2,
-      "scaling": { "distancePerQs": 4 },
-      "placement": { "anchor": "free", "range": 16, "pivot": "center" },
+      "scaling": {
+        "distancePerQs": 4
+      },
+      "placement": {
+        "anchor": "free",
+        "range": 16,
+        "pivot": "center"
+      },
       "lifecycle": "persistent",
       "effectMode": "passive",
-      "duration": { "remaining": 960, "originalValue": 960 },
-      "trigger": { "triggerOnCreate": true, "onEnter": true },
+      "duration": {
+        "remaining": 960,
+        "originalValue": 960
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
       "movementResistance": {
         "enabled": true,
         "attribut": "GE",
         "resistDifficulty": 16,
-        "failureMarker": { "name": "Bewegung fehlgeschlagen" }
+        "failureMarker": {
+          "name": "Bewegung fehlgeschlagen"
+        }
       },
-      "targetFilter": { "excludeItemNames": ["Unheilig"] }
+      "targetFilter": {
+        "excludeItemNames": ["Unheilig"]
+      }
     }
   },
   "effects": [],

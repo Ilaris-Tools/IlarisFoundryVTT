@@ -8,6 +8,8 @@ import {
 import { resolveIlarisModifiers } from '../../utils/ilaris-modifier-resolver.js'
 import { handleModifications } from '../../../combat/dialogs/shared-dialog-helpers.js'
 import { materializeArmedCombat } from '../armed-combat-effects.js'
+import { materializePreEffectValue } from '../pre-effects-processor.js'
+import { materializeItemChanges } from '../item-target-effects.js'
 
 const spellSourceDirectory = join(
     process.cwd(),
@@ -54,6 +56,160 @@ function expectDamageChange(preEffect, { value, damageType, maechtigBonus = '' }
 }
 
 describe('reviewed supported spell pre-effect source data', () => {
+    it('limits Brazoraghs Hieb to an owned melee weapon while scaling its damage bonus', () => {
+        const spell = readSpell('Brazoraghs_Hieb_ap7DIMYTNnDQ04Rh.json')
+        const profile = spell.system.preEffects[0].itemTarget
+        const weapon = {
+            type: 'nahkampfwaffe',
+            system: { schadenstyp: 'PROFAN', schadenBonus: 0 },
+        }
+
+        expect(profile.types).toEqual(['nahkampfwaffe'])
+        expect(profile.lifecycle.type).toBe('persistent')
+        expect(materializeItemChanges(weapon, profile, 0)).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ key: 'system.schadenstyp', value: 'MAGISCH' }),
+                expect.objectContaining({ key: 'system.schadenBonus', value: '0' }),
+            ]),
+        )
+        expect(materializeItemChanges(weapon, profile, 2)).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ key: 'system.schadenBonus', value: '2' }),
+            ]),
+        )
+        expect(spell.system.text).toContain('Niederwerfen bei einem Treffer')
+    })
+
+    it('places fixed partial zones with their rule dimensions and keeps unhandled rules visible', () => {
+        const aerogelo = readSpell('Aerogelo_Atemqual_sdpHGijvd8TYBBJL.json')
+        const limbus = readSpell('Limbus_versiegeln_1Q6RBe3tXFqxjZBh.json')
+        const schelmenkleister = readSpell('Schelmenkleister_TlOSqxQbg5WXHg3s.json')
+
+        expect(normalizeZoneProfile(aerogelo.system.zone)).toMatchObject({
+            shape: 'rectangle',
+            distance: 4,
+            width: 4,
+            height: 4,
+            duration: { remaining: 960 },
+        })
+        expect(materializeZoneGeometry(limbus.system.zone, 2).distance).toBe(32)
+        expect(normalizeZoneProfile(schelmenkleister.system.zone)).toMatchObject({
+            shape: 'circle',
+            distance: 4,
+            duration: { remaining: 16 },
+        })
+        const modifier = schelmenkleister.system.preEffects[0].ilarisModifiers[0]
+        const gsBonus = resolveIlarisModifiers({
+            actor: {
+                allApplicableEffects: () => [
+                    {
+                        name: 'Schelmenkleister',
+                        system: {
+                            ilarisSource: 'uebernatuerlich',
+                            ilarisModifiers: [
+                                { ...modifier, value: materializePreEffectValue(modifier, 2) },
+                            ],
+                        },
+                    },
+                ],
+            },
+            phase: 'prepare',
+            target: 'gs',
+            stackingMode: 'ilaris',
+        }).value
+        expect(gsBonus).toBe(-4)
+        expect(schelmenkleister.system.text).toContain('Festkleben bei GS 0')
+
+        const aerofugo = readSpell('Aerofugo_Vakuum_AHKVpJV10EfGqeAZ.json')
+        const fortifex = readSpell('Fortifex_arkane_Wand_PPnf0M0GQ22yYGku.json')
+        expect(materializeZoneGeometry(aerofugo.system.zone, 2).distance).toBe(8)
+        expect(normalizeZoneProfile(fortifex.system.zone)).toMatchObject({
+            shape: 'rectangle',
+            distance: 2,
+            width: 0.1,
+            height: 2,
+        })
+        expect(fortifex.system.preEffects).toBeUndefined()
+    })
+
+    it('applies Igniplano damage in its four-step area and leaves ignition to the GM', () => {
+        const spell = readSpell('Igniplano_Fl_chenbrand_NMTjp55Aagh1WCgk.json')
+        const zone = normalizeZoneProfile(spell.system.zone)
+        const damage = spell.system.preEffects[0].changes[0]
+
+        expect(zone).toMatchObject({
+            shape: 'circle',
+            distance: 4,
+            lifecycle: 'instant',
+            placement: { range: 32 },
+            targeting: { includeCaster: true },
+        })
+        expect(damage).toMatchObject({
+            value: '4W6',
+            maechtigBonus: '+2W6',
+            damageType: 'FEUER',
+        })
+        expect(spell.system.text).toContain('Brennbare Gegenstände')
+    })
+
+    it('keeps Fluch der Verwirrung as an area marker until MR 16 can be resolved', () => {
+        const spell = readSpell('Fluch_der_Verwirrung_iWEvInvqQsQPMZs2.json')
+        const zone = normalizeZoneProfile(spell.system.zone)
+
+        expect(zone).toMatchObject({
+            distance: 2,
+            targetFilter: { includeCreatureTypes: ['humanoid'] },
+        })
+        expect(spell.system.preEffects).toBeUndefined()
+        expect(spell.system.text).toContain('MR-16-Gegenprobe')
+    })
+
+    it('applies Attributo Mächtige scaling to every base and Tiergeist attribute choice', () => {
+        const files = [
+            'Attributo_Eez4aStXBRDyv7w4.json',
+            'Attributo__Tiergeist__wOgQVikKBkL7190O.json',
+        ]
+        const attributes = ['MU', 'KL', 'IN', 'CH', 'FF', 'GE', 'KO', 'KK']
+        const resolvedBonus = (modifier, stage, target, attribute) =>
+            resolveIlarisModifiers({
+                actor: {
+                    allApplicableEffects: () => [
+                        {
+                            name: 'Attributo',
+                            system: {
+                                ilarisSource: 'uebernatuerlich',
+                                ilarisModifiers: [
+                                    {
+                                        ...modifier,
+                                        value: materializePreEffectValue(modifier, stage),
+                                    },
+                                ],
+                            },
+                        },
+                    ],
+                },
+                phase: 'roll',
+                target,
+                attributes: [attribute],
+                stackingMode: 'ilaris',
+            }).value
+
+        for (const file of files) {
+            const spell = readSpell(file)
+            expect(spell.system.spellModifications.map((choice) => choice.name)).toEqual(attributes)
+            for (const choice of spell.system.spellModifications) {
+                const [attributeBonus, skillBonus] = choice.preEffects[0].ilarisModifiers
+                for (const stage of [0, 1, 2]) {
+                    expect(resolvedBonus(attributeBonus, stage, choice.id, choice.name)).toBe(
+                        2 + 2 * stage,
+                    )
+                    expect(resolvedBonus(skillBonus, stage, 'probe', choice.name)).toBe(1 + stage)
+                }
+                expect(resolvedBonus(skillBonus, 2, 'probe', 'wrong attribute')).toBe(0)
+            }
+        }
+    })
+
     it('authors an explicit ballistic profile for every reviewed ballistic spell source', () => {
         const filenames = [
             'Aeolitus_Windgebraus_ea5T01US3ahXmt6l.json',
@@ -222,7 +378,8 @@ describe('reviewed supported spell pre-effect source data', () => {
         expect(cases).toHaveLength(14)
         for (const [filename, creatureType, text] of cases) {
             const spell = readSpell(filename)
-            expect(spell.system.text).toBe(text)
+            expect(spell.system.text.split('\n\nAutomatisierung:')[0]).toBe(text)
+            expect(spell.system.text).toContain('Manuell:')
             expect(spell.system.preEffects).toEqual([
                 {
                     baseDuration: 0,
@@ -261,7 +418,8 @@ describe('reviewed supported spell pre-effect source data', () => {
 
         for (const [filename, creatureType, text] of cases) {
             const spell = readSpell(filename)
-            expect(spell.system.text).toBe(text)
+            expect(spell.system.text.split('\n\nAutomatisierung:')[0]).toBe(text)
+            expect(spell.system.text).toContain('Manuell:')
             expect(spell.system.preEffects).toEqual([
                 {
                     baseDuration: 0,

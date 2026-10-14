@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Hellsicht, Verständigung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du siehst die Gedanken des Tiers als verschwommene Bilder.",
+    "text": "Du siehst die Gedanken des Tiers als verschwommene Bilder.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Gedankenbilder des Tiers und Gefallen durch Mächtige Magie samt Entscheidung des Tiers bleiben manuell.",
     "maechtig": "Zusätzlich kannst du das Tier um einen kleineren/größeren/gefährlichen Gefallen bitten. Ob das Tier den Gefallen ausführen kann und will, ist Spielleiterentscheid.",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,19 @@
     "kosten": "8 AsP",
     "erlernen": "Elf, Geo 14; Ach, Dru, Hex 16; Sch 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

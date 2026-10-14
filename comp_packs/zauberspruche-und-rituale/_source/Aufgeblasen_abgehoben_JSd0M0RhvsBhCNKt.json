@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Luft, Umwelt, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Opfer wirkt aufgeblasen und schwebt langsam immer höher. Dabei ist es wie ein Ballon dem Wind ausgeliefert. Wenn der Zauber endet, sinkt es wieder langsam zu Boden.",
+    "text": "Dein Opfer wirkt aufgeblasen und schwebt langsam immer höher. Dabei ist es wie ein Ballon dem Wind ausgeliefert. Wenn der Zauber endet, sinkt es wieder langsam zu Boden.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Aufsteigen, Winddrift, sanftes Absinken sowie Höhenbegrenzung, Fesselballon, Tierballons und Kunstflug bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,19 @@
     "kosten": "8 AsP",
     "erlernen": "Sch 14",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

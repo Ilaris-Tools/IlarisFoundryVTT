@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Magie",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du rufst den Heiligen Trichter Hesindes herbei, der jede alchemistische Substanz in ihre Bestandteile zerlegen kann. Bei der alchemistischen Analyse erhältst du +2 AG. Außerdem können so seltene Zutaten gewonnen werden.",
+    "text": "Du rufst den Heiligen Trichter Hesindes herbei, der jede alchemistische Substanz in ihre Bestandteile zerlegen kann. Bei der alchemistischen Analyse erhältst du +2 AG. Außerdem können so seltene Zutaten gewonnen werden.\n\nAutomatisierung: Der Heilige Trichter wird als Gegenstand beschworen. Manuell: Alchemische Zerlegung, seltene Zutaten und +2 Analysegrad (+1 je Mächtige-Stufe).",
     "maechtig": "Der AG steigt um 1.",
     "schwierigkeit": "12",
     "modifikationen": "",

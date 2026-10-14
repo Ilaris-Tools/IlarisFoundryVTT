@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Ziel muss eine Ja/Nein-Frage wahrheitsgemäß beantworten. Ist die Frage nicht mit Ja oder Nein zu beantworten, erleidet es 1W6 SP.",
+    "text": "Das Ziel muss eine Ja/Nein-Frage wahrheitsgemäß beantworten. Ist die Frage nicht mit Ja oder Nein zu beantworten, erleidet es 1W6 SP.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Wahrheitsgemäße Antwort, 1W6 SP bei ungeeigneter Frage und Zusatzfragen durch Mächtige Magie bleiben manuell.",
     "maechtig": "Erlaubt eine weitere Frage.",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,19 @@
     "kosten": "4 AsP",
     "erlernen": "Dru, Geo, Mag 14; Elf, Hex 16; Alch 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

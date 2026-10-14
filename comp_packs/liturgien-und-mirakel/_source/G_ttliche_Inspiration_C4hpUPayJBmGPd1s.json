@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Heiliges Handwerk, Harmonie, Neubeginn",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Wähle eine göttergefällige Freie Fertigkeit. Die Stufe dieser Freien Fertigkeit steigt um eins, oder du erhältst diese Fertigkeit auf unerfahren.\nTsa: Alle Fertigkeiten außer Sprachen und Schriften sind tsagefällig.\nRahja: Fertigkeiten mit Bezug zu Kunst, Weinbau und Pferdezucht.\nIngerimm & Angrosch: Fertigkeiten des ehrbaren Handwerks.",
+    "text": "Wähle eine göttergefällige Freie Fertigkeit. Die Stufe dieser Freien Fertigkeit steigt um eins, oder du erhältst diese Fertigkeit auf unerfahren.\nTsa: Alle Fertigkeiten außer Sprachen und Schriften sind tsagefällig.\nRahja: Fertigkeiten mit Bezug zu Kunst, Weinbau und Pferdezucht.\nIngerimm & Angrosch: Fertigkeiten des ehrbaren Handwerks.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Wahl der Freien Fertigkeit, göttergefällige Eignung und Stufenerhöhung samt Mächtiger Magie bleiben manuell.",
     "maechtig": "Je zwei Stufen erhöhen die Stufe der Freien Fertigkeit um 1.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Tsa 12; Rah, Ing 16; Ang 18",
     "pw": 0,
-    "gruppe": 34
+    "gruppe": 34,
+    "preEffects": [
+      {
+        "baseDuration": 23040,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Nächtlicher Schatten",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du rufst Phexens Meisterschlüssel herbei, der fast jedes Schloss öffnet. Bei magisch gesicherten Schlössern wirkt die Liturgie als Konterprobe (8), bei deren Gelingen der Zauber aufgehoben wird.",
+    "text": "Du rufst Phexens Meisterschlüssel herbei, der fast jedes Schloss öffnet. Bei magisch gesicherten Schlössern wirkt die Liturgie als Konterprobe (8), bei deren Gelingen der Zauber aufgehoben wird.\n\nAutomatisierung: Phexens Meisterschlüssel wird als Gegenstand beschworen. Manuell: Schloss öffnen und Konterprobe 8 gegen magisch gesicherte Schlösser.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",

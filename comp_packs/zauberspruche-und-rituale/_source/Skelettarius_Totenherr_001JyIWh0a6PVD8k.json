@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Dämonisch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erhebst eine Leiche als Untoten (mehr zu Beschwörungen siehe S. 81), der in zwei INI-Phasen einsatzfähig ist.",
+    "text": "Du erhebst eine Leiche als Untoten (mehr zu Beschwörungen siehe S. 81), der in zwei INI-Phasen einsatzfähig ist.\n\nAutomatisierung: Eine Untoten-Kreatur kann als Token beschworen werden. Manuell: Leichenvoraussetzung, zwei Phasen bis zur Einsatzbereitschaft, Beherrschung und Schnelle Erhebung.",
     "maechtig": "",
     "schwierigkeit": "nach Untotem",
     "modifikationen": "Schnelle Erhebung (–4; der Untote ist sofort bereit.)",
@@ -26,8 +26,14 @@
         "summonCreature": {
           "enabled": true,
           "kreaturentypen": ["untot"],
-          "boundResourceCost": { "enabled": false, "resource": "gasp", "amount": 0 },
-          "dominationChecks": { "enabled": false }
+          "boundResourceCost": {
+            "enabled": false,
+            "resource": "gasp",
+            "amount": 0
+          },
+          "dominationChecks": {
+            "enabled": false
+          }
         }
       }
     ]

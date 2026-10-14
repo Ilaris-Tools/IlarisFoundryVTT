@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Dämonisch, Verständigung, Geister des Zorns",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Opfer wird von einer Myriade Insekten und Kleintieren bedeckt. Misslingt eine Konterprobe (Willenskraft, 16), ist es handlungsunfähig. Gelingt die Konterprobe, sind alle Proben um –4 erschwert.",
+    "text": "Dein Opfer wird von einer Myriade Insekten und Kleintieren bedeckt. Misslingt eine Konterprobe (Willenskraft, 16), ist es handlungsunfähig. Gelingt die Konterprobe, sind alle Proben um –4 erschwert.\n\nAutomatisierung: Willenskraft 16 entscheidet zwischen Handlungsunfähig-Marker und −4 auf Proben. Manuell: Die Handlungsunfähigkeit als tatsächliche Aktionssperre durchsetzen.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -41,7 +41,10 @@
               "id": "handlungsunfaehig",
               "label": "Handlungsunfähig"
             },
-            "condition": { "enabled": false, "statusId": "" }
+            "condition": {
+              "enabled": false,
+              "statusId": ""
+            }
           },
           "success": {
             "enabled": true,
@@ -58,8 +61,15 @@
                 "maechtigBonus": ""
               }
             ],
-            "marker": { "enabled": false, "id": "", "label": "" },
-            "condition": { "enabled": false, "statusId": "" }
+            "marker": {
+              "enabled": false,
+              "id": "",
+              "label": ""
+            },
+            "condition": {
+              "enabled": false,
+              "statusId": ""
+            }
           }
         }
       }

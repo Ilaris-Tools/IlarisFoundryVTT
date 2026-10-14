@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Licht",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Ein gleißender Lichtblitz aus deiner Hand blendet dein Ziel. Er erleidet eine Erschwernis von –2 auf Proben und von –4 auf Zauber.",
+    "text": "Ein gleißender Lichtblitz aus deiner Hand blendet dein Ziel. Er erleidet eine Erschwernis von –2 auf Proben und von –4 auf Zauber.\n\nAutomatisierung: Der allgemeine Probenmalus wird angewendet. Bei Zaubern sind weitere –2 und je Stufe Mächtige Magie weitere –1 manuell zu berücksichtigen, damit der gesamte Zaubermalus –4 beziehungsweise –2 pro Stufe beträgt.",
     "maechtig": "Die Malusse steigen um –1/–2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,25 @@
     "kosten": "4 KaP",
     "erlernen": "Pra 14",
     "pw": 0,
-    "gruppe": 40
+    "gruppe": 40,
+    "preEffects": [
+      {
+        "baseDuration": 8,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "roll",
+            "target": "probe",
+            "value": "-2",
+            "stacking": "strongest-supernatural",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "-1"
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

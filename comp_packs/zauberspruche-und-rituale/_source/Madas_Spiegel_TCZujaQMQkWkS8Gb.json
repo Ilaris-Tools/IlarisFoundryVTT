@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Hellsicht, Verständigung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die Spiegelung des Mondes auf der Wasseroberfläche verwandelt sich in das Abbild des Ziels. Zusätzlich kannst du kleine Teile des Hintergrunds erkennen und spürst flüchtig die Gefühlseindrücke deines Zieles. Dieses erinnert sich währenddessen an dich.",
+    "text": "Die Spiegelung des Mondes auf der Wasseroberfläche verwandelt sich in das Abbild des Ziels. Zusätzlich kannst du kleine Teile des Hintergrunds erkennen und spürst flüchtig die Gefühlseindrücke deines Zieles. Dieses erinnert sich währenddessen an dich.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: Mondspiegelbild, Hintergrunddetails und Gefühlseindrücke.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 18; Dru, Srl 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

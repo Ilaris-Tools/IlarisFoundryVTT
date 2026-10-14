@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss, Geister des Zorns",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Ein zorniger Tiergeist straft das Ziel. Es erleidet einen Malus von –2 auf alle Werte, die dem Tier zugeordnet sind (S. 160).",
+    "text": "Ein zorniger Tiergeist straft das Ziel. Es erleidet einen Malus von –2 auf alle Werte, die dem Tier zugeordnet sind (S. 160).\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: −2 auf die Werte des gewählten Tieres; Mächtige-Wirkung: Der Malus steigt um –1; Modifikationen: Permanenz.",
     "maechtig": "Der Malus steigt um –1.",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Smn 16",
     "pw": 0,
-    "gruppe": 6
+    "gruppe": 6,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

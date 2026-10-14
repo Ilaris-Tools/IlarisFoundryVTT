@@ -1,6 +1,6 @@
 # Spell and liturgy effect inventory
 
-This inventory contains the compendium entries whose currently supported behavior is represented by `system.preEffects` in `comp_packs/*/_source`.
+This inventory highlights representative compendium effects with authored `system.preEffects` or `system.zone` data. The [item-level coverage ledger](../../openspec/changes/author-feasible-spell-liturgy-pre-effects/coverage-ledger.md) is the exhaustive review of all 814 spell and liturgy sources. A listed effect may cover only part of its rule text; the Item's German `Automatisierung:` paragraph and the ledger name what remains manual.
 
 ## Structured direct damage
 
@@ -14,6 +14,7 @@ This inventory contains the compendium entries whose currently supported behavio
 - **Orcanofaxius** — `4W6` LUFT damage
 - **Pandämonium** — persistent passive Zone: `2W6` PROFAN DOT at the affected actor's turn end; Mächtige Magie `+1W6`; `+4 Schritt` radius per QS; GE 16 movement resistance and _Unheilig_ source filter. Failed movement still needs GM adjudication.
 - **Seelenfeuer** — `2W6` TRUE_DAMAGE; Mächtige Magie `+4`; one-time approximation only
+- **Igniplano Flächenbrand** — an instant four-step FEUER damage area with Mächtige scaling; the fire spread and environmental consequences remain manual
 - **Tlalucs Odem Pestgestank** — `2W6` TRUE_DAMAGE; Mächtige Magie `+1W6`; separate timed global `-4` after failed Zähigkeit resistance
 - **Wand aus Flammen** — persistent rectangular Zone, length `4+2/QS` and height `3+1/QS`; crossing causes `4W6` SP (`+2W6` per Mächtige-Magie QS). Entering is the beta interpretation of „Annähern“ and requests KO 12, with Nachbrennen on failure. No automatic Token blockade.
 - **Zorn der Elemente** — `2W6` PROFAN damage
@@ -56,13 +57,12 @@ This inventory contains the compendium entries whose currently supported behavio
 
 ## Intentional approximation and deferral boundaries
 
-_Seelenfeuer_ remains a one-time damage approximation. _Wand aus Flammen_ and _Pandämonium_ have authored persistent Zone behavior; their separate manual beta boundaries are listed above and in the [family audit](pre-effect-family-audit.md).
+_Seelenfeuer_ currently damages only the selected target once. Its free area shape, other humanoids, and repeated damage are manual. _Wand aus Flammen_ and _Pandämonium_ have authored persistent Zone behavior; their separate manual beta boundaries are listed above and in the [family audit](pre-effect-family-audit.md).
 
-This is a historical selection of reviewed spells, not an exhaustive list of all currently authored Pre-Effects. In particular, _Armatrutz_, _Bannschwert_, _Corpofrigo_, _Corpofesso_, _Krähenruf_, and _Skelettarius_ now have source data; their exact residual rules and the remaining clone families are tracked in the [family audit](pre-effect-family-audit.md).
+The current coverage pass also adds complete effects, bounded partial effects, and narrative markers beyond this selection. For example, _Brazoraghs Hieb_ changes the selected owned weapon's magical damage type and damage bonus, while its knockdown remains manual; _Fluch der Verwirrung_ creates only a visible area, while MR 16 and the penalty remain manual. _Große Verwirrung_ has numeric KL/IN penalties and a target marker, while concentration loss remains manual. The ledger records the supported slice of each source.
 
-The following entries are deliberately absent from this active inventory. Their `_source` JSON remains unchanged; the unsupported mechanics and future design direction are documented in [pre-effect deferred mechanics](pre-effect-deferred-mechanics.md):
+The following examples need new runtime logic and their `_source` JSON is outside this coverage change. The complete excluded set is identified by stable IDs in the ledger and pinned by `excluded-source-hashes.json`:
 
-- Auge des Limbus, Kulminatio Kugelblitz, Mahlstrom, Sumpfstrudel, Windhose, Igniplano Flächenbrand, and Lodernder Zorn
-- Fluch der Verwirrung, Große Verwirrung, and Melodie der Verwirrung
+- Auge des Limbus, Kulminatio Kugelblitz, Mahlstrom, Sumpfstrudel, and Windhose
 - Mirakel: CH, FF, GE, IN, KK, KL, KO, MR, and MU
 - Zerschmetternder Bannstrahl

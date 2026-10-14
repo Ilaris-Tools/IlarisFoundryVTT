@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Winter",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das gesegnete Ziel fällt in einen tiefen Winterschlaf, in dem sie weder Nahrung noch Atemluft benötigt und jeglichen Schaden durch natürliche Hitze oder Kälte ignoriert. Die Effekte von Giften und Krankheiten werden gestoppt, allerdings regeneriert sie auch nur einmal pro Woche. Die Gesegnete erwacht, wenn sie eine Wunde erleidet.",
+    "text": "Das gesegnete Ziel fällt in einen tiefen Winterschlaf, in dem sie weder Nahrung noch Atemluft benötigt und jeglichen Schaden durch natürliche Hitze oder Kälte ignoriert. Die Effekte von Giften und Krankheiten werden gestoppt, allerdings regeneriert sie auch nur einmal pro Woche. Die Gesegnete erwacht, wenn sie eine Wunde erleidet.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person. Manuell: Winterschlaf ohne Nahrung/Atemluft, Schutz vor Temperatur/Giften/Krankheiten, Regeneration nur wöchentlich und Erwachen bei Wunde; Ende des Markers.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "16 KaP",
     "erlernen": "Fir 14",
     "pw": 0,
-    "gruppe": 29
+    "gruppe": 29,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

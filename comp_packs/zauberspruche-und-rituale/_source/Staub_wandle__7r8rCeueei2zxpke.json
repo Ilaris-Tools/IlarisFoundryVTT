@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Erz",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erschaffst einen Golem aus Sand (mehr zu Beschwörungen siehe S. 81). Der Golem hat sich nach 1 Stunde an seine Existenz gewöhnt und ist einsatzfähig.",
+    "text": "Du erschaffst einen Golem aus Sand (mehr zu Beschwörungen siehe S. 81). Der Golem hat sich nach 1 Stunde an seine Existenz gewöhnt und ist einsatzfähig.\n\nAutomatisierung: Der Kreaturentyp Golem ist für die Beschwörung auswählbar. Manuell: Material und Stunde bis zur Einsatzbereitschaft; ein passender Golem-Actor muss selbst bereitgestellt werden.",
     "maechtig": "",
     "schwierigkeit": "nach Golem",
     "modifikationen": "",
@@ -26,8 +26,14 @@
         "summonCreature": {
           "enabled": true,
           "kreaturentypen": ["golem"],
-          "boundResourceCost": { "enabled": false, "resource": "gasp", "amount": 0 },
-          "dominationChecks": { "enabled": false }
+          "boundResourceCost": {
+            "enabled": false,
+            "resource": "gasp",
+            "amount": 0
+          },
+          "dominationChecks": {
+            "enabled": false
+          }
         }
       }
     ]

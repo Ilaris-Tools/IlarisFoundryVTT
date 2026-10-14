@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Illusion",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Aussehen weckt Begehren in allen an deinem Geschlecht und deiner Spezies interessierten Individuen. Ihnen gegenüber sind Betören-Proben um +4 erleichtert.",
+    "text": "Dein Aussehen weckt Begehren in allen an deinem Geschlecht und deiner Spezies interessierten Individuen. Ihnen gegenüber sind Betören-Proben um +4 erleichtert.\n\nAutomatisierung: Der Betören-Bonus von +4, je Stufe Mächtige Magie weitere +2, ist nur gegenüber an Geschlecht und Spezies interessierten Individuen manuell anzuwenden.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 12",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

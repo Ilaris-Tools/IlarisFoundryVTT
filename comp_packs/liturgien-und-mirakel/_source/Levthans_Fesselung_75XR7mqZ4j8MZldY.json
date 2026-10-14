@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Harmonie",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du rufst das heilige Levthansband herbei, das sich um das Ziel legt und es bindet. Das Ziel muss ein Daimonid, Dämon, Elementar, Feenwesen oder Untoter sein und die Beschwörungsschwierigkeit von maximal 24 aufweisen. Während der Fesselung ist das Ziel entrückt und zu keiner Handlung fähig, kann aber auch nicht zum Ziel von AT, Zaubern oder Liturgien werden.",
+    "text": "Du rufst das heilige Levthansband herbei, das sich um das Ziel legt und es bindet. Das Ziel muss ein Daimonid, Dämon, Elementar, Feenwesen oder Untoter sein und die Beschwörungsschwierigkeit von maximal 24 aufweisen. Während der Fesselung ist das Ziel entrückt und zu keiner Handlung fähig, kann aber auch nicht zum Ziel von AT, Zaubern oder Liturgien werden.\n\nAutomatisierung: Sichtbarer Marker auf dem gewählten Wesen für 1 Tag. Manuell: Kreaturenklasse/Beschwörungsschwierigkeit prüfen, Handlungsunfähigkeit und Schutz vor Angriffen/Zaubern/Liturgien; Mächtige-Wirkung: Erhöht die Beschwörungsschwierigkeit um 4.",
     "maechtig": "Erhöht die Beschwörungsschwierigkeit um 4.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "16 KaP",
     "erlernen": "Rah 18",
     "pw": 0,
-    "gruppe": 43
+    "gruppe": 43,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Humus, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du harmonierst mit dem Element Humus. Du bist immun gegen Gifte und Humusschaden.",
+    "text": "Du harmonierst mit dem Element Humus. Du bist immun gegen Gifte und Humusschaden.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Gifte und Humusschaden; Modifikationen: Reise in die Erde, Begleiter, Leib aus Humus.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Reise in die Erde (–4; du kannst dich mit 2 Schritt pro Initiativephase durch Holz und Erde bewegen, als würdest du darin tauchen. Im Humus brauchst du nicht zu atmen.)\nBegleiter (–4; der Zauber betrifft auch eine weitere Person, mit der du permanent Hautkontakt halten musst.)\nLeib aus Humus (–8; Deine Kreaturenklasse wird zu \"Elementar\" mit allen entsprechenden Eigenschaften (S. 99). Du kannst während der Wirkungsdauer keine Zauber wirken.)",
@@ -16,7 +16,18 @@
     "kosten": "16 AsP",
     "erlernen": "Geo, Hex 16; Elf, Dru, Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

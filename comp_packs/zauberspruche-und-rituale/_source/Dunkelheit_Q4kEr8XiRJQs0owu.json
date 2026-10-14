@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Umwelt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Um deinen Körper herum entsteht eine Zone der Dunkelheit von 4 Schritt Radius. Die Helligkeit sinkt um eine Stufe (etwa von normal auf Dämmerung, von Sternenlicht auf absolute Dunkelheit, S. 38). Du selbst bist von dem Zauber nicht betroffen.",
+    "text": "Um deinen Körper herum entsteht eine Zone der Dunkelheit von 4 Schritt Radius. Die Helligkeit sinkt um eine Stufe (etwa von normal auf Dämmerung, von Sternenlicht auf absolute Dunkelheit, S. 38). Du selbst bist von dem Zauber nicht betroffen.\n\nAutomatisierung: Eine feste Zone mit 4 Schritt Radius und die Markierung der Betroffenen bleiben 64 Phasen bestehen. Manuell: Helligkeitsstufe und die bewegte Variante Begleiter.",
     "maechtig": "Senkt die Helligkeit um eine weitere Stufe.",
     "schwierigkeit": "12",
     "modifikationen": "Begleiter (–4; die Dunkelheit bewegt sich mit dir.)",
@@ -20,18 +20,32 @@
     "zone": {
       "shape": "circle",
       "distance": 4,
-      "placement": { "anchor": "caster", "range": 0, "pivot": "center" },
+      "placement": {
+        "anchor": "caster",
+        "range": 0,
+        "pivot": "center"
+      },
       "lifecycle": "persistent",
       "effectMode": "passive",
-      "duration": { "remaining": 64, "originalValue": 64 },
-      "trigger": { "triggerOnCreate": true, "onEnter": true },
-      "targeting": { "includeCaster": false }
+      "duration": {
+        "remaining": 64,
+        "originalValue": 64
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": false
+      }
     },
     "preEffects": [
       {
         "baseDuration": 0,
         "instant": false,
-        "marker": { "enabled": true },
+        "marker": {
+          "enabled": true
+        },
         "changes": [],
         "ilarisModifiers": [],
         "avoidTest": {

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Hexenflüche",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Opfer wird vom Hexenschuss geplagt, der entweder alle körperlichen oder alle geistigen Tätigkeiten um –2 erschwert.",
+    "text": "Das Opfer wird vom Hexenschuss geplagt, der entweder alle körperlichen oder alle geistigen Tätigkeiten um –2 erschwert.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 4 Stunden. Manuell: wahlweise −2 auf körperliche oder geistige Tätigkeiten; Mächtige-Wirkung: Der Malus steigt um –1.",
     "maechtig": "Der Malus steigt um –1.",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 8",
     "pw": 0,
-    "gruppe": 9
+    "gruppe": 9,
+    "preEffects": [
+      {
+        "baseDuration": 3840,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

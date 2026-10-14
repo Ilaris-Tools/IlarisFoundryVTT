@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eis",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Ruft ein Elementarwesen des jeweiligen Elements herbei (mehr zu Herbeirufungen S. 81), das in deiner unmittelbaren Nähe erscheint.",
+    "text": "Ruft ein Elementarwesen des jeweiligen Elements herbei (mehr zu Herbeirufungen S. 81), das in deiner unmittelbaren Nähe erscheint.\n\nAutomatisierung: Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element wählen, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.",
     "maechtig": "",
     "schwierigkeit": "16/24/32 (Diener/Dschinn/Meister)",
     "modifikationen": "",
@@ -26,8 +26,14 @@
         "summonCreature": {
           "enabled": true,
           "kreaturentypen": ["elementar"],
-          "boundResourceCost": { "enabled": false, "resource": "gasp", "amount": 0 },
-          "dominationChecks": { "enabled": false }
+          "boundResourceCost": {
+            "enabled": false,
+            "resource": "gasp",
+            "amount": 0
+          },
+          "dominationChecks": {
+            "enabled": false
+          }
         }
       }
     ]

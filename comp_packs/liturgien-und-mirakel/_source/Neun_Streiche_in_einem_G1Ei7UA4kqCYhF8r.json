@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Guter Kampf",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du wirfst die Kraft des Gnadenlosen in deinen nächsten Angriff. Trifft dieser Angriff, richtest du für jeden bisherigen Treffer gegen das Ziel in diesem Kampf 1W6 TP zusätzlich an. Das Maximum liegt bei 8W6 TP.",
+    "text": "Du wirfst die Kraft des Gnadenlosen in deinen nächsten Angriff. Trifft dieser Angriff, richtest du für jeden bisherigen Treffer gegen das Ziel in diesem Kampf 1W6 TP zusätzlich an. Das Maximum liegt bei 8W6 TP.\n\nAutomatisierung: Der nächste Angriff verbraucht eine Ladung und erhält Schaden nach eingegebener Trefferzahl. Manuell: Bisherige Treffer gegen genau dieses Ziel zählen und eingeben.",
     "maechtig": "Der Angriff ist um +2 erleichtert.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -28,7 +28,10 @@
           "trigger": "nextSuccessfulAttack",
           "scope": "any",
           "attackBonus": 0,
-          "attackBonusAmplification": { "amplifiedByMaechtigeMagie": true, "maechtigBonus": 2 },
+          "attackBonusAmplification": {
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": 2
+          },
           "inputs": [
             {
               "key": "previousHits",
@@ -38,8 +41,15 @@
               "max": 8
             }
           ],
-          "damage": { "input": "previousHits", "perInput": "W6" },
-          "charges": { "base": 1, "amplifiedByMaechtigeMagie": false, "maechtigBonus": 0 }
+          "damage": {
+            "input": "previousHits",
+            "perInput": "W6"
+          },
+          "charges": {
+            "base": 1,
+            "amplifiedByMaechtigeMagie": false,
+            "maechtigBonus": 0
+          }
         }
       }
     ]

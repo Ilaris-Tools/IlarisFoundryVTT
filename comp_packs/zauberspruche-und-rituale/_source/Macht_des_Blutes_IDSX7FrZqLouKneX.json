@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss, Geister des Zorns",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel muss eine körperliche Handlung deiner Wahl ausführen. Widerspricht der Befehl dem Selbsterhaltungstrieb des Zieles, kann es mit einer Konterprobe (Willenskraft, 16) widerstehen. Du fügst dir beim Wirken dieses Rituals eine Wunde zu.",
+    "text": "Dein Ziel muss eine körperliche Handlung deiner Wahl ausführen. Widerspricht der Befehl dem Selbsterhaltungstrieb des Zieles, kann es mit einer Konterprobe (Willenskraft, 16) widerstehen. Du fügst dir beim Wirken dieses Rituals eine Wunde zu.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 8 Initiativphasen. Manuell: körperlichen Zwangsbefehl, Willenskraft-16-Widerstand und selbst zugefügte Wunde.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,18 @@
     "kosten": "4 AsP",
     "erlernen": "Smn 20",
     "pw": 0,
-    "gruppe": 6
+    "gruppe": 6,
+    "preEffects": [
+      {
+        "baseDuration": 8,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

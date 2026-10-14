@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Harmonie",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die Gnade der göttlichen Stute stärkt deine Beziehung zu einem Pferd. Erstens sind Proben im Umgang mit dem Pferd sind um +4 erleichtert, Freie Fertigkeiten (wie Abrichter) zählen als eine Stufe höher. Zweitens erhältst du den Vorteil Tierempathie (S. 30) für dieses Pferd und erleidest keine Erschöpfung durch den Einsatz dieser Gabe. Besitzt du die Gabe bereits, sind damit verbundene Proben um +4 erleichtert. Die dafür nötigen Proben kannst du auch auf Harmonie statt auf Überleben ablegen.",
+    "text": "Die Gnade der göttlichen Stute stärkt deine Beziehung zu einem Pferd. Erstens sind Proben im Umgang mit dem Pferd sind um +4 erleichtert, Freie Fertigkeiten (wie Abrichter) zählen als eine Stufe höher. Zweitens erhältst du den Vorteil Tierempathie (S. 30) für dieses Pferd und erleidest keine Erschöpfung durch den Einsatz dieser Gabe. Besitzt du die Gabe bereits, sind damit verbundene Proben um +4 erleichtert. Die dafür nötigen Proben kannst du auch auf Harmonie statt auf Überleben ablegen.\n\nAutomatisierung: Sichtbarer Marker auf dem gewählten Tier. Manuell: +4 Umgang mit diesem Pferd, eine Stufe höhere Freie Fertigkeiten, Tierempathie/Erschöpfungsfreiheit und alternativen Probenweg; Mächtige-Wirkung: Erhöht den Bonus um +2; Ende des Markers.",
     "maechtig": "Erhöht den Bonus um +2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP, davon 2 gKaP",
     "erlernen": "Rah 14",
     "pw": 0,
-    "gruppe": 43
+    "gruppe": 43,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

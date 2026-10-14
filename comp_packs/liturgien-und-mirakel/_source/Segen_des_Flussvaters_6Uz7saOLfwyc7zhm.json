@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Flüsse und Quellen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du wirst eins mit einem Fluss. Du kannst dich durch den Fluss bewegen, ohne zu ertrinken, erschöpfen oder abgetrieben zu werden. Mit dem Strom bewegst du dich mit einer Geschwindigkeit von 8 Meilen pro Stunde, gegen den Strom mit einer Geschwindigkeit von 4 Meilen pro Stunde. Selbstverständlich kannst du auch einfach einen Fluss überqueren.",
+    "text": "Du wirst eins mit einem Fluss. Du kannst dich durch den Fluss bewegen, ohne zu ertrinken, erschöpfen oder abgetrieben zu werden. Mit dem Strom bewegst du dich mit einer Geschwindigkeit von 8 Meilen pro Stunde, gegen den Strom mit einer Geschwindigkeit von 4 Meilen pro Stunde. Selbstverständlich kannst du auch einfach einen Fluss überqueren.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Atmen und Bewegung im Fluss, Strömungsschutz und Geschwindigkeit samt Mächtiger Magie bleiben manuell.",
     "maechtig": "Die Geschwindigkeit steigt um 4/2 Meilen pro Stunde.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Eff 18",
     "pw": 0,
-    "gruppe": 24
+    "gruppe": 24,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

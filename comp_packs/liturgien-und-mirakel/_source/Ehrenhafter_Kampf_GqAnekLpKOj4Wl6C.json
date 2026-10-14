@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Ehre, Heerführung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Gegner muss sich an die Gebote des ehrenhaften Zweikampfs halten und niemand kann in den Kampf eingreifen. Mit einer Konterprobe (Willenskraft, 20) kann die Wirkung ignoriert werden.",
+    "text": "Dein Gegner muss sich an die Gebote des ehrenhaften Zweikampfs halten und niemand kann in den Kampf eingreifen. Mit einer Konterprobe (Willenskraft, 20) kann die Wirkung ignoriert werden.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: rondragefälliges Zweikampfverhalten, Ausschluss Dritter und Willenskraft-20-Widerstand; Modifikationen: Ehre der Schlacht.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Ehre der Schlacht (Zone, Wirkungsdauer 1 Stunde, Kosten 16 KaP; alle Kämpfer im Radius von 8 Schritt, denen die Konterprobe misslingt, verhalten sich rondragefällig. Mächtige Liturgie verdoppelt den Radius.)",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Ron 8",
     "pw": 0,
-    "gruppe": 45
+    "gruppe": 45,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

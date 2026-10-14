@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Opfer verdrängt sämtliche Erinnerungen an einen von dir bestimmten Zeitraum von maximal 1 Stunde. Seitdem darf maximal 1 Stunde vergangen sein.",
+    "text": "Dein Opfer verdrängt sämtliche Erinnerungen an einen von dir bestimmten Zeitraum von maximal 1 Stunde. Seitdem darf maximal 1 Stunde vergangen sein.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Auswahl und Tilgung des Erinnerungszeitraums, Mächtige Magie, falsche Erinnerung und Permanenz bleiben manuell.",
     "maechtig": "Der Zeitraum und die maximal vergangene Zeit erhöhen sich auf 1 Tag/1 Woche/1 Monat/1 Jahr.",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,19 @@
     "kosten": "16 AsP",
     "erlernen": "Elf, Mag 18; Ach, Dru, Hex 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

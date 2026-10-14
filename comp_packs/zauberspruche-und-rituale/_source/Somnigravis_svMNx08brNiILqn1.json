@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Ein Ziel in einer ruhenden Position sinkt langsam in einen Tiefschlaf, aus dem es durch lauten Lärm oder Schmerzen geweckt werden kann.",
+    "text": "Ein Ziel in einer ruhenden Position sinkt langsam in einen Tiefschlaf, aus dem es durch lauten Lärm oder Schmerzen geweckt werden kann.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 4 Stunden. Manuell: Tiefschlaf nur in Ruheposition sowie Wecken durch Lärm oder Schmerz; Modifikationen: Beliebiges Wesen, Ohnmacht.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Elf 12; Mag 14; Alch 16; Ach, Dru, Geo, Hex, Sch, Srl 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 3840,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

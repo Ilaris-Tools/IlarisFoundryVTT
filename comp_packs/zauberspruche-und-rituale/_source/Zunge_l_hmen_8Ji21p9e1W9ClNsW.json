@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Opfer kann seine Zunge nicht mehr bewegen und kann keine verständlichen Äußerungen von sich geben. Wenn ein Zauber oder eine Liturgie eine gesprochene Formel oder Gebet benötigt, muss das Ziel die Zaubertechnik ignorieren.",
+    "text": "Dein Opfer kann seine Zunge nicht mehr bewegen und kann keine verständlichen Äußerungen von sich geben. Wenn ein Zauber oder eine Liturgie eine gesprochene Formel oder Gebet benötigt, muss das Ziel die Zaubertechnik ignorieren.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Sprachunfähigkeit und Auswirkungen auf gesprochene Formeln/Gebete.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Dru 14; Geo 16; Alch, Hex, Sch 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

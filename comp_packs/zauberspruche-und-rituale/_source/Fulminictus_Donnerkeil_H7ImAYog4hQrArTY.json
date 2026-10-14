@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Kraft",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Eine unsichtbare Welle magischer Kraft fügt deinem Ziel 2W6 SP zu. Ein Fulminictus verursacht keine Wundschmerzeffekte.",
+    "text": "Eine unsichtbare Welle magischer Kraft fügt deinem Ziel 2W6 SP zu. Ein Fulminictus verursacht keine Wundschmerzeffekte.\n\nAutomatisierung: Sofortige 2W6 SP und die Steigerung durch Mächtige Magie werden berechnet. Manuell: Wundschmerzfreiheit sowie Welle des Schmerzes und Welle der Reinigung am Tisch prüfen.",
     "maechtig": "Erhöht die SP um 4.",
     "schwierigkeit": "12",
     "modifikationen": "Welle des Schmerzes (–4, 16 AsP; der Zauber trifft alle Ziele in bis zu 4 Schritt Entfernung.)\nWelle der Reinigung (1 AsP; der Zauber tötet alle Schädlinge und andere winzige Wesen in bis zu 8 Schritt Entfernung.)",

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Dämonisch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Eine giftige Wolke breitet sich aus deinem Mund 8 Schritt weit kegelförmig aus (45°). Jedes Wesen in der Wolke nimmt 2W6 SP und muss eine Konterprobe (Zähigkeit, 16) bestehen, um nicht einen Malus von –4 auf alle Proben zu erleiden.",
+    "text": "Eine giftige Wolke breitet sich aus deinem Mund 8 Schritt weit kegelförmig aus (45°). Jedes Wesen in der Wolke nimmt 2W6 SP und muss eine Konterprobe (Zähigkeit, 16) bestehen, um nicht einen Malus von –4 auf alle Proben zu erleiden.\n\nAutomatisierung: Kegelschaden und Zähigkeit-16-Probe gegen −4 auf Proben werden abgewickelt. Manuell: Miasmasphaero und Miasmafaxius.",
     "maechtig": "Die SP steigen um 1W6.",
     "schwierigkeit": "12",
     "modifikationen": "Miasmasphaero (–4; die Wolke breitet sich rund um dich aus.)\nMiasmafaxius (–4, Einzelperson, 8 AsP)",
@@ -21,9 +21,16 @@
       "shape": "cone",
       "distance": 8,
       "angle": 45,
-      "placement": { "anchor": "caster", "range": 0, "pivot": "tip" },
+      "placement": {
+        "anchor": "caster",
+        "range": 0,
+        "pivot": "tip"
+      },
       "lifecycle": "instant",
-      "trigger": { "triggerOnCreate": true, "onEnter": false }
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": false
+      }
     },
     "spellModifications": [
       {
@@ -31,13 +38,22 @@
         "name": "Miasmasphaero",
         "description": "Die Wolke breitet sich kreisförmig um dich aus.",
         "effectMode": "inherit",
-        "profile": { "difficulty": -4 },
+        "profile": {
+          "difficulty": -4
+        },
         "zone": {
           "shape": "circle",
           "distance": 8,
-          "placement": { "anchor": "caster", "range": 0, "pivot": "center" },
+          "placement": {
+            "anchor": "caster",
+            "range": 0,
+            "pivot": "center"
+          },
           "lifecycle": "instant",
-          "trigger": { "triggerOnCreate": true, "onEnter": false }
+          "trigger": {
+            "triggerOnCreate": true,
+            "onEnter": false
+          }
         },
         "preEffects": []
       },
@@ -48,7 +64,10 @@
         "effectMode": "inherit",
         "profile": {
           "difficulty": -4,
-          "cost": { "mode": "set", "value": 8 },
+          "cost": {
+            "mode": "set",
+            "value": 8
+          },
           "target": "Einzelperson"
         },
         "zone": false,

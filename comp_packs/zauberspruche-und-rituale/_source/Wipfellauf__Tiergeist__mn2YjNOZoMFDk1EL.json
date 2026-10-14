@@ -6,7 +6,7 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du kannst dich durch Baumkronen und Unterholz bewegen, als wären sie eine normale Straße. Unter diesen Bedingungen erleidest du keinerlei Erschwernisse oder Geschwindigkeitsabzüge.",
+    "text": "Du kannst dich durch Baumkronen und Unterholz bewegen, als wären sie eine normale Straße. Unter diesen Bedingungen erleidest du keinerlei Erschwernisse oder Geschwindigkeitsabzüge.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Bewegung durch Baumkronen und Unterholz, entfallende Erschwernisse und GS-Abzüge sowie Kopfüber bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Kopfüber (–8; du kannst selbst kopfüber an Bäumen laufen.)",
@@ -17,7 +17,19 @@
     "kosten": "16 AsP",
     "erlernen": "Elf 16; Ach, Dru, Geo, Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

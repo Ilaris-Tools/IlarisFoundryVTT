@@ -466,6 +466,43 @@ describe('UebernatuerlichDialog roll execution', () => {
         expect(dialog.zoneCasterTokenId).toBe('')
     })
 
+    test('deletes a GM zone draft only once when casting and closing overlap', async () => {
+        const dialog = Object.create(UebernatuerlichDialog.prototype)
+        dialog.zonePlacement = { draftId: 'zone-draft' }
+        dialog.dialogId = 'zone-dialog'
+        dialog.zoneCasterTokenId = 'caster-token'
+        global.game.user = { id: 'gm-id', isGM: true }
+        global.game.users = [{ id: 'gm-id', active: true, isGM: true }]
+        let finishDeletion
+        const deletion = new Promise((resolve) => {
+            finishDeletion = resolve
+        })
+        const draft = {
+            id: 'zone-draft',
+            flags: {
+                Ilaris: {
+                    zoneDraft: {
+                        ownerUserId: 'gm-id',
+                        dialogId: 'zone-dialog',
+                        draftId: 'zone-draft',
+                    },
+                },
+            },
+            delete: jest.fn(() => deletion),
+        }
+        const regions = [draft]
+        regions.get = (id) => regions.find((region) => region.id === id)
+        global.canvas = { scene: { id: 'scene-id', regions } }
+
+        const castCleanup = dialog._discardZoneDraft()
+        const closeCleanup = dialog._discardZoneDraft()
+        expect(draft.delete).toHaveBeenCalledTimes(1)
+        finishDeletion()
+        await expect(Promise.all([castCleanup, closeCleanup])).resolves.toEqual([true, true])
+        expect(draft.delete).toHaveBeenCalledTimes(1)
+        expect(dialog.zonePlacement).toBeNull()
+    })
+
     test('discards a prior draft and reports when a zone caster token is unavailable', async () => {
         const dialog = Object.create(UebernatuerlichDialog.prototype)
         dialog.manoeverAuswaehlen = jest.fn().mockResolvedValue(true)

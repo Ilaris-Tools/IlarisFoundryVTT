@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Fröhlicher Wanderer, List, Wissen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du bist unerfahren in einer beliebigen Sprache.",
+    "text": "Du bist unerfahren in einer beliebigen Sprache.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Kenntnis der gewählten Sprache samt Mächtiger Magie und Hoftag der Sprachen bleiben manuell.",
     "maechtig": "Je zwei Stufen steigern deine Sprachkenntnis auf erfahren/meisterlich.",
     "schwierigkeit": "12",
     "modifikationen": "Hoftag der Sprachen (Zone, Wirkungsdauer 4 Stunden, 16 KaP; die Liturgie wirkt auf alle Ziele in einem Radius von 8 Schritt)",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Phe 12; Aves, Nan 14; Hes 16",
     "pw": 0,
-    "gruppe": 31
+    "gruppe": 31,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

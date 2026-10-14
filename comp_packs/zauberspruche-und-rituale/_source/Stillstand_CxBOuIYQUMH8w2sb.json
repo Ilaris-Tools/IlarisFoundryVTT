@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eis, Umwelt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erschaffst eine Zone mit 8 Schritt Radius, die alle Bewegungen außer deiner verlangsamt. Andere Ziele verlieren ihre nächste Aktion, wenn sie eine andere Aktion als Konzentration nutzen. Trifft eine Waffe ein Wesen in der Zone, richtet sie nur halben Schaden an.",
+    "text": "Du erschaffst eine Zone mit 8 Schritt Radius, die alle Bewegungen außer deiner verlangsamt. Andere Ziele verlieren ihre nächste Aktion, wenn sie eine andere Aktion als Konzentration nutzen. Trifft eine Waffe ein Wesen in der Zone, richtet sie nur halben Schaden an.\n\nAutomatisierung: Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Verlust der nächsten Aktion nach einer anderen Aktion als Konzentration, halbierter Waffenschaden, Ausnahme des Zaubernden und die bewegte Variante Begleiter.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Begleiter (–4; die Zone bewegt sich mit dir.)",
@@ -16,7 +16,40 @@
     "kosten": "16 AsP",
     "erlernen": "Ach 16",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ],
+    "zone": {
+      "shape": "circle",
+      "distance": 8,
+      "placement": {
+        "anchor": "free",
+        "range": 0,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 16,
+        "originalValue": 16
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": false
+      }
+    }
   },
   "effects": [],
   "folder": null,

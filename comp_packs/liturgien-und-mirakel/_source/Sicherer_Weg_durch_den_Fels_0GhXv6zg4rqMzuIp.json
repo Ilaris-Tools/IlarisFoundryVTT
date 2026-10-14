@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Heiliges Erz",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Unter der Erde wird dein Ziel wie mit der Gabe Gefahreninstinkt vor natürlichen Gefahren gewarnt. Besitzt es die Gabe bereits, sind damit verbundene Proben um +4 erleichtert. Überleben-Proben sind um +4 erleichtert.",
+    "text": "Unter der Erde wird dein Ziel wie mit der Gabe Gefahreninstinkt vor natürlichen Gefahren gewarnt. Besitzt es die Gabe bereits, sind damit verbundene Proben um +4 erleichtert. Überleben-Proben sind um +4 erleichtert.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: unterirdischen Gefahreninstinkt, +4 bei vorhandener Gabe und +4 Überleben; Mächtige-Wirkung: Der Bonus steigt um +2.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Ang, Ing 16",
     "pw": 0,
-    "gruppe": 32
+    "gruppe": 32,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

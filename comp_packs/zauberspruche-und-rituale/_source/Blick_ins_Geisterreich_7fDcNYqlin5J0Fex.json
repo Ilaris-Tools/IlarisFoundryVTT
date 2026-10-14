@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Hellsicht, Geister rufen, Kraft",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du wirfst einen Blick in die Welt der Magie. Während nichtmagische Gegenstände nur schwer zu erkennen sind, erscheint Magie als Ansammlung pulsierender Kraftfäden (Analysegrad 1 der Intensitätsanalyse, S. 80). Während der Wirkungsdauer kannst du deine Sinnenschärfe zur Strukturanalyse (S. 80) verwenden, wodurch du 1 Punkt Erschöpfung erleidest. Außerdem kannst du dich im Limbus orientieren.",
+    "text": "Du wirfst einen Blick in die Welt der Magie. Während nichtmagische Gegenstände nur schwer zu erkennen sind, erscheint Magie als Ansammlung pulsierender Kraftfäden (Analysegrad 1 der Intensitätsanalyse, S. 80). Während der Wirkungsdauer kannst du deine Sinnenschärfe zur Strukturanalyse (S. 80) verwenden, wodurch du 1 Punkt Erschöpfung erleidest. Außerdem kannst du dich im Limbus orientieren.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Magische Wahrnehmung, Analysegrad samt Mächtiger Magie, Strukturanalyse, ihr Erschöpfungspunkt und Orientierung im Limbus bleiben manuell.",
     "maechtig": "Der Analysegrad der Intensitätsanalyse steigt um +1.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 AsP",
     "erlernen": "Smn 8",
     "pw": 0,
-    "gruppe": 7
+    "gruppe": 7,
+    "preEffects": [
+      {
+        "baseDuration": 256,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

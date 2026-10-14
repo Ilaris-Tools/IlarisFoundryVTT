@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Antimagie, Eigenschaften",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Magieresistenz-Proben des Ziels sind um +4 erleichtert.",
+    "text": "Magieresistenz-Proben des Ziels sind um +4 erleichtert.\n\nAutomatisierung: MR +4 mit Mächtige-Steigerung wird angewendet. Manuell: Schnellsteigerung mit kürzerer Dauer/verdoppeltem Bonus und die erneute MR-Probe durch Stabilisierung.",
     "maechtig": "Erhöht den Bonus um +2.",
     "schwierigkeit": "12",
     "modifikationen": "Schnellsteigerung (–4; Wirkungsdauer 16 Initiativphasen; verdoppelt die Erleichterung.)\nStabilisierung (–8; das Ziel darf sofort eine MR-Probe gegen einen auf es wirkenden Zauber wiederholen. Gelingt sie, wird dieser Zauber für die Wirkungsdauer des Psychostabilis unterdrückt.)",

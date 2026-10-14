@@ -6,7 +6,7 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du tarnst deine Fährte mit Magie. Alle Proben zur Verfolgung deiner Fährte sind um –4 erschwert.",
+    "text": "Du tarnst deine Fährte mit Magie. Alle Proben zur Verfolgung deiner Fährte sind um –4 erschwert.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: −4 auf Proben zur Verfolgung deiner Fährte; Mächtige-Wirkung: Der Malus steigt um –2; Modifikationen: Andere Person, Zone.",
     "maechtig": "Der Malus steigt um –2.",
     "schwierigkeit": "12",
     "modifikationen": "Andere Person (–4, Ziel Einzelperson)\nZone (–4, Zone, 16 AsP; der Zauber betrifft alle in einem Radius von 4 Schritt.)",
@@ -17,7 +17,18 @@
     "kosten": "4 AsP",
     "erlernen": "Elf 12; Dru, Geo 18; Hex 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

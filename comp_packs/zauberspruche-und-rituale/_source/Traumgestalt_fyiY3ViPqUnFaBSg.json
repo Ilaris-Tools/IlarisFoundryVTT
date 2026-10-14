@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Verständigung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du kannst in die Träume eines schlafenden Zieles eindringen und ihm dort Botschaften überbringen. Woran sich das Ziel erinnern kann, ist Spielleiterentscheid. Du benötigst ein Körperteil des Opfers, um den Zauber zu wirken.",
+    "text": "Du kannst in die Träume eines schlafenden Zieles eindringen und ihm dort Botschaften überbringen. Woran sich das Ziel erinnern kann, ist Spielleiterentscheid. Du benötigst ein Körperteil des Opfers, um den Zauber zu wirken.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Traumeintritt, Botschaft, Erinnerung, Körperteil-Voraussetzung sowie Marionettenspiel und Traumgestalten bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,19 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 14; Dru, Elf, Sch 18; Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss, Verständigung, Zaubertänze",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Ziel entbrennt in heißer Leidenschaft zu dir. Auf einer Skala von abstoßend/uninteressant/neutral/begehrenswert/unwiderstehlich steigt seine Einstellung dir gegenüber um eine Stufe.",
+    "text": "Das Ziel entbrennt in heißer Leidenschaft zu dir. Auf einer Skala von abstoßend/uninteressant/neutral/begehrenswert/unwiderstehlich steigt seine Einstellung dir gegenüber um eine Stufe.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Steigerung der Einstellung des Ziels und die Zonen-Modifikation Tanz des Begehrens bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,19 @@
     "kosten": "8 AsP",
     "erlernen": "Ztz 14",
     "pw": 0,
-    "gruppe": 19
+    "gruppe": 19,
+    "preEffects": [
+      {
+        "baseDuration": 23040,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

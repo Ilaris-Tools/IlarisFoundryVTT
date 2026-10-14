@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Seefahrt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Alle Meeresungeheuer im Radius von 100 Schritt erleiden einen Furcht-Effekt Stufe 2.",
+    "text": "Alle Meeresungeheuer im Radius von 100 Schritt erleiden einen Furcht-Effekt Stufe 2.\n\nAutomatisierung: Feste Zone mit 100 Schritt Radius für 1 Stunde. Manuell: Meeresungeheuer bestimmen und Furcht-Effekt Stufe 2 vergeben; Radiusverdopplung und Furcht-Steigerung durch Mächtige Liturgie berücksichtigen.",
     "maechtig": "Verdoppelt den Radius und je zwei Stufen erhöhen den Furcht-Effekt um eine Stufe.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,16 @@
     "kosten": "16 KaP",
     "erlernen": "Swa 12; Eff 18",
     "pw": 0,
-    "gruppe": 25
+    "gruppe": 25,
+    "zone": {
+      "shape": "circle",
+      "distance": 100,
+      "placement": { "anchor": "free", "range": 0, "pivot": "center" },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": { "remaining": 960, "originalValue": 960 },
+      "trigger": { "triggerOnCreate": false, "onEnter": false }
+    }
   },
   "effects": [],
   "folder": null,

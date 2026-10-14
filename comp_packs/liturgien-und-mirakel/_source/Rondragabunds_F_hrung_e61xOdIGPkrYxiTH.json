@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Schutz der Gläubigen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die Heilige Rondragabund führt die Hand des Gesegneten. Bei Verteidigungen kann er statt seines eigentlichen PW einen PW von 8 verwenden.",
+    "text": "Die Heilige Rondragabund führt die Hand des Gesegneten. Bei Verteidigungen kann er statt seines eigentlichen PW einen PW von 8 verwenden.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: bei Verteidigungen wahlweise PW 8 verwenden; Mächtige-Wirkung: Der Gesegnete kann einen PW von 10/12/14/16 verwenden.",
     "maechtig": "Der Gesegnete kann einen PW von 10/12/14/16 verwenden.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Ron 16",
     "pw": 0,
-    "gruppe": 47
+    "gruppe": 47,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

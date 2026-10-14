@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Illusion",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du verleihst deinem Ziel einen angenehmen Geruch deiner Wahl. Illusion (Geruch).",
+    "text": "Du verleihst deinem Ziel einen angenehmen Geruch deiner Wahl. Illusion (Geruch).\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Geruchsillusion, Gestank, künstliche Gerüche und die längere Wirkungsdauer bleiben manuell; Geruchsspender erzeugt keinen Item-Marker.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Geruchsspender (–4, Ziel Einzelobjekt)\nGestank (–4, kombinierbar mit Geruchsspender; auch üble Gerüche sind möglich.)\nAusgedehnte Wirkung (–4, Wirkungsdauer 1 Woche, 8 AsP)\nKünstlicher Geruch (–8; du kannst beliebige Gerüche erzeugen – auch solche, die eventuell noch nicht existieren.)",
@@ -16,7 +16,19 @@
     "kosten": "4 AsP",
     "erlernen": "Mag, Srl 14; Sch 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 7680,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

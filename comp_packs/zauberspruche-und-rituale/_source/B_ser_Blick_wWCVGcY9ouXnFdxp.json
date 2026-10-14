@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Opfer hat schreckliche Angst vor dir und erleidet einen Furcht-Effekt Stufe 2.",
+    "text": "Dein Opfer hat schreckliche Angst vor dir und erleidet einen Furcht-Effekt Stufe 2.\n\nAutomatisierung: Sichtbarer Marker auf dem gewählten Wesen für 1 Stunde. Manuell: Furcht-Effekt Stufe 2; Mächtige-Wirkung: Der Furcht-Effekt steigt um eine Stufe.",
     "maechtig": "Der Furcht-Effekt steigt um eine Stufe.",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Dru 8; Geo 12; Ach 14; Hex 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

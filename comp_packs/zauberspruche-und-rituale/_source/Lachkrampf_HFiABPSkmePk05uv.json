@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Opfer bekommt einen schweren Lachkrampf, der es von jeglicher Beteiligung in Rededuellen abhält. Nach 1 Minute darf es mit einer Konterprobe (Willenskraft, 16) versuchen, den Zauber zu beenden.",
+    "text": "Dein Opfer bekommt einen schweren Lachkrampf, der es von jeglicher Beteiligung in Rededuellen abhält. Nach 1 Minute darf es mit einer Konterprobe (Willenskraft, 16) versuchen, den Zauber zu beenden.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 16 Minuten. Manuell: Ausschluss aus Rededuellen und Willenskraft-16-Befreiungsprobe nach einer Minute; Modifikationen: Schluckauf, Blähungen.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Sch 8",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 256,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

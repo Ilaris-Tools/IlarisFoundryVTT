@@ -5,6 +5,14 @@ import {
     prepareItemTargetEffects,
     releaseItemEffect,
 } from '../item-target-effects.js'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+function readCompendiumItem(pack, filename) {
+    return JSON.parse(
+        readFileSync(join(process.cwd(), 'comp_packs', pack, '_source', filename), 'utf8'),
+    )
+}
 
 function makeItem(type = 'ruestung', system = { rs: 1, haerte: 3, gewicht: 4 }) {
     const source = structuredClone(system)
@@ -54,6 +62,47 @@ beforeEach(() => {
 })
 
 describe('Item-target Pre-Effects', () => {
+    it('applies Waffenweihe only to the selected owned weapon as geweiht damage', async () => {
+        const liturgy = readCompendiumItem(
+            'liturgien-und-mirakel',
+            'Waffenweihe_cwneDxOPjSQh5Ul1.json',
+        )
+        const weapon = makeItem('nahkampfwaffe', {
+            gewicht: 2,
+            schadenstyp: 'PROFAN',
+        })
+        const otherWeapon = makeItem('nahkampfwaffe', {
+            gewicht: 2,
+            schadenstyp: 'PROFAN',
+        })
+        otherWeapon.id = 'other-weapon'
+        const actor = {
+            id: 'target',
+            uuid: 'Actor.target',
+            items: new Map([
+                [weapon.id, weapon],
+                [otherWeapon.id, otherWeapon],
+            ]),
+        }
+        const profile = liturgy.system.preEffects[0].itemTarget
+        await createItemTargetEffects({
+            targetActor: actor,
+            caster: source,
+            spellItem: liturgy,
+            itemTarget: { ...profile, selectedItemId: weapon.id },
+            applicationId: 'waffenweihe-cast',
+        })
+
+        expect(weapon.effects).toHaveLength(1)
+        expect(weapon.effects[0].transfer).toBe(false)
+        expect(otherWeapon.effects).toHaveLength(0)
+        weapon.resetPrepared()
+        prepareItemTargetEffects(weapon)
+        expect(weapon.system.schadenstyp).toBe('GEWEIHT')
+        expect(otherWeapon.system.schadenstyp).toBe('PROFAN')
+        expect(liturgy.system.text).toMatch(/Automatisierung:.*fremden Waffe/)
+    })
+
     it('materializes v14 change types and accepts text only with an override', () => {
         const sword = makeItem('nahkampfwaffe', {
             gewicht: 2,

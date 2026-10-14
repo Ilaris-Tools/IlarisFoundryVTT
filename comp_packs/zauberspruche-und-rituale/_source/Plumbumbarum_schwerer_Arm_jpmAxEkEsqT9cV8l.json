@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Alle AT des Ziels sind um –4 erschwert.",
+    "text": "Alle AT des Ziels sind um –4 erschwert.\n\nAutomatisierung: AT −4 und die Steigerung durch Mächtige Magie wirken automatisch. Manuell: Demotivation auf Zauberproben.",
     "maechtig": "Erhöht den Malus um –2.",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {

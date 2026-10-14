@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Hellsicht",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du siehst die Gedanken deines Ziels als verschwommene Bilder vor dir. Weiß das Ziel, dass seine Gedanken gelesen werden, kann es dich mit einer Konterprobe (Willenskraft, 20) in die Irre führen.\nMächtige Liturgie: Du erhältst einen deutlichen/klaren Einblick in die Gedanken deines Ziels.",
+    "text": "Du siehst die Gedanken deines Ziels als verschwommene Bilder vor dir. Weiß das Ziel, dass seine Gedanken gelesen werden, kann es dich mit einer Konterprobe (Willenskraft, 20) in die Irre führen.\nMächtige Liturgie: Du erhältst einen deutlichen/klaren Einblick in die Gedanken deines Ziels.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: Gedankenbilder, Willenskraft-20-Täuschung und den verbesserten Einblick durch Mächtige Liturgie; Modifikationen: Kampfsinn, Traumreise, Verhandlungssinn.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Elf, Mag 14; Dru, Hex 16; Geo 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

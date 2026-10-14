@@ -11,8 +11,33 @@ import {
     resolveDominationCheck,
     summonCreatureFromPreEffect,
 } from '../summoned-creatures.js'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+function readPackedSource(pack, filename) {
+    return JSON.parse(
+        readFileSync(join(process.cwd(), 'comp_packs', pack, '_source', filename), 'utf8'),
+    )
+}
 
 describe('summoned creatures', () => {
+    it('binds Garafans gleißende Schwingen to the existing Greif source without automating arrival', () => {
+        const liturgy = readPackedSource(
+            'liturgien-und-mirakel',
+            'Garafans_glei_ende_Schwingen_5M2TttnF69TqaKr8.json',
+        )
+        const greif = readPackedSource('kreaturen', 'Greif_qjDPX0s6t7mHxpzB.json')
+        expect(liturgy.system.preEffects[0].summonCreature).toMatchObject({
+            enabled: true,
+            kreaturentypen: [greif.system.kreaturentyp],
+            sourceUuid: `Compendium.Ilaris.kreaturen.Actor.${greif._id}`,
+            dominationChecks: { enabled: false },
+        })
+        expect(liturgy.system.text).toMatch(
+            /Automatisierung:.*Ankunftszeit, Verhalten und spätere Entfernung/,
+        )
+    })
+
     beforeEach(() => {
         global.foundry.utils.diffObject = (original, other) => {
             if (Array.isArray(original) || Array.isArray(other))

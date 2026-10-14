@@ -184,6 +184,7 @@ async function handleResistClick(actor, preEffectData, button) {
             pw: skill.system.pw,
             talentList,
             initialTalent,
+            initialTalentKey: initialTalent ? undefined : '-2',
             success_val: resistDifficulty,
             resistAgainst: spellName,
             attributeTargets: [

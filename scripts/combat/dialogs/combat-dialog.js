@@ -346,7 +346,7 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
         try {
             // Temporarily parse values to calculate modifiers
-            await this.manoeverAuswaehlen()
+            await this.manoeverAuswaehlen({ notifyErrors: false })
             if (!this.element) {
                 return
             }

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Luft, Ringrituale",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Unberechenbare Winde lenken alle auf dich gerichteten Geschosse bis zur Größe eines Wurfspeers ab. Ungezielte Geschosse (wie in einem Pfeilhagel) treffen dich nicht, Fernkampfangriffe auf dich sind um –4 erschwert.",
+    "text": "Unberechenbare Winde lenken alle auf dich gerichteten Geschosse bis zur Größe eines Wurfspeers ab. Ungezielte Geschosse (wie in einem Pfeilhagel) treffen dich nicht, Fernkampfangriffe auf dich sind um –4 erschwert.\n\nAutomatisierung: Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: Abwehr gezielter/ungezielter Geschosse und −4 auf Fernkampfangriffe gegen dich; Mächtige-Wirkung: Der Malus steigt um –2.",
     "maechtig": "Der Malus steigt um –2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Geo 14",
     "pw": 0,
-    "gruppe": 13
+    "gruppe": 13,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

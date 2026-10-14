@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Abu al'Mada",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du rufst einen der Wurfsterne des Phex herbei. Dieser erleichtert die Fernkampfprobe um +4, richtet 2W20 TP an und verschwindet nach dem Wurf.",
+    "text": "Du rufst einen der Wurfsterne des Phex herbei. Dieser erleichtert die Fernkampfprobe um +4, richtet 2W20 TP an und verschwindet nach dem Wurf.\n\nAutomatisierung: Phexens Wurfstern wird mit 2W20 TP, +4 auf die Fernkampfprobe und Mächtige-Steigerung beschworen. Manuell: Verschwinden nach dem Wurf.",
     "maechtig": "Erhöht die TP um 1W20.",
     "schwierigkeit": "12",
     "modifikationen": "",

@@ -6,7 +6,7 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Halbiert die effektive Höhe eines Sturzes oder Sprunges (kumulativ zur Akrobatik-Probe).",
+    "text": "Halbiert die effektive Höhe eines Sturzes oder Sprunges (kumulativ zur Akrobatik-Probe).\n\nAutomatisierung: Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: effektive Sturz- und Sprunghöhe halbieren und mit Akrobatik verrechnen.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -17,7 +17,18 @@
     "kosten": "8 AsP",
     "erlernen": "Geo 16; Elf 18; Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

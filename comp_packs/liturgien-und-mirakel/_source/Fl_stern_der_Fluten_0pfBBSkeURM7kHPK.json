@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Flüsse und Quellen, Wind und Wogen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du nimmst vage Eindrücke von Fischen und Meereslebewesen, schwimmenden und versunkenen Gegenständen oder Verschmutzungen im Radius von 4 Meilen (bei Flüssen halb so weit mit- und doppelt so weit gegen die Strömung) wahr. Erfordert Konzentration.",
+    "text": "Du nimmst vage Eindrücke von Fischen und Meereslebewesen, schwimmenden und versunkenen Gegenständen oder Verschmutzungen im Radius von 4 Meilen (bei Flüssen halb so weit mit- und doppelt so weit gegen die Strömung) wahr. Erfordert Konzentration.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Vage Wahrnehmung von Meereslebewesen und Gegenständen im strömungsabhängigen Radius sowie Konzentration bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "1 KaP",
     "erlernen": "Eff 16",
     "pw": 0,
-    "gruppe": 24
+    "gruppe": 24,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du kannst das Aussehen deines Zieles nach Belieben ändern, musst dabei aber dabei Größe und Gewicht deines Zieles beibehalten.",
+    "text": "Du kannst das Aussehen deines Zieles nach Belieben ändern, musst dabei aber dabei Größe und Gewicht deines Zieles beibehalten.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Änderung des Aussehens bei gleicher Größe und gleichem Gewicht sowie Neues Leben bleiben manuell; ein Monat ist als 30 Tage hinterlegt.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,19 @@
     "kosten": "16 AsP",
     "erlernen": "Alch, Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 691200,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

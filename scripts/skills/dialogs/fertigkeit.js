@@ -64,9 +64,11 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         this.talentList = options.talentList || {}
         this.initialTalent = options.initialTalent || ''
         this.initialTalentKey =
+            options.initialTalentKey ??
             Object.entries(this.talentList).find(
                 ([, talentName]) => talentName === this.initialTalent,
-            )?.[0] ?? '-3'
+            )?.[0] ??
+            '-3'
         this.speaker = ChatMessage.getSpeaker({ actor: this.actor })
         this.dialogId = `dialog-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`
         this.initialXd20 = options.initialXd20 ?? '1'

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Gutes Gold",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du rufst Kors Strafe auf einen reuelosen Sünder oder Deserteur herab. Wenn ihm eine Konterprobe (Willenskraft, 20) misslingt, erleidet es in jedem Kampf einen Furcht-Effekt Stufe 1.",
+    "text": "Du rufst Kors Strafe auf einen reuelosen Sünder oder Deserteur herab. Wenn ihm eine Konterprobe (Willenskraft, 20) misslingt, erleidet es in jedem Kampf einen Furcht-Effekt Stufe 1.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: Willenskraft-20-Konterprobe und Furcht Stufe 1 in jedem Kampf; Mächtige-Wirkung: Je zwei Stufen erhöhen den Furcht-Effekt um eine Stufe; Modifikationen: Permanenz.",
     "maechtig": "Je zwei Stufen erhöhen den Furcht-Effekt um eine Stufe.",
     "schwierigkeit": "12",
     "modifikationen": "Permanenz (–4, Wirkungsdauer bis die Bindung gelöst wird, 8 KaP, davon 2 gKaP)",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Kor 14",
     "pw": 0,
-    "gruppe": 55
+    "gruppe": 55,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

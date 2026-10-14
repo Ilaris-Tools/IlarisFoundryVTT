@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Dämonisch, Einfluss, Geister des Zorns",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Fluch verwirrt alle Humanoide in einem Radius von 2 Schritt, denen keine MR-Gegenprobe (16) gelingt. Sie erleiden eine Erschwernis von –2 auf Proben.",
+    "text": "Der Fluch verwirrt alle Humanoide in einem Radius von 2 Schritt, denen keine MR-Gegenprobe (16) gelingt. Sie erleiden eine Erschwernis von –2 auf Proben.\n\nAutomatisierung: Ein fester Kreis mit 2 Schritt Radius und 8 Initiativphasen Dauer wird markiert. Manuell: MR-16-Gegenprobe je Humanoidem, Verwirrung und −2 auf Proben (je Mächtige-Stufe −1) sowie Verdopplung des Radius.",
     "maechtig": "Erhöht den Malus um –1 und verdoppelt den Radius.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,32 @@
     "kosten": "16 AsP",
     "erlernen": "Smn 18",
     "pw": 0,
-    "gruppe": 6
+    "gruppe": 6,
+    "zone": {
+      "shape": "circle",
+      "distance": 2,
+      "placement": {
+        "anchor": "free",
+        "range": 16,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 8,
+        "originalValue": 8
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": true
+      },
+      "targetFilter": {
+        "includeCreatureTypes": ["humanoid"]
+      }
+    }
   },
   "effects": [],
   "folder": null,

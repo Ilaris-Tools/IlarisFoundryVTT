@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Rausch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Durch den Segen der Göttin erhältst du Resistenz I (profan, magisch, geweiht, siehe S. 98). Gleichzeitig sind aber alle Sinneseindrücke verstärkt, weswegen du schon beim Erleiden von einer Wunde eine Wundschmerz-Probe ablegen musst.",
+    "text": "Durch den Segen der Göttin erhältst du Resistenz I (profan, magisch, geweiht, siehe S. 98). Gleichzeitig sind aber alle Sinneseindrücke verstärkt, weswegen du schon beim Erleiden von einer Wunde eine Wundschmerz-Probe ablegen musst.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Resistenz I gegen profan/magisch/geweiht und Wundschmerzprobe bereits bei einer Wunde; Mächtige-Wirkung: Je zwei Stufen erhöhen die Resistenz um eine Stufe.",
     "maechtig": "Je zwei Stufen erhöhen die Resistenz um eine Stufe.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "16 KaP",
     "erlernen": "Rah 18",
     "pw": 0,
-    "gruppe": 44
+    "gruppe": 44,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

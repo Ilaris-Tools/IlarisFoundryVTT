@@ -677,7 +677,7 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
 
         const dialog = await openResistDialog(page)
         await expect(dialog.locator('select[id^="talent-"] option:checked')).toHaveText(
-            configured.talent,
+            `${configured.talent} (PW(T))`,
         )
         await expect(dialog).toContainText(configured.skill)
     })

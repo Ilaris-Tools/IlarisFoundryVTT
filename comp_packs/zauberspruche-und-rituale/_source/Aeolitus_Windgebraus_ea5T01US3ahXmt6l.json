@@ -5,10 +5,12 @@
   "system": {
     "fertigkeiten": "Luft",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Ein kräftiger Windstoß breitet sich von deinem Mund kegelförmig (45°) 16 Schritt weit aus und verursacht Niederschmettern, wenn eine Konterprobe (KK, 16) misslingt. Ballistischer Zauber.",
+    "text": "Ein kräftiger Windstoß breitet sich von deinem Mund kegelförmig (45°) 16 Schritt weit aus und verursacht Niederschmettern, wenn eine Konterprobe (KK, 16) misslingt. Ballistischer Zauber.\n\nAutomatisierung: Zone und Konterprobe werden abgewickelt. Niederwerfen und Zurückstoßen als Tokenbewegung, Konzentration und vorzeitiges Ende von Langer Atem sowie Duft oder Gestank von Winde der anderen Art bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
-    "ballistic": { "enabled": true },
+    "ballistic": {
+      "enabled": true
+    },
     "modifikationen": "Langer Atem (–8, 8 AsP; der Windstoß hält KO Initiativphasen lang an. Erfordert Konzentration.)\nSturm (–4; bei misslungener Konterprobe verursacht der Zauber auch Zurückstoßen (S. 98).\nWinde der anderen Art (–4; der Wind bringt lieblichen Duft oder widerlichen Gestank.)",
     "vorbereitung": "0 Aktionen",
     "ziel": "Zone",
@@ -20,10 +22,18 @@
       "shape": "cone",
       "distance": 16,
       "angle": 45,
-      "placement": { "anchor": "caster", "range": 0, "pivot": "tip" },
+      "placement": {
+        "anchor": "caster",
+        "range": 0,
+        "pivot": "tip"
+      },
       "lifecycle": "instant",
-      "trigger": { "triggerOnCreate": true },
-      "targeting": { "includeCaster": false }
+      "trigger": {
+        "triggerOnCreate": true
+      },
+      "targeting": {
+        "includeCaster": false
+      }
     },
     "preEffects": [
       {
@@ -50,11 +60,24 @@
         "name": "Langer Atem",
         "description": "Der Windstoß hält KO Szenenrunden lang an. Konzentration und ein vorzeitiges Ende werden von der Spielleitung verwaltet.",
         "effectMode": "inherit",
-        "profile": { "difficulty": -8, "cost": { "mode": "set", "value": 8 } },
+        "profile": {
+          "difficulty": -8,
+          "cost": {
+            "mode": "set",
+            "value": 8
+          }
+        },
         "zone": {
           "lifecycle": "persistent",
-          "duration": { "source": "casterAttribute", "attribute": "KO" },
-          "trigger": { "triggerOnCreate": true, "onEnter": true, "onRoundStart": true }
+          "duration": {
+            "source": "casterAttribute",
+            "attribute": "KO"
+          },
+          "trigger": {
+            "triggerOnCreate": true,
+            "onEnter": true,
+            "onRoundStart": true
+          }
         },
         "preEffects": []
       },
@@ -63,7 +86,9 @@
         "name": "Sturm",
         "description": "Bei misslungener Konterprobe verursacht der Zauber zusätzlich Zurückstoßen. Die Spielleitung positioniert den Token nach den Regeln manuell.",
         "effectMode": "replace",
-        "profile": { "difficulty": -4 },
+        "profile": {
+          "difficulty": -4
+        },
         "preEffects": [
           {
             "baseDuration": 0,
@@ -89,7 +114,9 @@
         "name": "Winde der anderen Art",
         "description": "Der Wind bringt lieblichen Duft oder widerlichen Gestank; die konkrete Wirkung wird am Spieltisch verwaltet.",
         "effectMode": "inherit",
-        "profile": { "difficulty": -4 },
+        "profile": {
+          "difficulty": -4
+        },
         "preEffects": []
       }
     ],

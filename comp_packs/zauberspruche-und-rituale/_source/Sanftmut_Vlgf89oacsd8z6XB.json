@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das verzauberte Tier verliert seine Angriffslust, solange es nicht angegriffen oder gereizt wird.",
+    "text": "Das verzauberte Tier verliert seine Angriffslust, solange es nicht angegriffen oder gereizt wird.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Angriffslust des Tiers, Reaktion auf Reizung oder Verletzung und Mächtige Magie bleiben manuell.",
     "maechtig": "Die Lethargie hält sogar dann, wenn das Tier gereizt/leicht verletzt/schwer verletzt wird.",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,19 @@
     "kosten": "8 AsP",
     "erlernen": "Geo, Hex 12; Dru, Elf 16; Ach 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

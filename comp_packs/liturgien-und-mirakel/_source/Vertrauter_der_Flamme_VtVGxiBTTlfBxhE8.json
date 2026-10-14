@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Heiliges Feuer, Heim und Herd",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du bist immun gegen Feuerschaden und Hitze.",
+    "text": "Du bist immun gegen Feuerschaden und Hitze.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Feuerschaden und Hitze; Modifikationen: Erweiterter Schutz.",
     "maechtig": "",
     "schwierigkeit": "",
     "modifikationen": "Erweiterter Schutz (–4; der Schutz betrifft auch deine Ausrüstung.)",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Ang, Ing 12; Tra 18",
     "pw": 0,
-    "gruppe": 33
+    "gruppe": 33,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

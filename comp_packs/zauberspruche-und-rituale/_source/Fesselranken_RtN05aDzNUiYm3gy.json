@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Humus",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Aus dem Boden unter deinem Opfer wachsen Ranken hervor, die es mit einem Umklammern-Manöver (–4) festhalten, aus der es sich mit einer Aktion Konflikt und einer Konterprobe (GE oder KK, 16) befreien kann. Beachte, dass diese Probe ebenfalls durch das Umklammern erschwert ist.",
+    "text": "Aus dem Boden unter deinem Opfer wachsen Ranken hervor, die es mit einem Umklammern-Manöver (–4) festhalten, aus der es sich mit einer Aktion Konflikt und einer Konterprobe (GE oder KK, 16) befreien kann. Beachte, dass diese Probe ebenfalls durch das Umklammern erschwert ist.\n\nAutomatisierung: GS 0, −4 auf Proben und der konfigurierte Befreiungsablauf werden angewendet. Manuell: Physisches Festhalten des Tokens und 2W6 TP bei misslungener Befreiung mit Dornenfessel.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Dornenfessel (–8; misslungene Konterproben fügen dem Opfer 2W6 TP zu.)",

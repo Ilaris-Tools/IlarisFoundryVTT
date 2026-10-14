@@ -5,10 +5,12 @@
   "system": {
     "fertigkeiten": "Humus",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Eine Strahl aus elementarem Humus fügt dem Ziel 4W6 TP zu und verursacht Fesseln (S. 98). Ballistischer Zauber.",
+    "text": "Eine Strahl aus elementarem Humus fügt dem Ziel 4W6 TP zu und verursacht Fesseln (S. 98). Ballistischer Zauber.\n\nAutomatisierung: Humusschaden und Fesseln folgen der Regel der Schadensart. Manuell: Trefferzone bei Gezielter Strahl auswählen.",
     "maechtig": "Die TP steigen um 2W6.",
     "schwierigkeit": "12",
-    "ballistic": { "enabled": true },
+    "ballistic": {
+      "enabled": true
+    },
     "modifikationen": "Gezielter Strahl (–4; du kannst die Trefferzone bestimmen.)",
     "vorbereitung": "1 Aktion",
     "ziel": "Einzelwesen, Einzelobjekt",

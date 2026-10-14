@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Dämonisch, Eigenschaften, Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel verfällt in einen Kampfrausch. Es erhält die Vorteile Kalte Wut und Offensiver Kampfstil (S. 42) und nutzt in jeder Aktion volle Offensive. Sind keine Gegner mehr da, greift es auch Verbündete an.",
+    "text": "Dein Ziel verfällt in einen Kampfrausch. Es erhält die Vorteile Kalte Wut und Offensiver Kampfstil (S. 42) und nutzt in jeder Aktion volle Offensive. Sind keine Gegner mehr da, greift es auch Verbündete an.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: Kalte Wut, Offensiver Kampfstil, volle Offensive und Angriff auf Verbündete; Mächtige-Wirkung: Die AT steigt um +1.",
     "maechtig": "Die AT steigt um +1.",
     "schwierigkeit": "Magieresistenz",
     "magicResistance": {
@@ -19,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Alch, Mag 16; Ach, Bor 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

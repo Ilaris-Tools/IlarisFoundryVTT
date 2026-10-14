@@ -1,5 +1,9 @@
 # Pre-Effect-Lücken für die vollständige Zauberabdeckung
 
+## Current coverage pass (14 October 2026)
+
+The [spell and liturgy coverage ledger](../../openspec/changes/author-feasible-spell-liturgy-pre-effects/coverage-ledger.md) is now the source-by-source record for all 814 non-Zaubertrick entries. The current change authors supported effects or visible markers only where the existing beta runtime can represent them. Each bounded partial source carries a German `Automatisierung:` paragraph in its Item text that names the manual rule clauses. The 75 sources requiring new runtime behavior remain excluded and unchanged. The older notes below describe the earlier family audit and should be read together with the ledger.
+
 **Stand: 13. Oktober 2026.** Diese Liste nennt nur noch tatsächlich offene oder bewusst manuelle Punkte. Den Abgleich aller gleichartigen Zauber enthält die [Familienprüfung](pre-effect-family-audit.md). Fertige Bausteine sind nicht erneut als Lücken aufgeführt.
 
 ## Nächste Änderungen

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Rausch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Kampfstil gleicht einem hypnotischen Tanz. Deine GS erhöht sich um +4 und alle AT und VT sind um +2 erleichtert.",
+    "text": "Dein Kampfstil gleicht einem hypnotischen Tanz. Deine GS erhöht sich um +4 und alle AT und VT sind um +2 erleichtert.\n\nAutomatisierung: GS +4 sowie AT/VT +2 mit Mächtige-Steigerung der GS werden angewendet. Manuell: Fliegender Tanz.",
     "maechtig": "Die GS steigt um weitere +2.",
     "schwierigkeit": "12",
     "modifikationen": "Fliegender Tanz (–8; du wirst nicht mehr zum Ziel von Passierschlägen.)",

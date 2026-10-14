@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Harmonie, Neubeginn",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Gesegnete behält Zeit seines Lebens ein jugendliches Aussehen. Frevelt der Gesegnete gegen die segenspendende Gottheit, setzt die natürliche Alterung wieder ein.",
+    "text": "Der Gesegnete behält Zeit seines Lebens ein jugendliches Aussehen. Frevelt der Gesegnete gegen die segenspendende Gottheit, setzt die natürliche Alterung wieder ein.\n\nAutomatisierung: Nur Marker; Endbedingung und Entfernen manuell. Jugendliches Aussehen, Frevel und erneute Alterung sowie Ewige Schönheit bleiben manuell; Marker bei gelöster Bindung entfernen.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Ewige Schönheit (–8, 32 KaP, Wirkungsdauer augenblicklich; verbessert das Aussehen des Gesegneten. Eine Eigenheit, die sich auf Hässlichkeit bezieht, verschwindet oder er erhält eine Eigenheit, die sich auf seine Schönheit bezieht.)",
@@ -16,7 +16,19 @@
     "kosten": "16 KaP, davon 4 gKaP",
     "erlernen": "Rah, Tsa 16",
     "pw": 0,
-    "gruppe": 43
+    "gruppe": 43,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,
