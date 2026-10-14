@@ -22,7 +22,7 @@ function sourceItems(directory) {
 function ledgerRows() {
     return readFileSync(join(changeDirectory, 'coverage-ledger.md'), 'utf8')
         .split(/\r?\n/)
-        .filter((line) => line.startsWith('| Spell |') || line.startsWith('| Liturgy |'))
+        .filter((line) => /^\|\s*(?:Spell|Liturgy)\s*\|/.test(line))
         .map((line) => {
             const cells = line
                 .split(/(?<!\\)\|/)
