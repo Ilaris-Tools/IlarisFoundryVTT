@@ -182,4 +182,41 @@ describe('buildPreEffectPrompt', () => {
         expect(userMsg).toContain('Only text')
         expect(userMsg).not.toContain('undefined')
     })
+
+    it('requests a reviewed proposal and uses Initiativephasen rather than rounds', () => {
+        const result = buildPreEffectPrompt(
+            mockSpellData,
+            'Ignifaxius',
+            mockDamageTypes,
+            mockSystemKeys,
+            mockModel,
+        )
+        const systemMsg = result.messages[0].content
+        expect(systemMsg).toContain('ruleAssessment')
+        expect(systemMsg).toContain('updates')
+        expect(systemMsg).toContain('bounded-partial')
+        expect(systemMsg).toContain('16 Initiativephasen')
+        expect(systemMsg).not.toContain('Dauer in Runden')
+    })
+
+    it('provides current authoring context without treating existing data as rule text', () => {
+        const result = buildPreEffectPrompt(
+            {
+                ...mockSpellData,
+                preEffects: [{ marker: { enabled: true } }],
+                zone: { shape: 'circle', distance: 4 },
+                spellModifications: [{ id: 'a', name: 'Form A', preEffects: [] }],
+            },
+            'Test',
+            mockDamageTypes,
+            mockSystemKeys,
+            mockModel,
+        )
+        const userMsg = result.messages[1].content
+        expect(userMsg).toContain('Quellregeltext')
+        expect(userMsg).toContain('Bestehende Automatisierung')
+        expect(userMsg).toContain('spellModifications')
+        expect(userMsg).toContain('"shape":"circle"')
+        expect(result.messages[0].content).toContain('itemTarget')
+    })
 })

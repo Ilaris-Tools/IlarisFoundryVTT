@@ -9,6 +9,8 @@
  * @param {string} model - The LLM model to use
  * @returns {{model: string, messages: Array<{role: string, content: string}>}}
  */
+import { LLM_PRE_EFFECT_CAPABILITIES as C } from './llm-pre-effect-capabilities.js'
+
 export function buildPreEffectPrompt(spellData, spellName, damageTypes, systemKeys, model) {
     const damageTypeList = damageTypes
         .map((type) => {
@@ -25,7 +27,14 @@ export function buildPreEffectPrompt(spellData, spellName, damageTypes, systemKe
         .join(', ')
     const systemKeyList = systemKeys.join('\n- ')
 
-    const systemMessage = `Du bist ein Assistent für das Foundry VTT Ilaris-System. Deine Aufgabe ist es, aus einer Zauberspruch-Beschreibung die passende preEffects-Konfiguration zu generieren.
+    const systemMessage = `Du bist ein Assistent für das Foundry VTT Ilaris-System. Erstelle einen prüfbaren Vorschlag für Zauber, Liturgie oder Anrufung. Trenne Regelmechanik von erzählerischem Fluff. Erfinde weder Regelwerte noch Automatisierung.
+
+## Antwortvertrag
+Antworte NUR mit einem gültigen JSON-Objekt ohne Markdown-Code-Fences:
+{"classification":"complete|bounded-partial|marker-only|manual-only|needs-runtime","ruleAssessment":[{"source":"kurzer Bezug zum Quellregeltext","status":"automated|manual|narrative","explanation":"kurze Begründung","updateFields":["preEffects"]}],"updates":{"preEffects":[...]}}
+Erlaubte classification-Werte: ${C.classifications.join(', ')}.
+Erlaubte update-Felder: ${C.updateFields.join(', ')}. Ein fehlendes Feld bleibt unverändert; niemals leere Arrays zum Löschen bestehender Daten vorschlagen.
+Jede mechanische Regel einzeln bewerten. Automatisierte Regel muss auf angebotene updateFields zeigen. Bei bounded-partial alle manuellen Restregeln konkret nennen. manual-only und needs-runtime: updates={} und kein automatisierter Eintrag. Rein erzählerischer Fluff braucht keine Mechanik; ein Ziel oder eine Zone kann als sichtbarer Marker abgebildet werden.
 
 ## Verfügbare Schadenstypen
 ${damageTypeList}
@@ -37,7 +46,7 @@ ${damageTypeList}
 Jeder Pre-Effect hat folgende Struktur (als JSON-Array):
 \`\`\`
 [{
-  "baseDuration": number,        // Dauer in Runden (0 für instant)
+  "baseDuration": number,        // Dauer in eigenen Zügen/Initiativephasen (0 für instant); 1 Minute = 16 Initiativephasen
   "instant": boolean,            // true = sofortiger Schaden/Heilung, false = ActiveEffect
   "changes": [{
     "key": string,               // system.* Pfad aus der Liste oben; keine Hauptattribute
@@ -72,6 +81,13 @@ Jeder Pre-Effect hat folgende Struktur (als JSON-Array):
 }]
 \`\`\`
 
+## Weitere validierte Beta-Formen
+- updates.zone: nur echte räumliche Zone mit shape="circle", distance > 0 und optional placement/lifecycle/duration/trigger. Ein Einzelziel ist keine Zone. Eine Zone ohne automatisierte Wirkung kann eine sichtbare Markierung sein; weitere Folgen als manual aufführen.
+- updates.spellModifications: Liste strukturierter Formen mit id, name, optional group/effectMode, profile={} und wirksamen preEffects. Bestehende Formen nicht stillschweigend überschreiben.
+- preEffects[].marker={"enabled":true,"label":"..."}: sichtbarer Zielmarker; Erzählwirkung manuell.
+- preEffects[].itemTarget: enabled=true, types aus ${C.itemTypes.join(', ')}, changes mit Item-Pfaden ${C.itemPaths.join(', ')}. Für Item-Änderungen kein Actor-Pfad.
+- Nicht validiert in diesem Generator: Beschwörungen, komplexe Widerstandsfolgen, bewaffnete Kampfeffekte, Verbrauchsmechanik, physische Erschöpfungsintervalle und beliebige unbekannte Felder. Als manual-only oder needs-runtime einstufen; bei teilweise umsetzbaren Regeln manuelle Restregel nennen.
+
 ## Regeln
 - Sofortiger Schaden (augenblicklich, TP): instant=true, key="system.gesundheit.wunden"
 - Heilung: damageType \`HEALING_WOUND\` oder \`HEALING_EXHAUSTION\`, value positiv, z.B. "2W6+4", instant=true
@@ -83,19 +99,31 @@ Jeder Pre-Effect hat folgende Struktur (als JSON-Array):
 - Mächtige Magie und abgeschwächte Widerstands-Werte werden für "ilarisModifiers" genauso angegeben wie für "changes".
 - Mächtige Magie Bonus aus dem maechtig-Text extrahieren
 - avoidTest.enabled NUR wenn der Zaubertext eine Widerstandsprobe beschreibt (nicht Magieresistenz als Schwierigkeit)
-- Antworte NUR mit gültigem JSON im Format {"preEffects": [...]} ohne Markdown-Code-Fences`
+- Automatische Änderung nur für Felder und Werte aus diesem Vertrag; jede unsichere Regel als manual markieren.`
 
-    const userMessage = `Generiere die preEffects für folgenden Zauberspruch:
+    const source = {
+        name: spellName,
+        text: spellData.text || '',
+        maechtig: spellData.maechtig || '',
+        wirkungsdauer: spellData.wirkungsdauer || '',
+        ziel: spellData.ziel || '',
+        reichweite: spellData.reichweite || '',
+        fertigkeiten: spellData.fertigkeiten || '',
+        modifikationen: spellData.modifikationen || '',
+        schwierigkeit: spellData.schwierigkeit || '',
+    }
+    const existing = {
+        preEffects: spellData.preEffects ?? null,
+        zone: spellData.zone ?? null,
+        spellModifications: spellData.spellModifications ?? null,
+    }
+    const userMessage = `Prüfe folgenden Zauber/Liturgie/Anrufung und erstelle einen Vorschlag:
 
-Name: ${spellName}
-Text: ${spellData.text || ''}
-Mächtig: ${spellData.maechtig || ''}
-Wirkungsdauer: ${spellData.wirkungsdauer || ''}
-Ziel: ${spellData.ziel || ''}
-Reichweite: ${spellData.reichweite || ''}
-Fertigkeiten: ${spellData.fertigkeiten || ''}
-Modifikationen: ${spellData.modifikationen || ''}
-Schwierigkeit: ${spellData.schwierigkeit || ''}`
+Quellregeltext und Metadaten (kein bereits validierter Mechanismus):
+${JSON.stringify(source)}
+
+Bestehende Automatisierung (nur Kontext, kein Quellregeltext):
+${JSON.stringify(existing)}`
 
     return {
         model,

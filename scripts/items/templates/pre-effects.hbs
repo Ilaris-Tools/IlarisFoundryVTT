@@ -44,6 +44,9 @@
             {{#if @root.hasLLMPreEffectGeneration}}
             <button type="button" class="generate-pre-effect" data-action="generatePreEffect">🤖 Generieren</button>
             {{/if}}
+            {{#if @root.llmPreEffectReview}}
+            {{> llm-pre-effect-review review=@root.llmPreEffectReview}}
+            {{/if}}
         </div>
     </details>
 

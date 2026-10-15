@@ -1,0 +1,29 @@
+<section class="llm-pre-effect-review" aria-label="KI-Vorschlag prüfen">
+    <h3>KI-Vorschlag prüfen</h3>
+    <p><strong>Einstufung:</strong> {{review.classification}}</p>
+    <p class="hint">Vergleiche die Regeln mit dem Zaubertext. Die KI kann Regeln falsch einordnen.</p>
+    <ul class="llm-review-rules">
+        {{#each review.rules as |rule|}}
+        <li><strong>{{rule.statusLabel}}:</strong> {{rule.source}} — {{rule.explanation}}</li>
+        {{/each}}
+    </ul>
+    {{#if review.applicable}}
+    <div class="llm-review-fields">
+        {{#each review.fields as |field|}}
+        <fieldset class="llm-review-field">
+            <legend>{{field.label}}</legend>
+            <label>
+                <input type="checkbox" class="llm-review-field" data-field="{{field.name}}" {{checked field.selectedByDefault}} />
+                Dieses Feld übernehmen{{#if field.requiresOptIn}} (bestehende Werte ersetzen){{/if}}
+            </label>
+            <div class="llm-review-comparison">
+                <div><h4>Bisher</h4><pre>{{field.oldJson}}</pre></div>
+                <div><h4>Vorschlag</h4><pre>{{field.newJson}}</pre></div>
+            </div>
+        </fieldset>
+        {{/each}}
+    </div>
+    <button type="button" data-action="acceptLLMPreEffect">Ausgewählte Felder übernehmen</button>
+    {{/if}}
+    <button type="button" data-action="cancelLLMPreEffect">Vorschlag schließen</button>
+</section>

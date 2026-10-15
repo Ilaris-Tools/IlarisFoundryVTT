@@ -1,6 +1,11 @@
 import { PreEffectItemSheet, prepareZoneEditor, toPreEffectArray } from './pre-effect-item.js'
 import { getPreEffectCapabilities } from '../capabilities/pre-effect-capabilities.js'
 import { summarizeZone } from './summaries.js'
+import {
+    parsePreEffectProposal,
+    createPreEffectReview,
+    buildAcceptedPreEffectUpdate,
+} from '../../effects/utils/llm-pre-effect-proposal.js'
 
 export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
     /** @override */
@@ -11,6 +16,8 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
             ...PreEffectItemSheet.DEFAULT_OPTIONS.actions,
             spellModificationAction: UebernatuerlichTalentSheet.onSpellModificationAction,
             generatePreEffect: UebernatuerlichTalentSheet.onGeneratePreEffect,
+            acceptLLMPreEffect: UebernatuerlichTalentSheet.onAcceptLLMPreEffect,
+            cancelLLMPreEffect: UebernatuerlichTalentSheet.onCancelLLMPreEffect,
         },
     }
 
@@ -37,7 +44,54 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
             game.user.isGM &&
             !!game.settings.get('Ilaris', 'llmApiUrl') &&
             !!game.settings.get('Ilaris', 'llmApiKey')
+        context.llmPreEffectReview = this._getLLMReviewContext()
         return context
+    }
+
+    _getLLMReviewContext() {
+        const review = this._llmReview
+        if (!review) return null
+        const labels = {
+            complete: 'Vollständig automatisierbar',
+            'bounded-partial': 'Teilweise automatisierbar',
+            'marker-only': 'Nur Markierung',
+            'manual-only': 'Nur manuell',
+            'needs-runtime': 'Neue Systemlogik nötig',
+        }
+        const fieldLabels = {
+            preEffects: 'Pre-Effects',
+            zone: 'Zone',
+            spellModifications: 'Strukturierte Zaubermodifikationen',
+        }
+        return {
+            classification: labels[review.proposal.classification],
+            applicable: review.proposal.applicable,
+            rules: review.proposal.ruleAssessment.map((rule) => ({
+                ...rule,
+                statusLabel: {
+                    automated: 'Automatisiert',
+                    manual: 'Manuell',
+                    narrative: 'Erzählerisch',
+                }[rule.status],
+            })),
+            fields: review.fields.map((field) => ({
+                name: field.name,
+                label: fieldLabels[field.name],
+                oldJson: JSON.stringify(field.previous, null, 2),
+                newJson: JSON.stringify(field.next, null, 2),
+                requiresOptIn: field.requiresOptIn,
+                selectedByDefault: !field.requiresOptIn,
+            })),
+        }
+    }
+
+    /** Review checkboxes are transient UI state, not Item form fields. */
+    _onRender(context, options) {
+        super._onRender(context, options)
+        this.element.querySelectorAll('input.llm-review-field').forEach((input) => {
+            input.addEventListener('input', (event) => event.stopPropagation())
+            input.addEventListener('change', (event) => event.stopPropagation())
+        })
     }
 
     /** Editor view model for structured forms: pathPrefix + summary per nested pre-effect. */
@@ -76,6 +130,40 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
 
     static async onGeneratePreEffect() {
         await this.#handleLLMGenerate()
+    }
+
+    static async onAcceptLLMPreEffect() {
+        if (
+            !game.user.isGM ||
+            this._llmRequestPending ||
+            this._llmAcceptPending ||
+            !this._llmReview?.proposal.applicable
+        )
+            return
+        this._llmAcceptPending = true
+        const selected = [...this.element.querySelectorAll('.llm-review-field:checked')].map(
+            (input) => input.dataset.field,
+        )
+        try {
+            const update = buildAcceptedPreEffectUpdate(this._llmReview, selected, this.document)
+            if (!Object.keys(update).length) {
+                ui.notifications.warn('Bitte mindestens ein Feld zur Übernahme auswählen.')
+                return
+            }
+            await this.document.update(update)
+            this._llmReview = null
+            await this.render()
+            ui.notifications.info('KI-Vorschlag übernommen.')
+        } catch (error) {
+            ui.notifications.error(error.message)
+        } finally {
+            this._llmAcceptPending = false
+        }
+    }
+
+    static async onCancelLLMPreEffect() {
+        this._llmReview = null
+        await this.render()
     }
 
     #cloneSpellModifications() {
@@ -193,15 +281,21 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
 
     /** Call the configured LLM API to generate Pre-Effects for this spell. */
     async #handleLLMGenerate() {
+        if (this._llmRequestPending || !game.user.isGM) return
         const button = this.element.querySelector('.generate-pre-effect')
         if (!button) return
+        this._llmRequestPending = true
+        this._llmReview = null
         const originalText = button.textContent
         button.textContent = '⏳ Wird generiert...'
         button.disabled = true
 
+        let apiKey = ''
+        const controller = new AbortController()
+        const timeout = setTimeout(() => controller.abort(), 30_000)
         try {
             const apiUrl = game.settings.get('Ilaris', 'llmApiUrl')
-            const apiKey = game.settings.get('Ilaris', 'llmApiKey')
+            apiKey = game.settings.get('Ilaris', 'llmApiKey')
             const model = game.settings.get('Ilaris', 'llmModel')
             if (!apiUrl || !apiKey) {
                 ui.notifications.warn('LLM API URL oder Key ist nicht konfiguriert.')
@@ -223,27 +317,54 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
                 body: JSON.stringify({ model: requestBody.model, messages: requestBody.messages }),
+                signal: controller.signal,
             })
             if (!response.ok) {
-                throw new Error(`API Fehler ${response.status}: ${await response.text()}`)
+                throw new Error(`API-Fehler HTTP ${response.status}.`)
             }
-            const content = (await response.json()).choices?.[0]?.message?.content
+            const responseText = await response.text()
+            if (responseText.length > 200_000) throw new Error('Die API-Antwort ist zu lang.')
+            let responseBody
+            try {
+                responseBody = JSON.parse(responseText)
+            } catch {
+                throw new Error('Die API-Antwort ist kein gültiges JSON.')
+            }
+            const content = responseBody?.choices?.[0]?.message?.content
             if (!content) throw new Error('Keine Antwort vom LLM erhalten.')
-            const parsed = JSON.parse(
-                content
-                    .replace(/```json\n?/g, '')
-                    .replace(/```\n?/g, '')
-                    .trim(),
-            )
-            if (!Array.isArray(parsed.preEffects)) {
-                throw new Error('LLM-Antwort enthält kein preEffects-Array.')
-            }
-            await this.document.update({ 'system.preEffects': parsed.preEffects })
-            ui.notifications.info('Pre-Effects erfolgreich generiert!')
+            const proposal = parsePreEffectProposal(content, {
+                systemKeys: collectActorSystemPaths(),
+                damageTypes: this._getDamageTypeOptions(),
+                itemType: this.document.type,
+            })
+            this._llmReview = createPreEffectReview(proposal, this.document)
+            await this.render()
+            if (!proposal.applicable)
+                ui.notifications.warn(
+                    'Keine sichere automatische Änderung vorgeschlagen. Hinweise im Bogen prüfen.',
+                )
         } catch (error) {
-            console.error('Ilaris | LLM generate failed:', error)
-            ui.notifications.error(`LLM-Generierung fehlgeschlagen: ${error.message}`)
+            const message =
+                error.name === 'AbortError' ? 'Zeitüberschreitung nach 30 Sekunden.' : error.message
+            const safe = String(message || 'Unbekannter Fehler.')
+                .replaceAll(apiKey || '\u0000', '[geschützt]')
+                .replace(/Bearer\s+\S+/gi, 'Bearer [geschützt]')
+                .slice(0, 250)
+            const excerpt = error.responseExcerpt
+                ? ` Auszug: ${foundry.utils.escapeHTML(
+                      String(error.responseExcerpt)
+                          .replaceAll(apiKey || '\u0000', '[geschützt]')
+                          .replace(/Bearer\s+\S+/gi, 'Bearer [geschützt]')
+                          .slice(0, 120),
+                  )}`
+                : ''
+            ui.notifications.error(
+                `KI-Vorschlag fehlgeschlagen: ${foundry.utils.escapeHTML(safe)}${excerpt}`,
+            )
+            await this.render()
         } finally {
+            clearTimeout(timeout)
+            this._llmRequestPending = false
             button.textContent = originalText
             button.disabled = false
         }

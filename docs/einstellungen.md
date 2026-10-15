@@ -44,7 +44,7 @@ Angewendete Ilaris-Modifikatoren und ihre Quellen stehen immer in der Modifikato
 
 ### LLM / KI-Einstellungen
 
-Diese Einstellungen ermöglichen die automatische Generierung von Pre-Effects für Zaubersprüche über eine KI-API.
+Diese Einstellungen ermöglichen KI-Vorschläge für Pre-Effects von Zaubern, Liturgien und Anrufungen.
 Die Einstellungen sind **lokal** — sie werden nur im Browser der SL gespeichert und nie mit der Welt synchronisiert.
 Nicht-SL-Spieler:innen sehen diese Felder nicht.
 
@@ -60,5 +60,11 @@ Nicht-SL-Spieler:innen sehen diese Felder nicht.
 - **LLM API Key**: Der API-Schlüssel für den Dienst. Wird als Passwort-Feld maskiert und nur im Browser gespeichert.
 - **LLM Model**: Das zu verwendende Modell (z.B. `gpt-4o`, `deepseek-chat`).
 
-Nach der Konfiguration erscheint ein "🤖 Generieren"-Button im Pre-Effects-Bereich von Zaubersprüchen,
-der eine Anfrage an die KI sendet und die Antwort als Pre-Effect-Konfiguration übernimmt.
+Nach der Konfiguration erscheint für die SL ein "🤖 Generieren"-Button im Pre-Effects-Bereich.
+Die KI bewertet Regelbestandteile und schlägt unterstützte Automatisierung vor. Der Item-Bogen zeigt
+die Einstufung, weiterhin manuell zu spielende Regeln und den Vergleich mit vorhandenen Feldern.
+Erst nach Prüfung und ausdrücklicher Übernahme der ausgewählten Felder wird das Item geändert.
+Bestehende Werte müssen einzeln zur Ersetzung ausgewählt werden; Schließen und Fehler lassen das Item unverändert.
+Rein erzählerische Wirkungen können einen Marker erhalten. Für nicht unterstützte Mechanik zeigt der
+Vorschlag Hinweise, aber keine automatische Übernahme. Die SL muss jede Regelinterpretation prüfen,
+insbesondere bei Hausregeln.

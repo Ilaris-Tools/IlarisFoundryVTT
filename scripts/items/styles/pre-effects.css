@@ -330,4 +330,10 @@
 .pre-effects-section .authoring-advanced { margin-top: 8px; padding: 6px 0; }
 .pre-effects-section .authoring-advanced > summary { cursor: pointer; font-size: 12px; font-weight: bold; }
 .pre-effects-section .ilaris-info { display: inline-block; font-size: 12px; vertical-align: middle; cursor: help; }
+.pre-effects-section .llm-pre-effect-review { border: 1px solid var(--color-border-light-primary); border-radius: 4px; padding: 12px; margin-top: 12px; }
+.pre-effects-section .llm-review-rules { padding-left: 20px; }
+.pre-effects-section .llm-review-fields > fieldset { margin: 8px 0; min-width: 0; }
+.pre-effects-section .llm-review-comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.pre-effects-section .llm-review-comparison > div { min-width: 0; }
+.pre-effects-section .llm-review-comparison pre { overflow: auto; max-height: 220px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--color-border-light-primary); padding: 6px; }
 .pre-effects-section :is(.spell-modification-card, .spell-modification-group-card) { min-width: 0; margin: 10px 0; }

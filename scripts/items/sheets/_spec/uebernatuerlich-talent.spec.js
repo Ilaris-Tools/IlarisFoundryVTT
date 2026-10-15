@@ -110,6 +110,214 @@ describe('UebernatuerlichTalentSheet shared Pre-Effect composition', () => {
     })
 })
 
+describe('UebernatuerlichTalentSheet LLM review flow', () => {
+    const marker = { baseDuration: 16, durationType: 'ownerTurns', marker: { enabled: true } }
+    const response = (updates = { preEffects: [marker] }, classification = 'marker-only') => ({
+        ok: true,
+        text: async () =>
+            JSON.stringify({
+                choices: [
+                    {
+                        message: {
+                            content: JSON.stringify({
+                                classification,
+                                ruleAssessment: [
+                                    {
+                                        source: 'Ziel bleibt sichtbar',
+                                        status: 'automated',
+                                        explanation: 'Marker',
+                                        updateFields: ['preEffects'],
+                                    },
+                                ],
+                                updates,
+                            }),
+                        },
+                    },
+                ],
+            }),
+    })
+
+    function makeSheet() {
+        global.CONFIG = { Actor: { dataModels: {} }, ILARIS: { attribute: [] }, statusEffects: {} }
+        global.game.user = { isGM: true }
+        global.game.settings.get.mockImplementation(
+            (_scope, key) =>
+                ({
+                    llmApiUrl: 'https://llm.example.test',
+                    llmApiKey: 'secret-value',
+                    llmModel: 'test-model',
+                })[key],
+        )
+        global.foundry.utils.escapeHTML = (value) => value.replaceAll('<', '&lt;')
+        global.ui = { notifications: { warn: jest.fn(), error: jest.fn(), info: jest.fn() } }
+        const button = { textContent: '🤖 Generieren', disabled: false }
+        const sheet = new UebernatuerlichTalentSheet()
+        sheet.document = {
+            id: 'spell-1',
+            type: 'zauber',
+            name: 'Test',
+            system: {
+                text: 'Ziel bleibt sichtbar',
+                preEffects: [{ marker: { enabled: true, label: 'Alt' } }],
+            },
+            update: jest.fn().mockResolvedValue(undefined),
+        }
+        sheet.element = {
+            querySelector: jest.fn().mockReturnValue(button),
+            querySelectorAll: jest.fn().mockReturnValue([]),
+        }
+        sheet._getDamageTypeOptions = jest.fn().mockReturnValue([])
+        sheet.render = jest.fn().mockResolvedValue(undefined)
+        return { sheet, button }
+    }
+
+    afterEach(() => {
+        delete global.fetch
+    })
+
+    it('shows a review before updating and requires opt-in to replace existing effects', async () => {
+        const { sheet, button } = makeSheet()
+        global.fetch = jest.fn().mockResolvedValue(response())
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.generatePreEffect.call(sheet)
+        expect(sheet.document.update).not.toHaveBeenCalled()
+        expect(sheet._getLLMReviewContext().fields[0].selectedByDefault).toBe(false)
+        expect(button.disabled).toBe(false)
+        sheet.element.querySelectorAll.mockReturnValue([{ dataset: { field: 'preEffects' } }])
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.acceptLLMPreEffect.call(sheet)
+        expect(sheet.document.update).toHaveBeenCalledWith({ 'system.preEffects': [marker] })
+    })
+
+    it('cancel leaves the Item unchanged', async () => {
+        const { sheet } = makeSheet()
+        global.fetch = jest.fn().mockResolvedValue(response())
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.generatePreEffect.call(sheet)
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.cancelLLMPreEffect.call(sheet)
+        expect(sheet.document.update).not.toHaveBeenCalled()
+        expect(sheet._llmReview).toBeNull()
+    })
+
+    it('rejects a no-op response, restores button and does not expose the key', async () => {
+        const { sheet, button } = makeSheet()
+        global.fetch = jest.fn().mockResolvedValue(response({ preEffects: [{}] }))
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.generatePreEffect.call(sheet)
+        expect(sheet.document.update).not.toHaveBeenCalled()
+        expect(button.disabled).toBe(false)
+        expect(global.ui.notifications.error).toHaveBeenCalled()
+        expect(global.ui.notifications.error.mock.calls[0][0]).not.toContain('secret-value')
+    })
+
+    it('does not request the provider for a player', async () => {
+        const { sheet } = makeSheet()
+        global.game.user.isGM = false
+        global.fetch = jest.fn()
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.generatePreEffect.call(sheet)
+        expect(global.fetch).not.toHaveBeenCalled()
+    })
+
+    it('does not start overlapping requests from one sheet', async () => {
+        const { sheet } = makeSheet()
+        let finish
+        const pending = new Promise((resolve) => {
+            finish = resolve
+        })
+        global.fetch = jest.fn().mockReturnValue(pending)
+        const first =
+            UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.generatePreEffect.call(sheet)
+        const second =
+            UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.generatePreEffect.call(sheet)
+        await second
+        try {
+            for (let attempt = 0; attempt < 20 && !global.fetch.mock.calls.length; attempt++) {
+                await new Promise(setImmediate)
+            }
+            expect(global.fetch).toHaveBeenCalledTimes(1)
+        } finally {
+            finish(response())
+            await first
+        }
+    })
+
+    it('keeps a manual-only assessment viewable without acceptance', async () => {
+        const { sheet } = makeSheet()
+        const content = JSON.stringify({
+            classification: 'needs-runtime',
+            ruleAssessment: [
+                {
+                    source: 'Zeitsprung',
+                    status: 'manual',
+                    explanation: 'Neue Logik nötig',
+                    updateFields: [],
+                },
+            ],
+            updates: {},
+        })
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            text: async () => JSON.stringify({ choices: [{ message: { content } }] }),
+        })
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.generatePreEffect.call(sheet)
+        expect(sheet._getLLMReviewContext()).toMatchObject({ applicable: false })
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.acceptLLMPreEffect.call(sheet)
+        expect(sheet.document.update).not.toHaveBeenCalled()
+    })
+
+    it('reports an HTTP failure without displaying provider text or the API key', async () => {
+        const { sheet, button } = makeSheet()
+        global.fetch = jest
+            .fn()
+            .mockResolvedValue({ ok: false, status: 503, text: async () => 'secret-value' })
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.generatePreEffect.call(sheet)
+        expect(sheet.document.update).not.toHaveBeenCalled()
+        expect(button.disabled).toBe(false)
+        expect(global.ui.notifications.error.mock.calls[0][0]).toContain('HTTP 503')
+        expect(global.ui.notifications.error.mock.calls[0][0]).not.toContain('secret-value')
+    })
+
+    it('redacts credentials and escapes markup in a malformed proposal excerpt', async () => {
+        const { sheet } = makeSheet()
+        const content = 'Bearer remote-token <script> secret-value'
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            text: async () => JSON.stringify({ choices: [{ message: { content } }] }),
+        })
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.generatePreEffect.call(sheet)
+        const message = global.ui.notifications.error.mock.calls[0][0]
+        expect(message).toContain('Bearer [geschützt]')
+        expect(message).not.toContain('remote-token')
+        expect(message).not.toContain('secret-value')
+        expect(message).not.toContain('<script>')
+        expect(sheet.document.update).not.toHaveBeenCalled()
+    })
+
+    it('aborts a timed-out request and restores the button', async () => {
+        jest.useFakeTimers()
+        try {
+            const { sheet, button } = makeSheet()
+            global.fetch = jest.fn().mockImplementation(
+                (_url, { signal }) =>
+                    new Promise((_resolve, reject) => {
+                        const abort = () => {
+                            const error = new Error('aborted')
+                            error.name = 'AbortError'
+                            reject(error)
+                        }
+                        if (signal.aborted) abort()
+                        else signal.addEventListener('abort', abort)
+                    }),
+            )
+            const request =
+                UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.generatePreEffect.call(sheet)
+            await jest.advanceTimersByTimeAsync(30_000)
+            await request
+            expect(button.disabled).toBe(false)
+            expect(global.ui.notifications.error.mock.calls[0][0]).toContain('Zeitüberschreitung')
+            expect(sheet.document.update).not.toHaveBeenCalled()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+})
+
 describe('UebernatuerlichTalentSheet damage type options', () => {
     beforeEach(() => {
         global.game.settings.get.mockReset()
