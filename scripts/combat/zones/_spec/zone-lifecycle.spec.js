@@ -3,6 +3,7 @@ import {
     classifyZoneMovementResistance,
     classifyZoneTraversalMovement,
     createPersistentZone,
+    createPersistentZoneFromRequest,
     createZoneDraftRegion,
     deleteZoneDraftRegion,
     cleanupPassiveZoneEffects,
@@ -17,7 +18,9 @@ import {
     resolveZoneMovementResistance,
     resolveZoneTraversalResistance,
     updatePersistentZoneMembership,
+    waitForZoneDraft,
 } from '../zone-lifecycle.js'
+import { materializeZoneGeometry, normalizeZoneProfile } from '../zone-profile.js'
 import { readFileSync } from 'node:fs'
 
 describe('persistent zone duration', () => {
@@ -34,6 +37,109 @@ describe('persistent zone duration', () => {
         global.ChatMessage = { getSpeaker: jest.fn(() => ({ alias: 'Caster' })) }
         global.game.actors = { get: jest.fn(), values: jest.fn(() => []) }
         global.canvas = { tokens: { get: jest.fn(() => null) } }
+    })
+
+    test('waits for the GM draft to reach the player before allowing the cast', async () => {
+        const priorHooks = global.Hooks
+        let onCreate
+        global.Hooks = {
+            on: jest.fn((_name, callback) => {
+                onCreate = callback
+            }),
+            off: jest.fn(),
+        }
+        try {
+            const scene = { id: 'scene', regions: { has: jest.fn(() => false) } }
+            const readiness = waitForZoneDraft(scene, 'draft')
+            let resolved = false
+            readiness.then(() => {
+                resolved = true
+            })
+            await Promise.resolve()
+            expect(resolved).toBe(false)
+            onCreate({ id: 'other', parent: scene })
+            await Promise.resolve()
+            expect(resolved).toBe(false)
+            onCreate({ id: 'draft', parent: scene })
+            await expect(readiness).resolves.toBe(true)
+            expect(global.Hooks.off).toHaveBeenCalledWith('createRegion', onCreate)
+        } finally {
+            global.Hooks = priorHooks
+        }
+    })
+
+    test('player request uses the owned draft and source Item effects, rejecting altered effects', async () => {
+        const caster = { uuid: 'Actor.caster' }
+        const owner = { id: 'player' }
+        const spell = {
+            uuid: 'Actor.caster.Item.spell',
+            parent: caster,
+            system: {
+                zone: normalizeZoneProfile({
+                    shape: 'circle',
+                    distance: 4,
+                    lifecycle: 'persistent',
+                    duration: { source: 'fixed', remaining: 3 },
+                    trigger: { triggerOnCreate: false },
+                }),
+                preEffects: [],
+            },
+        }
+        const draft = {
+            id: 'draft',
+            flags: {
+                Ilaris: {
+                    zoneDraft: { draftId: 'draft', ownerUserId: owner.id, dialogId: 'dialog' },
+                },
+            },
+            toObject: () => ({
+                _id: 'draft',
+                name: 'Draft',
+                shapes: [{ type: 'ellipse', x: 1, y: 2, radiusX: 3, radiusY: 3 }],
+                flags: { Ilaris: { zoneDraft: { ownerUserId: owner.id } } },
+            }),
+            delete: jest.fn(),
+        }
+        const region = { id: 'region', tokens: new Set(), update: jest.fn() }
+        const scene = {
+            regions: {
+                get: jest.fn(() => draft),
+                [Symbol.iterator]: () => [draft][Symbol.iterator](),
+            },
+            tokens: { get: jest.fn(() => ({ actor: caster })) },
+            createEmbeddedDocuments: jest.fn(async () => [region]),
+        }
+        game.scenes = { get: jest.fn(() => scene) }
+        foundry.utils.equals = (left, right) => JSON.stringify(left) === JSON.stringify(right)
+        const request = {
+            sceneId: 'scene',
+            casterActorUuid: caster.uuid,
+            spellUuid: spell.uuid,
+            draftRegionId: draft.id,
+            dialogId: 'dialog',
+            casterTokenId: 'caster-token',
+            selectedSpellModificationIds: [],
+            maechtigeMagieQs: 0,
+            zone: materializeZoneGeometry(spell.system.zone, 0),
+            preEffects: [],
+        }
+
+        expect(
+            await createPersistentZoneFromRequest(
+                { ...request, preEffects: [{ instant: true }] },
+                { caster, spell, owner },
+            ),
+        ).toBeNull()
+        expect(scene.createEmbeddedDocuments).not.toHaveBeenCalled()
+
+        expect(await createPersistentZoneFromRequest(request, { caster, spell, owner })).toBe(
+            region,
+        )
+        const regionData = scene.createEmbeddedDocuments.mock.calls[0][1][0]
+        expect(regionData.shapes).toEqual(draft.toObject().shapes)
+        expect(regionData.flags.Ilaris.zoneDraft).toBeUndefined()
+        expect(regionData.flags.Ilaris.zone.preEffects).toEqual([])
+        expect(draft.delete).toHaveBeenCalledTimes(1)
     })
 
     test('classifies only one normal ENTER movement through a Region', () => {
@@ -1518,9 +1624,13 @@ describe('persistent zone duration', () => {
             delete: jest.fn(),
         }
         const scene = {
-            createEmbeddedDocuments: jest.fn().mockResolvedValue([draft]),
-            regions: new Map([[draft.id, draft]]),
+            createEmbeddedDocuments: jest.fn(),
+            regions: new Map(),
         }
+        scene.createEmbeddedDocuments.mockImplementation(async () => {
+            scene.regions.set(draft.id, draft)
+            return [draft]
+        })
 
         const created = await createZoneDraftRegion({
             scene,
@@ -1531,20 +1641,34 @@ describe('persistent zone duration', () => {
         })
 
         expect(created).toBe(draft)
-        expect(scene.createEmbeddedDocuments).toHaveBeenCalledWith('Region', [
-            expect.objectContaining({
-                _id: 'draft-region',
-                flags: {
-                    Ilaris: {
-                        zoneDraft: {
-                            ownerUserId: 'player',
-                            dialogId: 'dialog',
-                            draftId: 'draft-region',
+        expect(scene.createEmbeddedDocuments).toHaveBeenCalledWith(
+            'Region',
+            [
+                expect.objectContaining({
+                    _id: 'draft-region',
+                    flags: {
+                        Ilaris: {
+                            zoneDraft: {
+                                ownerUserId: 'player',
+                                dialogId: 'dialog',
+                                draftId: 'draft-region',
+                            },
                         },
                     },
-                },
+                }),
+            ],
+            { keepId: true },
+        )
+        await expect(
+            createZoneDraftRegion({
+                scene,
+                regionData: { name: 'Ilaris Zone' },
+                draftId: draft.id,
+                ownerUserId: 'player',
+                dialogId: 'dialog',
             }),
-        ])
+        ).resolves.toBeNull()
+        expect(scene.createEmbeddedDocuments).toHaveBeenCalledTimes(1)
         await expect(
             deleteZoneDraftRegion({ scene, draftId: draft.id, ownerUserId: 'other-player' }),
         ).resolves.toBe(false)

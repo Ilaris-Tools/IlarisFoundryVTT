@@ -51,9 +51,18 @@ function readDamageTypes() {
 export function resolveDamageType(damageType, { warnIfMissing = true } = {}) {
     readDamageTypes()
 
-    const configuredType = cachedDamageTypes.find((type) => type.value === damageType)
+    const configuredType =
+        !damageType || damageType === 'NORMAL'
+            ? null
+            : cachedDamageTypes.find((type) => type.value === damageType)
     const profan = cachedDamageTypes.find((type) => type.value === 'PROFAN')
-    if (warnIfMissing && !configuredType && !warnedDamageTypes.has(damageType)) {
+    if (
+        warnIfMissing &&
+        damageType &&
+        damageType !== 'NORMAL' &&
+        !configuredType &&
+        !warnedDamageTypes.has(damageType)
+    ) {
         warnedDamageTypes.add(damageType)
         ui?.notifications?.warn(
             `Schadenstyp "${damageType}" existiert nicht in den Einstellungen. ` +
@@ -557,16 +566,13 @@ export async function _applyDamageDirectly(
         const healAmount = Math.max(0, damage)
 
         if (useLepSystem && !behavior.targetsErschoepfung) {
-            const currentLep = targetActor.system.gesundheit.wunden || 0
-            // LEP healing: direct addition, no WS threshold
-            const newLep = Math.min(
-                currentLep + healAmount,
-                targetActor.system.gesundheit.wunden_max || currentLep + healAmount,
-            )
-            if (newLep > currentLep) {
-                await targetActor.update({ 'system.gesundheit.wunden': newLep })
+            const currentDamage = targetActor.system.gesundheit.wunden || 0
+            // LEP is maximum health minus accumulated wounds damage.
+            const remainingDamage = Math.max(0, currentDamage - healAmount)
+            if (remainingDamage < currentDamage) {
+                await targetActor.update({ 'system.gesundheit.wunden': remainingDamage })
                 await ChatMessage.create({
-                    content: `${targetActor.name} erhält ${newLep - currentLep} Heilung!`,
+                    content: `${targetActor.name} erhält ${currentDamage - remainingDamage} Heilung!`,
                     speaker: speaker,
                     style: CONST.CHAT_MESSAGE_STYLES.OTHER,
                 })

@@ -411,6 +411,7 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
                     maechtigeQs,
                     applicationId,
                     concentration,
+                    castMessageId: context.castMessageId || '',
                 })
             } else if (appliedPreEffect.instant) {
                 await applyInstantPreEffect(targetActor, appliedPreEffect, maechtigeQs, speaker)

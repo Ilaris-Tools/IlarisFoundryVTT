@@ -901,7 +901,11 @@ describe('applyOperator', () => {
 
 import * as elementalSideEffects from '../../effects/elemental-side-effects.js'
 import { requestDamageElementalCheck } from '../../effects/elemental-side-effects.js'
-import { _applyDamageDirectly, getDamageTypeBehavior } from '../dialogs/shared-dialog-helpers.js'
+import {
+    _applyDamageDirectly,
+    getDamageTypeBehavior,
+    resolveDamageType,
+} from '../dialogs/shared-dialog-helpers.js'
 import { applyInstantPreEffect } from '../../effects/pre-effects/pre-effects-processor.js'
 
 const defaultDamageTypes = JSON.stringify([
@@ -960,6 +964,28 @@ describe('getDamageTypeBehavior', () => {
 
         getDamageTypeBehavior('UNKNOWN_DAMAGE_TYPE_TEST')
         expect(global.ui.notifications.warn).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([undefined, 'NORMAL'])('uses the silent Profan default for %s', (type) => {
+        expect(getDamageTypeBehavior(type)).toEqual({
+            healing: false,
+            targetsErschoepfung: false,
+            bypassesArmor: false,
+            elementalSideEffect: null,
+            elementalSideEffectAttribute: null,
+        })
+        expect(global.ui.notifications.warn).not.toHaveBeenCalled()
+    })
+
+    it('keeps NORMAL as the legacy Profan sentinel even if a registry entry has that key', () => {
+        const configured = JSON.parse(defaultDamageTypes)
+        configured.push({ value: 'NORMAL', label: 'Custom', behavior: { healing: true } })
+        global.game.settings.get.mockImplementation((_namespace, key) =>
+            key === 'damageTypes' ? JSON.stringify(configured) : undefined,
+        )
+        expect(resolveDamageType('NORMAL').value).toBe('PROFAN')
+        expect(getDamageTypeBehavior('NORMAL').healing).toBe(false)
+        expect(global.ui.notifications.warn).not.toHaveBeenCalled()
     })
 
     it('returns safe defaults for an empty damage type registry', () => {
@@ -1148,7 +1174,7 @@ describe('_applyDamageDirectly — Healing', () => {
         expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.erschoepfung': 1 })
     })
 
-    it('LEP system healing restores HP directly', async () => {
+    it('LEP healing removes accumulated damage directly', async () => {
         global.game.settings.get.mockImplementation((_ns, key) => {
             if (key === 'lepSystem') return true
             if (key === 'damageTypes') return defaultDamageTypes
@@ -1160,7 +1186,6 @@ describe('_applyDamageDirectly — Healing', () => {
             system: {
                 gesundheit: {
                     wunden: 10,
-                    wunden_max: 30,
                 },
                 abgeleitete: { ws: 5 },
             },
@@ -1169,12 +1194,10 @@ describe('_applyDamageDirectly — Healing', () => {
 
         await _applyDamageDirectly(targetActor, 10, 'HEALING_WOUND', false, {})
 
-        // LEP system: direct addition, no WS threshold
-        // newLep = min(10 + 10, 30) = 20
-        expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 20 })
+        expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 0 })
     })
 
-    it('LEP healing caps at wunden_max', async () => {
+    it('LEP healing floors accumulated damage at zero without wunden_max', async () => {
         global.game.settings.get.mockImplementation((_ns, key) => {
             if (key === 'lepSystem') return true
             if (key === 'damageTypes') return defaultDamageTypes
@@ -1185,8 +1208,7 @@ describe('_applyDamageDirectly — Healing', () => {
             name: 'TestActor',
             system: {
                 gesundheit: {
-                    wunden: 25,
-                    wunden_max: 30,
+                    wunden: 7,
                 },
                 abgeleitete: { ws: 5 },
             },
@@ -1195,8 +1217,7 @@ describe('_applyDamageDirectly — Healing', () => {
 
         await _applyDamageDirectly(targetActor, 20, 'HEALING_WOUND', false, {})
 
-        // newLep = min(25 + 20, 30) = 30
-        expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 30 })
+        expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 0 })
     })
 
     it('healing chat message contains "heilt"', async () => {

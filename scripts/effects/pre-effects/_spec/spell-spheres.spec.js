@@ -1,16 +1,76 @@
 import {
     cleanupSpellSphereActor,
     createSpellSphereFromPreEffect,
+    createSpellSphereFromRequest,
     damageAtDistance,
     detonateSpellSphere,
     mayDetonateSphere,
     registerSpellSphereDetonation,
+    resolveRequestedCasterToken,
     sphereTargets,
 } from '../spell-spheres.js'
 import * as damageHelpers from '../../../combat/dialogs/shared-dialog-helpers.js'
 
 describe('detonatable spell spheres', () => {
     const profile = { baseDice: 4, dicePerQs: 1, stepDistance: 1, damageType: 'FEUER' }
+
+    it('rejects player sphere requests that do not match the authenticated source Item', async () => {
+        const caster = { uuid: 'Actor.caster' }
+        const spell = {
+            uuid: 'Actor.caster.Item.ignisphaero',
+            parent: caster,
+            system: { preEffects: [{ spellSphere: { enabled: true } }] },
+        }
+        global.game = {
+            user: { id: 'gm' },
+            users: [{ id: 'gm', isGM: true, active: true }],
+        }
+        global.canvas = {
+            scene: {
+                id: 'scene',
+                tokens: new Map([
+                    ['caster-token', { id: 'caster-token', actor: caster }],
+                    ['foreign-token', { id: 'foreign-token', actor: { uuid: 'Actor.foreign' } }],
+                ]),
+            },
+        }
+        const request = {
+            sceneId: 'scene',
+            casterUuid: caster.uuid,
+            spellUuid: spell.uuid,
+            applicationId: 'cast',
+            preEffectIndex: 0,
+            casterTokenId: 'caster-token',
+        }
+        expect(
+            await createSpellSphereFromRequest(
+                { ...request, spellUuid: 'Item.foreign' },
+                { caster, spell },
+            ),
+        ).toBeNull()
+        expect(
+            await createSpellSphereFromRequest(
+                { ...request, casterUuid: 'Actor.foreign' },
+                { caster, spell },
+            ),
+        ).toBeNull()
+        expect(
+            await createSpellSphereFromRequest(
+                { ...request, preEffectIndex: 1 },
+                { caster, spell },
+            ),
+        ).toBeNull()
+        expect(
+            await createSpellSphereFromRequest(
+                { ...request, casterTokenId: 'foreign-token' },
+                { caster, spell },
+            ),
+        ).toBeNull()
+        expect(resolveRequestedCasterToken(canvas.scene, caster, 'foreign-token')).toBeNull()
+        expect(resolveRequestedCasterToken(canvas.scene, caster, 'caster-token')?.id).toBe(
+            'caster-token',
+        )
+    })
 
     it('removes the lowest die per full Schritt and excludes the outer zero-damage boundary', () => {
         const dice = [6, 2, 5, 1]

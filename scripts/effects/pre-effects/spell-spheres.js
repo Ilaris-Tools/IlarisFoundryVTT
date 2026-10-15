@@ -1,5 +1,6 @@
 import { createZoneRegionData } from '../../combat/zones/zone-region-adapter.js'
 import { findSummonPlacement, findSummonerToken } from './summoned-creatures.js'
+import { submitGMSpellRequest } from '../../combat/gm-spell-requests.js'
 
 const detonationsInFlight = new Map()
 const cleanupsInFlight = new Set()
@@ -83,6 +84,11 @@ function sphereForApplication(casterUuid, applicationId) {
     })
 }
 
+export function resolveRequestedCasterToken(scene, caster, tokenId) {
+    const token = scene?.tokens?.get?.(tokenId)
+    return token?.actor?.uuid === caster?.uuid ? token : null
+}
+
 /** Called only after a successful cast; the GM owns world-Actor/Scene creation. */
 export async function createSpellSphereFromPreEffect({
     caster,
@@ -92,26 +98,28 @@ export async function createSpellSphereFromPreEffect({
     maechtigeQs = 0,
     applicationId = foundry.utils.randomID(),
     concentration = null,
+    castMessageId = '',
+    casterTokenId = '',
 }) {
     if (!caster?.uuid || !spellItem?.uuid || preEffect?.spellSphere?.enabled !== true) return null
     if (!activeGM()) {
-        game.socket.emit('system.Ilaris', {
-            type: 'createSpellSphere',
-            data: {
-                casterUuid: caster.uuid,
-                spellUuid: spellItem.uuid,
-                sceneId: canvas.scene?.id,
-                preEffectIndex,
-                maechtigeQs,
-                applicationId,
-                userId: game.user.id,
-            },
+        await submitGMSpellRequest(caster, 'createSpellSphere', {
+            casterUuid: caster.uuid,
+            spellUuid: spellItem.uuid,
+            sceneId: canvas.scene?.id,
+            preEffectIndex,
+            maechtigeQs,
+            applicationId,
+            castMessageId,
+            casterTokenId: casterTokenId || findSummonerToken(canvas.scene, caster)?.id || '',
         })
         return null
     }
     if (sphereForApplication(caster.uuid, applicationId)) return null
     const scene = canvas.scene
-    const casterToken = findSummonerToken(scene, caster)
+    const casterToken = casterTokenId
+        ? resolveRequestedCasterToken(scene, caster, casterTokenId)
+        : findSummonerToken(scene, caster)
     if (!scene || !casterToken) {
         ui.notifications?.warn(
             'Für die Kugel wird ein eindeutig zugeordneter Zauber-Token benötigt.',
@@ -227,30 +235,21 @@ export async function createSpellSphereFromPreEffect({
     }
 }
 
-export async function createSpellSphereFromRequest(request) {
-    if (
-        !activeGM() ||
-        !request?.userId ||
-        !request.applicationId ||
-        canvas.scene?.id !== request.sceneId
-    )
-        return null
-    const user = game.users.get(request.userId)
-    const caster = await fromUuid(request.casterUuid)
-    const spellItem = await fromUuid(request.spellUuid)
-    if (!user || !caster?.uuid || spellItem?.parent?.uuid !== caster.uuid) return null
-    if (!user.isGM && !caster.testUserPermission(user, CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER))
-        return null
-    const preEffect = spellItem.system?.preEffects?.[request.preEffectIndex]
+export async function createSpellSphereFromRequest(request, { caster, spell } = {}) {
+    if (!activeGM() || !request?.applicationId || canvas.scene?.id !== request.sceneId) return null
+    if (request.casterUuid !== caster?.uuid || request.spellUuid !== spell?.uuid) return null
+    if (!resolveRequestedCasterToken(canvas.scene, caster, request.casterTokenId)) return null
+    const preEffect = spell.system?.preEffects?.[request.preEffectIndex]
     if (preEffect?.spellSphere?.enabled !== true) return null
     return createSpellSphereFromPreEffect({
         caster,
-        spellItem,
+        spellItem: spell,
         preEffect,
         preEffectIndex: request.preEffectIndex,
         maechtigeQs: Number(request.maechtigeQs) || 0,
         applicationId: request.applicationId,
-        concentration: spellItem.system?.requiresConcentration
+        casterTokenId: request.casterTokenId,
+        concentration: spell.system?.requiresConcentration
             ? { casterUuid: caster.uuid, applicationId: request.applicationId }
             : null,
     })

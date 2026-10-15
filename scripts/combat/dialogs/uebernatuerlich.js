@@ -25,12 +25,14 @@ import {
     resolveSpellModificationContext,
 } from '../../items/data/spell-modifications.js'
 import { getCasterToken, placeZonePreview } from '../zones/zone-region-adapter.js'
+import { submitGMSpellRequest } from '../gm-spell-requests.js'
 import { materializeZoneGeometry, resolvePersistentZoneDuration } from '../zones/zone-profile.js'
 import {
     createPersistentZone,
     createZoneDraftRegion,
     deleteZoneDraftRegion,
     resolveInstantZoneTargets,
+    waitForZoneDraft,
 } from '../zones/zone-lifecycle.js'
 import { resolveCastSkillContext } from './cast-skill-context.js'
 import {
@@ -512,7 +514,18 @@ export class UebernatuerlichDialog extends CombatDialog {
         )
 
         this.attackType = this._isBallisticSpell() ? 'ranged' : undefined
-        await postRollToChat(rollResult, this.speaker, this.rollmode)
+        const castMessage = await postRollToChat(rollResult, this.speaker, this.rollmode, {
+            flags: {
+                Ilaris: {
+                    spellCast: {
+                        success: rollResult.success === true,
+                        casterUuid: this.actor.uuid,
+                        spellUuid: this.item.uuid,
+                    },
+                },
+            },
+        })
+        this.castMessageId = castMessage?.id || ''
         callIlarisHookAllWithGlobalMirror('Ilaris.postAngriff', rollResult, this)
 
         const isSuccess = rollResult.success
@@ -561,12 +574,6 @@ export class UebernatuerlichDialog extends CombatDialog {
 
         await this.applyEnergyCost(isSuccess, this.is16OrHigher)
 
-        if (isSuccess) await this._resolveSuccessfulSpellEffects({ success: true })
-        else {
-            this._concentrationProvenance = null
-            await this._discardZoneDraft()
-        }
-
         // If not enough resources, show error
         if (this.currentEnergy < this.endCost) {
             ui.notifications.error(
@@ -587,10 +594,19 @@ export class UebernatuerlichDialog extends CombatDialog {
             },
         )
 
-        await ChatMessage.create({
+        const castMessage = await ChatMessage.create({
             speaker: this.speaker,
             content: html_roll,
             style: CONST.CHAT_MESSAGE_STYLES.ROLL,
+            flags: {
+                Ilaris: {
+                    spellCast: {
+                        success: isSuccess === true,
+                        casterUuid: this.actor.uuid,
+                        spellUuid: this.item.uuid,
+                    },
+                },
+            },
             whisper:
                 this.rollmode === 'gmroll'
                     ? ChatMessage.getWhisperRecipients('GM')
@@ -599,6 +615,13 @@ export class UebernatuerlichDialog extends CombatDialog {
                       : undefined,
             blind: this.rollmode === 'blindroll',
         })
+        this.castMessageId = castMessage?.id || ''
+
+        if (isSuccess) await this._resolveSuccessfulSpellEffects({ success: true })
+        else {
+            this._concentrationProvenance = null
+            await this._discardZoneDraft()
+        }
     }
 
     /* -------------------------------------------- */
@@ -733,6 +756,15 @@ export class UebernatuerlichDialog extends CombatDialog {
             ui.notifications.warn('Die Zonengröße hat sich geändert. Platziere die Zone erneut.')
             return false
         }
+        if (this._hasZoneDraft() && !game.user.isGM) {
+            const ready = await waitForZoneDraft(canvas.scene, this.zonePlacement.draftId)
+            if (!ready) {
+                ui.notifications.warn(
+                    'Die Zonenplatzierung wurde vom Spielleiter noch nicht bestätigt.',
+                )
+                return false
+            }
+        }
         if (!this._isZonePlacementMissing()) return true
         ui.notifications.warn('Platziere zuerst die Zone.')
         return false
@@ -777,6 +809,11 @@ export class UebernatuerlichDialog extends CombatDialog {
             draftId,
             ownerUserId: game.user.id,
             dialogId: this.dialogId,
+            spellUuid: this.item?.uuid || '',
+            casterTokenId: casterToken.id,
+            selectedSpellModificationIds: this.selectedSpellModificationIds || [],
+            maechtigeMagieQs: this.maechtigeMagieQs || 0,
+            rangeBonus: this.zoneRangeBonus || 0,
         }
         if (game.user.isGM) {
             const draft = await createZoneDraftRegion({ scene: canvas.scene, ...draftRequest })
@@ -788,7 +825,16 @@ export class UebernatuerlichDialog extends CombatDialog {
                 return
             }
             this.zonePlacement.draftId = draft.id
-        } else game.socket.emit('system.Ilaris', { type: 'createZoneDraft', data: draftRequest })
+        } else {
+            await submitGMSpellRequest(this.actor, 'createZoneDraft', draftRequest)
+            if (!(await waitForZoneDraft(canvas.scene, draftId))) {
+                ui.notifications.warn(
+                    'Die Zonenplatzierung wurde vom Spielleiter noch nicht bestätigt.',
+                )
+                await this.updateModifierDisplay()
+                return
+            }
+        }
         ui.notifications.info('Zone platziert. Jetzt kann der Zauber gewirkt werden.')
         await this.updateModifierDisplay()
     }
@@ -806,10 +852,11 @@ export class UebernatuerlichDialog extends CombatDialog {
             draftId,
             ownerUserId: game.user.id,
             dialogId: this.dialogId,
+            spellUuid: this.item?.uuid || '',
         }
         this._zoneDraftDiscardPromise = (async () => {
             if (game.user.isGM) await deleteZoneDraftRegion({ scene: canvas.scene, ...request })
-            else game.socket.emit('system.Ilaris', { type: 'deleteZoneDraft', data: request })
+            else await submitGMSpellRequest(this.actor, 'deleteZoneDraft', request)
             this.zonePlacement = null
             this.zoneCasterTokenId = ''
             return true
@@ -829,6 +876,8 @@ export class UebernatuerlichDialog extends CombatDialog {
         const preEffectContext = {
             preEffects: this._getPreEffectsForExecution(context.preEffects),
             spellModificationId: this.getSelectedSpellModificationId(),
+            selectedSpellModificationIds: this.selectedSpellModificationIds || [],
+            castMessageId: this.castMessageId,
             concentration,
         }
         if (this._usesBallisticTargetResolution(context)) return
@@ -849,10 +898,11 @@ export class UebernatuerlichDialog extends CombatDialog {
             }
             const persistentContext = { ...context, zone }
             if (!game.user.isGM) {
-                game.socket.emit('system.Ilaris', {
-                    type: 'createPersistentZone',
-                    data: this._serializePersistentZoneRequest(persistentContext, concentration),
-                })
+                await submitGMSpellRequest(
+                    this.actor,
+                    'createPersistentZone',
+                    this._serializePersistentZoneRequest(persistentContext, concentration),
+                )
                 this.zonePlacement = null
                 this.zoneCasterTokenId = ''
                 return
@@ -924,6 +974,7 @@ export class UebernatuerlichDialog extends CombatDialog {
             spellModificationId: this.getSelectedSpellModificationId(),
             targets: [target],
             applicationId: resolutionId,
+            castMessageId: this.castMessageId,
             concentration: this._concentrationProvenance || null,
         }
         registerBallisticResolution({
@@ -967,6 +1018,8 @@ export class UebernatuerlichDialog extends CombatDialog {
             casterTokenId: this.zoneCasterTokenId,
             spellUuid: this.item.uuid,
             spellModificationId: this.getSelectedSpellModificationId(),
+            selectedSpellModificationIds: this.selectedSpellModificationIds || [],
+            castMessageId: this.castMessageId || '',
             armedInputValues: this.armedInputValues,
             maneuverDurationBonus: this.maneuverDurationBonus || 0,
             maechtigeMagieQs: this.maechtigeMagieQs || 0,

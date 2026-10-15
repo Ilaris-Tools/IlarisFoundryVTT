@@ -521,6 +521,8 @@ Hooks.once('init', () => {
 
 Hooks.on('ready', async () => {
     registerDefenseButtonHook()
+    const { registerGMSpellRequestHook } = await import('../combat/gm-spell-requests.js')
+    registerGMSpellRequestHook()
     const { registerMagicResistanceChatHook } = await import('../combat/magic-resistance-chat.js')
     registerMagicResistanceChatHook()
     // TODO Phase 2.8: replace with tokensReady() from tokens/hooks.js
@@ -592,30 +594,6 @@ function setupIlarisSocket() {
                 const { resolveBallisticDefenseOutcome } =
                     await import('../combat/ballistic-spell-resolution.js')
                 await resolveBallisticDefenseOutcome(data.data)
-                break
-            }
-            case 'createPersistentZone': {
-                const { createPersistentZoneFromRequest } =
-                    await import('../combat/zones/zone-lifecycle.js')
-                await createPersistentZoneFromRequest(data.data)
-                break
-            }
-            case 'createSpellSphere': {
-                const { createSpellSphereFromRequest } =
-                    await import('../effects/pre-effects/spell-spheres.js')
-                await createSpellSphereFromRequest(data.data)
-                break
-            }
-            case 'createZoneDraft': {
-                const { createZoneDraftRegionFromRequest } =
-                    await import('../combat/zones/zone-lifecycle.js')
-                await createZoneDraftRegionFromRequest(data.data)
-                break
-            }
-            case 'deleteZoneDraft': {
-                const { deleteZoneDraftRegionFromRequest } =
-                    await import('../combat/zones/zone-lifecycle.js')
-                await deleteZoneDraftRegionFromRequest(data.data)
                 break
             }
             case 'dispatchZoneTraversal': {

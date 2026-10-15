@@ -9,7 +9,13 @@ import {
     upsertZoneTraversalMarker,
     upsertZoneMovementResistanceMarker,
 } from '../../effects/zone-effect-ownership.js'
-import { resolvePersistentZoneDuration } from './zone-profile.js'
+import { materializeZoneGeometry, resolvePersistentZoneDuration } from './zone-profile.js'
+import {
+    createZoneRegionData,
+    getCasterBoundaryPoint,
+    validateZonePlacement,
+} from './zone-region-adapter.js'
+import { resolveSpellModificationContext } from '../../items/data/spell-modifications.js'
 import { isZoneTargetEligible, resolveZoneTargets } from './zone-targets.js'
 import {
     createConcentrationProvenance,
@@ -331,22 +337,55 @@ export function classifyZoneMembership(previousMembership = [], currentTargets =
 
 /** Create an inert, visible Region draft owned by one casting dialog. */
 export async function createZoneDraftRegion({ scene, regionData, draftId, ownerUserId, dialogId }) {
-    if (!activeGM() || !scene || !regionData || !draftId || !ownerUserId || !dialogId) return null
-    const [draft] = await scene.createEmbeddedDocuments('Region', [
-        {
-            ...regionData,
-            _id: draftId,
-            name: regionData.name || 'Ilaris Zonenplatzierung',
-            flags: {
-                ...(regionData.flags || {}),
-                [FLAG_SCOPE]: {
-                    ...(regionData.flags?.[FLAG_SCOPE] || {}),
-                    [DRAFT_FLAG_KEY]: { ownerUserId, dialogId, draftId },
+    if (
+        !activeGM() ||
+        !scene ||
+        !regionData ||
+        !draftId ||
+        scene.regions?.has?.(draftId) ||
+        !ownerUserId ||
+        !dialogId
+    )
+        return null
+    const [draft] = await scene.createEmbeddedDocuments(
+        'Region',
+        [
+            {
+                ...regionData,
+                _id: draftId,
+                name: regionData.name || 'Ilaris Zonenplatzierung',
+                flags: {
+                    ...(regionData.flags || {}),
+                    [FLAG_SCOPE]: {
+                        ...(regionData.flags?.[FLAG_SCOPE] || {}),
+                        [DRAFT_FLAG_KEY]: { ownerUserId, dialogId, draftId },
+                    },
                 },
             },
-        },
-    ])
+        ],
+        { keepId: true },
+    )
     return draft || null
+}
+
+/** Wait until the GM-created draft is visible to the requesting client. */
+export function waitForZoneDraft(scene, draftId, timeoutMs = 10000) {
+    if (scene?.regions?.has?.(draftId)) return Promise.resolve(true)
+    if (!scene || !draftId) return Promise.resolve(false)
+    return new Promise((resolve) => {
+        let timer
+        const finish = (ready) => {
+            clearTimeout(timer)
+            Hooks.off('createRegion', onCreate)
+            resolve(ready)
+        }
+        const onCreate = (region) => {
+            if (region.id === draftId && region.parent?.id === scene.id) finish(true)
+        }
+        Hooks.on('createRegion', onCreate)
+        timer = setTimeout(() => finish(false), timeoutMs)
+        if (scene.regions?.has?.(draftId)) finish(true)
+    })
 }
 
 /** Delete only the inert draft that belongs to the requesting dialog owner. */
@@ -376,10 +415,35 @@ export async function deleteZoneDraftRegion({ scene, draftId, ownerUserId, dialo
 }
 
 /** Execute a player-issued inert draft creation request on the active GM client. */
-export async function createZoneDraftRegionFromRequest(request) {
-    if (!activeGM() || !request?.sceneId) return null
+export async function createZoneDraftRegionFromRequest(request, { caster, spell } = {}) {
+    if (!activeGM() || !request?.sceneId || !caster || !spell) return null
     const scene = game.scenes.get(request.sceneId)
-    return createZoneDraftRegion({ scene, ...request })
+    if (scene?.id !== canvas.scene?.id) return null
+    const token = scene?.tokens?.get?.(request.casterTokenId)
+    const renderedToken = canvas.tokens?.get?.(request.casterTokenId)
+    if (token?.actor?.uuid !== caster.uuid || !renderedToken) return null
+    const context = resolveSpellModificationContext(
+        spell,
+        request.selectedSpellModificationIds || [],
+    )
+    if (!context.valid || !context.zone) return null
+    const zone = materializeZoneGeometry(context.zone, request.maechtigeMagieQs)
+    const shape = request.regionData?.shapes?.[0]
+    if (!shape || !Number.isFinite(shape.x) || !Number.isFinite(shape.y)) return null
+    const direction = Number(shape.rotation || 0)
+    if (!Number.isFinite(direction)) return null
+    let placement = { x: shape.x, y: shape.y, direction }
+    if (zone.placement?.anchor === 'caster') {
+        placement =
+            zone.shape === 'circle'
+                ? { x: renderedToken.center.x, y: renderedToken.center.y, direction }
+                : { ...getCasterBoundaryPoint(renderedToken, direction), direction }
+    }
+    const rangeBonus = Number(request.rangeBonus || 0)
+    if (!Number.isFinite(rangeBonus)) return null
+    if (!validateZonePlacement(zone, renderedToken, placement, rangeBonus)) return null
+    const regionData = createZoneRegionData(zone, placement)
+    return createZoneDraftRegion({ scene, ...request, regionData })
 }
 
 /** Execute a player-issued inert draft deletion request on the active GM client. */
@@ -937,31 +1001,63 @@ export async function createPersistentZone({
 }
 
 /** Execute a player-issued persistent zone request on the active GM client. */
-export async function createPersistentZoneFromRequest(request) {
-    if (!activeGM() || !request?.sceneId) return null
+export async function createPersistentZoneFromRequest(request, { caster, spell, owner } = {}) {
+    if (!activeGM() || !request?.sceneId || !caster || !spell || !owner) return null
     const scene = game.scenes.get(request.sceneId)
     if (!scene) return null
+    if (request.casterActorUuid !== caster.uuid || request.spellUuid !== spell.uuid) return null
+    const draft = scene.regions?.get?.(request.draftRegionId)
+    const state = draftState(draft)
+    if (
+        !state ||
+        state.ownerUserId !== owner.id ||
+        state.dialogId !== request.dialogId ||
+        state.draftId !== request.draftRegionId
+    )
+        return null
+    const token = scene.tokens?.get?.(request.casterTokenId)
+    if (token?.actor?.uuid !== caster.uuid) return null
+    const context = resolveSpellModificationContext(
+        spell,
+        request.selectedSpellModificationIds || [],
+    )
+    if (!context.valid || context.zone?.lifecycle !== 'persistent') return null
+    const zone = resolvePersistentZoneDuration(
+        materializeZoneGeometry(context.zone, request.maechtigeMagieQs),
+        caster,
+    )
+    if (
+        !zone ||
+        !foundry.utils.equals(zone, request.zone) ||
+        !foundry.utils.equals(context.preEffects, request.preEffects)
+    )
+        return null
+    const regionData = draft.toObject()
+    delete regionData._id
+    if (regionData.flags?.[FLAG_SCOPE]) delete regionData.flags[FLAG_SCOPE][DRAFT_FLAG_KEY]
+    const concentration =
+        request.concentration?.casterUuid === caster.uuid ? request.concentration : null
     const region = await createPersistentZone({
         scene,
-        regionData: request.regionData,
-        zone: request.zone,
-        preEffects: request.preEffects,
-        concentration: request.concentration || null,
+        regionData,
+        zone,
+        preEffects: context.preEffects,
+        concentration,
         dialog: {
-            item: { uuid: request.spellUuid },
-            actor: { uuid: request.casterActorUuid },
+            item: spell,
+            actor: caster,
             zoneCasterTokenId: request.casterTokenId,
             armedInputValues: request.armedInputValues,
             maneuverDurationBonus: request.maneuverDurationBonus,
             maechtigeMagieQs: request.maechtigeMagieQs,
-            getSelectedSpellModificationId: () => request.spellModificationId || '',
+            getSelectedSpellModificationId: () => context.selectedForms.at(-1)?.id || '',
         },
     })
     if (region && request.draftRegionId)
         await deleteZoneDraftRegion({
             scene,
             draftId: request.draftRegionId,
-            ownerUserId: request.draftOwnerUserId,
+            ownerUserId: owner.id,
             dialogId: request.dialogId,
         })
     return region

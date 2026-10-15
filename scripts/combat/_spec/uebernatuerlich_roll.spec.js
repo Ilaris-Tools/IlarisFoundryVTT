@@ -27,6 +27,7 @@ describe('UebernatuerlichDialog roll execution', () => {
 
     beforeEach(() => {
         jest.clearAllMocks()
+        global.foundry.utils.randomID = jest.fn(() => 'zone-request-id')
 
         mockRoll = {
             evaluate: jest.fn().mockResolvedValue({ _total: 20 }),
@@ -442,24 +443,29 @@ describe('UebernatuerlichDialog roll execution', () => {
         expect(dialog._isZonePlacementMissing()).toBe(false)
     })
 
-    test('cleans up a player-owned draft through the GM socket when placement is cancelled', async () => {
+    test('cleans up a player-owned draft through the authenticated caster update', async () => {
         const dialog = Object.create(UebernatuerlichDialog.prototype)
+        dialog.actor = { update: jest.fn() }
+        dialog.item = { uuid: 'Actor.caster.Item.spell' }
         dialog.zonePlacement = { draftId: 'zone-draft' }
         dialog.dialogId = 'zone-dialog'
         dialog.zoneCasterTokenId = 'caster-token'
         global.canvas = { scene: { id: 'scene-id' } }
         global.game.user = { id: 'player-id', isGM: false }
-        global.game.socket = { emit: jest.fn() }
 
         await expect(dialog._discardZoneDraft()).resolves.toBe(true)
 
-        expect(game.socket.emit).toHaveBeenCalledWith('system.Ilaris', {
-            type: 'deleteZoneDraft',
-            data: {
-                sceneId: 'scene-id',
-                draftId: 'zone-draft',
-                ownerUserId: 'player-id',
-                dialogId: 'zone-dialog',
+        expect(dialog.actor.update).toHaveBeenCalledWith({
+            'flags.Ilaris.gmSpellRequest': {
+                requestId: expect.any(String),
+                type: 'deleteZoneDraft',
+                data: {
+                    sceneId: 'scene-id',
+                    draftId: 'zone-draft',
+                    ownerUserId: 'player-id',
+                    dialogId: 'zone-dialog',
+                    spellUuid: dialog.item.uuid,
+                },
             },
         })
         expect(dialog.zonePlacement).toBeNull()
