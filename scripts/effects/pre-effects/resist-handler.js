@@ -1,4 +1,8 @@
 import { openSkillDialog } from '../../skills/skills-api.js'
+import {
+    buildAssociatedTalentOptions,
+    getOwnedSkillTalents,
+} from '../../dice/skill-dialog-options.js'
 import { toArray } from './pre-effects-processor.js'
 import { resolveTargetActorForDamage } from '../../combat/dialogs/shared-dialog-helpers.js'
 
@@ -169,20 +173,18 @@ async function handleResistClick(actor, preEffectData, button) {
 
         const skill = actor.profan.fertigkeiten[skillIndex]
 
-        // Build talent list from the skill's talents
-        const talentList = {}
-        const talente = skill.system.talente || []
-        for (const [i, tal] of talente.entries()) {
-            talentList[i] = tal.name
-        }
-        const initialTalent = resolveInitialResistTalent(talente, avoidTest.talent)
+        const { options: talentOptions } = await buildAssociatedTalentOptions(
+            skill.name,
+            getOwnedSkillTalents(actor, skill),
+        )
+        const initialTalent = resolveInitialResistTalent(talentOptions, avoidTest.talent)
 
         dialogOptions = {
             probeType: 'fertigkeit',
             fertigkeitKey: skillIndex,
             fertigkeitName: skill.name,
             pw: skill.system.pw,
-            talentList,
+            talentOptions,
             initialTalent,
             initialTalentKey: initialTalent ? undefined : '-2',
             success_val: resistDifficulty,

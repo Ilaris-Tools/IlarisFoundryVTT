@@ -110,7 +110,9 @@ function getEffects(actor) {
 
 function modifierMatchesContext(modifier, context) {
     const target = normalizeIlarisModifierTarget(modifier?.target)
-    if (target !== normalizeIlarisModifierTarget(context.target)) return false
+    const eligibleTargets = Array.isArray(context.target) ? context.target : [context.target]
+    if (!eligibleTargets.some((eligible) => target === normalizeIlarisModifierTarget(eligible)))
+        return false
     if ((modifier?.phase || IlarisModifierPhase.Roll) !== context.phase) return false
 
     const selector = modifier?.selector || {}

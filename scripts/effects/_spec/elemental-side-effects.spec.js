@@ -16,6 +16,35 @@ const defaults = [
 ]
 
 describe('elemental side-effect check selection', () => {
+    it('resolves a configured ID through one of the six implemented behaviors', () => {
+        const previousGame = global.game
+        global.game = {
+            settings: {
+                get: jest.fn(() =>
+                    JSON.stringify([
+                        {
+                            id: 'glut',
+                            label: 'Glutprobe',
+                            attribute: 'MU',
+                            behaviorKind: 'nachbrennen',
+                        },
+                    ]),
+                ),
+            },
+        }
+        try {
+            expect(resolveDamageElementalCheck({ effectId: 'glut', woundsInflicted: 2 })).toEqual({
+                effectIds: ['glut'],
+                attribute: 'MU',
+                difficulty: 20,
+            })
+            expect(
+                resolveDamageElementalCheck({ effectId: 'nachbrennen', woundsInflicted: 2 }),
+            ).toBeNull()
+        } finally {
+            global.game = previousGame
+        }
+    })
     it.each(defaults)('%s uses its default attribute and the wound threshold', (id, attribute) => {
         const input = { effectId: id, behavior: {}, woundsInflicted: 0 }
         expect(resolveDamageElementalCheck(input)).toBeNull()

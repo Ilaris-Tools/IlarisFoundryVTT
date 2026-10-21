@@ -58,7 +58,9 @@ export function prepareDamageTypeRows(types = [], sideEffects = {}) {
     return types.map((type) => {
         const behavior = type.behavior || {}
         const sideEffectKey = behavior.elementalSideEffect
-        const sideEffect = sideEffects[sideEffectKey]
+        const sideEffect = Object.hasOwn(sideEffects, sideEffectKey)
+            ? sideEffects[sideEffectKey]
+            : null
         return {
             ...type,
             behaviorChips: [
@@ -71,6 +73,49 @@ export function prepareDamageTypeRows(types = [], sideEffects = {}) {
                 : '',
             sideEffectAttribute:
                 behavior.elementalSideEffectAttribute || sideEffect?.attribute || '',
+        }
+    })
+}
+
+export function validateDamageTypeKey(value, types = [], existingValue = null) {
+    const key = String(value || '').trim()
+    if (!/^[A-Za-z0-9_]+$/.test(key)) {
+        throw new Error(
+            'Schadenstyp-Key: nur Buchstaben, Zahlen und Unterstrich, keine Leerzeichen verwenden.',
+        )
+    }
+    if (types.some((type) => type.value === key && type.value !== existingValue)) {
+        throw new Error(`Schadenstyp-Key ${key} ist bereits vorhanden.`)
+    }
+    if (existingValue && key !== existingValue) {
+        throw new Error(
+            'Ein bestehender Schadenstyp-Key kann wegen vorhandener Verweise nicht geändert werden.',
+        )
+    }
+    return key
+}
+
+export function getMappedSideEffectDamageTypes(types = [], sideEffects = {}) {
+    return types.filter((type) => Object.hasOwn(sideEffects, type.behavior?.elementalSideEffect))
+}
+
+/** Explicit editor action. Leave all nonempty mappings and unknown/custom types alone. */
+export function restoreMissingDefaultSideEffects(types = []) {
+    const defaults = Object.fromEntries(
+        DEFAULT_DAMAGE_TYPES.map((type) => [type.value, type.behavior]),
+    )
+    return types.map((type) => {
+        const defaultBehavior = defaults[type.value]
+        if (!defaultBehavior?.elementalSideEffect || type.behavior?.elementalSideEffect) return type
+        return {
+            ...type,
+            behavior: {
+                ...type.behavior,
+                elementalSideEffect: defaultBehavior.elementalSideEffect,
+                elementalSideEffectAttribute:
+                    type.behavior?.elementalSideEffectAttribute ||
+                    defaultBehavior.elementalSideEffectAttribute,
+            },
         }
     })
 }

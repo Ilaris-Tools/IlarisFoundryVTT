@@ -1,6 +1,7 @@
 import { PreEffectItemSheet, prepareZoneEditor, toPreEffectArray } from './pre-effect-item.js'
 import { getPreEffectCapabilities } from '../capabilities/pre-effect-capabilities.js'
 import { summarizeZone } from './summaries.js'
+import { getBetaCoverageForItem, loadBetaCoverageRegistry } from './beta-coverage.js'
 import {
     parsePreEffectProposal,
     createPreEffectReview,
@@ -40,6 +41,13 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
         context.spellModificationForms = this._getSpellModificationForms()
         context.spellModificationGroups = this._getSpellModificationGroups()
         context.zoneSummary = summarizeZone(this.item.system?.zone)
+        const hasCoverageSource =
+            this.document.inCompendium ||
+            this.document._stats?.compendiumSource ||
+            this.document.flags?.core?.sourceId
+        context.betaCoverage = hasCoverageSource
+            ? getBetaCoverageForItem(this.document, await loadBetaCoverageRegistry())
+            : null
         context.hasLLMPreEffectGeneration =
             game.user.isGM &&
             !!game.settings.get('Ilaris', 'llmApiUrl') &&

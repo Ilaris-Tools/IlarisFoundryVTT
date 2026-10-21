@@ -307,4 +307,130 @@ test.describe('E2E-057 · Active Effect editor', () => {
             reopened.locator('section[data-tab="changes"] [data-action="addChange"]'),
         ).toBeVisible()
     })
+
+    test('authors validated modifier selectors and preserves unknown legacy choices until removal', async ({}, testInfo) => {
+        const page = session!.page
+        await page.evaluate(
+            async ({ actorName, id }) => {
+                const effect = (game.actors?.getName(actorName) as any)?.effects.get(id)
+                await effect.update({
+                    'system.ilarisSource': 'ordinary',
+                    'system.ilarisModifiers': [
+                        {
+                            phase: 'roll',
+                            target: 'probe',
+                            value: '1',
+                            stacking: 'add',
+                            selector: {
+                                fertigkeit: ['Ehemalige Fertigkeit'],
+                                talent: [],
+                                situation: [],
+                            },
+                        },
+                    ],
+                })
+            },
+            { actorName: ACTOR_NAME, id: effectId },
+        )
+
+        const editor = await openEffectEditor()
+        await editor.locator('nav.sheet-tabs [data-tab="ilarisModifiers"]').click()
+        const section = editor.locator('section[data-tab="ilarisModifiers"]')
+        await expect(
+            section.locator('select[name="system.ilarisSource"] option:checked'),
+        ).toHaveText('Profan')
+        const target = section.locator('select[name="system.ilarisModifiers.0.target"]')
+        await expect(target.locator('option[value="probe"]')).toHaveText('Probe (allgemein)')
+        await expect(target.locator('option[value="talent"]')).toHaveText(
+            'Talentprobe (gewähltes Talent)',
+        )
+        await expect(
+            section.locator('.ilaris-modifier-card .hint', { hasText: 'gewähltem Talent' }),
+        ).toBeVisible()
+
+        const skill = section.locator('.ilaris-selector-picker[data-selector-kind="fertigkeit"]')
+        await expect(skill.locator('.ilaris-selector-chip.unknown')).toContainText(
+            'Ehemalige Fertigkeit (unbekannt)',
+        )
+        await skill.locator('.ilaris-selector-search').fill('Frei erfundene Fertigkeit')
+        await skill.locator('.ilaris-selector-add').click()
+        const invalidChoiceDiagnostic =
+            'warning: Bitte einen gültigen Eintrag aus der Vorschlagsliste wählen.'
+        await expect
+            .poll(() => diagnostics.some((entry) => entry.startsWith(invalidChoiceDiagnostic)))
+            .toBe(true)
+        diagnostics = diagnostics.filter((entry) => !entry.startsWith(invalidChoiceDiagnostic))
+        await expect(skill.locator('input[type="hidden"]')).toHaveValue('Ehemalige Fertigkeit')
+        await skill.locator('.ilaris-selector-search').fill('Selbstbeherrschung')
+        await skill.locator('.ilaris-selector-add').click()
+        await expect(skill.locator('input[type="hidden"]')).toHaveValue(
+            'Ehemalige Fertigkeit, Selbstbeherrschung',
+        )
+
+        const talent = section.locator('.ilaris-selector-picker[data-selector-kind="talent"]')
+        await talent.locator('.ilaris-selector-search').fill('Zähigkeit')
+        await talent.locator('.ilaris-selector-add').click()
+        await expect(talent.locator('input[type="hidden"]')).toHaveValue('Zähigkeit')
+
+        const situation = section.locator('.ilaris-selector-picker[data-selector-kind="situation"]')
+        await situation.locator('.ilaris-selector-search').fill('Rededuell')
+        await situation.locator('.ilaris-selector-add').click()
+        await expect(situation.locator('input[type="hidden"]')).toHaveValue('sozialesDuell')
+        await section.screenshot({
+            path: testInfo.outputPath('modifier-selectors-with-legacy.png'),
+        })
+        await editor.locator('footer.form-footer button[type="submit"]').click()
+        await page.waitForFunction(
+            ({ actorName, id }) => {
+                const effect = (game.actors?.getName(actorName) as any)?.effects.get(id)
+                return (
+                    effect?.system?.ilarisModifiers?.[0]?.selector?.situation?.[0] ===
+                    'sozialesDuell'
+                )
+            },
+            { actorName: ACTOR_NAME, id: effectId },
+        )
+        expect(
+            await page.evaluate(
+                ({ actorName, id }) => {
+                    const effect = (game.actors?.getName(actorName) as any)?.effects.get(id)
+                    return {
+                        source: effect?.system?.ilarisSource,
+                        target: effect?.system?.ilarisModifiers?.[0]?.target,
+                        selector: effect?.system?.ilarisModifiers?.[0]?.selector,
+                    }
+                },
+                { actorName: ACTOR_NAME, id: effectId },
+            ),
+        ).toEqual({
+            source: 'ordinary',
+            target: 'probe',
+            selector: {
+                fertigkeit: ['Ehemalige Fertigkeit', 'Selbstbeherrschung'],
+                talent: ['Zähigkeit'],
+                situation: ['sozialesDuell'],
+            },
+        })
+
+        await closeOpenApplications(page)
+        const reopened = await openEffectEditor()
+        await reopened.locator('nav.sheet-tabs [data-tab="ilarisModifiers"]').click()
+        const legacy = reopened.locator('.ilaris-selector-picker[data-selector-kind="fertigkeit"]')
+        await expect(legacy.locator('.ilaris-selector-chip.unknown')).toContainText(
+            'Ehemalige Fertigkeit',
+        )
+        await legacy.locator('.ilaris-selector-chip.unknown .ilaris-selector-remove').click()
+        await expect(legacy.locator('input[type="hidden"]')).toHaveValue('Selbstbeherrschung')
+        await reopened.locator('footer.form-footer button[type="submit"]').click()
+        await page.waitForFunction(
+            ({ actorName, id }) => {
+                const effect = (game.actors?.getName(actorName) as any)?.effects.get(id)
+                return (
+                    effect?.system?.ilarisModifiers?.[0]?.selector?.fertigkeit?.join(',') ===
+                    'Selbstbeherrschung'
+                )
+            },
+            { actorName: ACTOR_NAME, id: effectId },
+        )
+    })
 })

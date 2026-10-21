@@ -452,6 +452,74 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
         await expect(fertigkeitDialog).toContainText(String(RESIST_DIFFICULTY))
     })
 
+    test('Konfiguriertes nicht erworbenes Talent bleibt in der Widerstandsprobe gewählt', async ({}, testInfo) => {
+        const page = session!.page
+        const diagnostics: string[] = []
+        const onConsole = (message: import('@playwright/test').ConsoleMessage) => {
+            if (['warning', 'error'].includes(message.type())) diagnostics.push(message.text())
+        }
+        const onPageError = (error: Error) => diagnostics.push(error.message)
+        page.on('console', onConsole)
+        page.on('pageerror', onPageError)
+        try {
+            const fixture = await page.evaluate(
+                async ({ actorName, spellName }) => {
+                    const actor = game.actors.getName(actorName) as any
+                    const entries: any[] = []
+                    for (const packId of JSON.parse(
+                        game.settings.get('Ilaris', 'talentePacks') || '[]',
+                    )) {
+                        const pack = game.packs.get(packId)
+                        if (!pack) throw new Error(`Configured talent pack missing: ${packId}`)
+                        entries.push(
+                            ...Array.from(
+                                await pack.getIndex({ fields: ['type', 'system.fertigkeit'] }),
+                            ),
+                        )
+                    }
+                    const skills = Array.from(actor.profan.fertigkeiten ?? []) as any[]
+                    const candidate = entries.find((entry) => {
+                        if (entry.type !== 'talent') return false
+                        const skill = skills.find((item) => item.name === entry.system?.fertigkeit)
+                        return (
+                            skill &&
+                            !(skill.system.talente || []).some(
+                                (item: any) => item.name === entry.name,
+                            )
+                        )
+                    })
+                    if (!candidate)
+                        throw new Error('Need an associated unpurchased resistance talent')
+                    const skill = skills.find((item) => item.name === candidate.system.fertigkeit)
+                    const spell = actor.items.find((item: any) => item.name?.includes(spellName))
+                    const preEffects = foundry.utils.deepClone(spell.system.preEffects)
+                    for (const preEffect of preEffects) {
+                        preEffect.avoidTest.fertigkeit = skill.name
+                        preEffect.avoidTest.talent = candidate.name
+                        preEffect.avoidTest.attribut = ''
+                    }
+                    await spell.update({ 'system.preEffects': preEffects })
+                    return { talent: candidate.name, pw: skill.system.pw }
+                },
+                { actorName: ACTOR_NAME, spellName: SPELL_NAME },
+            )
+
+            const dialog = await openResistDialog(page)
+            const selected = dialog.locator('select[id^="talent-"] option:checked')
+            await expect(selected).toContainText(`${fixture.talent} · nicht erworben`)
+            await expect(dialog.locator('.base-value')).toContainText(`Basis PW: ${fixture.pw}`)
+            await dialog.screenshot({ path: testInfo.outputPath('resist-unpurchased-talent.png') })
+        } finally {
+            page.off('console', onConsole)
+            page.off('pageerror', onPageError)
+        }
+        expect(
+            diagnostics.filter(
+                (message) => message !== 'Waffeneigenschaft "Test" not found - skipping',
+            ),
+        ).toEqual([])
+    })
+
     test('tied automatic casting rolls immediately without a Fertigkeit choice', async () => {
         const page = session!.page
         verifyTiedFixture = true
@@ -677,7 +745,7 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
 
         const dialog = await openResistDialog(page)
         await expect(dialog.locator('select[id^="talent-"] option:checked')).toHaveText(
-            `${configured.talent} (PW(T))`,
+            `${configured.talent} · erworben (PW(T))`,
         )
         await expect(dialog).toContainText(configured.skill)
     })

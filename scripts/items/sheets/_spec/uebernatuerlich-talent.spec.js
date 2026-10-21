@@ -108,6 +108,37 @@ describe('UebernatuerlichTalentSheet shared Pre-Effect composition', () => {
             hasLLMPreEffectGeneration: true,
         })
     })
+
+    it('prepares exact source beta coverage for the read-only sheet panel', async () => {
+        global.CONFIG = { ILARIS: { attribute: [] }, statusEffects: {} }
+        global.game.user = { isGM: true }
+        global.game.packs = new Map()
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                'Compendium.Ilaris.zauberspruche-und-rituale.Item.test': {
+                    decision: 'bounded-partial',
+                    label: 'Teilweise',
+                    description: 'Rest manuell.',
+                },
+            }),
+        })
+        const sheet = new UebernatuerlichTalentSheet()
+        sheet.item = { system: {} }
+        sheet.document = {
+            actor: null,
+            inCompendium: true,
+            uuid: 'Compendium.Ilaris.zauberspruche-und-rituale.Item.test',
+            type: 'zauber',
+        }
+        const context = await sheet._prepareContext({})
+        expect(context.betaCoverage).toMatchObject({
+            label: 'Teilweise',
+            description: 'Rest manuell.',
+            isTemplate: false,
+        })
+        delete global.fetch
+    })
 })
 
 describe('UebernatuerlichTalentSheet LLM review flow', () => {

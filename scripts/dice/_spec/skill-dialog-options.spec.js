@@ -1,6 +1,8 @@
 import {
+    buildAssociatedTalentOptions,
     buildAttributeProbeDialogOptions,
     buildFertigkeitProbeDialogOptions,
+    getOwnedSkillTalents,
 } from '../skill-dialog-options.js'
 
 describe('skill dialog option builders', () => {
@@ -60,5 +62,67 @@ describe('skill dialog option builders', () => {
         })
 
         expect(options.skillCategory).toBe('koerperlich')
+    })
+})
+
+describe('associated profane talent options', () => {
+    beforeEach(() => {
+        global.game = {
+            settings: { get: jest.fn(() => '["Ilaris.talents"]') },
+            packs: new Map(),
+        }
+    })
+
+    it('offers associated purchased and unpurchased talents once', async () => {
+        game.packs.set('Ilaris.talents', {
+            getIndex: jest.fn(async () => [
+                { name: 'Zähigkeit', type: 'talent', system: { fertigkeit: 'Selbstbeherrschung' } },
+                { name: 'Zähigkeit', type: 'talent', system: { fertigkeit: 'Selbstbeherrschung' } },
+                {
+                    name: 'Wachsamkeit',
+                    type: 'talent',
+                    system: { fertigkeit: 'Selbstbeherrschung' },
+                },
+                { name: 'Fährtenlesen', type: 'talent', system: { fertigkeit: 'Wildnisleben' } },
+            ]),
+        })
+
+        const result = await buildAssociatedTalentOptions('Selbstbeherrschung', [
+            { name: 'Wachsamkeit' },
+        ])
+
+        expect(result).toEqual({
+            options: [
+                { name: 'Wachsamkeit', owned: true },
+                { name: 'Zähigkeit', owned: false },
+            ],
+            missingPacks: [],
+        })
+    })
+
+    it('keeps owned talents and reports unavailable packs', async () => {
+        const result = await buildAssociatedTalentOptions('Selbstbeherrschung', [
+            { name: 'Wachsamkeit' },
+        ])
+        expect(result.options).toEqual([{ name: 'Wachsamkeit', owned: true }])
+        expect(result.missingPacks).toEqual(['Ilaris.talents'])
+    })
+
+    it('handles empty pack settings and an empty owned list', async () => {
+        game.settings.get.mockReturnValue('[]')
+        expect(await buildAssociatedTalentOptions('Selbstbeherrschung', [])).toEqual({
+            options: [],
+            missingPacks: [],
+        })
+    })
+
+    it('recognizes an embedded talent omitted from a prepared skill', () => {
+        const actor = {
+            items: [
+                { name: 'Zähigkeit', type: 'talent', system: { fertigkeit: 'Selbstbeherrschung' } },
+            ],
+        }
+        const skill = { name: 'Selbstbeherrschung', system: { talente: [] } }
+        expect(getOwnedSkillTalents(actor, skill)).toEqual(actor.items)
     })
 })

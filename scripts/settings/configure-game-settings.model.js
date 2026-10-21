@@ -28,6 +28,7 @@ export const IlarisGameSettingNames = {
     lastSeenBreakingChangesVersion: 'lastSeenBreakingChangesVersion',
     lepSystem: 'lepSystem',
     damageTypes: 'damageTypes',
+    sideEffectDefinitions: 'sideEffectDefinitions',
     supernaturalEffectStacking: 'supernaturalEffectStacking',
     llmApiUrl: 'llmApiUrl',
     llmApiKey: 'llmApiKey',

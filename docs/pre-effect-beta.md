@@ -8,6 +8,8 @@ Die Beta prüft und beschreibt **814** Zauber und Liturgien. **7** Einträge sin
 
 Der Status beschreibt die **Wirkung nach der Zauber- oder Liturgieprobe**. Eine normale Probe und ihre Kosten können auch bei „Manuell“ oder „Zurückgestellt“ im System abgewickelt werden; die anschließende Regelwirkung übernimmt dann die Runde.
 
+Eine kurze Einführung mit Bildern steht im [bebilderten Beta-Leitfaden](pre-effect-beta-guide.md).
+
 ## Was die Angaben bedeuten
 
 - **Vollständig (7):** Die geprüfte mechanische Regelwirkung ist umgesetzt.

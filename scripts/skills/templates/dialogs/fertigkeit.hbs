@@ -34,12 +34,14 @@
     {{#if hasTalents}}
     <div class="flexrow">
         <label for="talent-{{dialogId}}">Talent:</label>
-        <select id="talent-{{dialogId}}" style="max-width: 200px;">
+        <select id="talent-{{dialogId}}" style="max-width: 320px; width: 100%;">
             <option value="-3" {{#if (ifEq selectedTalentKey "-3")}}selected{{/if}}>Bitte Talentwahl treffen</option>
             <option value="-2" {{#if (ifEq selectedTalentKey "-2")}}selected{{/if}}>Fertigkeitsprobe ohne Talent (PW)</option>
+            {{#if hasOwnedTalents}}
             <option value="-1" {{#if (ifEq selectedTalentKey "-1")}}selected{{/if}}>Talentprobe mit allgemeinem Talent (PW(T))</option>
-            {{#each talentList as |talentName key|}}
-            <option value="{{key}}" {{#if (ifEq key ../selectedTalentKey)}}selected{{/if}}>{{talentName}} (PW(T))</option>
+            {{/if}}
+            {{#each talentOptions as |talent|}}
+            <option value="{{talent.key}}" {{#if (ifEq talent.key ../selectedTalentKey)}}selected{{/if}}>{{talent.label}}</option>
             {{/each}}
         </select>
     </div>

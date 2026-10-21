@@ -25,6 +25,27 @@ const {
 } = require('../../capabilities/pre-effect-capabilities.js')
 
 describe('PreEffectItemSheet', () => {
+    it('offers configured side effects and keeps unknown authored IDs visible', () => {
+        global.game.settings.get.mockImplementation((_scope, key) => {
+            if (key === 'sideEffectDefinitions')
+                return JSON.stringify([
+                    { id: 'glut', label: 'Glut', attribute: 'KO', behaviorKind: 'nachbrennen' },
+                ])
+            return '[]'
+        })
+        const sheet = Object.create(PreEffectItemSheet.prototype)
+        expect(sheet._getSideEffectOptions({ elementalSideEffectIds: ['glut', 'legacy'] })).toEqual(
+            [
+                { id: 'glut', label: 'Glut', selected: true },
+                { id: 'legacy', label: 'Unbekannter Nebeneffekt (legacy)', selected: true },
+            ],
+        )
+        expect(
+            normalizePreEffect({
+                elementalSideEffectSelection: { __present: 'true', glut: 'true', legacy: 'true' },
+            }).elementalSideEffectIds,
+        ).toEqual(['glut', 'legacy'])
+    })
     it('shows configured damage labels in card chips and nested damage summaries', () => {
         global.game.settings.get.mockImplementation((_scope, key) =>
             key === 'damageTypes' ? '[{"value":"TRUE_DAMAGE","label":"SP-Schaden"}]' : '[]',

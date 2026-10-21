@@ -263,6 +263,14 @@ describe('IlarisActiveEffectConfig._getIlarisTimingData', () => {
 })
 
 describe('IlarisActiveEffectConfig tabs and duration submission', () => {
+    test('presents distinct roll target labels and the Profan source without changing identifiers', async () => {
+        const { IlarisModifierSourceLabels, IlarisModifierTargetLabels } =
+            await import('../utils/ilaris-modifier-constants.js')
+        expect(IlarisModifierSourceLabels.ordinary).toBe('Profan')
+        expect(IlarisModifierTargetLabels.probe).toBe('Probe (allgemein)')
+        expect(IlarisModifierTargetLabels.talent).toBe('Talentprobe (gewähltes Talent)')
+    })
+
     test('has four unique tabs in the requested order and keeps the footer after tab content', () => {
         const tabs = IlarisActiveEffectConfig.TABS.sheet.tabs
         expect(tabs.map((tab) => [tab.id, tab.label])).toEqual([
@@ -341,6 +349,49 @@ describe('IlarisActiveEffectConfig tabs and duration submission', () => {
             })
             expect(cfg.document.update).toHaveBeenCalledWith(
                 expect.objectContaining({ duration: { expiry: null } }),
+            )
+        } finally {
+            global.foundry.utils.expandObject = expandObject
+        }
+    })
+
+    test('retains canonical source, target and legacy selector values on form submission', async () => {
+        const cfg = new IlarisActiveEffectConfig()
+        cfg.document = { parent: null, update: jest.fn() }
+        const expandObject = global.foundry.utils.expandObject
+        global.foundry.utils.expandObject = (flat) => {
+            const expanded = {}
+            for (const [key, value] of Object.entries(flat)) {
+                global.foundry.utils.setProperty(expanded, key, value)
+            }
+            return expanded
+        }
+        try {
+            await IlarisActiveEffectConfig.DEFAULT_OPTIONS.form.handler.call(cfg, null, null, {
+                object: {
+                    'system.ilarisSource': 'ordinary',
+                    'system.ilarisModifiers.0.phase': 'roll',
+                    'system.ilarisModifiers.0.target': 'talent',
+                    'system.ilarisModifiers.0.selector.talent': 'Zähigkeit, Ehemaliges Talent',
+                    'system.ilarisModifiers.0.selector.situation': 'sozialesDuell',
+                },
+            })
+            expect(cfg.document.update).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    system: expect.objectContaining({
+                        ilarisSource: 'ordinary',
+                        ilarisModifiers: [
+                            expect.objectContaining({
+                                target: 'talent',
+                                selector: {
+                                    fertigkeit: [],
+                                    talent: ['Zähigkeit', 'Ehemaliges Talent'],
+                                    situation: ['sozialesDuell'],
+                                },
+                            }),
+                        ],
+                    }),
+                }),
             )
         } finally {
             global.foundry.utils.expandObject = expandObject

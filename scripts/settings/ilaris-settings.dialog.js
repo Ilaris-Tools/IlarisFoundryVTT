@@ -7,8 +7,19 @@ import {
     normalizeDamageType,
     prepareDamageTypeRows,
     serializeDefaultDamageTypes,
+    validateDamageTypeKey,
+    restoreMissingDefaultSideEffects,
 } from './damage-types.js'
-import { ELEMENTAL_SIDE_EFFECTS } from '../effects/elemental-side-effects.js'
+import {
+    getConfiguredSideEffectDefinitions,
+    indexSideEffectDefinitions,
+    itemReferencesSideEffect,
+    normalizeSideEffectDefinition,
+    resolveSideEffectSelection,
+    serializeDefaultSideEffectDefinitions,
+    SIDE_EFFECT_BEHAVIOR_OPTIONS,
+    validateSideEffectDefinitions,
+} from './side-effect-definitions.js'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 const TAB_IDS = {
@@ -76,6 +87,7 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
     constructor(options = {}) {
         super(options)
         this.damageTypes = null
+        this.sideEffectDefinitions = null
     }
 
     async _prepareContext(options) {
@@ -159,7 +171,20 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
         }
 
         context.damageTypes = this.damageTypes ??= this._parseDamageTypes()
-        context.damageTypeRows = prepareDamageTypeRows(context.damageTypes, ELEMENTAL_SIDE_EFFECTS)
+        context.sideEffectDefinitions = this.sideEffectDefinitions ??= [
+            ...getConfiguredSideEffectDefinitions(),
+        ]
+        context.sideEffectRows = context.sideEffectDefinitions.map((definition) => ({
+            ...definition,
+            behaviorLabel:
+                SIDE_EFFECT_BEHAVIOR_OPTIONS.find(
+                    (option) => option.value === definition.behaviorKind,
+                )?.label || definition.behaviorKind,
+        }))
+        context.damageTypeRows = prepareDamageTypeRows(
+            context.damageTypes,
+            indexSideEffectDefinitions(context.sideEffectDefinitions),
+        )
 
         return context
     }
@@ -243,6 +268,89 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
     _onRender(context, options) {
         super._onRender(context, options)
 
+        this.element
+            .querySelector('.add-side-effect-definition')
+            ?.addEventListener('click', async (event) => {
+                event.preventDefault()
+                const definition = await this.#openSideEffectDialog()
+                if (!definition) return
+                this.sideEffectDefinitions.push(definition)
+                this.render()
+            })
+
+        this.element
+            .querySelector('.side-effect-definition-list')
+            ?.addEventListener('click', async (event) => {
+                const editButton = event.target.closest('.edit-side-effect-definition')
+                const deleteButton = event.target.closest('.delete-side-effect-definition')
+                if (!editButton && !deleteButton) return
+                event.preventDefault()
+                const index = Number((editButton || deleteButton).dataset.index)
+                const existing = this.sideEffectDefinitions[index]
+                if (!existing) return
+                if (deleteButton) {
+                    const usedByDamageType = this.damageTypes.some(
+                        (type) => type.behavior?.elementalSideEffect === existing.id,
+                    )
+                    const usedByWorldItem = [
+                        ...game.items,
+                        ...[...game.actors].flatMap((actor) => [...actor.items]),
+                    ].some((item) => itemReferencesSideEffect(item, existing.id))
+                    let usedByCompendium = false
+                    if (!usedByDamageType && !usedByWorldItem) {
+                        try {
+                            for (const pack of game.packs) {
+                                if (pack.documentName !== 'Item') continue
+                                const index = await pack.getIndex({
+                                    fields: ['system.preEffects', 'system.spellModifications'],
+                                })
+                                if (
+                                    [...index].some((item) =>
+                                        itemReferencesSideEffect(item, existing.id),
+                                    )
+                                ) {
+                                    usedByCompendium = true
+                                    break
+                                }
+                            }
+                        } catch (error) {
+                            console.warn(
+                                'Ilaris | Failed to inspect compendium side-effect references:',
+                                error,
+                            )
+                            ui.notifications.warn(
+                                'Nebeneffekt kann nicht gelöscht werden: Kompendium-Verweise konnten nicht geprüft werden.',
+                            )
+                            return
+                        }
+                    }
+                    if (usedByDamageType || usedByWorldItem || usedByCompendium) {
+                        ui.notifications.warn(
+                            `Nebeneffekt ${existing.id} wird bereits verwendet und kann nicht gelöscht werden.`,
+                        )
+                        return
+                    }
+                    this.sideEffectDefinitions.splice(index, 1)
+                    this.render()
+                    return
+                }
+                const definition = await this.#openSideEffectDialog(existing)
+                if (!definition) return
+                this.sideEffectDefinitions[index] = definition
+                this.render()
+            })
+
+        this.element
+            .querySelector('.restore-default-side-effects')
+            ?.addEventListener('click', (event) => {
+                event.preventDefault()
+                this.damageTypes = restoreMissingDefaultSideEffects(this.damageTypes)
+                ui.notifications.info(
+                    'Fehlende Standardzuordnungen ergänzt. Bitte vor dem Speichern prüfen.',
+                )
+                this.render()
+            })
+
         this.element.querySelector('.add-damage-type')?.addEventListener('click', async (event) => {
             event.preventDefault()
             const damageType = await this.#openDamageTypeDialog()
@@ -276,16 +384,27 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
     }
 
     async #openDamageTypeDialog(existing = null) {
+        const sideEffects = this.sideEffectDefinitions ?? getConfiguredSideEffectDefinitions()
+        const definition = sideEffects.find(
+            (entry) => entry.id === existing?.behavior?.elementalSideEffect,
+        )
+        const existingUnknownId =
+            existing?.behavior?.elementalSideEffect && !definition
+                ? existing.behavior.elementalSideEffect
+                : null
         const html = await foundry.applications.handlebars.renderTemplate(
             'systems/Ilaris/scripts/settings/templates/damage-type-dialog.hbs',
             {
                 value: existing?.value || '',
                 label: existing?.label || '',
                 behavior: existing?.behavior || {},
+                sideEffectLabel:
+                    definition?.label ||
+                    (existingUnknownId ? `Unbekannter Nebeneffekt (${existingUnknownId})` : ''),
+                sideEffectOptions: sideEffects,
+                existingUnknownId,
                 attributeOptions: CONFIG.ILARIS.attribute || [],
-                defaultElementalAttribute:
-                    ELEMENTAL_SIDE_EFFECTS[existing?.behavior?.elementalSideEffect]?.attribute ||
-                    '',
+                defaultElementalAttribute: definition?.attribute || '',
             },
         )
         const content = document.createElement('div')
@@ -303,8 +422,51 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
             ui.notifications.warn('Schadenstypen benötigen einen Key und einen Anzeigenamen.')
             return null
         }
+        try {
+            validateDamageTypeKey(value, this.damageTypes, existing?.value)
+            const elementalSideEffect = resolveSideEffectSelection(
+                formData.elementalSideEffect,
+                sideEffects,
+                existingUnknownId,
+            )
+            return normalizeDamageType({ ...formData, value, label, elementalSideEffect })
+        } catch (error) {
+            ui.notifications.warn(error.message)
+            return null
+        }
+    }
 
-        return normalizeDamageType({ ...formData, value, label })
+    async #openSideEffectDialog(existing = null) {
+        const html = await foundry.applications.handlebars.renderTemplate(
+            'systems/Ilaris/scripts/settings/templates/side-effect-definition-dialog.hbs',
+            {
+                definition: existing || {},
+                existing: Boolean(existing),
+                behaviorOptions: SIDE_EFFECT_BEHAVIOR_OPTIONS,
+                attributeOptions: CONFIG.ILARIS.attribute || [],
+            },
+        )
+        const content = document.createElement('div')
+        content.innerHTML = html
+        const formData = await foundry.applications.api.DialogV2.input({
+            window: { title: existing ? 'Nebeneffekt bearbeiten' : 'Neuer Nebeneffekt' },
+            content,
+            ok: { label: 'Übernehmen' },
+        })
+        if (!formData) return null
+        try {
+            if (existing && formData.id !== existing.id)
+                throw new Error('Ein bestehender Nebeneffekt-Key kann nicht geändert werden.')
+            const definition = normalizeSideEffectDefinition(formData)
+            validateSideEffectDefinitions([
+                ...this.sideEffectDefinitions.filter((entry) => entry.id !== existing?.id),
+                definition,
+            ])
+            return definition
+        } catch (error) {
+            ui.notifications.warn(error.message)
+            return null
+        }
     }
 
     _generateAllPacksContext() {
@@ -573,6 +735,10 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
 
         if (isGM) {
             await setIfChanged(
+                IlarisGameSettingNames.sideEffectDefinitions,
+                JSON.stringify(this.sideEffectDefinitions ?? getConfiguredSideEffectDefinitions()),
+            )
+            await setIfChanged(
                 IlarisGameSettingNames.damageTypes,
                 JSON.stringify(this.damageTypes ?? this._parseDamageTypes()),
             )
@@ -626,6 +792,10 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
                 {
                     name: IlarisGameSettingNames.damageTypes,
                     value: serializeDefaultDamageTypes(),
+                },
+                {
+                    name: IlarisGameSettingNames.sideEffectDefinitions,
+                    value: serializeDefaultSideEffectDefinitions(),
                 },
                 { name: IlarisAutomatisierungSettingNames.useSceneEnvironment, value: true },
                 { name: IlarisAutomatisierungSettingNames.useTargetSelection, value: false },

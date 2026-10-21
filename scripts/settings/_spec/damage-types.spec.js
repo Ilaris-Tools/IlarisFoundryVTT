@@ -3,10 +3,45 @@ import {
     normalizeDamageType,
     prepareDamageTypeRows,
     serializeDefaultDamageTypes,
+    validateDamageTypeKey,
+    restoreMissingDefaultSideEffects,
+    getMappedSideEffectDamageTypes,
 } from '../damage-types.js'
 import { ELEMENTAL_SIDE_EFFECTS } from '../../effects/elemental-side-effects.js'
 
 describe('damage-type defaults and editing', () => {
+    it('validates unique technical keys and repairs missing defaults without replacing custom choices', () => {
+        expect(() => validateDamageTypeKey('FEUER', DEFAULT_DAMAGE_TYPES, 'FEUER')).not.toThrow()
+        expect(() => validateDamageTypeKey('A B', DEFAULT_DAMAGE_TYPES)).toThrow(/Key/)
+        expect(() => validateDamageTypeKey('PROFAN', DEFAULT_DAMAGE_TYPES)).toThrow(/bereits/)
+        const custom = DEFAULT_DAMAGE_TYPES.map((type) => ({
+            ...type,
+            behavior: { ...type.behavior },
+        }))
+        custom.find((type) => type.value === 'FEUER').behavior.elementalSideEffect = null
+        custom.find((type) => type.value === 'EIS').behavior.elementalSideEffect = 'nachbrennen'
+        const repaired = restoreMissingDefaultSideEffects(custom)
+        expect(repaired.find((type) => type.value === 'FEUER').behavior.elementalSideEffect).toBe(
+            'nachbrennen',
+        )
+        expect(repaired.find((type) => type.value === 'EIS').behavior.elementalSideEffect).toBe(
+            'nachbrennen',
+        )
+        expect(
+            custom.find((type) => type.value === 'FEUER').behavior.elementalSideEffect,
+        ).toBeNull()
+        expect(
+            getMappedSideEffectDamageTypes(repaired, { nachbrennen: { label: 'Nachbrennen' } }).map(
+                (type) => type.value,
+            ),
+        ).toEqual(['FEUER', 'EIS'])
+        expect(
+            getMappedSideEffectDamageTypes(
+                [{ value: 'INVALID', behavior: { elementalSideEffect: 'toString' } }],
+                {},
+            ),
+        ).toEqual([])
+    })
     it('prepares all default rows with separate behavior chips and six localized elemental effects', () => {
         const persistedDefaults = serializeDefaultDamageTypes()
         const rows = prepareDamageTypeRows(DEFAULT_DAMAGE_TYPES, ELEMENTAL_SIDE_EFFECTS)

@@ -1,5 +1,6 @@
 import { IlarisSettingsDialog } from './ilaris-settings.dialog.js'
 import { serializeDefaultDamageTypes } from './damage-types.js'
+import { serializeDefaultSideEffectDefinitions } from './side-effect-definitions.js'
 
 import {
     IlarisGameSettingNames,
@@ -144,6 +145,15 @@ export const registerIlarisGameSettings = () => {
             type: String,
             scope: 'world',
             default: serializeDefaultDamageTypes(),
+        },
+        {
+            settingsName: IlarisGameSettingNames.sideEffectDefinitions,
+            name: 'Nebeneffekte',
+            hint: 'Konfiguriert Anzeigenamen, Prüfattribut und eine der vorhandenen Wirkungen für Nebeneffekte.',
+            config: false,
+            type: String,
+            scope: 'world',
+            default: serializeDefaultSideEffectDefinitions(),
         },
         {
             settingsName: IlarisGameSettingNames.supernaturalEffectStacking,

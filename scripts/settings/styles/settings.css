@@ -43,14 +43,17 @@
 /* ----------------------------------------- */
 .ilaris.settings-dialog .setting-row {
   display: grid;
-  grid-template-columns: minmax(0, 390px) minmax(18px, 280px);
+  grid-template-columns: minmax(0, 1fr) minmax(18px, 260px);
   align-items: flex-start;
-  justify-content: start;
-  max-width: 720px;
+  width: 100%;
   gap: 12px;
   padding: 10px 8px;
   border-bottom: 1px solid rgba(0, 0, 0, 0.2);
   border-radius: 6px;
+}
+
+.ilaris.settings-dialog .setting-row:has(> input[type='checkbox']) {
+  grid-template-columns: minmax(0, 1fr) 24px;
 }
 
 /* .ilaris.settings-dialog .setting-row:hover {
@@ -186,7 +189,8 @@
 }
 
 @media (max-width: 900px) {
-  .ilaris.settings-dialog .setting-row {
+  .ilaris.settings-dialog .setting-row,
+  .ilaris.settings-dialog .setting-row:has(> input[type='checkbox']) {
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
   }
@@ -249,7 +253,7 @@
 }
 
 .ilaris.settings-dialog .automation-settings-group {
-  max-width: 720px;
+  width: 100%;
 }
 
 .damage-type-key {
@@ -328,4 +332,14 @@
 .ilaris.settings-dialog .setting-row.damage-types {
   display: block;
   max-width: none;
+}
+
+.ilaris.settings-dialog .setting-row.side-effect-definitions {
+  display: block;
+  max-width: none;
+}
+
+.ilaris.settings-dialog .side-effect-definition-list {
+  width: 100%;
+  min-width: 0;
 }

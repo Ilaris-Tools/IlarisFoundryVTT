@@ -93,6 +93,11 @@ const definitions = Object.freeze([
     },
 ])
 
+/** Canonical situation choices for semantic modifier authoring. */
+export const IlarisRollSituationOptions = Object.freeze(
+    definitions.map(({ id, label }) => ({ value: id, label })),
+)
+
 const definitionById = new Map(definitions.map((definition) => [definition.id, definition]))
 
 export const IlarisSkillSituationOptions = Object.freeze(

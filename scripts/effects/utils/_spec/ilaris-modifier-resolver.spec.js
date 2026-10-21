@@ -31,6 +31,47 @@ function resolve(effects, context = {}) {
 }
 
 describe('resolveIlarisModifiers', () => {
+    it('compares supernatural general and talent targets for one selected talent check', () => {
+        const effects = [
+            effect('Allgemeine Selbstbeherrschung', [
+                {
+                    phase: 'roll',
+                    target: 'probe',
+                    value: '1',
+                    stacking: 'strongest-supernatural',
+                    selector: { fertigkeit: ['Selbstbeherrschung'] },
+                },
+            ]),
+            effect('Zähigkeit', [
+                {
+                    phase: 'roll',
+                    target: 'talent',
+                    value: '10',
+                    stacking: 'strongest-supernatural',
+                    selector: { talent: ['Zähigkeit'] },
+                },
+            ]),
+        ]
+        const result = resolve(effects, {
+            target: ['probe', 'talent'],
+            fertigkeit: 'Selbstbeherrschung',
+            talent: 'Zähigkeit',
+        })
+        expect(result.value).toBe(10)
+        expect(result.selected.map((entry) => entry.sourceName)).toEqual(['Zähigkeit'])
+        expect(result.suppressed.map((entry) => entry.sourceName)).toEqual([
+            'Allgemeine Selbstbeherrschung',
+        ])
+        expect(result.ledger.map((entry) => entry.status)).toEqual(['applied', 'suppressed'])
+
+        const generalOnly = resolve(effects, {
+            target: 'probe',
+            fertigkeit: 'Selbstbeherrschung',
+            talent: '',
+        })
+        expect(generalOnly.value).toBe(1)
+    })
+
     it('suppresses a same-effect general +1 AT behind a matching +2 Klingenwaffen component', () => {
         const result = resolve([
             effect('Attributo', [

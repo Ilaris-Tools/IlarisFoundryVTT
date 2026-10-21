@@ -373,15 +373,16 @@
 
             {{#if capabilities.allowResistance}}
             <div class="elemental-side-effects-section">
-                <h4>Elementare Nebeneffekte</h4>
+                <h4>Nebeneffekte</h4>
                 <p class="hint">Bei misslungener Widerstandsprobe. Ohne Schaden gilt die oben konfigurierte Gegenprobe.</p>
                 <div class="form-group">
                     <label>Zugeordnete Schadensart (optional):</label>
                     <select name="{{pathPrefix}}.elementalDamageType">
                         <option value="">— Keine —</option>
-                        {{#each @root.damageTypeOptions}}
+                        {{#each @root.sideEffectDamageTypeOptions}}
                         <option value="{{value}}" {{#if (ifEq value ../preEffect.elementalDamageType)}}selected{{/if}}>{{label}}</option>
                         {{/each}}
+                        {{#if preEffect.unknownElementalDamageType}}<option value="{{preEffect.unknownElementalDamageType}}" selected>Schadensart ohne gültigen Nebeneffekt ({{preEffect.unknownElementalDamageType}})</option>{{/if}}
                     </select>
                 </div>
                 <input type="hidden" name="{{pathPrefix}}.elementalSideEffectSelection.__present" value="true" />

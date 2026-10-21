@@ -14,7 +14,14 @@ import {
     IlarisModifierTargetLabels,
 } from '../../effects/utils/ilaris-modifier-constants.js'
 import { IlarisGameSettingNames } from '../../settings/configure-game-settings.model.js'
-import { ELEMENTAL_SIDE_EFFECTS } from '../../effects/elemental-side-effects.js'
+import {
+    DEFAULT_SIDE_EFFECT_DEFINITIONS,
+    getConfiguredSideEffectDefinitions,
+    indexSideEffectDefinitions,
+} from '../../settings/side-effect-definitions.js'
+import { getMappedSideEffectDamageTypes } from '../../settings/damage-types.js'
+
+const DEFAULT_SIDE_EFFECT_ORDER = DEFAULT_SIDE_EFFECT_DEFINITIONS.map((entry) => entry.id)
 
 /** Normalize Foundry ObjectField data before mutating an indexed form array. */
 export function toPreEffectArray(value) {
@@ -31,11 +38,21 @@ export function normalizePreEffect(preEffect) {
     const hasElementalSideEffectIds =
         elementalSideEffectSelection !== undefined || preEffect.elementalSideEffectIds !== undefined
     const elementalSideEffectIds = elementalSideEffectSelection
-        ? Object.keys(ELEMENTAL_SIDE_EFFECTS).filter(
-              (id) =>
-                  elementalSideEffectSelection[id] === true ||
-                  elementalSideEffectSelection[id] === 'true',
-          )
+        ? Object.keys(elementalSideEffectSelection)
+              .filter(
+                  (id) =>
+                      id !== '__present' &&
+                      (elementalSideEffectSelection[id] === true ||
+                          elementalSideEffectSelection[id] === 'true'),
+              )
+              .sort((first, second) => {
+                  const firstIndex = DEFAULT_SIDE_EFFECT_ORDER.indexOf(first)
+                  const secondIndex = DEFAULT_SIDE_EFFECT_ORDER.indexOf(second)
+                  return (
+                      (firstIndex < 0 ? DEFAULT_SIDE_EFFECT_ORDER.length : firstIndex) -
+                      (secondIndex < 0 ? DEFAULT_SIDE_EFFECT_ORDER.length : secondIndex)
+                  )
+              })
         : toPreEffectArray(preEffect.elementalSideEffectIds)
 
     const normalizeOutcome = (outcome) => ({
@@ -292,6 +309,14 @@ export class PreEffectItemSheet extends IlarisItemSheet {
         context.summonCreatureOptions = await this._buildSummonCreatureOptions()
         context.avoidTestAttributeOptions = CONFIG.ILARIS.attribute || []
         context.damageTypeOptions = this._getDamageTypeOptions()
+        const sideEffects = indexSideEffectDefinitions()
+        context.sideEffectDamageTypeOptions = getMappedSideEffectDamageTypes(
+            context.damageTypeOptions,
+            sideEffects,
+        ).map((type) => ({
+            ...type,
+            label: `${type.label} (${sideEffects[type.behavior.elementalSideEffect].label})`,
+        }))
         context.ilarisModifierPhases = IlarisModifierPhaseLabels
         context.ilarisModifierTargets = IlarisModifierTargetLabels
         context.ilarisModifierStacking = IlarisModifierStackingLabels
@@ -340,13 +365,15 @@ export class PreEffectItemSheet extends IlarisItemSheet {
         }
         const prepared = {
             ...preEffect,
-            elementalSideEffectOptions: Object.entries(ELEMENTAL_SIDE_EFFECTS).map(
-                ([id, definition]) => ({
-                    id,
-                    label: definition.label,
-                    selected: toPreEffectArray(preEffect.elementalSideEffectIds).includes(id),
-                }),
-            ),
+            elementalSideEffectOptions: this._getSideEffectOptions(preEffect),
+            unknownElementalDamageType:
+                preEffect.elementalDamageType &&
+                !getMappedSideEffectDamageTypes(
+                    this._getDamageTypeOptions(),
+                    indexSideEffectDefinitions(),
+                ).some((type) => type.value === preEffect.elementalDamageType)
+                    ? preEffect.elementalDamageType
+                    : null,
             changes: toPreEffectArray(preEffect.changes).map((change) => ({
                 ...change,
                 summary: summarizeDamage(change, labels),
@@ -372,6 +399,26 @@ export class PreEffectItemSheet extends IlarisItemSheet {
                 'Pre-Effekt',
             summaryChips: summary === '—' ? ['Noch keine Wirkung'] : summary.split(' · '),
         }
+    }
+
+    _getSideEffectOptions(preEffect) {
+        const selectedIds = toPreEffectArray(preEffect.elementalSideEffectIds)
+        const definitions = getConfiguredSideEffectDefinitions()
+        const knownIds = new Set(definitions.map((definition) => definition.id))
+        return [
+            ...definitions.map((definition) => ({
+                id: definition.id,
+                label: definition.label,
+                selected: selectedIds.includes(definition.id),
+            })),
+            ...selectedIds
+                .filter((id) => !knownIds.has(id))
+                .map((id) => ({
+                    id,
+                    label: `Unbekannter Nebeneffekt (${id})`,
+                    selected: true,
+                })),
+        ]
     }
 
     _summaryLabels() {

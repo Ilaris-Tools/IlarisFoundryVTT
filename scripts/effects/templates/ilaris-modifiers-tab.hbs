@@ -7,7 +7,7 @@
             <label>Quelle</label>
             <div class="form-fields">
                 {{#if isVorteilSource}}
-                    <input type="text" value="Gewöhnlich (Vorteil)" disabled>
+                    <input type="text" value="Profan (Vorteil)" disabled>
                     <input type="hidden" name="system.ilarisSource" value="ordinary">
                 {{else}}
                     <select name="system.ilarisSource">
@@ -15,7 +15,7 @@
                     </select>
                 {{/if}}
             </div>
-            <p class="hint">Vorteile bleiben immer gewöhnliche, additive Modifikatoren.</p>
+            <p class="hint">Vorteile bleiben immer profane, additive Modifikatoren.</p>
         </div>
     </fieldset>
 
@@ -32,6 +32,7 @@
             <div class="form-group">
                 <label>Ziel</label>
                 <div class="form-fields"><select name="system.ilarisModifiers.{{@index}}.target">{{selectOptions ../ilarisModifierTargets selected=target}}</select></div>
+                <p class="hint">„Probe (allgemein)“ gilt auch bei gewähltem Talent. „Talentprobe“ gilt nur, wenn ein Talent gewählt wurde. Fertigkeiten und Talente unten schränken den Modifikator weiter ein.</p>
             </div>
             <div class="form-group">
                 <label>Wert</label>
@@ -47,15 +48,33 @@
             </div>
             <div class="form-group">
                 <label>Fertigkeiten</label>
-                <div class="form-fields"><input type="text" name="system.ilarisModifiers.{{@index}}.selector.fertigkeit" value="{{selector.fertigkeit}}" placeholder="Kommagetrennt"></div>
+                <div class="form-fields ilaris-selector-picker" data-selector-kind="fertigkeit">
+                    <input type="hidden" name="system.ilarisModifiers.{{@index}}.selector.fertigkeit" value="{{selector.fertigkeit}}">
+                    <input class="ilaris-selector-search" type="text" placeholder="Fertigkeit suchen" aria-label="Fertigkeit suchen">
+                    <button type="button" class="ilaris-selector-add" aria-label="Fertigkeit hinzufügen">Hinzufügen</button>
+                    <div class="ilaris-selector-chips" aria-live="polite"></div>
+                    <template class="ilaris-selector-chip-template"><span class="ilaris-selector-chip"><span class="ilaris-selector-chip-label"></span><button type="button" class="ilaris-selector-remove" aria-label="Eintrag entfernen">×</button></span></template>
+                </div>
             </div>
             <div class="form-group">
                 <label>Talente</label>
-                <div class="form-fields"><input type="text" name="system.ilarisModifiers.{{@index}}.selector.talent" value="{{selector.talent}}" placeholder="Kommagetrennt"></div>
+                <div class="form-fields ilaris-selector-picker" data-selector-kind="talent">
+                    <input type="hidden" name="system.ilarisModifiers.{{@index}}.selector.talent" value="{{selector.talent}}">
+                    <input class="ilaris-selector-search" type="text" placeholder="Talent suchen" aria-label="Talent suchen">
+                    <button type="button" class="ilaris-selector-add" aria-label="Talent hinzufügen">Hinzufügen</button>
+                    <div class="ilaris-selector-chips" aria-live="polite"></div>
+                    <template class="ilaris-selector-chip-template"><span class="ilaris-selector-chip"><span class="ilaris-selector-chip-label"></span><button type="button" class="ilaris-selector-remove" aria-label="Eintrag entfernen">×</button></span></template>
+                </div>
             </div>
             <div class="form-group">
                 <label>Situation</label>
-                <div class="form-fields"><input type="text" name="system.ilarisModifiers.{{@index}}.selector.situation" value="{{selector.situation}}" placeholder="z. B. sozialesDuell"></div>
+                <div class="form-fields ilaris-selector-picker" data-selector-kind="situation">
+                    <input type="hidden" name="system.ilarisModifiers.{{@index}}.selector.situation" value="{{selector.situation}}">
+                    <input class="ilaris-selector-search" type="text" placeholder="Situation suchen" aria-label="Situation suchen">
+                    <button type="button" class="ilaris-selector-add" aria-label="Situation hinzufügen">Hinzufügen</button>
+                    <div class="ilaris-selector-chips" aria-live="polite"></div>
+                    <template class="ilaris-selector-chip-template"><span class="ilaris-selector-chip"><span class="ilaris-selector-chip-label"></span><button type="button" class="ilaris-selector-remove" aria-label="Eintrag entfernen">×</button></span></template>
+                </div>
             </div>
         </fieldset>
         {{/each}}

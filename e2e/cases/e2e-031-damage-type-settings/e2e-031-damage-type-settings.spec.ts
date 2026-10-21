@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { assertE2EBaseline } from '../../shared/baseline'
 import { runE2ECleanups } from '../../shared/isolation.js'
 import { serializeDefaultDamageTypes } from '../../../scripts/settings/damage-types.js'
+import { serializeDefaultSideEffectDefinitions } from '../../../scripts/settings/side-effect-definitions.js'
 import {
     closeOpenApplications,
     createE2ESession,
@@ -30,10 +31,14 @@ async function dismissReloadDialog(page: Page) {
 }
 
 const damageTypesSetting = { namespace: 'Ilaris', key: 'damageTypes' }
+const sideEffectSetting = { namespace: 'Ilaris', key: 'sideEffectDefinitions' }
 const weaponDamageRollSetting = { namespace: 'Ilaris', key: 'expandWeaponDamageMultipliers' }
 
 test.describe('E2E-031 · Damage Type Settings', () => {
     let originalSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot | undefined
+    let originalSideEffects:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
     let runtimeDiagnostics: string[] = []
     let originalWeaponDamageRollSetting:
         | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
@@ -60,12 +65,22 @@ test.describe('E2E-031 · Damage Type Settings', () => {
         const page = session!.page
         runtimeDiagnostics = []
         originalSetting = undefined
+        originalSideEffects = undefined
         originalWeaponDamageRollSetting = undefined
         await closeOpenApplications(page).catch(() => {})
         await dismissReloadDialog(page).catch(() => {})
         originalSetting = await page.evaluate(({ namespace, key }) => {
             return { namespace, key, value: game.settings.get(namespace, key) }
         }, damageTypesSetting)
+        originalSideEffects = await page.evaluate(({ namespace, key }) => {
+            return { namespace, key, value: game.settings.get(namespace, key) }
+        }, sideEffectSetting)
+        await setFoundrySettingForTest(
+            page,
+            sideEffectSetting.namespace,
+            sideEffectSetting.key,
+            serializeDefaultSideEffectDefinitions(),
+        )
         originalWeaponDamageRollSetting = await page.evaluate(({ namespace, key }) => {
             return { namespace, key, value: game.settings.get(namespace, key) }
         }, weaponDamageRollSetting)
@@ -79,6 +94,13 @@ test.describe('E2E-031 · Damage Type Settings', () => {
                 run: () =>
                     originalSetting
                         ? restoreFoundrySetting(page, originalSetting)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore side effect definitions',
+                run: () =>
+                    originalSideEffects
+                        ? restoreFoundrySetting(page, originalSideEffects)
                         : Promise.resolve(),
             },
             {
@@ -123,11 +145,11 @@ test.describe('E2E-031 · Damage Type Settings', () => {
         await expect(dialog.locator('.automation .setting-group-hint')).toBeVisible()
 
         await navigation.filter({ hasText: 'Allgemein' }).click()
-        const table = dialog.locator('.damage-type-table')
+        const table = dialog.locator('.damage-type-list .damage-type-table')
         await expect(table.locator('thead th')).toHaveText([
             'Anzeigename',
             'Wirkung',
-            'Elementarer Nebeneffekt',
+            'Nebeneffekt',
             'Schlüssel',
             'Aktionen',
         ])
@@ -235,13 +257,36 @@ test.describe('E2E-031 · Damage Type Settings', () => {
             .last()
         await expect(editDialog).toBeVisible({ timeout: 10000 })
         await editDialog.locator('input[name="label"]').fill('Profan (bearbeitet)')
-        await editDialog.locator('input[name="elementalSideEffect"]').fill('nachbrennen')
+        await editDialog.locator('input[name="elementalSideEffect"]').fill('Nicht definiert')
+        await editDialog.locator('button:has-text("Übernehmen")').click()
+        const rejectedSideEffectDiagnostic =
+            'console: Unbekannter Nebeneffekt. Bitte einen Vorschlag aus der Liste auswählen.'
+        await expect
+            .poll(() =>
+                runtimeDiagnostics.some((entry) => entry.startsWith(rejectedSideEffectDiagnostic)),
+            )
+            .toBe(true)
+        runtimeDiagnostics = runtimeDiagnostics.filter(
+            (entry) => !entry.startsWith(rejectedSideEffectDiagnostic),
+        )
+        await expect(settingsDialog.locator('.damage-type-row').first()).toContainText(
+            'Profan (Wunden)',
+        )
+        await damageTypeRow.locator('.edit-damage-type').click()
+        const validEditDialog = page
+            .locator('.application, .window-app')
+            .filter({ hasText: 'Schadenstyp bearbeiten' })
+            .last()
+        await validEditDialog.locator('input[name="label"]').fill('Profan (bearbeitet)')
+        await validEditDialog.locator('input[name="elementalSideEffect"]').fill('Nachbrennen')
         await expect(
-            editDialog.locator('select[name="elementalSideEffectAttribute"]'),
+            validEditDialog.locator('select[name="elementalSideEffectAttribute"]'),
         ).toBeVisible()
-        await editDialog.locator('select[name="elementalSideEffectAttribute"]').selectOption('GE')
+        await validEditDialog
+            .locator('select[name="elementalSideEffectAttribute"]')
+            .selectOption('GE')
         expect(
-            await editDialog.evaluate((dialog) => {
+            await validEditDialog.evaluate((dialog) => {
                 const sideEffect = dialog.querySelector('input[name="elementalSideEffect"]')
                 const attribute = dialog.querySelector(
                     'select[name="elementalSideEffectAttribute"]',
@@ -252,8 +297,10 @@ test.describe('E2E-031 · Damage Type Settings', () => {
                 )
             }),
         ).toBe(true)
-        await editDialog.screenshot({ path: 'test-results/elemental-damage-type-attribute.png' })
-        await editDialog.locator('button:has-text("Übernehmen")').click()
+        await validEditDialog.screenshot({
+            path: 'test-results/elemental-damage-type-attribute.png',
+        })
+        await validEditDialog.locator('button:has-text("Übernehmen")').click()
 
         await expect(settingsDialog.locator('.damage-type-row').first()).toContainText(
             'Profan (bearbeitet)',
@@ -312,7 +359,7 @@ test.describe('E2E-031 · Damage Type Settings', () => {
             .last()
         await expect(
             clearSideEffectDialog.locator('input[name="elementalSideEffect"]'),
-        ).toHaveValue('nachbrennen')
+        ).toHaveValue('Nachbrennen')
         await expect(
             clearSideEffectDialog.locator('select[name="elementalSideEffectAttribute"]'),
         ).toHaveValue('GE')
@@ -365,6 +412,104 @@ test.describe('E2E-031 · Damage Type Settings', () => {
             undefined,
             { timeout: 10000 },
         )
+    })
+
+    test('repairs an unmapped legacy type and stores a configured side effect by key', async () => {
+        const page = session!.page
+        const defaults = JSON.parse(serializeDefaultDamageTypes())
+        defaults.find((type: any) => type.value === 'FEUER').behavior.elementalSideEffect = null
+        await setFoundrySettingForTest(page, 'Ilaris', 'damageTypes', JSON.stringify(defaults))
+
+        await page.evaluate(() => {
+            const menu = game.settings.menus.get('Ilaris.ilarisSettingsMenu')
+            if (!menu?.type) throw new Error('Ilaris settings menu is not registered')
+            new menu.type().render({ force: true })
+        })
+        const settingsDialog = page.locator('.settings-dialog').last()
+        await expect(settingsDialog).toBeVisible()
+        await settingsDialog.locator('nav [data-tab="GENERAL"]').click()
+        const fireRow = settingsDialog.locator('.damage-type-row').filter({ hasText: 'FEUER' })
+        await expect(fireRow.locator('.damage-type-side-effect')).toHaveText('—')
+        await settingsDialog.locator('.restore-default-side-effects').click()
+        await expect(fireRow.locator('.damage-type-side-effect')).toContainText('Nachbrennen (KO)')
+        const referencedEffect = settingsDialog
+            .locator('.side-effect-definition-row')
+            .filter({ hasText: 'nachbrennen' })
+        await referencedEffect.locator('.delete-side-effect-definition').click()
+        const referencedEffectDiagnostic =
+            'console: Nebeneffekt nachbrennen wird bereits verwendet und kann nicht gelöscht werden.'
+        await expect
+            .poll(() =>
+                runtimeDiagnostics.some((entry) => entry.startsWith(referencedEffectDiagnostic)),
+            )
+            .toBe(true)
+        runtimeDiagnostics = runtimeDiagnostics.filter(
+            (entry) => !entry.startsWith(referencedEffectDiagnostic),
+        )
+        await expect(referencedEffect).toHaveCount(1)
+
+        await settingsDialog.locator('.add-side-effect-definition').click()
+        const sideEffectDialog = page
+            .locator('.application, .window-app')
+            .filter({ hasText: 'Neuer Nebeneffekt' })
+            .last()
+        await expect(sideEffectDialog).toBeVisible()
+        await sideEffectDialog.locator('input[name="id"]').fill('glut')
+        await sideEffectDialog.locator('input[name="label"]').fill('Glut')
+        await sideEffectDialog.locator('select[name="behaviorKind"]').selectOption('nachbrennen')
+        await sideEffectDialog.locator('select[name="attribute"]').selectOption('MU')
+        await sideEffectDialog.getByRole('button', { name: 'Übernehmen' }).click()
+        await expect(
+            settingsDialog.locator('.side-effect-definition-row').filter({ hasText: 'Glut' }),
+        ).toHaveCount(1)
+
+        await settingsDialog.locator('.add-damage-type').click()
+        const addDamageTypeDialog = page
+            .locator('.application, .window-app')
+            .filter({ hasText: 'Neuer Schadenstyp' })
+            .last()
+        await expect(addDamageTypeDialog).toBeVisible()
+        await addDamageTypeDialog.locator('input[name="value"]').fill('TEST_GLUT')
+        await addDamageTypeDialog.locator('input[name="label"]').fill('Testglut')
+        await addDamageTypeDialog.locator('input[name="elementalSideEffect"]').fill('Glut')
+        await addDamageTypeDialog.getByRole('button', { name: 'Übernehmen' }).click()
+        await expect(
+            settingsDialog.locator('.damage-type-row').filter({ hasText: 'Testglut' }),
+        ).toContainText('Glut (MU)')
+        await settingsDialog.screenshot({ path: 'test-results/configured-side-effects.png' })
+        await settingsDialog.locator('button[data-action="saveSettings"]').click()
+        await dismissReloadDialog(page)
+
+        await expect
+            .poll(() =>
+                page.evaluate(() => ({
+                    types: JSON.parse(game.settings.get('Ilaris', 'damageTypes')),
+                    definitions: JSON.parse(game.settings.get('Ilaris', 'sideEffectDefinitions')),
+                })),
+            )
+            .toEqual(
+                expect.objectContaining({
+                    types: expect.arrayContaining([
+                        expect.objectContaining({
+                            value: 'FEUER',
+                            behavior: expect.objectContaining({
+                                elementalSideEffect: 'nachbrennen',
+                            }),
+                        }),
+                        expect.objectContaining({
+                            value: 'TEST_GLUT',
+                            behavior: expect.objectContaining({ elementalSideEffect: 'glut' }),
+                        }),
+                    ]),
+                    definitions: expect.arrayContaining([
+                        expect.objectContaining({
+                            id: 'glut',
+                            behaviorKind: 'nachbrennen',
+                            attribute: 'MU',
+                        }),
+                    ]),
+                }),
+            )
     })
 
     test('GM enables and persists weapon damage roll expansion', async () => {

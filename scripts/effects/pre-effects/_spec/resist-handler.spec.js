@@ -7,6 +7,7 @@ import {
     sendResistPrompt,
 } from '../resist-handler.js'
 import { readFileSync } from 'node:fs'
+import * as skillsApi from '../../../skills/skills-api.js'
 
 const effectCreate = jest.fn().mockResolvedValue([])
 let hookCallbacks
@@ -715,8 +716,114 @@ describe('resolveInitialResistTalent', () => {
         ).toBe('Akrobatik')
     })
 
-    it('falls back to no talent when the target does not own the configured talent', () => {
+    it('keeps an associated configured talent even when it is not purchased', () => {
+        expect(
+            resolveInitialResistTalent(
+                [
+                    { name: 'Laufen', owned: true },
+                    { name: 'Akrobatik', owned: false },
+                ],
+                'Akrobatik',
+            ),
+        ).toBe('Akrobatik')
+    })
+
+    it('falls back to no talent only when the configured name is unavailable', () => {
         expect(resolveInitialResistTalent([{ name: 'Laufen' }], 'Akrobatik')).toBe('')
+    })
+})
+
+describe('resistance dialog talent options', () => {
+    async function clickPrompt(avoidTest) {
+        registerResistHandler()
+        const button = {
+            dataset: {
+                preEffectData: encodeURIComponent(
+                    JSON.stringify({
+                        targetActorId: 'target',
+                        avoidTest,
+                    }),
+                ),
+            },
+            disabled: false,
+            addEventListener: jest.fn((_, callback) => {
+                button.clickHandler = callback
+            }),
+        }
+        const htmlDOM = {
+            querySelectorAll: jest.fn(() => [button]),
+            closest: jest.fn(() => ({ classList: { remove: jest.fn(), add: jest.fn() } })),
+        }
+        hookCallbacks.renderChatMessageHTML({}, htmlDOM)
+        await button.clickHandler.call(button)
+    }
+
+    beforeEach(() => {
+        global.ui = { notifications: { warn: jest.fn() } }
+        global.CONFIG = { ILARIS: { label: { KO: 'Konstitution' } } }
+        global.game.settings = { get: jest.fn(() => '["Ilaris.talents"]') }
+        global.game.packs = new Map([
+            [
+                'Ilaris.talents',
+                {
+                    getIndex: jest.fn(async () => [
+                        { name: 'Akrobatik', type: 'talent', system: { fertigkeit: 'Athletik' } },
+                    ]),
+                },
+            ],
+        ])
+        global.game.actors.get.mockReturnValue({
+            id: 'target',
+            items: [],
+            profan: {
+                fertigkeiten: [
+                    {
+                        name: 'Athletik',
+                        system: {
+                            pw: 10,
+                            pwt: 14,
+                            talente: [],
+                            attribut_0: 'GE',
+                        },
+                    },
+                ],
+            },
+            system: { attribute: { KO: { pw: 9 } } },
+        })
+    })
+
+    it('preselects a configured associated unpurchased talent', async () => {
+        const open = jest.spyOn(skillsApi, 'openSkillDialog').mockResolvedValue({})
+        try {
+            await clickPrompt({ fertigkeit: 'Athletik', talent: 'Akrobatik' })
+            expect(open).toHaveBeenCalledWith(
+                expect.any(Object),
+                expect.objectContaining({
+                    talentOptions: [{ name: 'Akrobatik', owned: false }],
+                    initialTalent: 'Akrobatik',
+                    pw: 10,
+                }),
+            )
+        } finally {
+            open.mockRestore()
+        }
+    })
+
+    it('preserves the attribute resistance alternative', async () => {
+        const open = jest.spyOn(skillsApi, 'openSkillDialog').mockResolvedValue({})
+        try {
+            await clickPrompt({ attribut: 'KO' })
+            expect(open).toHaveBeenCalledWith(
+                expect.any(Object),
+                expect.objectContaining({
+                    probeType: 'attribut',
+                    fertigkeitKey: 'KO',
+                    pw: 9,
+                }),
+            )
+        } finally {
+            open.mockRestore()
+        }
     })
 })
 

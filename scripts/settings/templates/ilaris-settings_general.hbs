@@ -106,6 +106,31 @@
 
     {{#if isGM}}
     <hr />
+    <div class="setting-row setting-row-list side-effect-definitions">
+        <div class="setting-label-block">
+            <span class="setting-label">Nebeneffekte</span>
+            <span class="setting-scope"><i class="fas fa-globe"></i> Welt</span>
+            <p class="setting-hint">Anzeigename und Prüfattribut können angepasst werden. Die Wirkung muss eine der sechs bekannten Wirkungen bleiben.</p>
+        </div>
+        <div class="side-effect-definition-list">
+            <table class="damage-type-table">
+                <thead><tr><th>Anzeigename</th><th>Wirkung</th><th>Prüfattribut</th><th>Key</th><th>Aktionen</th></tr></thead>
+                <tbody>
+                    {{#each sideEffectRows}}
+                    <tr class="side-effect-definition-row">
+                        <td>{{label}}</td><td>{{behaviorLabel}}</td><td>{{attribute}}</td><td>{{id}}</td>
+                        <td class="damage-type-actions">
+                            <button type="button" class="edit-side-effect-definition" data-index="{{@index}}" data-tooltip="Bearbeiten" aria-label="{{label}} bearbeiten">✎</button>
+                            <button type="button" class="delete-side-effect-definition" data-index="{{@index}}" data-tooltip="Entfernen" aria-label="{{label}} entfernen">✕</button>
+                        </td>
+                    </tr>
+                    {{/each}}
+                </tbody>
+            </table>
+            <button type="button" class="add-side-effect-definition">+ Nebeneffekt hinzufügen</button>
+        </div>
+    </div>
+    <hr />
     <div class="setting-row setting-row-list damage-types">
         <div class="setting-label-block">
             <span class="setting-label">Schadenstypen</span>
@@ -119,7 +144,7 @@
                         <tr>
                             <th scope="col">Anzeigename</th>
                             <th scope="col">Wirkung</th>
-                            <th scope="col">Elementarer Nebeneffekt</th>
+                            <th scope="col">Nebeneffekt</th>
                             <th scope="col">Schlüssel</th>
                             <th scope="col">Aktionen</th>
                         </tr>
@@ -145,6 +170,7 @@
                 </table>
             </div>
             <button type="button" class="add-damage-type">+ Typ hinzufügen</button>
+            <button type="button" class="restore-default-side-effects">Fehlende Standard-Nebeneffekte ergänzen</button>
         </div>
     </div>
 

@@ -2,8 +2,10 @@ import { openCombatDialog } from '../combat/combat-api.js'
 import { openSkillDialog } from '../skills/skills-api.js'
 import { roll_crit_message } from './wuerfel_misc.js'
 import {
+    buildAssociatedTalentOptions,
     buildAttributeProbeDialogOptions,
     buildFertigkeitProbeDialogOptions,
+    getOwnedSkillTalents,
 } from './skill-dialog-options.js'
 
 export async function wuerfelwurf(target, actor) {
@@ -67,11 +69,15 @@ export async function wuerfelwurf(target, actor) {
             // Regular skill (fertigkeit)
             const fertigkeit = target.dataset.fertigkeit
             const fertigkeitData = actor.profan.fertigkeiten[fertigkeit]
-
-            await openSkillDialog(
-                actor,
-                buildFertigkeitProbeDialogOptions(fertigkeit, fertigkeitData, situation),
+            const { options: talentOptions } = await buildAssociatedTalentOptions(
+                fertigkeitData.name,
+                getOwnedSkillTalents(actor, fertigkeitData),
             )
+
+            await openSkillDialog(actor, {
+                ...buildFertigkeitProbeDialogOptions(fertigkeit, fertigkeitData, situation),
+                talentOptions,
+            })
         }
     } else if (rolltype == 'simpleformula_diag') {
         label = target.dataset.name

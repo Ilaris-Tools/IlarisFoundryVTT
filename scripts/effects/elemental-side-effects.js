@@ -1,29 +1,31 @@
 import { addPendingNachbrennen } from './nachbrennen-effect.js'
 import { addConditionSource } from './status-conditions.js'
+import {
+    DEFAULT_SIDE_EFFECT_DEFINITIONS,
+    indexSideEffectDefinitions,
+} from '../settings/side-effect-definitions.js'
 
-export const ELEMENTAL_SIDE_EFFECTS = Object.freeze({
-    nachbrennen: { label: 'Nachbrennen', attribute: 'KO' },
-    erfrieren: { label: 'Erfrieren', attribute: 'KO' },
-    ertraenken: { label: 'Ertränken', attribute: 'GE' },
-    fesseln: { label: 'Fesseln', attribute: 'GE' },
-    niederschmettern: { label: 'Niederschmettern', attribute: 'KK' },
-    zurueckstossen: { label: 'Zurückstoßen', attribute: 'KK' },
-})
+export const ELEMENTAL_SIDE_EFFECTS = Object.freeze(
+    Object.fromEntries(
+        DEFAULT_SIDE_EFFECT_DEFINITIONS.map((definition) => [definition.id, definition]),
+    ),
+)
 
 const warnedUnknownIds = new Set()
 
 function supportedIds(ids) {
     const unique = [...new Set(Array.isArray(ids) ? ids : [])]
+    const definitions = indexSideEffectDefinitions()
     for (const id of unique) {
-        if (ELEMENTAL_SIDE_EFFECTS[id] || warnedUnknownIds.has(id)) continue
+        if (definitions[id] || warnedUnknownIds.has(id)) continue
         warnedUnknownIds.add(id)
         console.warn(`Ilaris | Unbekannter elementarer Nebeneffekt: ${id}`)
     }
-    return unique.filter((id) => ELEMENTAL_SIDE_EFFECTS[id])
+    return unique.filter((id) => definitions[id])
 }
 
 export function resolveDamageElementalCheck({ effectId, behavior = {}, woundsInflicted } = {}) {
-    const definition = ELEMENTAL_SIDE_EFFECTS[effectId]
+    const definition = indexSideEffectDefinitions()[effectId]
     if (!definition || Number(woundsInflicted) < 2 || !Number.isFinite(Number(woundsInflicted)))
         return null
 
@@ -42,7 +44,7 @@ export function resolveNoDamageElementalCheck({ effectIds, avoidTest = {}, behav
     if (!selected.fertigkeit && !selected.attribut) {
         const configured = behavior.elementalSideEffectAttribute
         const fallbackAttributes = [
-            ...new Set(ids.map((id) => ELEMENTAL_SIDE_EFFECTS[id].attribute)),
+            ...new Set(ids.map((id) => indexSideEffectDefinitions()[id].attribute)),
         ]
         if (fallbackAttributes.length > 1) {
             throw new Error(
@@ -77,7 +79,7 @@ export async function requestDamageElementalCheck(
             },
             maechtigeQs: 0,
         },
-        ELEMENTAL_SIDE_EFFECTS[effectId].label,
+        indexSideEffectDefinitions()[effectId].label,
         speaker || ChatMessage.getSpeaker({ actor: targetActor }),
     )
     return true
@@ -130,7 +132,7 @@ export async function applyElementalSideEffectOutcomes(targetActor, effectIds, c
     const ids = supportedIds(effectIds)
     const sourceId = context.sourceId || foundry.utils.randomID(16)
     for (const id of ids) {
-        switch (id) {
+        switch (indexSideEffectDefinitions()[id].behaviorKind) {
             case 'nachbrennen':
                 await addPendingNachbrennen(targetActor, `${sourceId}:${id}`)
                 break

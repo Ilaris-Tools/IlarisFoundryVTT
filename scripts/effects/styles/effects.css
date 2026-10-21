@@ -94,3 +94,52 @@
   width: auto;
   float: right;
 }
+
+.ilaris-effect-config .ilaris-selector-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ilaris-effect-config .ilaris-selector-picker .ilaris-selector-search {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.ilaris-effect-config .ilaris-selector-picker .ilaris-selector-add {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.ilaris-effect-config .ilaris-selector-chips {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ilaris-effect-config .ilaris-selector-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  border: 1px solid var(--color-border-light-tertiary);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.ilaris-effect-config .ilaris-selector-chip-label {
+  overflow-wrap: anywhere;
+}
+
+.ilaris-effect-config .ilaris-selector-chip.unknown {
+  border-style: dashed;
+}
+
+.ilaris-effect-config .ilaris-selector-remove {
+  width: auto;
+  min-width: 20px;
+  flex: 0 0 auto;
+  padding: 0 3px;
+}

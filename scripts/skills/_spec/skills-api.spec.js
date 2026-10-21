@@ -223,6 +223,63 @@ describe('FertigkeitDialog hooks', () => {
         actor = createActor()
     })
 
+    it('compares supernatural probe and talent components once per Zähigkeit roll', () => {
+        const general = {
+            name: 'Allgemeine Selbstbeherrschung',
+            system: {
+                ilarisSource: 'uebernatuerlich',
+                ilarisModifiers: [
+                    {
+                        phase: 'roll',
+                        target: 'probe',
+                        value: '1',
+                        stacking: 'strongest-supernatural',
+                        selector: { fertigkeit: ['Selbstbeherrschung'] },
+                    },
+                ],
+            },
+        }
+        const specific = {
+            name: 'Zähigkeit',
+            system: {
+                ilarisSource: 'uebernatuerlich',
+                ilarisModifiers: [
+                    {
+                        phase: 'roll',
+                        target: 'talent',
+                        value: '10',
+                        stacking: 'strongest-supernatural',
+                        selector: { talent: ['Zähigkeit'] },
+                    },
+                ],
+            },
+        }
+        actor.allApplicableEffects = () => [general, specific]
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitName: 'Selbstbeherrschung',
+            pw: 10,
+        })
+        const supernatural = dialog._getIlarisProbeResult('Zähigkeit')
+        expect(supernatural.value).toBe(10)
+        expect(supernatural.selected.map((entry) => entry.sourceName)).toEqual(['Zähigkeit'])
+        expect(supernatural.suppressed.map((entry) => entry.sourceName)).toEqual([
+            'Allgemeine Selbstbeherrschung',
+        ])
+        expect(dialog._getIlarisProbeResult('').value).toBe(1)
+
+        general.system.ilarisSource = 'ordinary'
+        const ordinary = dialog._getIlarisProbeResult('Zähigkeit')
+        expect(ordinary.value).toBe(11)
+        expect(ordinary.suppressed).toHaveLength(0)
+
+        general.system.ilarisSource = 'uebernatuerlich'
+        game.settings.get.mockImplementation((_namespace, key) =>
+            key === 'supernaturalEffectStacking' ? 'foundry' : null,
+        )
+        expect(dialog._getIlarisProbeResult('Zähigkeit').value).toBe(11)
+    })
+
     it('emits rendered and state hooks after the initial preview is built', async () => {
         const dialog = new FertigkeitDialog(actor, {
             probeType: 'simple',
@@ -335,6 +392,97 @@ describe('FertigkeitDialog hooks', () => {
                 usesTalent: true,
             }),
         )
+    })
+
+    it('uses PW but retains talent context for a named unpurchased talent', () => {
+        actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
+        actor.allApplicableEffects = () => [
+            {
+                name: 'Zähigkeitseffekt',
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'talent',
+                            value: '2',
+                            stacking: 'strongest-supernatural',
+                            selector: { talent: ['Zähigkeit'] },
+                        },
+                    ],
+                },
+            },
+        ]
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitKey: 0,
+            fertigkeitName: 'Selbstbeherrschung',
+            pw: 10,
+            talentOptions: [{ name: 'Zähigkeit', owned: false }],
+            initialTalent: 'Zähigkeit',
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            includeTalentField: true,
+            talentValue: dialog.initialTalentKey,
+        })
+
+        const state = dialog._calculateModifiers()
+        expect(state).toEqual(
+            expect.objectContaining({
+                effectivePW: 10,
+                label: 'Selbstbeherrschung (Zähigkeit)',
+                usesTalent: true,
+                usesPWT: false,
+                finalPW: 14,
+            }),
+        )
+        expect(dialog._buildSummaryContext(state).sections[0].rows[0].label).toBe('Basis PW')
+        expect(dialog._buildStatePayload(state).usesTalent).toBe(true)
+        expect(dialog._getTalentSelection()).toEqual(
+            expect.objectContaining({ selectedName: 'Zähigkeit' }),
+        )
+    })
+
+    it('uses PWT for purchased named talent in structured options', () => {
+        actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitKey: 0,
+            fertigkeitName: 'Selbstbeherrschung',
+            pw: 10,
+            talentOptions: [{ name: 'Zähigkeit', owned: true }],
+            initialTalent: 'Zähigkeit',
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            includeTalentField: true,
+            talentValue: dialog.initialTalentKey,
+        })
+
+        expect(dialog._calculateModifiers()).toEqual(
+            expect.objectContaining({ effectivePW: 14, usesTalent: true, usesPWT: true }),
+        )
+    })
+
+    it('does not allow the generic PWT choice without an owned talent', async () => {
+        actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitKey: 0,
+            fertigkeitName: 'Selbstbeherrschung',
+            pw: 10,
+            talentOptions: [{ name: 'Zähigkeit', owned: false }],
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            includeTalentField: true,
+            talentValue: '-1',
+        })
+
+        const context = await dialog._prepareContext({})
+        expect(context.hasOwnedTalents).toBe(false)
+        expect(dialog._calculateModifiers()).toEqual(
+            expect.objectContaining({ effectivePW: 10, usesTalent: false }),
+        )
+        expect(dialog._getTalentSelection().selectedName).toBeNull()
     })
 
     it('uses PW when the requested initial talent is unavailable', () => {

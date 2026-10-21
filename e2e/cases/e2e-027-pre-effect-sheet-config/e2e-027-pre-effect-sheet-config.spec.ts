@@ -19,6 +19,8 @@ import { expect, test } from '@playwright/test'
 import { assertE2EBaseline } from '../../shared/baseline'
 import { runE2ECleanups } from '../../shared/isolation.js'
 import { classifyUIRuntimeDiagnostics } from '../../shared/ui-diagnostics'
+import { serializeDefaultDamageTypes } from '../../../scripts/settings/damage-types.js'
+import { serializeDefaultSideEffectDefinitions } from '../../../scripts/settings/side-effect-definitions.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
@@ -28,6 +30,8 @@ import {
     loginAndJoinWorld,
     openPreEffectsTab,
     restoreActorFromDefaultSnapshot,
+    restoreFoundrySetting,
+    setFoundrySettingForTest,
 } from '../../shared/fixtures/foundry'
 
 const ACTOR_NAME = 'HatAlles'
@@ -87,6 +91,12 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
     let snapshot: ActorDefaultSnapshot | undefined
     let runtimeDiagnostics: string[] = []
     let importedItemId: string | null = null
+    let originalDamageTypes:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
+    let originalSideEffects:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -109,6 +119,8 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         const page = session!.page
         runtimeDiagnostics = []
         importedItemId = null
+        originalDamageTypes = undefined
+        originalSideEffects = undefined
         snapshot = undefined
         await loginAndJoinWorld(page, foundryConfig)
         snapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
@@ -179,6 +191,20 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
                 name: 'restore actor',
                 run: () =>
                     snapshot ? restoreActorFromDefaultSnapshot(page, snapshot) : Promise.resolve(),
+            },
+            {
+                name: 'restore damage types',
+                run: () =>
+                    originalDamageTypes
+                        ? restoreFoundrySetting(page, originalDamageTypes)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore side effect definitions',
+                run: () =>
+                    originalSideEffects
+                        ? restoreFoundrySetting(page, originalSideEffects)
+                        : Promise.resolve(),
             },
             {
                 name: 'runtime diagnostics',
@@ -524,6 +550,23 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
 
     test('authors multiple elemental ids before the resistance controls and persists them', async () => {
         const page = session!.page
+        originalDamageTypes = await page.evaluate(() => ({
+            namespace: 'Ilaris',
+            key: 'damageTypes',
+            value: game.settings.get('Ilaris', 'damageTypes'),
+        }))
+        originalSideEffects = await page.evaluate(() => ({
+            namespace: 'Ilaris',
+            key: 'sideEffectDefinitions',
+            value: game.settings.get('Ilaris', 'sideEffectDefinitions'),
+        }))
+        await setFoundrySettingForTest(page, 'Ilaris', 'damageTypes', serializeDefaultDamageTypes())
+        await setFoundrySettingForTest(
+            page,
+            'Ilaris',
+            'sideEffectDefinitions',
+            serializeDefaultSideEffectDefinitions(),
+        )
         const itemWindow = await openImportedSpellSheet(page)
         await openPreEffectsTab(itemWindow)
         await addAutomationFeature(itemWindow, 'resistance')
@@ -531,6 +574,13 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         const card = itemWindow.locator('.pre-effects-list .pre-effect-card').last()
         const elemental = card.locator('.elemental-side-effects-section')
         await expect(elemental).toBeVisible()
+        await expect(elemental.locator('h4')).toHaveText('Nebeneffekte')
+        await expect(
+            elemental.locator('select[name$="elementalDamageType"] option[value="FEUER"]'),
+        ).toContainText('Nachbrennen')
+        await expect(
+            elemental.locator('select[name$="elementalDamageType"] option[value="PROFAN"]'),
+        ).toHaveCount(0)
         expect(
             await elemental.evaluate((section) => {
                 const resistance = section.parentElement?.querySelector('.avoid-test-section')

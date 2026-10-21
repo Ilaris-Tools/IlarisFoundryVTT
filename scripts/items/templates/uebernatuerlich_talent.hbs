@@ -10,6 +10,16 @@
         </header>
     </div>
 
+    {{#if betaCoverage}}
+    <fieldset class="sheet-area beta-coverage" aria-label="Pre-Effect-Beta-Stand">
+        <legend>Pre-Effect-Beta: {{betaCoverage.label}}</legend>
+        {{#if betaCoverage.isTemplate}}
+        <p><strong>Stand der Kompendiumvorlage.</strong> Geänderte Hausregeln und Effekte dieses Items bitte selbst prüfen.</p>
+        {{/if}}
+        <p>{{betaCoverage.description}}</p>
+    </fieldset>
+    {{/if}}
+
     <details class="sheet-area ruletext-area" open>
         <summary class="sheet-area-header">Regeltext</summary>
         <div class="sheet-area-body">

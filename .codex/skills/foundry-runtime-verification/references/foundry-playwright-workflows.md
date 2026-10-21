@@ -43,6 +43,10 @@
 | Combat/maneuvers  | Attacker and defender target assignment, resistance/result path, effect/charge state, chat result                                                                   |
 | Settings          | Default and non-default behavior, user-visible control, reset/restoration                                                                                           |
 
+For a missing field in a settings dialog, capture the world's stored setting before attributing it to a source-default bug. Foundry's registered default does not merge new nested fields into an already saved world value; preserve custom entries when proposing repair. For stacking reports, record every effect's source and stacking policy before classifying an unexpected sum: an ordinary component can add correctly to a supernatural winner.
+
+For settings that store a technical ID but display a localized name, test entering or selecting the visible name, saving, reopening, and executing the behavior. Autocomplete suggestions alone do not prove validity; an unknown free-text entry must be rejected or shown as a repairable legacy value.
+
 ## Manual verification
 
 - A user report is valid runtime evidence only for the exact flow they observed. Record it as `user-confirmed` and list untested variants.

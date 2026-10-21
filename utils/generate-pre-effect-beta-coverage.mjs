@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import prettier from 'prettier'
 
@@ -143,6 +143,8 @@ const lines = [
     '',
     'Der Status beschreibt die **Wirkung nach der Zauber- oder Liturgieprobe**. Eine normale Probe und ihre Kosten können auch bei „Manuell“ oder „Zurückgestellt“ im System abgewickelt werden; die anschließende Regelwirkung übernimmt dann die Runde.',
     '',
+    'Eine kurze Einführung mit Bildern steht im [bebilderten Beta-Leitfaden](pre-effect-beta-guide.md).',
+    '',
     '## Was die Angaben bedeuten',
     '',
     `- **Vollständig (${counts.complete}):** Die geprüfte mechanische Regelwirkung ist umgesetzt.`,
@@ -158,7 +160,7 @@ const lines = [
     '',
     'Diese Einstufung gilt für die **mitgelieferten** Zauber und Liturgien. Ein gleichnamiger Zauber aus einem Hausregel-Kompendium übernimmt die Automatisierung nicht allein durch seinen Namen. Entscheidend ist die Effektkonfiguration des Items, das der Charakter tatsächlich verwendet. Eigene Varianten können die vorhandenen Pre-Effects übernehmen und anpassen; abweichende Regeln müssen dabei erneut geprüft werden.',
     '',
-    'Bereits auf Charakteren liegende Items erhalten geänderte Kompendiumsdaten nicht automatisch. Importiere betroffene Items nach dem Update neu oder übertrage die Effektkonfiguration bewusst. Der XML-Regelimport erzeugt für Hausregel-Zauber und -Liturgien keine Pre-Effects; seine Aktualisierung bewahrt `preEffects` und Zonen derzeit nicht gezielt. Sichere diese Konfiguration deshalb vor einem XML-Update und prüfe sie danach. Bei teilweise umgesetzten Einträgen steht die genaue Grenze zusätzlich im Itemtext unter **Automatisierung:**.',
+    'Bereits auf Charakteren liegende Items erhalten geänderte Kompendiumsdaten nicht automatisch. Die Aktion **Charakter mit Kompendium synchronisieren** übernimmt Regeltext und Automatisierungsfelder für Zauber, Liturgien und Anrufungen aus ihrem eindeutig zugeordneten Kompendium, während die am Charakter gewählte Fertigkeit, PW und Gruppe erhalten bleiben. Bei mehreren gleichnamigen Einträgen ohne erkennbare Herkunft wird kein Kompendium stillschweigend ausgewählt; importiere das gewünschte Item dann gezielt neu. Der XML-Regelimport erzeugt für Hausregel-Zauber und -Liturgien keine Pre-Effects. Beim Aktualisieren vorhandener Kompendiumseinträge bewahrt er jedoch Foundry-Automatisierung und den Abschnitt **Automatisierung:** im Itemtext. Bei teilweise umgesetzten Einträgen steht dort weiterhin die genaue Grenze.',
     '',
     'Zeitlich laufende Effekte und beständige Zonen orientieren sich am Foundry-Encounter. Außerhalb eines Encounters muss die Runde Dauer und Ende selbst verfolgen. Ein Marker erzwingt weder Bewegung noch Handlungssperren oder erzählerische Entscheidungen.',
     '',
@@ -186,12 +188,37 @@ for (const [pack, heading] of [
 
 const outputPath = join(root, 'docs', 'pre-effect-beta.md')
 const output = await prettier.format(`${lines.join('\n')}\n`, { filepath: outputPath })
+const registryPath = join(root, 'assets', 'data', 'pre-effect-beta-coverage.json')
+const packNames = {
+    Spell: 'zauberspruche-und-rituale',
+    Liturgy: 'liturgien-und-mirakel',
+}
+const registry = Object.fromEntries(
+    entries
+        .map((entry) => [
+            `Compendium.Ilaris.${packNames[entry.pack]}.Item.${entry.id}`,
+            {
+                decision: entry.decision,
+                label: labels[entry.decision],
+                description: entry.description,
+            },
+        ])
+        .sort(([first], [second]) => first.localeCompare(second, 'en')),
+)
+const registryOutput = `${JSON.stringify(registry, null, 2)}\n`
 if (process.argv.includes('--check')) {
     if (readFileSync(outputPath, 'utf8') !== output) {
         throw new Error('Die öffentliche Pre-Effect-Beta-Liste ist nicht aktuell.')
     }
-    process.stdout.write('Pre-Effect-Beta-Liste ist aktuell (814 Einträge).\n')
+    if (readFileSync(registryPath, 'utf8') !== registryOutput) {
+        throw new Error('Die Beta-Kennzeichnungen im Spiel sind nicht aktuell.')
+    }
+    process.stdout.write('Pre-Effect-Beta-Liste und Kennzeichnungen sind aktuell (814 Einträge).\n')
 } else {
     writeFileSync(outputPath, output)
-    process.stdout.write('Pre-Effect-Beta-Liste mit 814 Einträgen aktualisiert.\n')
+    mkdirSync(join(root, 'assets', 'data'), { recursive: true })
+    writeFileSync(registryPath, registryOutput)
+    process.stdout.write(
+        'Pre-Effect-Beta-Liste und Kennzeichnungen mit 814 Einträgen aktualisiert.\n',
+    )
 }

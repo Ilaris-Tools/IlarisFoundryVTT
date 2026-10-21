@@ -71,8 +71,8 @@ export const IlarisModifierTargetLabels = Object.freeze({
     [IlarisModifierTarget.AT]: 'AT',
     [IlarisModifierTarget.VT]: 'VT',
     [IlarisModifierTarget.Damage]: 'TP / Waffenschaden',
-    [IlarisModifierTarget.Probe]: 'Probe',
-    [IlarisModifierTarget.Talent]: 'Talent',
+    [IlarisModifierTarget.Probe]: 'Probe (allgemein)',
+    [IlarisModifierTarget.Talent]: 'Talentprobe (gewähltes Talent)',
     [IlarisModifierTarget.MU]: 'MU',
     [IlarisModifierTarget.KL]: 'KL',
     [IlarisModifierTarget.IN]: 'IN',
@@ -89,7 +89,7 @@ export const IlarisModifierPhaseLabels = Object.freeze({
 })
 
 export const IlarisModifierSourceLabels = Object.freeze({
-    [IlarisModifierSource.Ordinary]: 'Gewöhnlich',
+    [IlarisModifierSource.Ordinary]: 'Profan',
     [IlarisModifierSource.Supernatural]: 'Übernatürlich',
 })
 

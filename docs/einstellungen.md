@@ -13,9 +13,13 @@ für Spielerinnen garnicht auf. Sie lassen sich über den letzten Tab in der Sei
 - **Hexagonale Token-Bilder**: Wenn aktiviert, werden Charakterbilder auf Hexfeld-Karten als Hexagone zugeschnitten. Dies verbessert die visuelle Darstellung von Token auf Karten mit Hexfeld-Gittern, indem die Token-Bilder an die Form der Hexfelder angepasst werden.
 - **Charakter-Synchronisation Button ausblenden**: Als Option, wenn man seinen Charakter nicht über den Sync-Button updaten will. Wenn aktiviert, wird der Button "Charakter mit Kompendium-Vorteilen Synchronisieren" auf dem Heldensheet ausgeblendet.
 
-## Elementare Nebeneffekte
+## Nebeneffekte
 
-In den Schadensarten kann die Spielleitung einen elementaren Nebeneffekt und sein Prüfattribut einstellen. Die Voreinstellungen sind Nachbrennen (Feuer, KO), Erfrieren (Eis, KO), Ertränken (Wasser, GE), Fesseln (Humus, GE), Niederschmettern (Erz, KK) und Zurückstoßen (Luft, KK). Eine eigene Einstellung der Spielleitung hat Vorrang.
+Im Tab **Allgemein** kann die Spielleitung Nebeneffekte einzeln verwalten: Anzeigename, Standard-Prüfattribut und Wirkung. Für die Wirkung stehen derzeit sechs bekannte Mechaniken zur Wahl. Der technische Key eines Nebeneffekts bleibt nach dem Anlegen fest, damit bestehende Zauber und Schadensarten weiter darauf verweisen können. In der Schadensart wird der Nebeneffekt per Suche nach seinem Anzeigenamen ausgewählt; gespeichert wird sein Key. Frei eingegebene, unbekannte Namen werden nicht übernommen.
+
+Die Voreinstellungen sind Nachbrennen (Feuer, KO), Erfrieren (Eis, KO), Ertränken (Wasser, GE), Fesseln (Humus, GE), Niederschmettern (Erz, KK) und Zurückstoßen (Luft, KK). Eine eigene Zuordnung der Spielleitung hat Vorrang. Fehlt in einer älteren Welt eine solche Zuordnung, ergänzt **Fehlende Standard-Nebeneffekte ergänzen** sie zunächst nur in der geöffneten Liste. Prüfe die Änderung und speichere erst danach die Einstellungen; vorhandene Zuordnungen werden dabei nicht überschrieben.
+
+Schadensart-Keys dürfen nur Buchstaben, Zahlen und Unterstriche enthalten. Leerzeichen oder andere Sonderzeichen sind ungültig. Bestehende Keys können wegen gespeicherter Verweise nicht geändert werden.
 
 Verursacht ein einzelner Angriff mindestens zwei Wunden, würfelt die betroffene Person selbst eine Attributsprobe gegen 20. Jede weitere Wunde aus demselben Angriff erhöht die Schwierigkeit um 4. Ältere Wunden zählen nicht mit.
 

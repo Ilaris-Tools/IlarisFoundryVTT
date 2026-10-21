@@ -1,5 +1,10 @@
 import { collectActorSystemPaths } from './utils/field-path-collector.js'
 import {
+    decorateSelectorValues,
+    loadIlarisModifierSelectorOptions,
+    resolveSelectorOption,
+} from './utils/ilaris-modifier-selector-options.js'
+import {
     IlarisModifierPhase,
     IlarisModifierPhaseLabels,
     IlarisModifierSource,
@@ -96,6 +101,7 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
     /** @override */
     async _prepareContext(options) {
         const context = await super._prepareContext(options)
+        this._selectorOptions = await loadIlarisModifierSelectorOptions()
         context.ilarisTiming = this._getIlarisTimingData()
         context.ilarisDurationTypes = {
             '': 'Keine (Standard)',
@@ -127,6 +133,7 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
 
         // Add datalist for attribute key autocomplete on the changes tab
         this.#injectKeySuggestions()
+        this.#bindSelectorPickers()
 
         this.element.querySelector('.add-ilaris-modifier')?.addEventListener('click', async () => {
             const modifiers = foundry.utils.deepClone(
@@ -172,6 +179,71 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
         // Attach datalist to all key input fields
         const keyInputs = changesTab.querySelectorAll('.key input')
         keyInputs.forEach((input) => input.setAttribute('list', datalist.id))
+    }
+
+    #bindSelectorPickers() {
+        this.element.querySelectorAll('.ilaris-selector-picker').forEach((picker, index) => {
+            const kind = picker.dataset.selectorKind
+            const options = this._selectorOptions?.[kind] || []
+            const input = picker.querySelector('.ilaris-selector-search')
+            const hidden = picker.querySelector('input[type="hidden"]')
+            const chips = picker.querySelector('.ilaris-selector-chips')
+            const chipTemplate = picker.querySelector('template.ilaris-selector-chip-template')
+            const list = document.createElement('datalist')
+            list.id = `${this.id}-selector-${kind}-${index}`
+            options.forEach(({ value, label }) => {
+                const option = document.createElement('option')
+                option.value = label
+                if (label !== value) option.label = value
+                list.appendChild(option)
+            })
+            picker.appendChild(list)
+            input.setAttribute('list', list.id)
+
+            const readValues = () =>
+                hidden.value
+                    .split(',')
+                    .map((value) => value.trim())
+                    .filter(Boolean)
+            const writeValues = (values) => {
+                hidden.value = values.join(', ')
+                chips.replaceChildren()
+                decorateSelectorValues(values, options).forEach((entry) => {
+                    const chip = chipTemplate.content.firstElementChild.cloneNode(true)
+                    chip.classList.toggle('unknown', entry.unknown)
+                    const label = chip.querySelector('.ilaris-selector-chip-label')
+                    label.textContent = entry.unknown ? `${entry.label} (unbekannt)` : entry.label
+                    const remove = chip.querySelector('.ilaris-selector-remove')
+                    remove.dataset.value = entry.value
+                    remove.setAttribute('aria-label', `${entry.label} entfernen`)
+                    chips.appendChild(chip)
+                })
+            }
+            const addValue = () => {
+                const option = resolveSelectorOption(input.value, options)
+                if (!option) {
+                    ui.notifications.warn(
+                        'Bitte einen gültigen Eintrag aus der Vorschlagsliste wählen.',
+                    )
+                    return
+                }
+                const values = readValues()
+                if (!values.includes(option.value)) writeValues([...values, option.value])
+                input.value = ''
+            }
+            picker.querySelector('.ilaris-selector-add').addEventListener('click', addValue)
+            input.addEventListener('keydown', (event) => {
+                if (event.key !== 'Enter') return
+                event.preventDefault()
+                addValue()
+            })
+            chips.addEventListener('click', (event) => {
+                const button = event.target.closest('.ilaris-selector-remove')
+                if (!button) return
+                writeValues(readValues().filter((value) => value !== button.dataset.value))
+            })
+            writeValues(readValues())
+        })
     }
 
     /**
