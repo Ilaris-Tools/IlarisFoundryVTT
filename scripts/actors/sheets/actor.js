@@ -6,6 +6,8 @@ import {
 } from '../../items/model-data/shared.js'
 import { startOpposedEscape } from '../../effects/opposed-escape.js'
 import { removeConditionSource } from '../../effects/status-conditions.js'
+import { SUPERNATURAL_TYPES } from '../../items/supernatural-field-policy.js'
+import { buildSupernaturalSyncUpdate, selectCompendiumSource } from './supernatural-item-sync.js'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
@@ -689,128 +691,80 @@ export class IlarisActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
             const itemsToDelete = []
             const itemsToAdd = []
 
-            // Get items from selected compendium packs
+            // Load the available sources once so each embedded Item resolves to at most one.
+            const compendiumItems = []
             for (const packId of selectedPacks) {
                 const pack = game.packs.get(packId)
                 if (!pack) continue
+                compendiumItems.push(...(await pack.getDocuments()))
+            }
 
-                const packItems = await pack.getDocuments()
+            for (const actorItem of itemsToSync) {
+                const compendiumItem = selectCompendiumSource(actorItem, compendiumItems)
+                if (compendiumItem) {
+                    // Check if type matches, if not we need to update
+                    const typeChanged = actorItem.type !== compendiumItem.type
 
-                for (const actorItem of itemsToSync) {
-                    // Find matching item in compendium by name (ignore type as it might be wrong)
-                    const compendiumItem = packItems.find(
-                        (packItem) => packItem.name === actorItem.name,
+                    // Check if update is needed by comparing key fields
+                    const supernaturalUpdate = buildSupernaturalSyncUpdate(
+                        actorItem,
+                        compendiumItem,
                     )
+                    const needsUpdate =
+                        typeChanged ||
+                        (SUPERNATURAL_TYPES.has(actorItem.type)
+                            ? Boolean(supernaturalUpdate)
+                            : this._needsItemUpdate(actorItem, compendiumItem))
 
-                    if (compendiumItem) {
-                        // Check if type matches, if not we need to update
-                        const typeChanged = actorItem.type !== compendiumItem.type
-
-                        // Check if update is needed by comparing key fields
-                        const needsUpdate =
-                            typeChanged || this._needsItemUpdate(actorItem, compendiumItem)
-
-                        if (needsUpdate) {
-                            // For vorteile or type changes, delete and re-add from compendium
-                            // (Foundry VTT does not allow changing an item's type via update)
-                            if (compendiumItem.type === 'vorteil' || typeChanged) {
-                                itemsToDelete.push(actorItem.id)
-                                itemsToAdd.push(compendiumItem.toObject())
-                                updatedCount++
-                            } else {
-                                // For other item types, use the update approach
-                                // Prepare update data based on item type
-                                const updateData = {
-                                    _id: actorItem.id,
-                                    'system.text': compendiumItem.system.text,
-                                }
-
-                                // Add type-specific fields (use compendiumItem.type since that's the correct type)
-                                if (
-                                    compendiumItem.type === 'zauber' ||
-                                    compendiumItem.type === 'liturgie' ||
-                                    compendiumItem.type === 'anrufung'
-                                ) {
-                                    // Update all übernatürlich_talent template fields
-                                    if (compendiumItem.system.fertigkeiten !== undefined) {
-                                        updateData['system.fertigkeiten'] =
-                                            compendiumItem.system.fertigkeiten
-                                    }
-                                    if (
-                                        compendiumItem.system.fertigkeit_ausgewaehlt !== undefined
-                                    ) {
-                                        updateData['system.fertigkeit_ausgewaehlt'] =
-                                            compendiumItem.system.fertigkeit_ausgewaehlt
-                                    }
-                                    if (compendiumItem.system.maechtig !== undefined) {
-                                        updateData['system.maechtig'] =
-                                            compendiumItem.system.maechtig
-                                    }
-                                    if (compendiumItem.system.schwierigkeit !== undefined) {
-                                        updateData['system.schwierigkeit'] =
-                                            compendiumItem.system.schwierigkeit
-                                    }
-                                    if (compendiumItem.system.modifikationen !== undefined) {
-                                        updateData['system.modifikationen'] =
-                                            compendiumItem.system.modifikationen
-                                    }
-                                    if (compendiumItem.system.vorbereitung !== undefined) {
-                                        updateData['system.vorbereitung'] =
-                                            compendiumItem.system.vorbereitung
-                                    }
-                                    if (compendiumItem.system.ziel !== undefined) {
-                                        updateData['system.ziel'] = compendiumItem.system.ziel
-                                    }
-                                    if (compendiumItem.system.reichweite !== undefined) {
-                                        updateData['system.reichweite'] =
-                                            compendiumItem.system.reichweite
-                                    }
-                                    if (compendiumItem.system.wirkungsdauer !== undefined) {
-                                        updateData['system.wirkungsdauer'] =
-                                            compendiumItem.system.wirkungsdauer
-                                    }
-                                    if (compendiumItem.system.kosten !== undefined) {
-                                        updateData['system.kosten'] = compendiumItem.system.kosten
-                                    }
-                                    if (compendiumItem.system.erlernen !== undefined) {
-                                        updateData['system.erlernen'] =
-                                            compendiumItem.system.erlernen
-                                    }
-                                } else if (
-                                    compendiumItem.type === 'nahkampfwaffe' ||
-                                    compendiumItem.type === 'fernkampfwaffe'
-                                ) {
-                                    // Initialize ALL weapon fields from data model schema.
-                                    // Use compendium value first, then fall back to schema default.
-                                    // This ensures JSON-imported actors get fully initialized even
-                                    // when both the actor item and compendium source lack a field.
-                                    //
-                                    // Fields intentionally NOT synced (actor-local state):
-                                    //   hauptwaffe, nebenwaffe (equip status), computed (derived),
-                                    //   quantity (top-level Item property, not system)
-
-                                    const defaults =
-                                        compendiumItem.type === 'nahkampfwaffe'
-                                            ? createNahkampfwaffeDefaults()
-                                            : createFernkampfwaffeDefaults()
-
-                                    // Exclude actor-local fields from sync
-                                    const SKIP = new Set(['hauptwaffe', 'nebenwaffe', 'quantity'])
-
-                                    for (const field of Object.keys(defaults)) {
-                                        if (SKIP.has(field)) continue
-                                        // Prefer compendium value, then fall back to schema default
-                                        const value =
-                                            compendiumItem.system[field] ?? defaults[field]
-                                        if (value !== undefined) {
-                                            updateData[`system.${field}`] = value
-                                        }
-                                    }
-                                }
-
-                                updatePromises.push(updateData)
-                                updatedCount++
+                    if (needsUpdate) {
+                        // For vorteile or type changes, delete and re-add from compendium
+                        // (Foundry VTT does not allow changing an item's type via update)
+                        if (compendiumItem.type === 'vorteil' || typeChanged) {
+                            itemsToDelete.push(actorItem.id)
+                            itemsToAdd.push(compendiumItem.toObject())
+                            updatedCount++
+                        } else {
+                            // For other item types, use the update approach
+                            // Prepare update data based on item type
+                            const updateData = supernaturalUpdate || {
+                                _id: actorItem.id,
+                                'system.text': compendiumItem.system.text,
                             }
+
+                            // Add type-specific fields (use compendiumItem.type since that's the correct type)
+                            if (
+                                compendiumItem.type === 'nahkampfwaffe' ||
+                                compendiumItem.type === 'fernkampfwaffe'
+                            ) {
+                                // Initialize ALL weapon fields from data model schema.
+                                // Use compendium value first, then fall back to schema default.
+                                // This ensures JSON-imported actors get fully initialized even
+                                // when both the actor item and compendium source lack a field.
+                                //
+                                // Fields intentionally NOT synced (actor-local state):
+                                //   hauptwaffe, nebenwaffe (equip status), computed (derived),
+                                //   quantity (top-level Item property, not system)
+
+                                const defaults =
+                                    compendiumItem.type === 'nahkampfwaffe'
+                                        ? createNahkampfwaffeDefaults()
+                                        : createFernkampfwaffeDefaults()
+
+                                // Exclude actor-local fields from sync
+                                const SKIP = new Set(['hauptwaffe', 'nebenwaffe', 'quantity'])
+
+                                for (const field of Object.keys(defaults)) {
+                                    if (SKIP.has(field)) continue
+                                    // Prefer compendium value, then fall back to schema default
+                                    const value = compendiumItem.system[field] ?? defaults[field]
+                                    if (value !== undefined) {
+                                        updateData[`system.${field}`] = value
+                                    }
+                                }
+                            }
+
+                            updatePromises.push(updateData)
+                            updatedCount++
                         }
                     }
                 }
@@ -844,6 +798,9 @@ export class IlarisActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     }
 
     _needsItemUpdate(actorItem, compendiumItem) {
+        if (SUPERNATURAL_TYPES.has(actorItem.type)) {
+            return Boolean(buildSupernaturalSyncUpdate(actorItem, compendiumItem))
+        }
         // Compare key fields to determine if update is needed
         let needsUpdate = actorItem.system.text !== compendiumItem.system.text
 
@@ -855,37 +812,6 @@ export class IlarisActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
                 actorItem.system.stilBedingungen !== compendiumItem.system.stilBedingungen ||
                 actorItem.system.foundryScript !== compendiumItem.system.foundryScript ||
                 actorItem.system.voraussetzung !== compendiumItem.system.voraussetzung
-        } else if (
-            actorItem.type === 'zauber' ||
-            actorItem.type === 'liturgie' ||
-            actorItem.type === 'anrufung'
-        ) {
-            // Check all übernatürlich_talent template fields
-            needsUpdate =
-                needsUpdate ||
-                (compendiumItem.system.fertigkeiten !== undefined &&
-                    actorItem.system.fertigkeiten !== compendiumItem.system.fertigkeiten) ||
-                (compendiumItem.system.fertigkeit_ausgewaehlt !== undefined &&
-                    actorItem.system.fertigkeit_ausgewaehlt !==
-                        compendiumItem.system.fertigkeit_ausgewaehlt) ||
-                (compendiumItem.system.maechtig !== undefined &&
-                    actorItem.system.maechtig !== compendiumItem.system.maechtig) ||
-                (compendiumItem.system.schwierigkeit !== undefined &&
-                    actorItem.system.schwierigkeit !== compendiumItem.system.schwierigkeit) ||
-                (compendiumItem.system.modifikationen !== undefined &&
-                    actorItem.system.modifikationen !== compendiumItem.system.modifikationen) ||
-                (compendiumItem.system.vorbereitung !== undefined &&
-                    actorItem.system.vorbereitung !== compendiumItem.system.vorbereitung) ||
-                (compendiumItem.system.ziel !== undefined &&
-                    actorItem.system.ziel !== compendiumItem.system.ziel) ||
-                (compendiumItem.system.reichweite !== undefined &&
-                    actorItem.system.reichweite !== compendiumItem.system.reichweite) ||
-                (compendiumItem.system.wirkungsdauer !== undefined &&
-                    actorItem.system.wirkungsdauer !== compendiumItem.system.wirkungsdauer) ||
-                (compendiumItem.system.kosten !== undefined &&
-                    actorItem.system.kosten !== compendiumItem.system.kosten) ||
-                (compendiumItem.system.erlernen !== undefined &&
-                    actorItem.system.erlernen !== compendiumItem.system.erlernen)
         } else if (actorItem.type === 'nahkampfwaffe' || actorItem.type === 'fernkampfwaffe') {
             // Check weapon-specific fields
             // Helper function to compare eigenschaften arrays

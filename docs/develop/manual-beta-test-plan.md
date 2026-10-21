@@ -1,6 +1,6 @@
 # Manueller Durchlauf des Effect-Extension-Beta-Branches
 
-Stand: 15. Oktober 2026. Diese Liste prüft **jede Funktionsfamilie** des Branches mit einem oder mehreren repräsentativen Fällen. Sie ersetzt keinen Einzeltest aller 814 Zauber und Liturgien. Für einen konkreten Zauber gilt immer der `Automatisierung:`-Abschnitt seines tatsächlich verwendeten Items und die [Beta-Liste](../pre-effect-beta.md).
+Stand: 21. Oktober 2026. Diese Liste prüft **jede Funktionsfamilie** des Branches mit einem oder mehreren repräsentativen Fällen. Sie ersetzt keinen Einzeltest aller 814 Zauber und Liturgien. Für einen konkreten Zauber gilt immer der `Automatisierung:`-Abschnitt seines tatsächlich verwendeten Items und die [Beta-Liste](../pre-effect-beta.md).
 
 ## Vorbereitung und Protokoll
 
@@ -12,9 +12,9 @@ Stand: 15. Oktober 2026. Diese Liste prüft **jede Funktionsfamilie** des Branch
 
 ## A. Installation, Daten und allgemeine Oberfläche
 
-- [ ] **A01 – Update und Reimport:** Ein altes Charakter-Item mit seiner Kompendiumsversion vergleichen, die Kompendiumsversion neu importieren. **Erwartung:** Neue Pre-Effects und der `Automatisierung:`-Text sind erst am aktualisierten Item vorhanden; bestehende Hausregelwerte werden nicht stillschweigend als kompatibel angenommen.
+- [ ] **A01 – Update und Reimport:** Bei einem Charakter-Item Pre-Effects und den `Automatisierung:`-Text gegenüber seinem eindeutig zugeordneten Kompendiumseintrag veralten lassen, dann **Charakter mit Kompendium synchronisieren** ausführen. **Erwartung:** Regel- und Automatisierungsfelder werden aktualisiert; gewählte Fertigkeit, PW und Gruppe am Charakter bleiben erhalten. Ein zweiter Klick meldet keine weitere Änderung. Bei mehreren gleichnamigen Einträgen ohne Herkunft muss das gewünschte Item gezielt neu importiert werden.
 - [ ] **A02 – Beta-Kennzeichnung:** Je einen Eintrag der Kategorien „Vollständig“, „Teilweise“, „Nur Marker“, „Manuell“ und „Neue Logik nötig“ in der [Beta-Liste](../pre-effect-beta.md) und im Spiel öffnen. **Erwartung:** Die tatsächlich automatische Wirkung passt zur Beschreibung; ein Marker wird nicht als komplette Regelumsetzung dargestellt.
-- [ ] **A03 – XML/Hausregeln:** Eine Kopie eines Hausregel-Zaubers vor und nach einem XML-Regelimport vergleichen. **Erwartung:** Abweichungen bei Pre-Effects/Zonen werden erkannt und können aus der Sicherung wiederhergestellt werden; keine automatische Übernahme allein über den Namen erwarten.
+- [ ] **A03 – XML/Hausregeln:** Eine Kopie eines Hausregel-Zaubers mit Pre-Effects, Zone, Item-Effekt und eigenem `Automatisierung:`-Abschnitt per XML-Regelimport aktualisieren. **Erwartung:** XML-Regelfelder ändern sich; Foundry-Automatisierung, Item-Effekt und der eigene Hinweis bleiben erhalten. Ein neu angelegter XML-Zauber erhält weiterhin keine automatisch erfundenen Pre-Effects.
 - [ ] **A04 – UI und Fenster:** Heldenbogen, Zauber-Item, Waffen-Item, Effekteditor, Systemeinstellungen und Kampf-/Fertigkeitsdialog öffnen. **Erwartung:** Beschriftungen sind lesbar, Schaltflächen erreichbar, kein Überlauf oder leeres Pflichtfeld ohne Erklärung. Foundry-hell/dunkel bei Item- und Einstellungsfenstern kurz vergleichen; der Heldenbogen selbst hat keine eigene Theme-Umschaltung.
 - [ ] **A05 – Effekte-Tab:** Einen temporären, einen dauerhaften und einen Vorteil-Effekt anzeigen; nach Dauer, Herkunft und Name filtern. **Erwartung:** Eine geordnete Liste mit Name, Art, Restdauer, Ladungen, Herkunft und Aktionen; Filter ändern keine Daten, „Zurücksetzen“ zeigt alles, Vorteil-Effekte bieten kein Löschen.
 - [ ] **A06 – Status-HUD und Waffen-Sheets:** Einen Zustand am Token setzen/entfernen und eine Nah- sowie Fernkampfwaffe mit alten und neuen Verzauberungen öffnen. **Erwartung:** Zustände bleiben geordnet und lesbar; jede Verzauberung erscheint genau einmal in der passenden Waffen-Sektion.

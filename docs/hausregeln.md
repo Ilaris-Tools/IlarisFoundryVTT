@@ -18,12 +18,14 @@ Ein gleichnamiges Item in einem eigenen Hausregel-Kompendium erhält diese
 Effekte nicht automatisch. Maßgeblich sind die Pre-Effects, Zauberformen und
 Zonen des tatsächlich verwendeten Items.
 
-Der XML-Regelimport erstellt für eigene Zauber und Liturgien keine Pre-Effects;
-bei einer XML-Aktualisierung werden `preEffects` und Zonen derzeit nicht gezielt
-bewahrt. Vor dem Aktualisieren eigener Kompendien oder dem Neuimport auf
-Charaktere deshalb eigene Anpassungen sichern und die Effektkonfiguration
-vergleichen. Bei nur teilweise umgesetzten Wirkungen nennt der mitgelieferte
-Itemtext unter **Automatisierung:** die manuellen Schritte.
+Der XML-Regelimport erstellt für eigene Zauber, Liturgien und Anrufungen keine
+Pre-Effects. Beim Aktualisieren eines vorhandenen Eintrags ändert er nur die
+Regelfelder aus der XML-Datei. In Foundry eingerichtete Pre-Effects, Zonen,
+Zauberformen, weitere Automatisierungseinstellungen und aktive Item-Effekte
+bleiben erhalten. Auch ein eigener Abschnitt **Automatisierung:** im Itemtext
+bleibt hinter dem aktualisierten Regeltext stehen. Neue XML-Einträge brauchen
+ihre Automatisierung weiterhin von Hand. Vor einem Neuimport auf Charaktere
+eigene Anpassungen sichern und vergleichen.
 
 ## Vorteile
 
