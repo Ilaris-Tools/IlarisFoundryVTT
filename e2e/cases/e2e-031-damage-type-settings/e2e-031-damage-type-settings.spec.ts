@@ -512,6 +512,189 @@ test.describe('E2E-031 · Damage Type Settings', () => {
             )
     })
 
+    test('confirms a scoped default reset and stages it until Save', async ({}, testInfo) => {
+        const page = session!.page
+        const definitions = JSON.parse(serializeDefaultSideEffectDefinitions()) as any[]
+        definitions[0] = { ...definitions[0], label: 'Brennend', attribute: 'MU' }
+        definitions.push({
+            id: 'glut',
+            label: 'Glut',
+            attribute: 'MU',
+            behaviorKind: 'nachbrennen',
+        })
+        const types = (JSON.parse(serializeDefaultDamageTypes()) as any[]).filter(
+            (type) => type.value !== 'WASSER',
+        )
+        types.find((type) => type.value === 'FEUER').behavior.elementalSideEffect = null
+        types.find((type) => type.value === 'FEUER').behavior.elementalSideEffectAttribute = 'MU'
+        types.find((type) => type.value === 'EIS').behavior.elementalSideEffect = 'glut'
+        types.find((type) => type.value === 'ERZ').behavior.bypassesArmor = true
+        types.push({
+            value: 'TEST_GLUT',
+            label: 'Testglut',
+            behavior: { elementalSideEffect: 'glut', elementalSideEffectAttribute: null },
+        })
+        const seededDefinitions = JSON.stringify(definitions)
+        const seededTypes = JSON.stringify(types)
+        await setFoundrySettingForTest(page, 'Ilaris', 'sideEffectDefinitions', seededDefinitions)
+        await setFoundrySettingForTest(page, 'Ilaris', 'damageTypes', seededTypes)
+
+        await page.locator('#sidebar-tabs [data-tab="settings"]').click()
+        await page.locator('#settings button[data-action="openApp"][data-app="configure"]').click()
+        const coreSettings = page.locator('#settings-config')
+        await expect(coreSettings).toBeVisible()
+        await coreSettings.locator('nav [data-tab="system"]').click()
+        const openSystemSettings = () =>
+            coreSettings
+                .locator('button[data-action="openSubmenu"][data-key="Ilaris.ilarisSettingsMenu"]')
+                .click()
+        await openSystemSettings()
+
+        const settingsDialog = page.locator('.settings-dialog').last()
+        await expect(settingsDialog).toBeVisible()
+        await settingsDialog.locator('nav [data-tab="GENERAL"]').click()
+        const fireRow = settingsDialog.locator('.damage-type-row').filter({ hasText: 'FEUER' })
+        const iceRow = settingsDialog.locator('.damage-type-row').filter({ hasText: 'EIS' })
+        await expect(fireRow.locator('.damage-type-side-effect')).toHaveText('—')
+        await expect(iceRow.locator('.damage-type-side-effect')).toContainText('Glut')
+        await expect(settingsDialog.locator('.restore-default-side-effects')).toBeVisible()
+        await expect(settingsDialog.locator('.reset-default-side-effects')).toBeVisible()
+        await settingsDialog.locator('.reset-default-side-effects').click()
+
+        const confirmation = page
+            .locator('.application')
+            .filter({
+                has: page.locator('.window-title:text-is("Standard-Nebeneffekte zurücksetzen")'),
+            })
+            .last()
+        await expect(confirmation).toBeVisible()
+        await expect(confirmation).toContainText('Eigene Nebeneffekte und Schadensarten')
+        await expect(confirmation).toContainText('Entfernte Standard-Schadensarten')
+        await expect(confirmation).toContainText('Einstellungen speichern')
+        await expect(confirmation).toContainText('Feuer: Nachbrennen (KO)')
+        await expect(confirmation).not.toContainText('Wasser: Ertränken')
+        await confirmation.screenshot({
+            path: testInfo.outputPath('side-effect-reset-confirmation.png'),
+        })
+        await confirmation.getByRole('button', { name: 'Abbrechen' }).click()
+        await expect(confirmation).toBeHidden()
+        await expect(fireRow.locator('.damage-type-side-effect')).toHaveText('—')
+        expect(await page.evaluate(() => game.settings.get('Ilaris', 'damageTypes'))).toBe(
+            seededTypes,
+        )
+
+        await settingsDialog.locator('.reset-default-side-effects').click()
+        await expect(confirmation).toBeVisible()
+        await confirmation.getByRole('button', { name: 'Standards zurücksetzen' }).click()
+        await expect(confirmation).toBeHidden()
+        await expect(fireRow.locator('.damage-type-side-effect')).toContainText('Nachbrennen (KO)')
+        await expect(iceRow.locator('.damage-type-side-effect')).toContainText('Erfrieren (KO)')
+        await expect(
+            settingsDialog
+                .locator('.side-effect-definition-row')
+                .filter({ has: page.locator('td:text-is("nachbrennen")') }),
+        ).toHaveCount(1)
+        await expect(
+            settingsDialog.locator('.side-effect-definition-row').filter({ hasText: 'Glut' }),
+        ).toHaveCount(1)
+        await expect(
+            settingsDialog.locator('.damage-type-row').filter({ hasText: 'TEST_GLUT' }),
+        ).toHaveCount(1)
+        await expect(
+            settingsDialog.locator('.damage-type-row').filter({ hasText: 'WASSER' }),
+        ).toHaveCount(0)
+        await fireRow.scrollIntoViewIfNeeded()
+        await settingsDialog.screenshot({
+            path: testInfo.outputPath('side-effect-reset-preview.png'),
+        })
+        await settingsDialog.locator('.reset-default-side-effects').scrollIntoViewIfNeeded()
+        await settingsDialog.screenshot({
+            path: testInfo.outputPath('side-effect-reset-actions.png'),
+        })
+        expect(await page.evaluate(() => game.settings.get('Ilaris', 'damageTypes'))).toBe(
+            seededTypes,
+        )
+        expect(
+            await page.evaluate(() => game.settings.get('Ilaris', 'sideEffectDefinitions')),
+        ).toBe(seededDefinitions)
+
+        await settingsDialog.locator('button[data-action="close"]').click()
+        await expect(settingsDialog).toHaveCount(0)
+        expect(await page.evaluate(() => game.settings.get('Ilaris', 'damageTypes'))).toBe(
+            seededTypes,
+        )
+        await openSystemSettings()
+        await expect(settingsDialog).toBeVisible()
+        await settingsDialog.locator('nav [data-tab="GENERAL"]').click()
+        await expect(
+            settingsDialog
+                .locator('.damage-type-row')
+                .filter({ hasText: 'FEUER' })
+                .locator('.damage-type-side-effect'),
+        ).toHaveText('—')
+        await settingsDialog.locator('.reset-default-side-effects').click()
+        await expect(confirmation).toBeVisible()
+        await confirmation.getByRole('button', { name: 'Standards zurücksetzen' }).click()
+        await expect(confirmation).toBeHidden()
+        await settingsDialog.locator('button[data-action="saveSettings"]').click()
+        await dismissReloadDialog(page)
+
+        await expect
+            .poll(() =>
+                page.evaluate(() => ({
+                    definitions: JSON.parse(game.settings.get('Ilaris', 'sideEffectDefinitions')),
+                    types: JSON.parse(game.settings.get('Ilaris', 'damageTypes')),
+                })),
+            )
+            .toEqual(
+                expect.objectContaining({
+                    definitions: expect.arrayContaining([
+                        expect.objectContaining({
+                            id: 'nachbrennen',
+                            label: 'Nachbrennen',
+                            attribute: 'KO',
+                        }),
+                        expect.objectContaining({ id: 'glut', label: 'Glut' }),
+                    ]),
+                    types: expect.arrayContaining([
+                        expect.objectContaining({
+                            value: 'FEUER',
+                            behavior: expect.objectContaining({
+                                elementalSideEffect: 'nachbrennen',
+                                elementalSideEffectAttribute: 'KO',
+                            }),
+                        }),
+                        expect.objectContaining({
+                            value: 'EIS',
+                            behavior: expect.objectContaining({ elementalSideEffect: 'erfrieren' }),
+                        }),
+                        expect.objectContaining({
+                            value: 'ERZ',
+                            behavior: expect.objectContaining({ bypassesArmor: true }),
+                        }),
+                        expect.objectContaining({
+                            value: 'TEST_GLUT',
+                            behavior: expect.objectContaining({ elementalSideEffect: 'glut' }),
+                        }),
+                    ]),
+                }),
+            )
+        const storedTypes = await page.evaluate(() =>
+            JSON.parse(game.settings.get('Ilaris', 'damageTypes')),
+        )
+        expect(storedTypes.some((type: any) => type.value === 'WASSER')).toBe(false)
+
+        await openSystemSettings()
+        await expect(settingsDialog).toBeVisible()
+        await settingsDialog.locator('nav [data-tab="GENERAL"]').click()
+        await expect(
+            settingsDialog
+                .locator('.damage-type-row')
+                .filter({ hasText: 'FEUER' })
+                .locator('.damage-type-side-effect'),
+        ).toContainText('Nachbrennen (KO)')
+    })
+
     test('GM enables and persists weapon damage roll expansion', async () => {
         const page = session!.page
         await page.evaluate(() => {

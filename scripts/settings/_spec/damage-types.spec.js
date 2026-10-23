@@ -8,6 +8,8 @@ import {
     getMappedSideEffectDamageTypes,
 } from '../damage-types.js'
 import { ELEMENTAL_SIDE_EFFECTS } from '../../effects/elemental-side-effects.js'
+import { DEFAULT_SIDE_EFFECT_DEFINITIONS } from '../side-effect-definitions.js'
+import { resetDefaultSideEffectsAndMappings } from '../default-side-effect-reset.js'
 
 describe('damage-type defaults and editing', () => {
     it('validates unique technical keys and repairs missing defaults without replacing custom choices', () => {
@@ -150,5 +152,50 @@ describe('damage-type defaults and editing', () => {
                 elementalSideEffectAttribute: 'GE',
             }),
         )
+    })
+
+    it('resets only existing elemental mappings and preserves custom data and other behavior', () => {
+        const types = DEFAULT_DAMAGE_TYPES.map((type) => ({
+            ...type,
+            behavior: { ...type.behavior },
+        })).filter((type) => type.value !== 'WASSER')
+        types.find((type) => type.value === 'FEUER').behavior = {
+            ...types.find((type) => type.value === 'FEUER').behavior,
+            elementalSideEffect: null,
+            elementalSideEffectAttribute: 'MU',
+            bypassesArmor: true,
+        }
+        types.find((type) => type.value === 'EIS').behavior.elementalSideEffect = 'nachbrennen'
+        types.find((type) => type.value === 'ERZ').label = 'Mein Erz'
+        types.push({
+            value: 'CUSTOM',
+            label: 'Eigener Typ',
+            behavior: { elementalSideEffect: 'erfrieren', healing: true },
+        })
+        const original = structuredClone(types)
+
+        const result = resetDefaultSideEffectsAndMappings(DEFAULT_SIDE_EFFECT_DEFINITIONS, types)
+
+        for (const defaultType of DEFAULT_DAMAGE_TYPES.filter(
+            (type) => type.behavior.elementalSideEffect && type.value !== 'WASSER',
+        )) {
+            const restored = result.damageTypes.find((type) => type.value === defaultType.value)
+            expect(restored.behavior).toMatchObject({
+                elementalSideEffect: defaultType.behavior.elementalSideEffect,
+                elementalSideEffectAttribute: defaultType.behavior.elementalSideEffectAttribute,
+            })
+        }
+        expect(
+            result.damageTypes.find((type) => type.value === 'FEUER').behavior.bypassesArmor,
+        ).toBe(true)
+        expect(result.damageTypes.find((type) => type.value === 'ERZ').label).toBe('Mein Erz')
+        expect(result.damageTypes.find((type) => type.value === 'WASSER')).toBeUndefined()
+        expect(result.damageTypes.find((type) => type.value === 'CUSTOM')).toEqual(
+            types.find((type) => type.value === 'CUSTOM'),
+        )
+        expect(types).toEqual(original)
+        expect(
+            resetDefaultSideEffectsAndMappings(result.sideEffectDefinitions, result.damageTypes),
+        ).toEqual(result)
     })
 })

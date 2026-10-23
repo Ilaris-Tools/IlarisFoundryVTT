@@ -246,6 +246,17 @@
   margin-top: 10px;
 }
 
+.ilaris.settings-dialog .damage-type-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ilaris.settings-dialog .damage-type-list-actions button {
+  width: auto;
+}
+
 .ilaris.settings-dialog .setting-row > input:not([type='checkbox']),
 .ilaris.settings-dialog .setting-row > select {
   width: 100%;

@@ -19,6 +19,8 @@ Im Tab **Allgemein** kann die Spielleitung Nebeneffekte einzeln verwalten: Anzei
 
 Die Voreinstellungen sind Nachbrennen (Feuer, KO), Erfrieren (Eis, KO), Ertränken (Wasser, GE), Fesseln (Humus, GE), Niederschmettern (Erz, KK) und Zurückstoßen (Luft, KK). Eine eigene Zuordnung der Spielleitung hat Vorrang. Fehlt in einer älteren Welt eine solche Zuordnung, ergänzt **Fehlende Standard-Nebeneffekte ergänzen** sie zunächst nur in der geöffneten Liste. Prüfe die Änderung und speichere erst danach die Einstellungen; vorhandene Zuordnungen werden dabei nicht überschrieben.
 
+Mit **Standard-Nebeneffekte und Zuordnungen zurücksetzen** lassen sich die sechs Standard-Nebeneffekte samt ihren Zuordnungen zu vorhandenen Standard-Schadensarten wiederherstellen. Ein Bestätigungsdialog nennt die betroffenen Zuordnungen und erklärt, dass eigene Nebeneffekte und Schadensarten, andere Eigenschaften sowie übrige Einstellungen erhalten bleiben. Entfernte Standard-Schadensarten werden nicht neu angelegt. Zauber und eigene Schadensarten, die einen Standard-Nebeneffekt verwenden, nutzen danach wieder dessen Standarddefinition. Nach der Bestätigung erscheinen die Änderungen zur Prüfung im Einstellungsdialog; erst **Einstellungen speichern** übernimmt sie für die Welt. **Abbrechen** oder Schließen ohne Speichern verwirft sie.
+
 Schadensart-Keys dürfen nur Buchstaben, Zahlen und Unterstriche enthalten. Leerzeichen oder andere Sonderzeichen sind ungültig. Bestehende Keys können wegen gespeicherter Verweise nicht geändert werden.
 
 Verursacht ein einzelner Angriff mindestens zwei Wunden, würfelt die betroffene Person selbst eine Attributsprobe gegen 20. Jede weitere Wunde aus demselben Angriff erhöht die Schwierigkeit um 4. Ältere Wunden zählen nicht mit.

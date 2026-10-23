@@ -4,6 +4,7 @@ import {
     ConfigureGameSettingsCategories,
 } from './configure-game-settings.model.js'
 import {
+    DEFAULT_DAMAGE_TYPES,
     normalizeDamageType,
     prepareDamageTypeRows,
     serializeDefaultDamageTypes,
@@ -11,6 +12,7 @@ import {
     restoreMissingDefaultSideEffects,
 } from './damage-types.js'
 import {
+    DEFAULT_SIDE_EFFECT_DEFINITIONS,
     getConfiguredSideEffectDefinitions,
     indexSideEffectDefinitions,
     itemReferencesSideEffect,
@@ -20,6 +22,7 @@ import {
     SIDE_EFFECT_BEHAVIOR_OPTIONS,
     validateSideEffectDefinitions,
 } from './side-effect-definitions.js'
+import { resetDefaultSideEffectsAndMappings } from './default-side-effect-reset.js'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 const TAB_IDS = {
@@ -349,6 +352,58 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
                     'Fehlende Standardzuordnungen ergänzt. Bitte vor dem Speichern prüfen.',
                 )
                 this.render()
+            })
+
+        this.element
+            .querySelector('.reset-default-side-effects')
+            ?.addEventListener('click', async (event) => {
+                event.preventDefault()
+                if (!game.user.isGM) return
+
+                const existingKeys = new Set(this.damageTypes.map((type) => type.value))
+                const defaultDefinitions = new Map(
+                    DEFAULT_SIDE_EFFECT_DEFINITIONS.map((definition) => [
+                        definition.id,
+                        definition,
+                    ]),
+                )
+                const mappings = DEFAULT_DAMAGE_TYPES.filter(
+                    (type) => type.behavior.elementalSideEffect && existingKeys.has(type.value),
+                ).map((type) => ({
+                    damageType: type.label,
+                    sideEffect: defaultDefinitions.get(type.behavior.elementalSideEffect).label,
+                    attribute: type.behavior.elementalSideEffectAttribute,
+                }))
+                const html = await foundry.applications.handlebars.renderTemplate(
+                    'systems/Ilaris/scripts/settings/templates/default-side-effect-reset-confirmation.hbs',
+                    { mappings },
+                )
+                const content = document.createElement('div')
+                content.innerHTML = html
+                const confirmed = await foundry.applications.api.DialogV2.confirm({
+                    window: { title: 'Standard-Nebeneffekte zurücksetzen' },
+                    content,
+                    yes: { label: 'Standards zurücksetzen' },
+                    no: { label: 'Abbrechen' },
+                    rejectClose: false,
+                    modal: true,
+                })
+                if (!confirmed) return
+
+                try {
+                    const restored = resetDefaultSideEffectsAndMappings(
+                        this.sideEffectDefinitions,
+                        this.damageTypes,
+                    )
+                    this.sideEffectDefinitions = restored.sideEffectDefinitions
+                    this.damageTypes = restored.damageTypes
+                    ui.notifications.info(
+                        'Standard-Nebeneffekte und Zuordnungen zurückgesetzt. Bitte vor dem Speichern prüfen.',
+                    )
+                    this.render()
+                } catch (error) {
+                    ui.notifications.warn(error.message)
+                }
             })
 
         this.element.querySelector('.add-damage-type')?.addEventListener('click', async (event) => {

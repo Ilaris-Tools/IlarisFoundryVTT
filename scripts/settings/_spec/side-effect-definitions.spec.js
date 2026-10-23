@@ -5,6 +5,7 @@ import {
     resolveSideEffectSelection,
     itemReferencesSideEffect,
 } from '../side-effect-definitions.js'
+import { resetDefaultSideEffectsAndMappings } from '../default-side-effect-reset.js'
 
 describe('side-effect definitions', () => {
     it('keeps six historical IDs with known behavior kinds', () => {
@@ -95,5 +96,46 @@ describe('side-effect definitions', () => {
             ),
         ).toBe(true)
         expect(itemReferencesSideEffect({ system: { preEffects: [] } }, 'glut')).toBe(false)
+    })
+
+    it('restores changed and missing built-in definitions while preserving custom definitions', () => {
+        const custom = {
+            id: 'glut',
+            label: 'Glut',
+            attribute: 'MU',
+            behaviorKind: 'nachbrennen',
+        }
+        const definitions = [
+            { ...DEFAULT_SIDE_EFFECT_DEFINITIONS[0], label: 'Brennend', attribute: 'MU' },
+            ...DEFAULT_SIDE_EFFECT_DEFINITIONS.slice(2),
+            custom,
+        ]
+        const original = structuredClone(definitions)
+
+        const result = resetDefaultSideEffectsAndMappings(definitions, [])
+
+        expect(result.sideEffectDefinitions).toEqual([
+            DEFAULT_SIDE_EFFECT_DEFINITIONS[0],
+            ...DEFAULT_SIDE_EFFECT_DEFINITIONS.slice(2),
+            custom,
+            DEFAULT_SIDE_EFFECT_DEFINITIONS[1],
+        ])
+        expect(definitions).toEqual(original)
+        expect(result.sideEffectDefinitions.find((entry) => entry.id === 'glut')).toEqual(custom)
+    })
+
+    it('rejects a duplicate default label without altering either input registry', () => {
+        const definitions = [
+            { ...DEFAULT_SIDE_EFFECT_DEFINITIONS[0], label: 'Brennend' },
+            ...DEFAULT_SIDE_EFFECT_DEFINITIONS.slice(1),
+            { id: 'glut', label: 'Nachbrennen', attribute: 'MU', behaviorKind: 'nachbrennen' },
+        ]
+        const types = [{ value: 'FEUER', behavior: { elementalSideEffect: 'glut' } }]
+        const before = structuredClone({ definitions, types })
+
+        expect(() => resetDefaultSideEffectsAndMappings(definitions, types)).toThrow(
+            /Anzeigename Nachbrennen/,
+        )
+        expect({ definitions, types }).toEqual(before)
     })
 })
