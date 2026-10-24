@@ -414,6 +414,102 @@ test.describe('E2E-031 · Damage Type Settings', () => {
         )
     })
 
+    test('describes each side-effect outcome while preserving the chosen behavior kind', async ({}, testInfo) => {
+        const page = session!.page
+        await page.evaluate(() => {
+            const menu = game.settings.menus.get('Ilaris.ilarisSettingsMenu')
+            if (!menu?.type) throw new Error('Ilaris settings menu is not registered')
+            new menu.type().render({ force: true })
+        })
+        const settingsDialog = page.locator('.settings-dialog').last()
+        await expect(settingsDialog).toBeVisible()
+        await settingsDialog.locator('nav [data-tab="GENERAL"]').click()
+        const list = settingsDialog.locator('.side-effect-definition-list')
+        await expect(list.locator('thead th')).toHaveText([
+            'Anzeigename',
+            'Regelwirkung',
+            'Prüfattribut',
+            'Key',
+            'Aktionen',
+        ])
+        await list.screenshot({ path: testInfo.outputPath('side-effect-rule-default-list.png') })
+
+        await settingsDialog.locator('.add-side-effect-definition').click()
+        const editor = page
+            .locator('.application, .window-app')
+            .filter({ has: page.locator('.window-title:text-is("Neuer Nebeneffekt")') })
+            .last()
+        await expect(editor).toBeVisible()
+        await expect(editor.locator('label[for="side-effect-behavior"]')).toHaveText('Regelwirkung')
+        const behaviorOptions = editor.locator('select[name="behaviorKind"] option')
+        await expect(behaviorOptions).toHaveText([
+            '1 Wunde nach 4 eigenen Phasen',
+            '1 Punkt Erschöpfung',
+            'Handlungsunfähig (2 Phasen; Marker)',
+            'Gefesselt (4 Phasen; Marker)',
+            'Sehr schlechte Position (Liegend)',
+            '4 Schritt zurückstoßen (manuell)',
+        ])
+        await editor.screenshot({ path: testInfo.outputPath('side-effect-rule-editor.png') })
+        await editor.locator('input[name="id"]').fill('e2e_funkenglut')
+        await editor.locator('input[name="label"]').fill('Funkenglut')
+        await editor
+            .locator('select[name="behaviorKind"]')
+            .selectOption({ label: '1 Wunde nach 4 eigenen Phasen' })
+        await editor.locator('select[name="attribute"]').selectOption('MU')
+        await editor.getByRole('button', { name: 'Übernehmen' }).click()
+        await expect(editor).toBeHidden()
+
+        const customRow = list
+            .locator('.side-effect-definition-row')
+            .filter({ has: page.locator('td:text-is("e2e_funkenglut")') })
+        await expect(customRow.locator('td').nth(0)).toHaveText('Funkenglut')
+        await expect(customRow.locator('td').nth(1)).toHaveText('1 Wunde nach 4 eigenen Phasen')
+        await expect(customRow.locator('td').nth(2)).toHaveText('MU')
+        await expect(customRow.locator('td').nth(3)).toHaveText('e2e_funkenglut')
+        await expect(customRow.locator('.edit-side-effect-definition')).toBeVisible()
+        await expect(customRow.locator('.delete-side-effect-definition')).toBeVisible()
+        await list.screenshot({ path: testInfo.outputPath('side-effect-rule-list.png') })
+        await settingsDialog.locator('button[data-action="saveSettings"]').click()
+        await dismissReloadDialog(page)
+        await expect
+            .poll(() =>
+                page.evaluate(() =>
+                    JSON.parse(game.settings.get('Ilaris', 'sideEffectDefinitions')).find(
+                        (definition: any) => definition.id === 'e2e_funkenglut',
+                    ),
+                ),
+            )
+            .toEqual({
+                id: 'e2e_funkenglut',
+                label: 'Funkenglut',
+                attribute: 'MU',
+                behaviorKind: 'nachbrennen',
+            })
+
+        await page.evaluate(() => {
+            const menu = game.settings.menus.get('Ilaris.ilarisSettingsMenu')
+            if (!menu?.type) throw new Error('Ilaris settings menu is not registered')
+            new menu.type().render({ force: true })
+        })
+        await expect(settingsDialog).toBeVisible()
+        await settingsDialog.locator('nav [data-tab="GENERAL"]').click()
+        const reopenedRow = settingsDialog
+            .locator('.side-effect-definition-row')
+            .filter({ has: page.locator('td:text-is("e2e_funkenglut")') })
+        await expect(reopenedRow).toContainText('1 Wunde nach 4 eigenen Phasen')
+        await reopenedRow.locator('.edit-side-effect-definition').click()
+        const editDialog = page
+            .locator('.application, .window-app')
+            .filter({ has: page.locator('.window-title:text-is("Nebeneffekt bearbeiten")') })
+            .last()
+        await expect(editDialog).toBeVisible()
+        await expect(editDialog.locator('select[name="behaviorKind"]')).toHaveValue('nachbrennen')
+        await expect(editDialog.locator('select[name="behaviorKind"] option:checked')).toHaveText(
+            '1 Wunde nach 4 eigenen Phasen',
+        )
+    })
+
     test('repairs an unmapped legacy type and stores a configured side effect by key', async () => {
         const page = session!.page
         const defaults = JSON.parse(serializeDefaultDamageTypes())

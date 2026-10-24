@@ -1,7 +1,9 @@
 import {
     DEFAULT_SIDE_EFFECT_DEFINITIONS,
+    SIDE_EFFECT_BEHAVIOR_OPTIONS,
     normalizeSideEffectDefinition,
     validateSideEffectDefinitions,
+    serializeDefaultSideEffectDefinitions,
     resolveSideEffectSelection,
     itemReferencesSideEffect,
 } from '../side-effect-definitions.js'
@@ -20,6 +22,29 @@ describe('side-effect definitions', () => {
         expect(
             DEFAULT_SIDE_EFFECT_DEFINITIONS.every((entry) => entry.behaviorKind === entry.id),
         ).toBe(true)
+    })
+
+    it('describes the six rule outcomes without changing their stored behavior kinds', () => {
+        expect(SIDE_EFFECT_BEHAVIOR_OPTIONS).toEqual([
+            { value: 'nachbrennen', label: '1 Wunde nach 4 eigenen Phasen' },
+            { value: 'erfrieren', label: '1 Punkt Erschöpfung' },
+            { value: 'ertraenken', label: 'Handlungsunfähig (2 Phasen; Marker)' },
+            { value: 'fesseln', label: 'Gefesselt (4 Phasen; Marker)' },
+            { value: 'niederschmettern', label: 'Sehr schlechte Position (Liegend)' },
+            { value: 'zurueckstossen', label: '4 Schritt zurückstoßen (manuell)' },
+        ])
+        expect(
+            SIDE_EFFECT_BEHAVIOR_OPTIONS.every(({ label }) => !/\b(?:KO|GE|KK|20)\b/.test(label)),
+        ).toBe(true)
+        expect(JSON.parse(serializeDefaultSideEffectDefinitions())).toEqual(
+            DEFAULT_SIDE_EFFECT_DEFINITIONS,
+        )
+        expect(Object.keys(DEFAULT_SIDE_EFFECT_DEFINITIONS[0]).sort()).toEqual([
+            'attribute',
+            'behaviorKind',
+            'id',
+            'label',
+        ])
     })
 
     it('accepts a custom label and ID only for an implemented behavior', () => {

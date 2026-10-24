@@ -1,13 +1,14 @@
 import { IlarisGameSettingNames } from './configure-game-settings.model.js'
 
-const BEHAVIOR_KINDS = Object.freeze([
-    'nachbrennen',
-    'erfrieren',
-    'ertraenken',
-    'fesseln',
-    'niederschmettern',
-    'zurueckstossen',
-])
+const BEHAVIOR_OUTCOME_LABELS = Object.freeze({
+    nachbrennen: '1 Wunde nach 4 eigenen Phasen',
+    erfrieren: '1 Punkt Erschöpfung',
+    ertraenken: 'Handlungsunfähig (2 Phasen; Marker)',
+    fesseln: 'Gefesselt (4 Phasen; Marker)',
+    niederschmettern: 'Sehr schlechte Position (Liegend)',
+    zurueckstossen: '4 Schritt zurückstoßen (manuell)',
+})
+const BEHAVIOR_KINDS = Object.freeze(Object.keys(BEHAVIOR_OUTCOME_LABELS))
 const ATTRIBUTES = new Set(['MU', 'KL', 'IN', 'CH', 'FF', 'GE', 'KO', 'KK'])
 
 export const DEFAULT_SIDE_EFFECT_DEFINITIONS = Object.freeze([
@@ -31,7 +32,7 @@ export const DEFAULT_SIDE_EFFECT_DEFINITIONS = Object.freeze([
 
 export const SIDE_EFFECT_BEHAVIOR_OPTIONS = BEHAVIOR_KINDS.map((id) => ({
     value: id,
-    label: DEFAULT_SIDE_EFFECT_DEFINITIONS.find((entry) => entry.id === id).label,
+    label: BEHAVIOR_OUTCOME_LABELS[id],
 }))
 
 export function normalizeSideEffectDefinition(source = {}) {
