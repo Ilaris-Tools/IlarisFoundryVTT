@@ -246,14 +246,16 @@
   margin-top: 10px;
 }
 
-.ilaris.settings-dialog .damage-type-list-actions {
+.ilaris.settings-dialog .damage-type-list-actions,
+.ilaris.settings-dialog .side-effect-definition-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
 }
 
-.ilaris.settings-dialog .damage-type-list-actions button {
+.ilaris.settings-dialog .damage-type-list-actions button,
+.ilaris.settings-dialog .side-effect-definition-actions button {
   width: auto;
 }
 

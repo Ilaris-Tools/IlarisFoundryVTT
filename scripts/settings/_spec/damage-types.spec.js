@@ -4,15 +4,13 @@ import {
     prepareDamageTypeRows,
     serializeDefaultDamageTypes,
     validateDamageTypeKey,
-    restoreMissingDefaultSideEffects,
     getMappedSideEffectDamageTypes,
 } from '../damage-types.js'
 import { ELEMENTAL_SIDE_EFFECTS } from '../../effects/elemental-side-effects.js'
-import { DEFAULT_SIDE_EFFECT_DEFINITIONS } from '../side-effect-definitions.js'
-import { resetDefaultSideEffectsAndMappings } from '../default-side-effect-reset.js'
+import { resetPresentDamageTypes } from '../default-side-effect-reset.js'
 
 describe('damage-type defaults and editing', () => {
-    it('validates unique technical keys and repairs missing defaults without replacing custom choices', () => {
+    it('validates unique technical keys and recognizes configured mappings', () => {
         expect(() => validateDamageTypeKey('FEUER', DEFAULT_DAMAGE_TYPES, 'FEUER')).not.toThrow()
         expect(() => validateDamageTypeKey('A B', DEFAULT_DAMAGE_TYPES)).toThrow(/Key/)
         expect(() => validateDamageTypeKey('PROFAN', DEFAULT_DAMAGE_TYPES)).toThrow(/bereits/)
@@ -22,21 +20,14 @@ describe('damage-type defaults and editing', () => {
         }))
         custom.find((type) => type.value === 'FEUER').behavior.elementalSideEffect = null
         custom.find((type) => type.value === 'EIS').behavior.elementalSideEffect = 'nachbrennen'
-        const repaired = restoreMissingDefaultSideEffects(custom)
-        expect(repaired.find((type) => type.value === 'FEUER').behavior.elementalSideEffect).toBe(
-            'nachbrennen',
-        )
-        expect(repaired.find((type) => type.value === 'EIS').behavior.elementalSideEffect).toBe(
-            'nachbrennen',
-        )
         expect(
             custom.find((type) => type.value === 'FEUER').behavior.elementalSideEffect,
         ).toBeNull()
         expect(
-            getMappedSideEffectDamageTypes(repaired, { nachbrennen: { label: 'Nachbrennen' } }).map(
+            getMappedSideEffectDamageTypes(custom, { nachbrennen: { label: 'Nachbrennen' } }).map(
                 (type) => type.value,
             ),
-        ).toEqual(['FEUER', 'EIS'])
+        ).toEqual(['EIS'])
         expect(
             getMappedSideEffectDamageTypes(
                 [{ value: 'INVALID', behavior: { elementalSideEffect: 'toString' } }],
@@ -154,7 +145,7 @@ describe('damage-type defaults and editing', () => {
         )
     })
 
-    it('resets only existing elemental mappings and preserves custom data and other behavior', () => {
+    it('resets all fields of present default types while preserving custom entries', () => {
         const types = DEFAULT_DAMAGE_TYPES.map((type) => ({
             ...type,
             behavior: { ...type.behavior },
@@ -174,28 +165,21 @@ describe('damage-type defaults and editing', () => {
         })
         const original = structuredClone(types)
 
-        const result = resetDefaultSideEffectsAndMappings(DEFAULT_SIDE_EFFECT_DEFINITIONS, types)
+        const result = resetPresentDamageTypes(types)
 
         for (const defaultType of DEFAULT_DAMAGE_TYPES.filter(
             (type) => type.behavior.elementalSideEffect && type.value !== 'WASSER',
         )) {
-            const restored = result.damageTypes.find((type) => type.value === defaultType.value)
-            expect(restored.behavior).toMatchObject({
-                elementalSideEffect: defaultType.behavior.elementalSideEffect,
-                elementalSideEffectAttribute: defaultType.behavior.elementalSideEffectAttribute,
-            })
+            const restored = result.find((type) => type.value === defaultType.value)
+            expect(restored).toEqual(defaultType)
         }
-        expect(
-            result.damageTypes.find((type) => type.value === 'FEUER').behavior.bypassesArmor,
-        ).toBe(true)
-        expect(result.damageTypes.find((type) => type.value === 'ERZ').label).toBe('Mein Erz')
-        expect(result.damageTypes.find((type) => type.value === 'WASSER')).toBeUndefined()
-        expect(result.damageTypes.find((type) => type.value === 'CUSTOM')).toEqual(
+        expect(result.find((type) => type.value === 'FEUER').behavior.bypassesArmor).toBe(false)
+        expect(result.find((type) => type.value === 'ERZ').label).toBe('Erz')
+        expect(result.find((type) => type.value === 'WASSER')).toBeUndefined()
+        expect(result.find((type) => type.value === 'CUSTOM')).toEqual(
             types.find((type) => type.value === 'CUSTOM'),
         )
         expect(types).toEqual(original)
-        expect(
-            resetDefaultSideEffectsAndMappings(result.sideEffectDefinitions, result.damageTypes),
-        ).toEqual(result)
+        expect(resetPresentDamageTypes(result)).toEqual(result)
     })
 })

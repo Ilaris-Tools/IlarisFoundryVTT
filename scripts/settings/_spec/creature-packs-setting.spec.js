@@ -4,6 +4,9 @@ import {
     IlarisGameSettingNames,
 } from '../configure-game-settings.model.js'
 import { IlarisSettingsDialog } from '../ilaris-settings.dialog.js'
+import { DIALOG_EDITABLE_SETTINGS } from '../dialog-editable-settings.js'
+import { serializeDefaultDamageTypes } from '../damage-types.js'
+import { serializeDefaultSideEffectDefinitions } from '../side-effect-definitions.js'
 
 describe('creature packs setting', () => {
     beforeEach(() => {
@@ -87,11 +90,30 @@ describe('creature packs setting', () => {
         expect(foundry.applications.settings.SettingsConfig.reloadConfirm).toHaveBeenCalledTimes(1)
 
         game.settings.set.mockClear()
-        await IlarisSettingsDialog.DEFAULT_OPTIONS.actions.resetSettings.call(dialog)
-        expect(game.settings.set).toHaveBeenCalledWith(
-            ConfigureGameSettingsCategories.Ilaris,
-            IlarisGameSettingNames.kreaturenPacks,
-            '["Ilaris.kreaturen"]',
+        game.settings.settings = new Map(
+            DIALOG_EDITABLE_SETTINGS.map(({ name }) => [
+                `Ilaris.${name}`,
+                {
+                    scope: 'world',
+                    default:
+                        name === IlarisGameSettingNames.damageTypes
+                            ? serializeDefaultDamageTypes()
+                            : name === IlarisGameSettingNames.sideEffectDefinitions
+                              ? serializeDefaultSideEffectDefinitions()
+                              : name === IlarisGameSettingNames.kreaturenPacks
+                                ? '["Ilaris.kreaturen"]'
+                                : name.endsWith('Packs')
+                                  ? '[]'
+                                  : false,
+                },
+            ]),
         )
+        foundry.applications.handlebars = { renderTemplate: jest.fn().mockResolvedValue('') }
+        foundry.applications.api.DialogV2.confirm = jest.fn().mockResolvedValue(true)
+        global.document = { createElement: jest.fn(() => ({ innerHTML: '' })) }
+        global.ui = { notifications: { warn: jest.fn() } }
+        await IlarisSettingsDialog.DEFAULT_OPTIONS.actions.resetSettings.call(dialog)
+        expect(game.settings.set).not.toHaveBeenCalled()
+        expect(dialog.settingsDraft.kreaturenPacks).toBe('["Ilaris.kreaturen"]')
     })
 })

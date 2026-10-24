@@ -1,28 +1,33 @@
 import {
     IlarisGameSettingNames,
-    IlarisAutomatisierungSettingNames,
     ConfigureGameSettingsCategories,
 } from './configure-game-settings.model.js'
 import {
-    DEFAULT_DAMAGE_TYPES,
     normalizeDamageType,
     prepareDamageTypeRows,
-    serializeDefaultDamageTypes,
     validateDamageTypeKey,
-    restoreMissingDefaultSideEffects,
 } from './damage-types.js'
 import {
-    DEFAULT_SIDE_EFFECT_DEFINITIONS,
     getConfiguredSideEffectDefinitions,
     indexSideEffectDefinitions,
     itemReferencesSideEffect,
     normalizeSideEffectDefinition,
     resolveSideEffectSelection,
-    serializeDefaultSideEffectDefinitions,
     SIDE_EFFECT_BEHAVIOR_OPTIONS,
     validateSideEffectDefinitions,
 } from './side-effect-definitions.js'
-import { resetDefaultSideEffectsAndMappings } from './default-side-effect-reset.js'
+import {
+    resetPresentSideEffects,
+    restoreMissingSideEffects,
+    resetPresentDamageTypes,
+    restoreMissingDamageTypes,
+    missingDefaultSideEffectDependencies,
+} from './default-side-effect-reset.js'
+import {
+    editableSettingsForUser,
+    createSettingsDraft,
+    resetSettingsDraft,
+} from './dialog-editable-settings.js'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 const TAB_IDS = {
@@ -91,6 +96,7 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
         super(options)
         this.damageTypes = null
         this.sideEffectDefinitions = null
+        this.settingsDraft = null
     }
 
     async _prepareContext(options) {
@@ -100,78 +106,15 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
         }
         context.tabs = this._prepareTabs('primary')
         context.isGM = game.user.isGM
+        this.settingsDraft ??= createSettingsDraft(game.settings, game.user.isGM)
         context.compendienPacks = this._generateAllPacksContext()
         context.defaultRangedDodgeOptions = await this._getDefaultRangedDodgeOptions()
-        context.settings = {
-            useSceneEnvironment: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisAutomatisierungSettingNames.useSceneEnvironment,
-            ),
-            useTargetSelection: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisAutomatisierungSettingNames.useTargetSelection,
-            ),
-            weaponSpaceRequirement: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.weaponSpaceRequirement,
-            ),
-            realFumbleCrits: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.realFumbleCrits,
-            ),
-            expandWeaponDamageMultipliers: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.expandWeaponDamageMultipliers,
-            ),
-            renameTriumphWithCrit: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.renameTriumphWithCrit,
-            ),
-            restrictEnergyCostSetting: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.restrictEnergyCostSetting,
-            ),
-            hideSyncKampfstileButton: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.hideSyncKampfstileButton,
-            ),
-            enableTabbingCharacterSheet: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.enableTabbingCharacterSheet,
-            ),
-            showDiceRollInChat: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.showDiceRollInChat,
-            ),
-            hexTokenShapes: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.hexTokenShapes,
-            ),
-            defaultRangedDodgeTalent: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.defaultRangedDodgeTalent,
-            ),
-            lepSystem: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.lepSystem,
-            ),
-            supernaturalEffectStacking: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.supernaturalEffectStacking,
-            ),
-            llmApiUrl: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.llmApiUrl,
-            ),
-            llmApiKey: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.llmApiKey,
-            ),
-            llmModel: game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.llmModel,
-            ),
-        }
+        context.settings = Object.fromEntries(
+            editableSettingsForUser(game.user.isGM).map(({ name, key }) => [
+                key,
+                this.settingsDraft[name],
+            ]),
+        )
 
         context.damageTypes = this.damageTypes ??= this._parseDamageTypes()
         context.sideEffectDefinitions = this.sideEffectDefinitions ??= [
@@ -223,10 +166,12 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
 
         // Talent options only from selected talente packs
         const selectedTalentePacks = JSON.parse(
-            game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.talentePacks,
-            ) || '[]',
+            this.settingsDraft?.[IlarisGameSettingNames.talentePacks] ??
+                game.settings.get(
+                    ConfigureGameSettingsCategories.Ilaris,
+                    IlarisGameSettingNames.talentePacks,
+                ) ??
+                '[]',
         )
 
         const talents = new Map()
@@ -270,6 +215,13 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
     /** @override */
     _onRender(context, options) {
         super._onRender(context, options)
+
+        if (this._draftListenerElement !== this.element) {
+            this._draftInputHandler = () => this._captureControls()
+            this.element.addEventListener('input', this._draftInputHandler)
+            this.element.addEventListener('change', this._draftInputHandler)
+            this._draftListenerElement = this.element
+        }
 
         this.element
             .querySelector('.add-side-effect-definition')
@@ -343,68 +295,91 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
                 this.render()
             })
 
-        this.element
-            .querySelector('.restore-default-side-effects')
-            ?.addEventListener('click', (event) => {
-                event.preventDefault()
-                this.damageTypes = restoreMissingDefaultSideEffects(this.damageTypes)
-                ui.notifications.info(
-                    'Fehlende Standardzuordnungen ergänzt. Bitte vor dem Speichern prüfen.',
-                )
-                this.render()
-            })
-
-        this.element
-            .querySelector('.reset-default-side-effects')
-            ?.addEventListener('click', async (event) => {
+        for (const [selector, registry, transform, title] of [
+            [
+                '.reset-present-side-effects',
+                'sideEffectDefinitions',
+                resetPresentSideEffects,
+                'Standard-Nebeneffekte zurücksetzen',
+            ],
+            [
+                '.restore-missing-side-effects',
+                'sideEffectDefinitions',
+                restoreMissingSideEffects,
+                'Fehlende Standard-Nebeneffekte wiederherstellen',
+            ],
+            [
+                '.reset-present-damage-types',
+                'damageTypes',
+                resetPresentDamageTypes,
+                'Standard-Schadensarten zurücksetzen',
+            ],
+            [
+                '.restore-missing-damage-types',
+                'damageTypes',
+                restoreMissingDamageTypes,
+                'Fehlende Standard-Schadensarten wiederherstellen',
+            ],
+        ]) {
+            this.element.querySelector(selector)?.addEventListener('click', async (event) => {
                 event.preventDefault()
                 if (!game.user.isGM) return
-
-                const existingKeys = new Set(this.damageTypes.map((type) => type.value))
-                const defaultDefinitions = new Map(
-                    DEFAULT_SIDE_EFFECT_DEFINITIONS.map((definition) => [
-                        definition.id,
-                        definition,
-                    ]),
-                )
-                const mappings = DEFAULT_DAMAGE_TYPES.filter(
-                    (type) => type.behavior.elementalSideEffect && existingKeys.has(type.value),
-                ).map((type) => ({
-                    damageType: type.label,
-                    sideEffect: defaultDefinitions.get(type.behavior.elementalSideEffect).label,
-                    attribute: type.behavior.elementalSideEffectAttribute,
-                }))
-                const html = await foundry.applications.handlebars.renderTemplate(
-                    'systems/Ilaris/scripts/settings/templates/default-side-effect-reset-confirmation.hbs',
-                    { mappings },
-                )
-                const content = document.createElement('div')
-                content.innerHTML = html
-                const confirmed = await foundry.applications.api.DialogV2.confirm({
-                    window: { title: 'Standard-Nebeneffekte zurücksetzen' },
-                    content,
-                    yes: { label: 'Standards zurücksetzen' },
-                    no: { label: 'Abbrechen' },
-                    rejectClose: false,
-                    modal: true,
-                })
-                if (!confirmed) return
-
+                this._captureControls()
                 try {
-                    const restored = resetDefaultSideEffectsAndMappings(
-                        this.sideEffectDefinitions,
-                        this.damageTypes,
+                    const current = this[registry]
+                    const proposed = transform(current)
+                    const changed = proposed.filter(
+                        (entry) =>
+                            JSON.stringify(
+                                current.find((item) =>
+                                    registry === 'damageTypes'
+                                        ? item.value === entry.value
+                                        : item.id === entry.id,
+                                ),
+                            ) !== JSON.stringify(entry),
                     )
-                    this.sideEffectDefinitions = restored.sideEffectDefinitions
-                    this.damageTypes = restored.damageTypes
-                    ui.notifications.info(
-                        'Standard-Nebeneffekte und Zuordnungen zurückgesetzt. Bitte vor dem Speichern prüfen.',
+                    const dependencies =
+                        registry === 'damageTypes'
+                            ? missingDefaultSideEffectDependencies(
+                                  proposed,
+                                  this.sideEffectDefinitions,
+                              )
+                            : []
+                    const html = await foundry.applications.handlebars.renderTemplate(
+                        'systems/Ilaris/scripts/settings/templates/registry-reset-confirmation.hbs',
+                        {
+                            title,
+                            changed: changed.map((entry) => ({
+                                label: entry.label,
+                                key: entry.value ?? entry.id,
+                            })),
+                            dependencies,
+                            isRestore: selector.includes('restore'),
+                        },
                     )
+                    const content = document.createElement('div')
+                    content.innerHTML = html
+                    const confirmed = await foundry.applications.api.DialogV2.confirm({
+                        window: { title },
+                        content,
+                        yes: { label: 'Übernehmen' },
+                        no: { label: 'Abbrechen' },
+                        rejectClose: false,
+                        modal: true,
+                    })
+                    if (!confirmed || !game.user.isGM) return
+                    this[registry] = proposed
+                    this.settingsDraft[
+                        registry === 'damageTypes'
+                            ? IlarisGameSettingNames.damageTypes
+                            : IlarisGameSettingNames.sideEffectDefinitions
+                    ] = JSON.stringify(proposed)
                     this.render()
                 } catch (error) {
                     ui.notifications.warn(error.message)
                 }
             })
+        }
 
         this.element.querySelector('.add-damage-type')?.addEventListener('click', async (event) => {
             event.preventDefault()
@@ -526,7 +501,11 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
 
     _generateAllPacksContext() {
         const getSelection = (settingName) =>
-            JSON.parse(game.settings.get(ConfigureGameSettingsCategories.Ilaris, settingName))
+            JSON.parse(
+                this.settingsDraft?.[settingName] ??
+                    game.settings.get(ConfigureGameSettingsCategories.Ilaris, settingName) ??
+                    '[]',
+            )
 
         const fertigkeitenSelection = getSelection(IlarisGameSettingNames.fertigkeitenPacks)
         const waffenSelection = getSelection(IlarisGameSettingNames.waffenPacks)
@@ -621,277 +600,114 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
         return result
     }
 
-    static async #onSaveSettings(event, target) {
-        const isGM = game.user.isGM
+    _captureControls() {
+        this.settingsDraft ??= createSettingsDraft(game.settings, game.user.isGM)
         const form = this.element
+        if (!form) return
+        for (const field of editableSettingsForUser(game.user.isGM)) {
+            if (field.kind === 'registry') continue
+            if (field.kind === 'packs') {
+                const prefix = `compendien.${field.key}.`
+                const checkboxes = [...form.querySelectorAll(`input[name^="${prefix}"]`)]
+                if (checkboxes.length) {
+                    this.settingsDraft[field.name] = JSON.stringify(
+                        checkboxes
+                            .filter((input) => input.checked)
+                            .map((input) => input.name.slice(prefix.length)),
+                    )
+                }
+                continue
+            }
+            const selector = `input[name="${field.group}.${field.key}"], select[name="${field.group}.${field.key}"]`
+            const input = form.querySelector(selector)
+            if (input)
+                this.settingsDraft[field.name] =
+                    field.kind === 'checkbox' ? input.checked : input.value
+        }
+    }
+
+    static async #onSaveSettings() {
+        this._captureControls()
+        const isGM = game.user.isGM
+        if (isGM) {
+            try {
+                const definitions = validateSideEffectDefinitions(
+                    this.sideEffectDefinitions ?? getConfiguredSideEffectDefinitions(),
+                )
+                const types = this.damageTypes ?? this._parseDamageTypes()
+                const seen = new Set()
+                for (const type of types) {
+                    validateDamageTypeKey(type.value, [], type.value)
+                    if (seen.has(type.value))
+                        throw new Error(`Schadenstyp-Key ${type.value} ist bereits vorhanden.`)
+                    seen.add(type.value)
+                }
+                this.settingsDraft[IlarisGameSettingNames.sideEffectDefinitions] =
+                    JSON.stringify(definitions)
+                this.settingsDraft[IlarisGameSettingNames.damageTypes] = JSON.stringify(types)
+                for (const field of editableSettingsForUser(true)) {
+                    if (field.kind === 'packs') JSON.parse(this.settingsDraft[field.name])
+                }
+            } catch (error) {
+                ui.notifications.warn(error.message)
+                return
+            }
+        }
+
         let hasChanges = false
-
-        const setIfChanged = async (settingName, newValue) => {
-            const oldValue = game.settings.get(ConfigureGameSettingsCategories.Ilaris, settingName)
-            if (String(oldValue) === String(newValue)) return
-            await game.settings.set(ConfigureGameSettingsCategories.Ilaris, settingName, newValue)
-            hasChanges = true
-        }
-
-        // Compendien Packs (World-Settings, GM only)
-        if (isGM) {
-            const packGroups = [
-                {
-                    groupKey: 'fertigkeiten',
-                    settingName: IlarisGameSettingNames.fertigkeitenPacks,
-                },
-                { groupKey: 'waffen', settingName: IlarisGameSettingNames.waffenPacks },
-                {
-                    groupKey: 'gegenstande',
-                    settingName: IlarisGameSettingNames.gegenstandPacks,
-                },
-                { groupKey: 'kreaturen', settingName: IlarisGameSettingNames.kreaturenPacks },
-                { groupKey: 'talente', settingName: IlarisGameSettingNames.talentePacks },
-                { groupKey: 'manoever', settingName: IlarisGameSettingNames.manoeverPacks },
-                { groupKey: 'vorteile', settingName: IlarisGameSettingNames.vorteilePacks },
-                {
-                    groupKey: 'waffeneigenschaften',
-                    settingName: IlarisGameSettingNames.waffeneigenschaftenPacks,
-                },
-                {
-                    groupKey: 'abgeleiteteWerte',
-                    settingName: IlarisGameSettingNames.abgeleiteteWertePacks,
-                },
-            ]
-            for (const { groupKey, settingName } of packGroups) {
-                const checkboxes = form.querySelectorAll(`input[name^="compendien.${groupKey}."]`)
-                const selected = Array.from(checkboxes)
-                    .filter((cb) => cb.checked)
-                    .map((cb) => cb.name.slice(`compendien.${groupKey}.`.length))
-                await setIfChanged(settingName, JSON.stringify(selected))
+        try {
+            for (const { name } of editableSettingsForUser(isGM)) {
+                const value = this.settingsDraft[name]
+                if (value === undefined) continue
+                const current = game.settings.get(ConfigureGameSettingsCategories.Ilaris, name)
+                if (JSON.stringify(current) === JSON.stringify(value)) continue
+                await game.settings.set(ConfigureGameSettingsCategories.Ilaris, name, value)
+                hasChanges = true
             }
-        }
-
-        // Automation Settings (World-Settings, GM only)
-        if (isGM) {
-            const automationDefs = [
-                {
-                    key: 'useSceneEnvironment',
-                    name: IlarisAutomatisierungSettingNames.useSceneEnvironment,
-                },
-                {
-                    key: 'useTargetSelection',
-                    name: IlarisAutomatisierungSettingNames.useTargetSelection,
-                },
-            ]
-            for (const s of automationDefs) {
-                const input = form.querySelector(`input[name="automation.${s.key}"]`)
-                if (input) await setIfChanged(s.name, input.checked)
-            }
-        }
-
-        // General Settings
-        const generalDefs = [
-            {
-                key: 'weaponSpaceRequirement',
-                name: IlarisGameSettingNames.weaponSpaceRequirement,
-                scope: 'world',
-                inputType: 'checkbox',
-            },
-            {
-                key: 'realFumbleCrits',
-                name: IlarisGameSettingNames.realFumbleCrits,
-                scope: 'world',
-                inputType: 'checkbox',
-            },
-            {
-                key: 'expandWeaponDamageMultipliers',
-                name: IlarisGameSettingNames.expandWeaponDamageMultipliers,
-                scope: 'world',
-                inputType: 'checkbox',
-            },
-            {
-                key: 'renameTriumphWithCrit',
-                name: IlarisGameSettingNames.renameTriumphWithCrit,
-                scope: 'world',
-                inputType: 'checkbox',
-            },
-            {
-                key: 'restrictEnergyCostSetting',
-                name: IlarisGameSettingNames.restrictEnergyCostSetting,
-                scope: 'world',
-                inputType: 'checkbox',
-            },
-            {
-                key: 'hideSyncKampfstileButton',
-                name: IlarisGameSettingNames.hideSyncKampfstileButton,
-                scope: 'client',
-                inputType: 'checkbox',
-            },
-            {
-                key: 'enableTabbingCharacterSheet',
-                name: IlarisGameSettingNames.enableTabbingCharacterSheet,
-                scope: 'client',
-                inputType: 'checkbox',
-            },
-            {
-                key: 'showDiceRollInChat',
-                name: IlarisGameSettingNames.showDiceRollInChat,
-                scope: 'client',
-                inputType: 'checkbox',
-            },
-            {
-                key: 'hexTokenShapes',
-                name: IlarisGameSettingNames.hexTokenShapes,
-                scope: 'world',
-                inputType: 'checkbox',
-            },
-            {
-                key: 'defaultRangedDodgeTalent',
-                name: IlarisGameSettingNames.defaultRangedDodgeTalent,
-                scope: 'world',
-                inputType: 'text',
-            },
-            {
-                key: 'lepSystem',
-                name: IlarisGameSettingNames.lepSystem,
-                scope: 'world',
-                inputType: 'checkbox',
-            },
-            {
-                key: 'supernaturalEffectStacking',
-                name: IlarisGameSettingNames.supernaturalEffectStacking,
-                scope: 'world',
-                inputType: 'select',
-            },
-            {
-                key: 'llmApiUrl',
-                name: IlarisGameSettingNames.llmApiUrl,
-                scope: 'client',
-                inputType: 'text',
-            },
-            {
-                key: 'llmApiKey',
-                name: IlarisGameSettingNames.llmApiKey,
-                scope: 'client',
-                inputType: 'text',
-            },
-            {
-                key: 'llmModel',
-                name: IlarisGameSettingNames.llmModel,
-                scope: 'client',
-                inputType: 'text',
-            },
-        ]
-        for (const s of generalDefs) {
-            if (s.scope === 'world' && !isGM) continue
-            const field = form.querySelector(
-                `input[name="general.${s.key}"], select[name="general.${s.key}"]`,
+        } catch (error) {
+            ui.notifications.error(
+                `Ilaris-Einstellungen konnten nicht vollständig gespeichert werden: ${error.message}`,
             )
-            if (!field) continue
-            const newValue = s.inputType === 'checkbox' ? field.checked : field.value
-            await setIfChanged(s.name, newValue)
+            return
         }
-
-        if (isGM) {
-            await setIfChanged(
-                IlarisGameSettingNames.sideEffectDefinitions,
-                JSON.stringify(this.sideEffectDefinitions ?? getConfiguredSideEffectDefinitions()),
-            )
-            await setIfChanged(
-                IlarisGameSettingNames.damageTypes,
-                JSON.stringify(this.damageTypes ?? this._parseDamageTypes()),
-            )
-        }
-
         await this.close()
         if (hasChanges) foundry.applications.settings.SettingsConfig.reloadConfirm()
     }
 
-    static async #onResetSettings(event, target) {
+    static async #onResetSettings() {
+        this._captureControls()
         const isGM = game.user.isGM
-
-        if (isGM) {
-            const packDefaults = [
-                {
-                    name: IlarisGameSettingNames.fertigkeitenPacks,
-                    value: '["Ilaris.fertigkeiten-und-talente","Ilaris.fertigkeiten-und-talente-advanced","Ilaris.ubernaturliche-fertigkeiten"]',
+        try {
+            const next = resetSettingsDraft(this.settingsDraft, game.settings, isGM)
+            const html = await foundry.applications.handlebars.renderTemplate(
+                'systems/Ilaris/scripts/settings/templates/global-reset-confirmation.hbs',
+                { isGM },
+            )
+            const content = document.createElement('div')
+            content.innerHTML = html
+            const confirmed = await foundry.applications.api.DialogV2.confirm({
+                window: {
+                    title: isGM
+                        ? 'Alle Ilaris-Einstellungen zurücksetzen'
+                        : 'Meine Ilaris-Einstellungen zurücksetzen',
                 },
-                { name: IlarisGameSettingNames.waffenPacks, value: '["Ilaris.waffen"]' },
-                {
-                    name: IlarisGameSettingNames.gegenstandPacks,
-                    value: '["Ilaris.gegenstande"]',
-                },
-                { name: IlarisGameSettingNames.kreaturenPacks, value: '["Ilaris.kreaturen"]' },
-                {
-                    name: IlarisGameSettingNames.talentePacks,
-                    value: '["Ilaris.fertigkeiten-und-talente","Ilaris.fertigkeiten-und-talente-advanced","Ilaris.liturgien-und-mirakel","Ilaris.zauberspruche-und-rituale","Ilaris.zaubertricks-advanced"]',
-                },
-                { name: IlarisGameSettingNames.manoeverPacks, value: '["Ilaris.manover"]' },
-                { name: IlarisGameSettingNames.vorteilePacks, value: '["Ilaris.vorteile"]' },
-                {
-                    name: IlarisGameSettingNames.waffeneigenschaftenPacks,
-                    value: '["Ilaris.waffeneigenschaften"]',
-                },
-                { name: IlarisGameSettingNames.abgeleiteteWertePacks, value: '[]' },
-            ]
-            for (const p of packDefaults) {
-                await game.settings.set(ConfigureGameSettingsCategories.Ilaris, p.name, p.value)
+                content,
+                yes: { label: 'Zurücksetzen' },
+                no: { label: 'Abbrechen' },
+                rejectClose: false,
+                modal: true,
+            })
+            if (!confirmed || game.user.isGM !== isGM) return
+            this.settingsDraft = next
+            if (isGM) {
+                this.damageTypes = JSON.parse(next[IlarisGameSettingNames.damageTypes])
+                this.sideEffectDefinitions = validateSideEffectDefinitions(
+                    JSON.parse(next[IlarisGameSettingNames.sideEffectDefinitions]),
+                )
             }
-
-            const worldDefaults = [
-                { name: IlarisGameSettingNames.weaponSpaceRequirement, value: false },
-                { name: IlarisGameSettingNames.realFumbleCrits, value: false },
-                { name: IlarisGameSettingNames.expandWeaponDamageMultipliers, value: false },
-                { name: IlarisGameSettingNames.renameTriumphWithCrit, value: false },
-                { name: IlarisGameSettingNames.restrictEnergyCostSetting, value: false },
-                { name: IlarisGameSettingNames.hexTokenShapes, value: false },
-                { name: IlarisGameSettingNames.defaultRangedDodgeTalent, value: '' },
-                { name: IlarisGameSettingNames.lepSystem, value: false },
-                { name: IlarisGameSettingNames.supernaturalEffectStacking, value: 'ilaris' },
-                {
-                    name: IlarisGameSettingNames.damageTypes,
-                    value: serializeDefaultDamageTypes(),
-                },
-                {
-                    name: IlarisGameSettingNames.sideEffectDefinitions,
-                    value: serializeDefaultSideEffectDefinitions(),
-                },
-                { name: IlarisAutomatisierungSettingNames.useSceneEnvironment, value: true },
-                { name: IlarisAutomatisierungSettingNames.useTargetSelection, value: false },
-            ]
-            for (const s of worldDefaults) {
-                await game.settings.set(ConfigureGameSettingsCategories.Ilaris, s.name, s.value)
-            }
+            this.render()
+        } catch (error) {
+            ui.notifications.warn(error.message)
         }
-
-        // Client settings (always reset)
-        await game.settings.set(
-            ConfigureGameSettingsCategories.Ilaris,
-            IlarisGameSettingNames.hideSyncKampfstileButton,
-            true,
-        )
-        await game.settings.set(
-            ConfigureGameSettingsCategories.Ilaris,
-            IlarisGameSettingNames.enableTabbingCharacterSheet,
-            false,
-        )
-        await game.settings.set(
-            ConfigureGameSettingsCategories.Ilaris,
-            IlarisGameSettingNames.llmApiUrl,
-            '',
-        )
-        await game.settings.set(
-            ConfigureGameSettingsCategories.Ilaris,
-            IlarisGameSettingNames.llmApiKey,
-            '',
-        )
-        await game.settings.set(
-            ConfigureGameSettingsCategories.Ilaris,
-            IlarisGameSettingNames.llmModel,
-            '',
-        )
-        await game.settings.set(
-            ConfigureGameSettingsCategories.Ilaris,
-            IlarisGameSettingNames.showDiceRollInChat,
-            false,
-        )
-
-        this.render()
     }
 }

@@ -98,24 +98,3 @@ export function validateDamageTypeKey(value, types = [], existingValue = null) {
 export function getMappedSideEffectDamageTypes(types = [], sideEffects = {}) {
     return types.filter((type) => Object.hasOwn(sideEffects, type.behavior?.elementalSideEffect))
 }
-
-/** Explicit editor action. Leave all nonempty mappings and unknown/custom types alone. */
-export function restoreMissingDefaultSideEffects(types = []) {
-    const defaults = Object.fromEntries(
-        DEFAULT_DAMAGE_TYPES.map((type) => [type.value, type.behavior]),
-    )
-    return types.map((type) => {
-        const defaultBehavior = defaults[type.value]
-        if (!defaultBehavior?.elementalSideEffect || type.behavior?.elementalSideEffect) return type
-        return {
-            ...type,
-            behavior: {
-                ...type.behavior,
-                elementalSideEffect: defaultBehavior.elementalSideEffect,
-                elementalSideEffectAttribute:
-                    type.behavior?.elementalSideEffectAttribute ||
-                    defaultBehavior.elementalSideEffectAttribute,
-            },
-        }
-    })
-}

@@ -34,6 +34,7 @@ export const registerIlarisGameSettings = () => {
             config: false,
             type: new foundry.data.fields.BooleanField(),
             scope: 'world',
+            default: false,
         },
         {
             settingsName: IlarisGameSettingNames.expandWeaponDamageMultipliers,
@@ -52,6 +53,7 @@ export const registerIlarisGameSettings = () => {
             config: false,
             type: new foundry.data.fields.BooleanField(),
             scope: 'world',
+            default: false,
         },
         {
             // Register restrict energy cost setting

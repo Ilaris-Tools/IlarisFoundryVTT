@@ -1,45 +1,70 @@
-import { DEFAULT_DAMAGE_TYPES } from './damage-types.js'
+import { DEFAULT_DAMAGE_TYPES, validateDamageTypeKey } from './damage-types.js'
 import {
     DEFAULT_SIDE_EFFECT_DEFINITIONS,
     validateSideEffectDefinitions,
 } from './side-effect-definitions.js'
 
-/** Restore built-in definitions and bindings while retaining world-specific entries. */
-export function resetDefaultSideEffectsAndMappings(sideEffectDefinitions = [], damageTypes = []) {
-    const defaultsById = new Map(
-        DEFAULT_SIDE_EFFECT_DEFINITIONS.map((definition) => [definition.id, definition]),
-    )
-    const configuredIds = new Set(sideEffectDefinitions.map((definition) => definition.id))
-    const restoredDefinitions = [
-        ...sideEffectDefinitions.map((definition) =>
-            defaultsById.has(definition.id) ? { ...defaultsById.get(definition.id) } : definition,
-        ),
-        ...DEFAULT_SIDE_EFFECT_DEFINITIONS.filter(
-            (definition) => !configuredIds.has(definition.id),
-        ),
-    ]
+const copy = (value) => structuredClone(value)
 
-    // A custom entry may already use a restored label. Reject before returning either registry.
-    validateSideEffectDefinitions(restoredDefinitions)
+function validateDamageRegistry(types) {
+    const keys = new Set()
+    for (const type of types) {
+        validateDamageTypeKey(type.value, [], type.value)
+        if (keys.has(type.value))
+            throw new Error(`Schadenstyp-Key ${type.value} ist bereits vorhanden.`)
+        keys.add(type.value)
+    }
+    return types
+}
 
-    const defaultElementalTypes = new Map(
-        DEFAULT_DAMAGE_TYPES.filter((type) => type.behavior.elementalSideEffect).map((type) => [
-            type.value,
-            type.behavior,
-        ]),
+/** Reset only built-in definitions still present in the working registry. */
+export function resetPresentSideEffects(definitions = []) {
+    const defaults = new Map(DEFAULT_SIDE_EFFECT_DEFINITIONS.map((item) => [item.id, item]))
+    return validateSideEffectDefinitions(
+        definitions.map((item) => copy(defaults.get(item.id) ?? item)),
     )
-    const restoredDamageTypes = damageTypes.map((type) => {
-        const defaultBehavior = defaultElementalTypes.get(type.value)
-        if (!defaultBehavior) return type
-        return {
-            ...type,
-            behavior: {
-                ...type.behavior,
-                elementalSideEffect: defaultBehavior.elementalSideEffect,
-                elementalSideEffectAttribute: defaultBehavior.elementalSideEffectAttribute,
-            },
-        }
+}
+
+/** Append missing built-in definitions without changing any present entry. */
+export function restoreMissingSideEffects(definitions = []) {
+    const present = new Set(definitions.map((item) => item.id))
+    return validateSideEffectDefinitions([
+        ...definitions.map(copy),
+        ...DEFAULT_SIDE_EFFECT_DEFINITIONS.filter((item) => !present.has(item.id)).map(copy),
+    ])
+}
+
+/** Reset every field of each present built-in damage type. */
+export function resetPresentDamageTypes(types = []) {
+    const defaults = new Map(DEFAULT_DAMAGE_TYPES.map((item) => [item.value, item]))
+    return validateDamageRegistry(types.map((item) => copy(defaults.get(item.value) ?? item)))
+}
+
+/** Append missing built-in types in their registered order. */
+export function restoreMissingDamageTypes(types = []) {
+    const present = new Set(types.map((item) => item.value))
+    return validateDamageRegistry([
+        ...types.map(copy),
+        ...DEFAULT_DAMAGE_TYPES.filter((item) => !present.has(item.value)).map(copy),
+    ])
+}
+
+/** Describe unresolved built-in mappings in the prospective damage registry. */
+export function missingDefaultSideEffectDependencies(types = [], definitions = []) {
+    const defined = new Set(definitions.map((item) => item.id))
+    const defaults = new Map(DEFAULT_SIDE_EFFECT_DEFINITIONS.map((item) => [item.id, item]))
+    return types.flatMap((type) => {
+        const key = type.behavior?.elementalSideEffect
+        const definition = defaults.get(key)
+        return definition && !defined.has(key)
+            ? [
+                  {
+                      damageType: type.label,
+                      damageTypeKey: type.value,
+                      sideEffect: definition.label,
+                      sideEffectKey: key,
+                  },
+              ]
+            : []
     })
-
-    return { sideEffectDefinitions: restoredDefinitions, damageTypes: restoredDamageTypes }
 }
