@@ -34,3 +34,11 @@ The General tab of the [ApplicationV2](https://foundryvtt.com/api/v14/classes/fo
 
 - **WHEN** a GM repeats either action on a valid draft without intervening edits
 - **THEN** the second result SHALL equal the first and SHALL contain no duplicate keys
+
+## REMOVED Requirements
+
+### Requirement: Missing default elemental mappings can be restored deliberately
+
+**Reason:** The former empty-mapping repair control was replaced by the separate reset-present and restore-missing actions for full damage-type entries.
+
+**Migration:** Use **Standard-Schadensarten zurücksetzen** to restore every field of existing built-ins, including their default side-effect mapping, or **Fehlende Standard-Schadensarten wiederherstellen** for absent built-ins. Both actions warn about unresolved side-effect references without changing the side-effect registry.

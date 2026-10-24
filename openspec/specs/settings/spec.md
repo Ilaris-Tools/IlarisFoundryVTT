@@ -6,32 +6,58 @@ System settings management via IlarisSettingsDialog (AppV2) with compendium, gen
 
 ### Requirement: Ilaris settings dialog
 
-The system SHALL provide `IlarisSettingsDialog` (AppV2 via `HandlebarsApplicationMixin(DialogV2)`) with three tabs for configuring system settings without using Foundry's built-in settings UI.
+The system SHALL provide `IlarisSettingsDialog` through [ApplicationV2](https://foundryvtt.com/api/v14/classes/foundry.applications.api.ApplicationV2.html) and its Handlebars mixin with three tabs for configuring Ilaris system settings. Its global reset SHALL act only on settings exposed for editing to the current user in that dialog. It SHALL read their registered defaults and scopes from [ClientSettings.settings](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html) and [SettingConfig](https://foundryvtt.com/api/v14/interfaces/foundry.types.SettingConfig.html), require a [DialogV2.confirm](https://foundryvtt.com/api/v14/classes/foundry.applications.api.DialogV2.html) confirmation, and stage the result until Save. It SHALL NOT change Foundry core/module settings, hidden Ilaris state, or another user's client settings.
 
 #### Scenario: Compendium tab selects packs
 
-- **WHEN** the "Benutzte Kompendien" tab is viewed
-- **THEN** the dialog SHALL display dropdowns for selecting compendium packs for Fertigkeiten, Waffen, Talente, Manöver, Vorteile, Waffeneigenschaften, and Abgeleitete Werte
-
-#### Scenario: General tab shows boolean settings
-
-- **WHEN** the "Allgemein" tab is viewed
-- **THEN** the dialog SHALL display toggles for LepSystem, realFumbleCrits, renameTriumphWithCrit, restrictEnergyCost, and other boolean settings, plus a text input for `defaultRangedDodgeTalent`
+- **WHEN** the "Benutzte Kompendien" tab is viewed by a GM
+- **THEN** the dialog SHALL display controls for selecting compendium packs for Fertigkeiten, Waffen, Talente, Manöver, Vorteile, Waffeneigenschaften, Abgeleitete Werte, and Kreaturen
 
 #### Scenario: Automation tab configures behavior
 
-- **WHEN** the "Automatisierung" tab is viewed
+- **WHEN** the "Automatisierung" tab is viewed by a GM
 - **THEN** the dialog SHALL display toggles for `useSceneEnvironment` and `useTargetSelection`
 
-#### Scenario: Save persists all settings
+#### Scenario: General tab shows editable settings
+
+- **WHEN** the "Allgemein" tab is viewed
+- **THEN** the dialog SHALL display the current user's editable local settings
+- **AND** a GM SHALL additionally see the world-scoped controls, registries, and GM-only local LLM controls
+
+#### Scenario: Save persists all staged settings
 
 - **WHEN** the save button (`data-action="saveSettings"`) is clicked
-- **THEN** all settings from all three tabs SHALL be persisted and the page SHALL reload
+- **THEN** the permitted edited and reset draft values across all tabs SHALL persist through [ClientSettings.set](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html)
+- **AND** settings requiring reload SHALL follow the existing reload behavior
 
-#### Scenario: Reset restores defaults
+#### Scenario: GM stages a global reset
 
-- **WHEN** the reset button (`data-action="resetSettings"`) is clicked
-- **THEN** all settings SHALL be restored to their default values
+- **WHEN** a GM confirms **Alle Ilaris-Einstellungen zurücksetzen**
+- **THEN** every world-scoped and GM-editable setting in this dialog, including pack selections, automation, and the two complete registries, SHALL show its registered default in the dialog draft
+- **AND** only that GM's own editable client settings, including local LLM values, SHALL show their registered defaults
+- **AND** the confirmation SHALL explain that custom registry entries will be removed on Save
+
+#### Scenario: Player stages a global reset
+
+- **WHEN** a player confirms **Meine Ilaris-Einstellungen zurücksetzen**
+- **THEN** only that player's visible, editable client settings SHALL show their registered defaults in the dialog draft
+- **AND** world settings, GM-only client settings, hidden state, and other users' client settings SHALL remain unchanged
+- **AND** neither reset nor Save SHALL submit world-scoped values on behalf of the player
+
+#### Scenario: Reset is cancelled or the settings dialog closes
+
+- **WHEN** the confirmation is cancelled or closed, or the settings dialog is closed after confirmation without Save
+- **THEN** no reset value SHALL be written through [ClientSettings.set](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html)
+
+#### Scenario: User edits a value after confirming reset
+
+- **WHEN** a user changes an editable control after staging global defaults and then saves
+- **THEN** the later manual choice SHALL take precedence over the staged default
+
+#### Scenario: Hidden settings are excluded
+
+- **WHEN** a GM or player stages and saves a global reset
+- **THEN** hidden migration or acknowledgement settings, including `worldSchemaVersion` and `lastSeenBreakingChangesVersion`, SHALL remain unchanged
 
 ### Requirement: Creature Actor compendium group
 
@@ -127,6 +153,21 @@ The [ApplicationV2](https://foundryvtt.com/api/v14/classes/foundry.applications.
 
 - **WHEN** a GM opens the settings dialog, visits the general and automation controls, changes a value, saves and reopens
 - **THEN** each tab SHALL have one consistent caption, each control SHALL remain associated with its label, and the changed setting SHALL persist
+
+### Requirement: Settings tabs use available horizontal space
+
+The Automation and General tabs in `IlarisSettingsDialog` SHALL allow labels and descriptions to use the available tab width while retaining visible, aligned controls and responsive narrow layouts.
+
+#### Scenario: Wide settings dialog
+
+- **WHEN** a GM views Automation or General settings in the normal dialog width
+- **THEN** each row's descriptive text SHALL use the available content width without a large unused column
+- **AND** its control SHALL remain fully visible and aligned
+
+#### Scenario: Narrow settings dialog
+
+- **WHEN** the settings content width is narrow
+- **THEN** labels, descriptions, and controls SHALL remain readable without horizontal clipping
 
 ## Data Model
 

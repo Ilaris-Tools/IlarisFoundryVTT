@@ -6,7 +6,7 @@ Configurable elemental side effects from damage and explicit no-damage sources.
 
 ### Requirement: Configured damage types resolve default elemental side effects
 
-The configured side-effect id on a damage application that inflicts at least two wounds in one attack, or on an explicitly no-damage elemental source, SHALL initiate the documented target-owned check and outcome. The six supported ids SHALL be `nachbrennen`, `erfrieren`, `ertraenken`, `fesseln`, `niederschmettern`, and `zurueckstossen`. The corresponding damage-type mappings SHALL be defaults; existing GM-configured world mappings SHALL remain authoritative.
+The configured side-effect id on a damage application that inflicts at least two wounds in one attack, or on an explicitly no-damage elemental source, SHALL initiate the documented target-owned check and outcome. The six supported behavior kinds SHALL be `nachbrennen`, `erfrieren`, `ertraenken`, `fesseln`, `niederschmettern`, and `zurueckstossen`; a configured side-effect ID SHALL map to one of those kinds. The six historical IDs SHALL remain defaults. The corresponding damage-type mappings SHALL be defaults; existing GM-configured world mappings SHALL remain authoritative.
 
 #### Scenario: Elemental defaults retain their rule boundaries
 
@@ -58,3 +58,9 @@ The configured side-effect id on a damage application that inflicts at least two
 - **THEN** each listed outcome SHALL apply once from the single check result
 - **AND** a successful check SHALL apply none of those outcomes
 - **AND** ids whose fallback attributes differ SHALL require an explicit source check type rather than choosing one implicitly
+
+#### Scenario: Configured side-effect alias
+
+- **WHEN** a valid configured ID maps to one of the six behavior kinds and its triggering rule condition is met
+- **THEN** the mapped behavior SHALL execute using the configured label and fallback check attribute
+- **AND** an unknown ID SHALL execute no side-effect behavior while remaining stored for repair

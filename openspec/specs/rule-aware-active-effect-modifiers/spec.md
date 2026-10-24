@@ -82,16 +82,18 @@ the attribute.
 
 The system SHALL resolve modifiers from the active effects returned by
 [Actor#allApplicableEffects](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html#allApplicableEffects),
-using one resolved target context and comparison group at a time. TP and
-Waffenschaden semantic modifiers SHALL use the same damage comparison group.
-It SHALL add every matching ordinary contribution. In Ilaris rule mode, it
-SHALL separately select the strongest positive component and the strongest
-negative component whose modifier uses `strongest-supernatural` and whose
-effect is classified as übernatürlich. The selection SHALL compare matching
-components from the same ActiveEffect as well as from different ActiveEffects,
-but only against components of the same sign. It SHALL determine strength from
-`comparisonValue`, or from the linear value if no explicit comparison value is
-needed.
+using one output context and comparison group at a time. All semantic targets
+eligible for the same skill or attribute roll SHALL form one comparison group;
+TP and Waffenschaden semantic modifiers SHALL continue to use the same damage
+comparison group. It SHALL add every matching ordinary contribution. In Ilaris
+rule mode, it SHALL separately select the strongest positive component and the
+strongest negative component whose modifier uses `strongest-supernatural` and
+whose effect is classified as übernatürlich. The selection SHALL compare
+matching components from the same ActiveEffect as well as from different
+ActiveEffects, but only against components of the same sign. It SHALL determine
+strength from `comparisonValue`, or from the linear value if no explicit
+comparison value is needed. The selected and suppressed ledger SHALL describe
+the result of this single comparison.
 
 #### Scenario: Specific supernatural component wins inside one effect
 
@@ -140,6 +142,28 @@ needed.
 - **THEN** the resolver SHALL select +3 from the raw effect magnitudes
 - **AND** the later maneuver SHALL NOT alter either effect's comparison value
   or resolved contribution
+
+#### Scenario: General and talent targets overlap on one supernatural roll
+
+- **WHEN** a Zähigkeit check matches a +1 supernatural `probe` modifier for
+  Selbstbeherrschung and a +10 supernatural `talent` modifier for Zähigkeit,
+  both with `strongest-supernatural`
+- **THEN** the resolved bonus SHALL be +10
+- **AND** the ledger SHALL select +10 and suppress +1 for that roll
+
+#### Scenario: The ordinary component still adds on the same roll
+
+- **WHEN** the +1 general-probe component in the preceding case is ordinary
+  and the +10 talent component is supernatural
+- **THEN** the resolved bonus SHALL be +11
+- **AND** neither ordinary contribution nor its effect document SHALL be
+  suppressed
+
+#### Scenario: General bonus remains on a roll without talent
+
+- **WHEN** no talent is selected for Selbstbeherrschung and only the +1
+  general-probe modifier matches
+- **THEN** the resolved bonus SHALL be +1
 
 ### Requirement: Suppression is component-local and reversible
 
@@ -224,3 +248,41 @@ unsupported syntax.
 
 - **WHEN** a semantic modifier value contains a non-supported die such as `1W8`
 - **THEN** the parser SHALL reject the value as unsupported
+
+### Requirement: Active Effect modifier editor offers validated selectors
+
+The [ActiveEffectConfig](https://foundryvtt.com/api/v14/classes/foundry.applications.sheets.ActiveEffectConfig.html) SHALL offer searchable Fertigkeit and Talent choices from configured Item [CompendiumCollection#getIndex](https://foundryvtt.com/api/v14/classes/foundry.documents.collections.CompendiumCollection.html#getIndex) results, and Situation choices from the registered situation definitions. It SHALL support multiple selected values per dimension and SHALL persist the existing selector arrays. The editor SHALL reject newly entered unknown choices but SHALL display and preserve legacy unknown saved values until explicitly removed.
+
+#### Scenario: Select and save several values
+
+- **WHEN** an author selects two known skills and a registered situation and saves an Active Effect
+- **THEN** the effect SHALL store those canonical values in the existing `selector.fertigkeit` and `selector.situation` arrays
+- **AND** the selected values SHALL be visible when reopened
+
+#### Scenario: Unknown new input
+
+- **WHEN** an author types a value absent from the available list and activates Add
+- **THEN** the value SHALL not be added or persisted
+- **AND** the editor SHALL show a comprehensible warning
+
+#### Scenario: Legacy unknown saved selector
+
+- **WHEN** an Active Effect already contains a selector value absent from the current configured catalogs
+- **THEN** the editor SHALL show that value as unknown
+- **AND** a save without removing it SHALL preserve it
+
+### Requirement: Modifier source and roll targets are explained in the editor
+
+The editor SHALL display source ID `ordinary` as `Profan` and retain that persisted ID and its additive semantics. It SHALL explain that a `probe` target applies to a general roll including a roll with a selected talent, while a `talent` target applies only to a roll with a selected talent. It SHALL keep the current Ilaris stacking behavior unchanged.
+
+#### Scenario: Existing ordinary source
+
+- **WHEN** an author opens and saves an Active Effect with `system.ilarisSource = "ordinary"`
+- **THEN** the editor SHALL display `Profan`
+- **AND** the stored source SHALL remain `ordinary`
+
+#### Scenario: Author compares Probe and Talent targets
+
+- **WHEN** the author reviews target choices and help text
+- **THEN** the scope of each target SHALL be distinguishable without inspecting code
+- **AND** selecting either target SHALL retain its existing `probe` or `talent` identifier
