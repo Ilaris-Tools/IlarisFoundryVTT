@@ -1,13 +1,21 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 
-const changeDirectory = join(
+const activeChangeDirectory = join(
     process.cwd(),
     'openspec',
     'changes',
     'author-feasible-spell-liturgy-pre-effects',
 )
+const archiveDirectory = join(process.cwd(), 'openspec', 'changes', 'archive')
+const archivedChange = readdirSync(archiveDirectory)
+    .filter((name) => name.endsWith('-author-feasible-spell-liturgy-pre-effects'))
+    .sort()
+    .at(-1)
+const changeDirectory = existsSync(activeChangeDirectory)
+    ? activeChangeDirectory
+    : join(archiveDirectory, archivedChange)
 const sourceDirectories = {
     Spell: join(process.cwd(), 'comp_packs', 'zauberspruche-und-rituale', '_source'),
     Liturgy: join(process.cwd(), 'comp_packs', 'liturgien-und-mirakel', '_source'),

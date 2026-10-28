@@ -10,6 +10,7 @@ import {
     createE2ESession,
     enableTargetSelectionForTest,
     openActorSheet,
+    openPreEffectsTab,
     openChatSidebar,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
@@ -186,6 +187,35 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
     test('visible target gets one Pre-Effect only after the rendered Nicht-verteidigen outcome', async () => {
         const page = session!.page
         const { targetTokenId } = await createTarget(page)
+        // An older owned spell can still explicitly name the same effect as FEUER.
+        // Keep this stale data in the fixture to prove it produces one prompt.
+        await page.evaluate(
+            ({ actorName, spellName }) => {
+                const actor = game.actors.getName(actorName) as any
+                const spell = actor.items.find((item: any) => item.name === spellName)
+                const preEffects = foundry.utils.deepClone(spell.system.preEffects)
+                preEffects[0].elementalSideEffectIds = ['nachbrennen']
+                return spell.update({ 'system.preEffects': preEffects })
+            },
+            { actorName: CASTER_NAME, spellName: SPELL_NAME },
+        )
+        await page.evaluate(
+            ({ actorName, spellName }) => {
+                const actor = game.actors.getName(actorName) as any
+                actor.items.find((item: any) => item.name === spellName)?.sheet.render(true)
+            },
+            { actorName: CASTER_NAME, spellName: SPELL_NAME },
+        )
+        const spellSheet = page
+            .locator('.application.sheet.item')
+            .filter({ hasText: SPELL_NAME })
+            .last()
+        await expect(spellSheet.locator('input[name="system.ballistic.enabled"]')).toBeChecked()
+        await openPreEffectsTab(spellSheet)
+        await expect(spellSheet.locator('.elemental-side-effects-section')).toContainText(
+            'Automatisch durch Schadenstyp: Feuer → Nachbrennen',
+        )
+        await closeOpenApplications(page)
         const woundBefore = await page.evaluate((tokenId) => {
             return (canvas.tokens?.get(tokenId)?.actor as any)?.system?.gesundheit?.wunden ?? 0
         }, targetTokenId)
@@ -193,6 +223,9 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
         await openSpellDialog(actorSheet, SPELL_NAME)
         const dialog = page.locator('.application.uebernatuerlich-dialog').last()
         await expect(dialog).toBeVisible()
+        await expect(dialog.locator('.ballistic-profile-notice')).toContainText(
+            'Das Ziel kann den Treffer verteidigen',
+        )
         await expect(dialog.locator('.selected-actors-list')).toBeVisible()
         await expect(dialog.locator('[data-action="angreifen"]')).toBeVisible()
         await dialog.screenshot({ path: 'test-results/e2e-042-ballistic-dialog.png' })
@@ -225,6 +258,7 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
                 .filter({ hasText: 'Ignifaxius Flammenstrahl trifft' })
                 .last(),
         ).toBeVisible()
+        await expect(page.locator('.chat-message .resist-button')).toHaveCount(1)
     })
 
     test('successful rendered Akrobatik defense prevents the target Pre-Effect', async () => {

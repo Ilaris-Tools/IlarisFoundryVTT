@@ -337,3 +337,15 @@
 .pre-effects-section .llm-review-comparison > div { min-width: 0; }
 .pre-effects-section .llm-review-comparison pre { overflow: auto; max-height: 220px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--color-border-light-primary); padding: 6px; }
 .pre-effects-section :is(.spell-modification-card, .spell-modification-group-card) { min-width: 0; margin: 10px 0; }
+
+.pre-effects-section .item-target-editor,
+.pre-effects-section .item-target-change {
+  min-width: 0;
+  margin: 0.75rem 0;
+}
+
+.pre-effects-section .item-target-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}

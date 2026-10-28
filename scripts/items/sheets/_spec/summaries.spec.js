@@ -96,4 +96,17 @@ describe('summaries (accordion headers)', () => {
     it('falls back for inactive pre-effects', () => {
         expect(summarizePreEffect({ changes: [], avoidTest: { enabled: false } })).toBe('—')
     })
+
+    it('describes an item-only magical weapon transformation', () => {
+        expect(
+            summarizePreEffect({
+                changes: [],
+                itemTarget: {
+                    enabled: true,
+                    types: ['nahkampfwaffe', 'fernkampfwaffe'],
+                    changes: [{ key: 'system.schadenstyp', type: 'override', value: 'MAGISCH' }],
+                },
+            }),
+        ).toContain('Schadenstyp Magisch')
+    })
 })

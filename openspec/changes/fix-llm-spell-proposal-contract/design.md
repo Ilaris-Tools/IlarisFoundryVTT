@@ -12,6 +12,10 @@ The prompt demonstrates `avoidTest.enabled: false` but validation rejects that o
 
 Use Foundry v14 [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) and [ItemSheetV2](https://foundryvtt.com/api/v14/classes/foundry.applications.sheets.ItemSheetV2.html). No Hook changes. Check existing `foundry.utils.deepClone` and `getProperty` use and [community helper guidance](https://foundryvtt.wiki/en/development/api) before adding utilities.
 
+## UI Acceptance Contract
+
+On the spell's Pre-Effects tab, the GM-only generator action sits after the standard spell settings and before the Automation section. The preview and acceptance controls retain their existing order. The player sees no generator action. Inspect the rendered dark-theme sheet for visibility and clipping.
+
 ## Risks and Rollback
 
 Do not infer a separate resistance from Nachbrennen. Invalid responses leave Item data untouched. Revert prompt, validation and template changes to roll back; no data migration.

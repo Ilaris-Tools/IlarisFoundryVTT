@@ -14,6 +14,7 @@ const SUPERNATURAL_CAPABILITIES = {
     allowArmedCombat: true,
     allowSummonItem: true,
     allowSummonCreature: true,
+    allowItemTarget: true,
     allowSpellSphere: true,
     allowResistance: true,
     allowIlarisModifiers: true,
@@ -40,6 +41,7 @@ export const PRE_EFFECT_CAPABILITIES = {
         allowArmedCombat: true,
         allowSummonItem: true,
         allowSummonCreature: true,
+        allowItemTarget: false,
         allowSpellSphere: false,
         allowResistance: true,
         allowIlarisModifiers: true,
@@ -71,6 +73,7 @@ export function getPreEffectCapabilities(itemType, context = 'base') {
         allowPhysicalExertion: false,
         allowMarker: false,
         allowRawChanges: false,
+        allowItemTarget: false,
         allowSpellModifications: false,
     }
 }
@@ -84,6 +87,7 @@ export const PRE_EFFECT_FEATURES = [
     { id: 'resistance', label: 'Widerstandsprobe', flag: 'allowResistance' },
     { id: 'summonItem', label: 'Gegenstand beschwören', flag: 'allowSummonItem' },
     { id: 'summonCreature', label: 'Kreatur beschwören', flag: 'allowSummonCreature' },
+    { id: 'itemTarget', label: 'Gegenstand verändern', flag: 'allowItemTarget' },
     { id: 'spellSphere', label: 'Detonierbare Kugel', flag: 'allowSpellSphere' },
     { id: 'armedCombat', label: 'Bewaffneter Kampfeffekt', flag: 'allowArmedCombat' },
 ]

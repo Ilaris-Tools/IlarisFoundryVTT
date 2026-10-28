@@ -6,6 +6,31 @@ import {
 } from '../sheets/effect-row-utils.js'
 
 describe('Held effect rows', () => {
+    it('explains the pending Nachbrennen consequence and its owner-turn countdown', () => {
+        const [row] = prepareEffectRows([
+            {
+                id: 'burning',
+                name: 'Nachbrennen',
+                system: {
+                    ilarisCondition: {
+                        statusId: 'Nachbrennen',
+                        sources: [
+                            {
+                                id: 'fire',
+                                type: 'nachbrennen',
+                                timing: { durationType: 'ownerTurns', remaining: 3 },
+                            },
+                        ],
+                    },
+                },
+                duration: {},
+            },
+        ])
+        expect(row.isPermanent).toBe(false)
+        expect(row.effectDurationLabel).toBe('Noch 3 eigene Züge')
+        expect(row.effectRuleLabel).toContain('1 Wunde')
+    })
+
     it('shows owner-turn and native duration independently from armed charges', () => {
         const prepared = prepareEffectRows([
             {

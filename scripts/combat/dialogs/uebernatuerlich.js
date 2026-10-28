@@ -1698,6 +1698,9 @@ export class UebernatuerlichDialog extends CombatDialog {
         return {
             spellModificationGroups: groups.map((group) => ({
                 ...group,
+                hasSelection: modifications.some(
+                    (form) => form.group === group.id && selectedIds.includes(form.id),
+                ),
                 forms: modifications
                     .filter((form) => form.group === group.id)
                     .map((form) => ({ ...form, selected: selectedIds.includes(form.id) })),

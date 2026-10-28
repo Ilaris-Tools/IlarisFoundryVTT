@@ -55,6 +55,23 @@ export function normalizePreEffect(preEffect) {
               })
         : toPreEffectArray(preEffect.elementalSideEffectIds)
 
+    const itemTarget = preEffect.itemTarget
+        ? {
+              ...preEffect.itemTarget,
+              types: preEffect.itemTarget.typeSelection
+                  ? Object.keys(preEffect.itemTarget.typeSelection).filter(
+                        (type) =>
+                            type !== '__present' &&
+                            (preEffect.itemTarget.typeSelection[type] === true ||
+                                preEffect.itemTarget.typeSelection[type] === 'true'),
+                    )
+                  : toPreEffectArray(preEffect.itemTarget.types),
+              changes: toPreEffectArray(preEffect.itemTarget.changes),
+              ilarisModifiers: toPreEffectArray(preEffect.itemTarget.ilarisModifiers),
+          }
+        : null
+    if (itemTarget) delete itemTarget.typeSelection
+
     const normalizeOutcome = (outcome) => ({
         ...outcome,
         changes: toPreEffectArray(outcome.changes),
@@ -66,6 +83,7 @@ export function normalizePreEffect(preEffect) {
         ...(hasElementalSideEffectIds ? { elementalSideEffectIds } : {}),
         changes: toPreEffectArray(preEffect.changes),
         ilarisModifiers: toPreEffectArray(preEffect.ilarisModifiers),
+        ...(itemTarget && { itemTarget }),
         ...(preEffect.summonItem && {
             summonItem: {
                 ...preEffect.summonItem,
@@ -284,6 +302,7 @@ export class PreEffectItemSheet extends IlarisItemSheet {
         } else {
             const defaults = {
                 change: '_defaultChange',
+                itemChange: '_defaultItemChange',
                 modifier: '_defaultIlarisModifier',
                 itemOverride: '_defaultSummonItemOverride',
                 creatureOverride: '_defaultSummonCreatureOverride',
@@ -346,6 +365,18 @@ export class PreEffectItemSheet extends IlarisItemSheet {
 
     /** Attach editor-only view state (pathPrefix, summary, normalized arrays) to a pre-effect. */
     _prepareEditorPreEffect(preEffect, pathPrefix, labels = this._summaryLabels()) {
+        const damageTypes = this._getDamageTypeOptions()
+        const sideEffectDefinitions = indexSideEffectDefinitions()
+        const derivedSideEffects = toPreEffectArray(preEffect.changes)
+            .filter((change) => change.key === 'system.gesundheit.wunden')
+            .map((change) => damageTypes.find((type) => type.value === change.damageType))
+            .filter((type) => sideEffectDefinitions[type?.behavior?.elementalSideEffect])
+            .map((type) => ({
+                damageType: type.label,
+                id: type.behavior.elementalSideEffect,
+                label: sideEffectDefinitions[type.behavior.elementalSideEffect].label,
+            }))
+        const inheritedIds = new Set(derivedSideEffects.map((effect) => effect.id))
         const outcomes = preEffect.resistanceOutcomes || {}
         const withDefaults = (outcome) => {
             const defaults = this._defaultResistanceOutcome()
@@ -365,7 +396,14 @@ export class PreEffectItemSheet extends IlarisItemSheet {
         }
         const prepared = {
             ...preEffect,
-            elementalSideEffectOptions: this._getSideEffectOptions(preEffect),
+            elementalSideEffectOptions: this._getSideEffectOptions(preEffect).map((option) => ({
+                ...option,
+                redundant: option.selected && inheritedIds.has(option.id),
+            })),
+            derivedSideEffects,
+            hasRedundantSideEffects: toPreEffectArray(preEffect.elementalSideEffectIds).some((id) =>
+                inheritedIds.has(id),
+            ),
             unknownElementalDamageType:
                 preEffect.elementalDamageType &&
                 !getMappedSideEffectDamageTypes(
@@ -379,6 +417,22 @@ export class PreEffectItemSheet extends IlarisItemSheet {
                 summary: summarizeDamage(change, labels),
             })),
             ilarisModifiers: toPreEffectArray(preEffect.ilarisModifiers),
+            itemTarget: preEffect.itemTarget
+                ? {
+                      ...preEffect.itemTarget,
+                      types: toPreEffectArray(preEffect.itemTarget.types),
+                      changes: toPreEffectArray(preEffect.itemTarget.changes),
+                      ilarisModifiers: toPreEffectArray(preEffect.itemTarget.ilarisModifiers),
+                  }
+                : null,
+            itemTargetTypeOptions: [
+                { value: 'nahkampfwaffe', label: 'Nahkampfwaffe' },
+                { value: 'fernkampfwaffe', label: 'Fernkampfwaffe' },
+                { value: 'ruestung', label: 'Rüstung' },
+            ].map((option) => ({
+                ...option,
+                selected: toPreEffectArray(preEffect.itemTarget?.types).includes(option.value),
+            })),
             resistanceOutcomes: {
                 failure: withDefaults('failure'),
                 success: withDefaults('success'),
@@ -590,6 +644,8 @@ export class PreEffectItemSheet extends IlarisItemSheet {
                     ...base,
                     summonCreature: { ...this._defaultSummonCreature(), enabled: true },
                 }
+            case 'itemTarget':
+                return { ...base, itemTarget: this._defaultItemTarget() }
             case 'spellSphere':
                 return {
                     ...base,
@@ -711,6 +767,20 @@ export class PreEffectItemSheet extends IlarisItemSheet {
             diminishedMaechtigBonus: '',
             priority: null,
         }
+    }
+
+    _defaultItemTarget() {
+        return {
+            enabled: true,
+            types: ['nahkampfwaffe'],
+            lifecycle: { type: 'ownerTurns' },
+            changes: [this._defaultItemChange()],
+            ilarisModifiers: [],
+        }
+    }
+
+    _defaultItemChange() {
+        return { key: 'system.schadenstyp', type: 'override', value: 'MAGISCH' }
     }
 
     _defaultSummonItem() {

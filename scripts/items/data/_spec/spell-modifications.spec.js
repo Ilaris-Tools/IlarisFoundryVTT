@@ -2,10 +2,30 @@ import {
     normalizeSpellModifications,
     resolveSpellModificationContext,
 } from '../spell-modifications.js'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 const item = (system) => ({ system })
 
 describe('structured spell modifications', () => {
+    test('offers either Tlalucs form or the unmodified form, never both forms', () => {
+        const spell = JSON.parse(
+            readFileSync(
+                join(
+                    process.cwd(),
+                    'comp_packs/zauberspruche-und-rituale/_source/Tlalucs_Odem_Pestgestank_AxZ1uUWFUlGIECDS.json',
+                ),
+                'utf8',
+            ),
+        )
+        const source = item(spell.system)
+        expect(resolveSpellModificationContext(source, []).valid).toBe(true)
+        expect(resolveSpellModificationContext(source, ['miasmasphaero']).valid).toBe(true)
+        expect(resolveSpellModificationContext(source, ['miasmafaxius']).valid).toBe(true)
+        expect(
+            resolveSpellModificationContext(source, ['miasmasphaero', 'miasmafaxius']).valid,
+        ).toBe(false)
+    })
     const baseSystem = {
         schwierigkeit: '12',
         kosten: '4 AsP',

@@ -1,4 +1,10 @@
 <section class="pre-effects-section">
+    {{#if @root.hasLLMPreEffectGeneration}}
+    <button type="button" class="generate-pre-effect" data-action="generatePreEffect">🤖 Zauber-Automatisierung vorschlagen</button>
+    {{/if}}
+    {{#if @root.llmPreEffectReview}}
+    {{> llm-pre-effect-review review=@root.llmPreEffectReview}}
+    {{/if}}
     <details data-sync="authoring.automation" class="sheet-area automation-area" open>
         <summary class="sheet-area-header">Automatisierung</summary>
         <div class="sheet-area-body">
@@ -41,12 +47,6 @@
                 </div>
             </details>
             <button type="button" class="add-pre-effect" data-action="addPreEffect">+ Leerer Pre-Effekt</button>
-            {{#if @root.hasLLMPreEffectGeneration}}
-            <button type="button" class="generate-pre-effect" data-action="generatePreEffect">🤖 Generieren</button>
-            {{/if}}
-            {{#if @root.llmPreEffectReview}}
-            {{> llm-pre-effect-review review=@root.llmPreEffectReview}}
-            {{/if}}
         </div>
     </details>
 

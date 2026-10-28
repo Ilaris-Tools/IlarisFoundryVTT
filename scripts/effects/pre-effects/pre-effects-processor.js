@@ -29,6 +29,19 @@ export function toArray(val) {
     return []
 }
 
+/** Remove only duplicates inherited by damage in this same Pre-Effect payload. */
+export function getIndependentSideEffectIds(preEffect) {
+    const inherited = new Set(
+        toArray(preEffect?.changes)
+            .filter((change) => change?.key === 'system.gesundheit.wunden')
+            .map((change) => getDamageTypeBehavior(change.damageType)?.elementalSideEffect)
+            .filter(Boolean),
+    )
+    return [...new Set(toArray(preEffect?.elementalSideEffectIds))].filter(
+        (id) => !inherited.has(id),
+    )
+}
+
 function getSupernaturalEffectStackingMode() {
     try {
         return (
@@ -309,21 +322,25 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
         for (const { preEffectIndex, preEffect } of targetPreEffects) {
             const appliedPreEffect = { ...preEffect, castSkill, concentration }
             if (Array.isArray(appliedPreEffect.elementalSideEffectIds)) {
-                try {
-                    const elementalCheck = resolveNoDamageElementalCheck({
-                        effectIds: appliedPreEffect.elementalSideEffectIds,
-                        avoidTest: appliedPreEffect.avoidTest,
-                        behavior: appliedPreEffect.elementalDamageType
-                            ? getDamageTypeBehavior(appliedPreEffect.elementalDamageType)
-                            : {},
-                    })
-                    if (elementalCheck) {
-                        appliedPreEffect.elementalSideEffectIds = elementalCheck.effectIds
-                        appliedPreEffect.avoidTest = elementalCheck.avoidTest
+                const independentIds = getIndependentSideEffectIds(appliedPreEffect)
+                appliedPreEffect.elementalSideEffectIds = independentIds
+                if (independentIds.length) {
+                    try {
+                        const elementalCheck = resolveNoDamageElementalCheck({
+                            effectIds: independentIds,
+                            avoidTest: appliedPreEffect.avoidTest,
+                            behavior: appliedPreEffect.elementalDamageType
+                                ? getDamageTypeBehavior(appliedPreEffect.elementalDamageType)
+                                : {},
+                        })
+                        if (elementalCheck) {
+                            appliedPreEffect.elementalSideEffectIds = elementalCheck.effectIds
+                            appliedPreEffect.avoidTest = elementalCheck.avoidTest
+                        }
+                    } catch (error) {
+                        ui?.notifications?.warn(error.message)
+                        continue
                     }
-                } catch (error) {
-                    ui?.notifications?.warn(error.message)
-                    continue
                 }
             }
             const avoidTest = appliedPreEffect.avoidTest || {}

@@ -1,6 +1,7 @@
 import {
     getEligibleItemOptions,
     createItemTargetEffects,
+    getItemEffectApplications,
     materializeItemChanges,
     prepareItemTargetEffects,
     releaseItemEffect,
@@ -211,6 +212,29 @@ describe('Item-target Pre-Effects', () => {
             { key: 'system.schadenstyp', type: 'override', value: 'MAGISCH', priority: null },
         ])
         expect(item.effects[0].changes[0]).not.toHaveProperty('mode')
+    })
+
+    it('explains both Bannschwert changes on the enchanted weapon', async () => {
+        const spellSource = readCompendiumItem(
+            'zauberspruche-und-rituale',
+            'Bannschwert_YjKGD5RL5gfkTgy5.json',
+        )
+        const sword = makeItem('nahkampfwaffe', { gewicht: 2, schadenstyp: 'PROFAN' })
+        const actor = { id: 'target', uuid: 'Actor.target', items: new Map([[sword.id, sword]]) }
+        await createItemTargetEffects({
+            targetActor: actor,
+            caster: source,
+            spellItem: { ...spell, name: spellSource.name },
+            itemTarget: {
+                ...spellSource.system.preEffects[0].itemTarget,
+                selectedItemId: sword.id,
+            },
+            applicationId: 'cast-bannschwert',
+        })
+        expect(getItemEffectApplications(sword)[0].tooltip).toContain('Schadenstyp Magisch')
+        expect(getItemEffectApplications(sword)[0].tooltip).toContain(
+            'AT +2 gegen beschworene Wesen',
+        )
     })
 
     it('applies positive and negative ADD, MULTIPLY, and OVERRIDE from source-backed preparation', async () => {

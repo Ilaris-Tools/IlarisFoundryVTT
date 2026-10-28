@@ -130,6 +130,18 @@ test('GM reviews, opts in, accepts, cancels and rejects a no-op; player has no g
         await expect(gmSheet).toBeVisible()
         await openPreEffectsTab(gmSheet)
         await expect(gmSheet.locator('.generate-pre-effect')).toBeVisible()
+        expect(
+            await gmSheet.locator('.generate-pre-effect').evaluate((button) => {
+                const automation = button
+                    .closest('.pre-effects-section')
+                    ?.querySelector('.automation-area')
+                return Boolean(
+                    automation &&
+                    button.compareDocumentPosition(automation) & Node.DOCUMENT_POSITION_FOLLOWING,
+                )
+            }),
+        ).toBe(true)
+        await gmSheet.screenshot({ path: testInfo.outputPath('llm-generator-placement.png') })
 
         await playerPage.evaluate((id) => game.items.get(id).sheet.render(true), itemId)
         const playerSheet = playerPage

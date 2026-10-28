@@ -5,6 +5,8 @@
  * All functions are pure and unit-testable; missing values fall back to '—'.
  */
 
+import { describeItemChanges } from '../../effects/pre-effects/item-target-effects.js'
+
 const FALLBACK = '—'
 
 /** Label lookup for zone shapes. */
@@ -145,6 +147,10 @@ export function summarizePreEffect(preEffect, labels = {}) {
     const parts = []
     for (const change of preEffect.changes || []) {
         parts.push(summarizeDamage(change, labels))
+    }
+    if (preEffect.itemTarget?.enabled) {
+        const changes = describeItemChanges(preEffect.itemTarget.changes, labels.damageTypes || {})
+        parts.push(changes.length ? changes.join(', ') : 'Gegenstand verändern')
     }
     const condition = summarizeCondition(preEffect.condition, labels.statusLabels)
     if (condition !== FALLBACK) parts.push(condition)

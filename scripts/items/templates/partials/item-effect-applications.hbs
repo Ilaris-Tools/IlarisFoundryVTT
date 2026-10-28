@@ -2,7 +2,7 @@
 <section class="item-effect-applications">
     <h3>Aktive Verzauberungen</h3>
     {{#each weaponEnchantments}}
-    <div class="weapon-enchantment-entry">
+    <div class="weapon-enchantment-entry" data-tooltip="{{tooltip}}" aria-label="{{sourceLabel}}: {{tooltip}}">
         <strong>{{sourceLabel}}</strong>
         <span>{{#if magisch}}Magisch{{else}}Nicht magisch{{/if}} · {{lifecycleLabel}}</span>
         {{#if banishmentBonusLabel}}<span>{{banishmentBonusLabel}}</span>{{/if}}
@@ -12,7 +12,7 @@
     </div>
     {{/each}}
     {{#each itemEffectApplications}}
-    <div class="item-effect-entry">
+    <div class="item-effect-entry" data-tooltip="{{tooltip}}" aria-label="{{sourceLabel}}: {{tooltip}}">
         <strong>{{sourceLabel}}</strong>
         <span>{{lifecycleLabel}}</span>
         {{#if @root.hasOwner}}

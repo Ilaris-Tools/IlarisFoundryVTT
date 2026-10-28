@@ -4,7 +4,7 @@
 <fieldset class="pre-effect-card">
     <legend>Pre-Effekt</legend>
     <div class="authoring-card-actions"><button type="button" class="{{#if isFormPreEffect}}delete-spell-modification-pre-effect{{else}}delete-pre-effect{{/if}} authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{#if isFormPreEffect}}system.spellModifications.{{formIndex}}.preEffects{{else}}system.preEffects{{/if}}" data-entry-index="{{preEffectIndex}}" aria-label="Pre-Effekt löschen" data-tooltip="Pre-Effekt löschen"><i class="fas fa-trash" aria-hidden="true"></i></button></div>
-    <details data-sync="{{pathPrefix}}" class="pre-effect-accordion" {{#if preEffect.changes.length}}open{{else if preEffect.avoidTest.enabled}}open{{else if preEffect.condition.enabled}}open{{/if}}>
+    <details data-sync="{{pathPrefix}}" class="pre-effect-accordion" {{#if preEffect.changes.length}}open{{else if preEffect.itemTarget.enabled}}open{{else if preEffect.avoidTest.enabled}}open{{else if preEffect.condition.enabled}}open{{/if}}>
         <summary class="pre-effect-summary"><strong class="authoring-card-title">{{preEffect.title}}</strong><span class="authoring-summary-chips">{{#each preEffect.summaryChips}}<span class="authoring-summary-chip">{{this}}</span>{{/each}}</span></summary>
         <div class="pre-effect-card-body">
 <fieldset class="authoring-group trigger-duration-group"><legend>Auslöser und Dauer</legend>
@@ -79,6 +79,64 @@
             {{#if capabilities.allowRawChanges}}
             {{#if (hasItems preEffect.changes)}}
             {{> effect-wirkung pathPrefix=pathPrefix changes=preEffect.changes}}
+            {{/if}}
+            {{/if}}
+
+            {{#if capabilities.allowItemTarget}}
+            {{#if preEffect.itemTarget.enabled}}
+            <fieldset class="item-target-editor">
+                <legend>Gegenstand verändern</legend>
+                <input type="hidden" name="{{pathPrefix}}.itemTarget.enabled" value="true" />
+                <input type="hidden" name="{{pathPrefix}}.itemTarget.typeSelection.__present" value="true" />
+                <p class="hint">Die Änderung wirkt auf einen beim Zaubern gewählten eigenen Gegenstand.</p>
+                <div class="form-group"><label>Gegenstandstypen:</label>
+                    <div class="item-target-types">
+                    {{#each preEffect.itemTargetTypeOptions}}
+                    <label><input type="checkbox" name="{{../pathPrefix}}.itemTarget.typeSelection.{{value}}" value="true" {{checked selected}} /> {{label}}</label>
+                    {{/each}}
+                    </div>
+                </div>
+                <div class="form-group"><label>Dauer:</label>
+                    <select name="{{pathPrefix}}.itemTarget.lifecycle.type">
+                        <option value="ownerTurns" {{#unless (ifEq preEffect.itemTarget.lifecycle.type "persistent")}}selected{{/unless}}>Initiativephasen</option>
+                        <option value="persistent" {{#if (ifEq preEffect.itemTarget.lifecycle.type "persistent")}}selected{{/if}}>Bis Bindung gelöst wird</option>
+                    </select>
+                </div>
+                <div class="form-group"><label>Maximalgewicht (optional):</label><input type="number" name="{{pathPrefix}}.itemTarget.maxWeight" value="{{preEffect.itemTarget.maxWeight}}" min="0" step="any" /></div>
+                {{#each preEffect.itemTarget.changes}}
+                <fieldset class="item-target-change">
+                    <legend>Gegenstandsänderung</legend>
+                    <button type="button" data-action="deleteAuthoringEntry" data-path="{{../pathPrefix}}.itemTarget.changes" data-entry-index="{{@index}}" aria-label="Gegenstandsänderung entfernen" data-tooltip="Gegenstandsänderung entfernen"><i class="fas fa-trash"></i></button>
+                    <div class="form-group"><label>Wert:</label>
+                        <select name="{{../pathPrefix}}.itemTarget.changes.{{@index}}.key">
+                            <option value="system.schadenstyp" {{#if (ifEq key "system.schadenstyp")}}selected{{/if}}>Schadenstyp</option>
+                            <option value="system.haerte" {{#if (ifEq key "system.haerte")}}selected{{/if}}>Härte</option>
+                            <option value="system.rs" {{#if (ifEq key "system.rs")}}selected{{/if}}>Rüstungsschutz</option>
+                            <option value="system.schadenBonus" {{#if (ifEq key "system.schadenBonus")}}selected{{/if}}>Schadensbonus</option>
+                        </select>
+                    </div>
+                    {{#if (ifEq key "system.schadenstyp")}}
+                    <input type="hidden" name="{{../pathPrefix}}.itemTarget.changes.{{@index}}.type" value="override" />
+                    <div class="form-group"><label>Neuer Schadenstyp:</label><select name="{{../pathPrefix}}.itemTarget.changes.{{@index}}.value">
+                        {{#each @root.damageTypeOptions}}<option value="{{value}}" {{#if (ifEq value ../value)}}selected{{/if}}>{{label}}</option>{{/each}}
+                    </select></div>
+                    {{else}}
+                    <div class="form-group"><label>Operation:</label><select name="{{../pathPrefix}}.itemTarget.changes.{{@index}}.type">
+                        <option value="add" {{#if (ifEq type "add")}}selected{{/if}}>Addieren</option><option value="multiply" {{#if (ifEq type "multiply")}}selected{{/if}}>Multiplizieren</option><option value="override" {{#if (ifEq type "override")}}selected{{/if}}>Überschreiben</option>
+                    </select></div>
+                    <div class="form-group"><label>Zahl:</label><input type="number" name="{{../pathPrefix}}.itemTarget.changes.{{@index}}.value" value="{{value}}" step="any" /></div>
+                    {{/if}}
+                </fieldset>
+                {{/each}}
+                <button type="button" data-action="addAuthoringEntry" data-path="{{pathPrefix}}.itemTarget.changes" data-entry-type="itemChange">+ Gegenstandsänderung hinzufügen</button>
+                {{#each preEffect.itemTarget.ilarisModifiers}}
+                <div class="form-group item-target-modifier"><label>Zusätzlicher Probenbonus:</label>
+                    <select name="{{../pathPrefix}}.itemTarget.ilarisModifiers.{{@index}}.target">{{selectOptions @root.ilarisModifierTargets selected=target}}</select>
+                    <input type="text" name="{{../pathPrefix}}.itemTarget.ilarisModifiers.{{@index}}.value" value="{{value}}" />
+                    <input type="text" name="{{../pathPrefix}}.itemTarget.ilarisModifiers.{{@index}}.selector.situation" value="{{selector.situation}}" aria-label="Situation" />
+                </div>
+                {{/each}}
+            </fieldset>
             {{/if}}
             {{/if}}
 
@@ -373,8 +431,16 @@
 
             {{#if capabilities.allowResistance}}
             <div class="elemental-side-effects-section">
-                <h4>Nebeneffekte</h4>
-                <p class="hint">Bei misslungener Widerstandsprobe. Ohne Schaden gilt die oben konfigurierte Gegenprobe.</p>
+                <h4>Zusätzliche Nebeneffekte</h4>
+                <p class="hint">Diese Auswahl ist für eigenständige Nebeneffekte. Ein Schadenstyp löst seinen konfigurierten Nebeneffekt bereits automatisch aus.</p>
+                {{#if preEffect.derivedSideEffects}}
+                {{#each preEffect.derivedSideEffects}}
+                <p class="hint">Automatisch durch Schadenstyp: {{damageType}} → {{label}}</p>
+                {{/each}}
+                {{/if}}
+                {{#if preEffect.hasRedundantSideEffects}}
+                <p class="hint warning">Ein zusätzlich gewählter Nebeneffekt ist bereits durch den Schadenstyp abgedeckt und löst keine zweite Widerstandsprobe aus.</p>
+                {{/if}}
                 <div class="form-group">
                     <label>Zugeordnete Schadensart (optional):</label>
                     <select name="{{pathPrefix}}.elementalDamageType">

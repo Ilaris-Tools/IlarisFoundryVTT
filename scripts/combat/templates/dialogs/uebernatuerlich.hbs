@@ -39,6 +39,9 @@
             <input type="number" name="ilaris-armed-input-{{key}}" value="{{default}}" min="{{min}}" max="{{max}}" step="1" />
         </div>
         {{/each}}
+        {{#if spellModificationProfile.ballistic.enabled}}
+        <p class="description ballistic-profile-notice"><strong>Ballistischer Zauber:</strong> Das Ziel kann den Treffer verteidigen; Schaden und Pre-Effekte folgen erst nach dem Verteidigungsvergleich.</p>
+        {{/if}}
         {{#each itemTargetSelectors}}
         <div class="item-target-selector">
             <h3>{{heading}}</h3>
@@ -91,11 +94,17 @@
         {{/each}}
         {{#if (or spellModificationGroups.length ungroupedSpellModifications.length)}}
         <hr />
-        <section class="spell-modifications-section">
-            <h3>Zaubermodifikationen</h3>
+        <details class="spell-modifications-section" open>
+            <summary><h3>Zaubermodifikationen</h3><span class="description">Formen und ihre Auswirkungen auf die Probe</span></summary>
             {{#each spellModificationGroups as |group|}}
             <fieldset class="spell-modification-group">
                 <legend>{{group.label}}{{#if group.required}} <span class="required">*</span>{{/if}}</legend>
+                {{#unless group.required}}
+                <label class="spell-modification-option">
+                    <input class="spell-modification" type="radio" name="spell-modification-group-{{group.id}}" value="" {{#unless group.hasSelection}}checked{{/unless}} />
+                    <span>Grundform ohne Modifikation</span>
+                </label>
+                {{/unless}}
                 {{#each group.forms as |form|}}
                 <label class="spell-modification-option" data-tooltip="{{form.description}}">
                     <input class="spell-modification" type="radio" name="spell-modification-group-{{group.id}}" value="{{form.id}}" {{checked form.selected}} />
@@ -116,7 +125,7 @@
             <p class="notification error">{{spellModificationErrors.[0]}}</p>
             {{/if}}
             <p class="description"><strong>Effektives Profil:</strong> Schwierigkeit {{spellModificationProfile.difficulty}}, Kosten {{spellModificationProfile.cost}}{{#if spellModificationProfile.target}}, Ziel {{spellModificationProfile.target}}{{/if}}{{#if spellModificationProfile.range}}, Reichweite {{spellModificationProfile.range}}{{/if}}{{#if spellModificationProfile.duration}}, Dauer {{spellModificationProfile.duration}}{{/if}}{{#if spellModificationProfile.permanentCost}}, Permanente Kosten {{spellModificationProfile.permanentCost}}{{/if}}</p>
-        </section>
+        </details>
         {{/if}}
         {{#if (or ilarisSituationControls.boolean.length ilarisSituationControls.exclusive.length)}}
         <hr />

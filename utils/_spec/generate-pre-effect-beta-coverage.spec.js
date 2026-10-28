@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 
@@ -22,13 +22,18 @@ describe('generated in-game beta coverage', () => {
             expect(entry.label.length).toBeGreaterThan(0)
             expect(entry.description.length).toBeGreaterThan(0)
         }
-        const ledger = readFileSync(
-            join(
-                process.cwd(),
-                'openspec/changes/author-feasible-spell-liturgy-pre-effects/coverage-ledger.md',
-            ),
-            'utf8',
-        )
+        const changesDirectory = join(process.cwd(), 'openspec', 'changes')
+        const changeName = 'author-feasible-spell-liturgy-pre-effects'
+        const activeChange = join(changesDirectory, changeName)
+        const archiveDirectory = join(changesDirectory, 'archive')
+        const archivedChange = readdirSync(archiveDirectory)
+            .filter((name) => name.endsWith(`-${changeName}`))
+            .sort()
+            .at(-1)
+        const ledgerPath = existsSync(activeChange)
+            ? join(activeChange, 'coverage-ledger.md')
+            : join(archiveDirectory, archivedChange, 'coverage-ledger.md')
+        const ledger = readFileSync(ledgerPath, 'utf8')
         const reviewed = ledger
             .split(/\r?\n/)
             .filter((line) => /^\|\s*(Spell|Liturgy)\s*\|/.test(line))

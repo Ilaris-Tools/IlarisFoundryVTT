@@ -4,6 +4,7 @@ import {
     getWeaponEnchantmentCombatContext,
     getWeaponDamageType,
     getWeaponEnchantments,
+    getWeaponEnchantmentRows,
     releaseWeaponEnchantment,
     reduceWeaponEnchantmentsForCombatant,
 } from '../weapon-enchantments.js'
@@ -30,6 +31,21 @@ function actorWithItems(items) {
 }
 
 describe('weapon enchantments', () => {
+    it('explains the actual Bannschwert transformation in the weapon row', () => {
+        const sword = weapon('sword', 'Schwert', [
+            {
+                applicationId: 'bind-1',
+                source: { spellName: 'Bannschwert' },
+                magisch: true,
+                banishmentBonus: 2,
+                lifecycle: { type: 'persistent' },
+            },
+        ])
+        expect(getWeaponEnchantmentRows(sword)[0]).toMatchObject({
+            sourceLabel: 'Bannschwert',
+            tooltip: expect.stringContaining('Schadenstyp Magisch'),
+        })
+    })
     it('lists only owned melee and ranged weapon Items', () => {
         const sword = weapon('sword', 'Schwert')
         const bow = { ...weapon('bow', 'Bogen'), type: 'fernkampfwaffe' }

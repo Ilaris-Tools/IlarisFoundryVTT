@@ -1,7 +1,8 @@
 import { IlarisItemSheet } from '../../items/sheets/item.js'
 import { migrateWeapon, isOldEigenschaftenFormat } from '../migrations/waffen-migration.js'
 import {
-    getWeaponEnchantments,
+    getWeaponDamageType,
+    getWeaponEnchantmentRows,
     releaseWeaponEnchantment,
 } from '../../effects/pre-effects/weapon-enchantments.js'
 
@@ -33,18 +34,19 @@ export class WaffeBaseSheet extends IlarisItemSheet {
             context.needsMigration &&
             this.isEditable &&
             (game.user?.isGM || this.document.isOwner === true)
-        context.weaponEnchantments = getWeaponEnchantments(this.document).map((enchantment) => ({
-            ...enchantment,
-            persistent: enchantment.lifecycle?.type === 'persistent',
-            lifecycleLabel:
-                enchantment.lifecycle?.type === 'persistent'
-                    ? 'Bis Bindung gelöst wird'
-                    : `${Number(enchantment.lifecycle?.remaining || 0)} Initiativephasen`,
-            sourceLabel: enchantment.source?.spellName || 'Unbekannte Quelle',
-            banishmentBonusLabel: Number(enchantment.banishmentBonus || 0)
-                ? `+${Number(enchantment.banishmentBonus)} bei Bannung beschworener Wesenheiten`
-                : '',
-        }))
+        context.weaponEnchantments = getWeaponEnchantmentRows(this.document)
+        const baseType = this.document._source?.system?.schadenstyp || 'PROFAN'
+        const effectiveType = getWeaponDamageType(this.document)
+        let damageTypes = []
+        try {
+            damageTypes = JSON.parse(game.settings.get('Ilaris', 'damageTypes') || '[]')
+        } catch (_error) {
+            damageTypes = []
+        }
+        const labels = Object.fromEntries(damageTypes.map((type) => [type.value, type.label]))
+        context.weaponDamageType = labels[effectiveType] || effectiveType
+        context.weaponBaseDamageType = labels[baseType] || baseType
+        context.weaponDamageTypeChanged = effectiveType !== baseType
 
         // Get available eigenschaften for the select
         context.availableEigenschaften = await this._getAvailableEigenschaften()

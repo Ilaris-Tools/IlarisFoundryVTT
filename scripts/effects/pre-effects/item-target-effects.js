@@ -6,6 +6,36 @@ const SUPPORTED_CHANGE_TYPES = new Set(['add', 'multiply', 'override'])
 const NUMERIC_FIELDS = new Set(['system.haerte', 'system.rs', 'system.schadenBonus'])
 const TEXT_FIELDS = new Set(['system.schadenstyp'])
 
+/** Explain supported Item changes without claiming effects that are not present. */
+export function describeItemChanges(changes, damageTypeLabels = {}) {
+    return asArray(changes).map((change) => {
+        const value = String(change?.value ?? '').trim()
+        if (change?.key === 'system.schadenstyp' && change.type === 'override') {
+            const label = damageTypeLabels[value] || (value === 'MAGISCH' ? 'Magisch' : value)
+            return `Schadenstyp ${label}`
+        }
+        const label = {
+            'system.haerte': 'Härte',
+            'system.rs': 'Rüstungsschutz',
+            'system.schadenBonus': 'Schadensbonus',
+        }[change?.key]
+        if (!label) return 'Weitere Gegenstandswirkung (Details prüfen)'
+        const operation = { add: '+', multiply: '×', override: '=' }[change.type] || ''
+        return `${label} ${operation}${value}`
+    })
+}
+
+function describeTransferredModifiers(modifiers) {
+    return asArray(modifiers).map((modifier) => {
+        if (
+            modifier.target === 'at' &&
+            modifier.selector?.situation === 'banishmentAgainstSummoned'
+        )
+            return `AT +${modifier.value} gegen beschworene Wesen`
+        return 'Weitere übertragene Wirkung (Details prüfen)'
+    })
+}
+
 function asArray(value) {
     if (Array.isArray(value)) return value
     if (value && typeof value === 'object') return Object.values(value)
@@ -227,7 +257,17 @@ export function getItemEffectApplications(item) {
     for (const effect of collectionValues(item?.effects)) {
         const flags = effect.flags?.ilaris
         if (!flags?.itemEffectKind || !flags.applicationId) continue
-        if (applications.has(flags.applicationId)) continue
+        const existing = applications.get(flags.applicationId)
+        if (existing) {
+            for (const description of [
+                ...describeItemChanges(effect.changes),
+                ...describeTransferredModifiers(effect.system?.ilarisModifiers),
+            ]) {
+                if (!existing.descriptions.includes(description))
+                    existing.descriptions.push(description)
+            }
+            continue
+        }
         const timing = effect.system?.ilarisTiming || {}
         const persistent = timing.durationType === 'infinite'
         applications.set(flags.applicationId, {
@@ -238,9 +278,18 @@ export function getItemEffectApplications(item) {
                 : `${Number(timing.remaining || 0)} Initiativephasen`,
             persistent,
             itemEffectKind: flags.itemEffectKind,
+            descriptions: [
+                ...describeItemChanges(effect.changes),
+                ...describeTransferredModifiers(effect.system?.ilarisModifiers),
+            ],
         })
     }
-    return Array.from(applications.values())
+    return Array.from(applications.values()).map((application) => ({
+        ...application,
+        tooltip: application.descriptions.length
+            ? application.descriptions.join(' · ')
+            : 'Weitere Wirkung: Details des aktiven Effekts prüfen',
+    }))
 }
 
 /** Release all linked effects of exactly one application on this Item. */

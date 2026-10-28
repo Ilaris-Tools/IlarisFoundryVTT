@@ -19,6 +19,9 @@ export function buildPreEffectPrompt(spellData, spellName, damageTypes, systemKe
                 behavior.healing ? 'Heilung' : 'Schaden',
                 behavior.targetsErschoepfung ? 'Erschöpfung' : 'Wunden',
                 behavior.bypassesArmor ? 'ignoriert Rüstung' : null,
+                behavior.elementalSideEffect
+                    ? `Nebeneffekt ${behavior.elementalSideEffect} über Schadenstyp`
+                    : null,
             ]
                 .filter(Boolean)
                 .join(' · ')
@@ -70,16 +73,11 @@ Jeder Pre-Effect hat folgende Struktur (als JSON-Array):
     "maechtigBonus": "",
     "diminishedValue": "",
     "diminishedMaechtigBonus": ""
-  }],
-  "avoidTest": {
-    "enabled": false,            // Nur true wenn der Zaubertext explizit eine Widerstandsprobe beschreibt
-    "fertigkeit": "",
-    "attribut": "",
-    "diminishedOnly": false,
-    "resistDifficulty": 12
-  }
+  }]
 }]
 \`\`\`
+
+Optionales Feld nur bei einer eigenständigen Widerstandsprobe: "avoidTest":{"enabled":true,"fertigkeit":"...","attribut":"","diminishedOnly":false,"resistDifficulty":12}. Andernfalls avoidTest vollständig weglassen, nicht mit enabled=false ausgeben.
 
 ## Weitere validierte Beta-Formen
 - updates.zone: nur echte räumliche Zone mit shape="circle", distance > 0 und optional placement/lifecycle/duration/trigger. Ein Einzelziel ist keine Zone. Eine Zone ohne automatisierte Wirkung kann eine sichtbare Markierung sein; weitere Folgen als manual aufführen.
@@ -98,7 +96,9 @@ Jeder Pre-Effect hat folgende Struktur (als JSON-Array):
 - Ein "selector" begrenzt die Wirkung auf passende Fertigkeit, Talent oder Situation; "sozialesDuell" ist eine mögliche Situation.
 - Mächtige Magie und abgeschwächte Widerstands-Werte werden für "ilarisModifiers" genauso angegeben wie für "changes".
 - Mächtige Magie Bonus aus dem maechtig-Text extrahieren
-- avoidTest.enabled NUR wenn der Zaubertext eine Widerstandsprobe beschreibt (nicht Magieresistenz als Schwierigkeit)
+- avoidTest.enabled NUR wenn der Zaubertext eine eigenständige Widerstandsprobe beschreibt (nicht Magieresistenz als Schwierigkeit und nicht den Nebeneffekt eines Schadenstyps). Ohne solche Probe avoidTest vollständig weglassen.
+- Ein Nebeneffekt, der bereits dem Schadenstyp zugeordnet ist, wird durch diesen Schadenstyp ausgelöst; ihn nicht zusätzlich als eigenständige Widerstandsprobe vorschlagen.
+- Eine bestehende ballistische Einstellung ist Kontext und bleibt erhalten; dieser Generator bietet kein update-Feld für ballistic. Ballistische Regeln nicht als fehlende Automatisierung einstufen, wenn ballistic bereits aktiviert ist.
 - Automatische Änderung nur für Felder und Werte aus diesem Vertrag; jede unsichere Regel als manual markieren.`
 
     const source = {
@@ -111,11 +111,13 @@ Jeder Pre-Effect hat folgende Struktur (als JSON-Array):
         fertigkeiten: spellData.fertigkeiten || '',
         modifikationen: spellData.modifikationen || '',
         schwierigkeit: spellData.schwierigkeit || '',
+        ballistic: spellData.ballistic ?? null,
     }
     const existing = {
         preEffects: spellData.preEffects ?? null,
         zone: spellData.zone ?? null,
         spellModifications: spellData.spellModifications ?? null,
+        ballistic: spellData.ballistic ?? null,
     }
     const userMessage = `Prüfe folgenden Zauber/Liturgie/Anrufung und erstelle einen Vorschlag:
 

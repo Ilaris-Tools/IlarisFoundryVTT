@@ -2,11 +2,22 @@ import { expect, test } from '@playwright/test'
 import { assertE2EBaseline } from '../../shared/baseline'
 import { runE2ECleanups } from '../../shared/isolation.js'
 import {
+    ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
+    clickResistButton,
     closeOpenApplications,
     createE2ESession,
+    enableTargetSelectionForTest,
+    foundryConfig,
+    loginAndJoinWorld,
+    openActorSheet,
+    openChatSidebar,
+    openMeleeAttackDialogForWeapon,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
+    restoreFoundrySetting,
 } from '../../shared/fixtures/foundry'
 
 const ACTOR_NAME = 'HatAlles'
@@ -14,7 +25,20 @@ const SOURCE_ACTOR_NAME = 'Testlauf-Npc'
 
 test.describe('E2E-035 · maneuver pre-effects', () => {
     let actorSnapshot: import('../../shared/fixtures/foundry').ActorDefaultSnapshot | undefined
+    let defenderSnapshot: ActorDefaultSnapshot | undefined
     let createdEffectIds: string[] = []
+    let createdAdvantageItemId = ''
+    let createdEffectActorName = ACTOR_NAME
+    let defenderEffectIdsBefore: string[] = []
+    let createdChatMessageIds: string[] = []
+    let chatMessageIdsBefore: string[] = []
+    let targetSelectionSetting:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
+    let playerContext: import('@playwright/test').BrowserContext | undefined
+    let playerPage: import('@playwright/test').Page | undefined
+    let playerDiceCaptured = false
+    let gmDiceCaptured = false
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -29,7 +53,18 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
         await assertE2EBaseline(session!.page)
         const page = session!.page
         createdEffectIds = []
+        createdAdvantageItemId = ''
+        createdEffectActorName = ACTOR_NAME
+        defenderEffectIdsBefore = []
+        createdChatMessageIds = []
+        chatMessageIdsBefore = []
         actorSnapshot = undefined
+        defenderSnapshot = undefined
+        targetSelectionSetting = undefined
+        playerContext = undefined
+        playerPage = undefined
+        playerDiceCaptured = false
+        gmDiceCaptured = false
         await closeOpenApplications(page).catch(() => {})
         actorSnapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
         await clearChatLog(page)
@@ -39,19 +74,62 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
         const page = session!.page
         await runE2ECleanups([
             {
+                name: 'remove test advantage',
+                run: () =>
+                    createdAdvantageItemId
+                        ? page.evaluate(
+                              async ({ actorName, itemId }) => {
+                                  const actor = game.actors?.getName(actorName) as any
+                                  if (actor?.items.get(itemId))
+                                      await actor.deleteEmbeddedDocuments('Item', [itemId])
+                              },
+                              { actorName: ACTOR_NAME, itemId: createdAdvantageItemId },
+                          )
+                        : Promise.resolve(),
+            },
+            {
                 name: 'remove created effects',
                 run: () =>
                     page.evaluate(
-                        async ({ actorName, effectIds }) => {
+                        async ({ actorName, effectIds, baselineEffectIds }) => {
                             const actor = game.actors?.getName(actorName)
                             if (!actor) throw new Error(`Missing actor ${actorName}`)
-                            const presentIds = effectIds.filter((id: string) =>
-                                actor.effects.get(id),
-                            )
+                            const baselineIds = new Set(baselineEffectIds)
+                            const testCreatedIds = actor.effects
+                                .filter(
+                                    (effect: any) =>
+                                        !baselineIds.has(effect.id) &&
+                                        effect.statuses?.has('Position4'),
+                                )
+                                .map((effect: any) => effect.id)
+                            const presentIds = [
+                                ...new Set([...effectIds, ...testCreatedIds]),
+                            ].filter((id) => actor.effects.get(id))
                             if (presentIds.length)
                                 await actor.deleteEmbeddedDocuments('ActiveEffect', presentIds)
                         },
-                        { actorName: ACTOR_NAME, effectIds: createdEffectIds },
+                        {
+                            actorName: createdEffectActorName,
+                            effectIds: createdEffectIds,
+                            baselineEffectIds: defenderEffectIdsBefore,
+                        },
+                    ),
+            },
+            {
+                name: 'remove created chat messages',
+                run: () =>
+                    page.evaluate(
+                        async ({ messageIds, previousIds }) => {
+                            const exactIds = new Set([
+                                ...messageIds,
+                                ...game.messages.contents
+                                    .filter((message: any) => !previousIds.includes(message.id))
+                                    .map((message: any) => message.id),
+                            ])
+                            const presentIds = [...exactIds].filter((id) => game.messages?.get(id))
+                            if (presentIds.length) await ChatMessage.deleteDocuments(presentIds)
+                        },
+                        { messageIds: createdChatMessageIds, previousIds: chatMessageIdsBefore },
                     ),
             },
             {
@@ -60,6 +138,39 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
                     actorSnapshot
                         ? restoreActorFromDefaultSnapshot(page, actorSnapshot)
                         : Promise.resolve(),
+            },
+            {
+                name: 'restore defender actor',
+                run: () =>
+                    defenderSnapshot
+                        ? restoreActorFromDefaultSnapshot(page, defenderSnapshot)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore target selection setting',
+                run: () =>
+                    targetSelectionSetting
+                        ? restoreFoundrySetting(page, targetSelectionSetting)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore GM dice source',
+                run: () => (gmDiceCaptured ? restoreDiceRandomUniform(page) : Promise.resolve()),
+            },
+            {
+                name: 'restore player dice source',
+                run: () =>
+                    playerPage && playerDiceCaptured
+                        ? restoreDiceRandomUniform(playerPage)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'close player session',
+                run: async () => {
+                    await playerContext?.close()
+                    playerContext = undefined
+                    playerPage = undefined
+                },
             },
             { name: 'clear chat', run: () => clearChatLog(page) },
             { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
@@ -172,6 +283,239 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
             triggeringRollTotal: 19,
             displayedDifficulty: 19,
         })
+    })
+
+    test('visible attack and resistance flow dispatches Niederwerfen only after a confirmed hit', async ({
+        browser,
+    }, testInfo) => {
+        const page = session!.page
+        const defenderName = 'Testlauf-Held'
+        playerContext = await browser.newContext()
+        playerPage = await playerContext.newPage()
+        await loginAndJoinWorld(playerPage, { ...foundryConfig, username: 'e2e-player' })
+        await assertE2EBaseline(playerPage)
+        await openChatSidebar(page)
+        async function showPlayerChat() {
+            await openChatSidebar(playerPage!)
+            const expand = playerPage!.getByRole('button', { name: 'Expand', exact: true })
+            if (await expand.isVisible().catch(() => false)) {
+                await expand.click()
+                await openChatSidebar(playerPage!)
+            }
+        }
+        await showPlayerChat()
+        chatMessageIdsBefore = await page.evaluate(() =>
+            game.messages.contents.map((message: any) => message.id),
+        )
+        defenderSnapshot = await captureActorDefaultSnapshot(page, defenderName)
+        defenderEffectIdsBefore = await page.evaluate((actorName) => {
+            const actor = game.actors?.getName(actorName) as any
+            return actor.effects.map((effect: any) => effect.id)
+        }, defenderName)
+        createdEffectActorName = defenderName
+        targetSelectionSetting = await enableTargetSelectionForTest(page)
+        await captureDiceRandomUniform(page)
+        gmDiceCaptured = true
+        await captureDiceRandomUniform(playerPage)
+        playerDiceCaptured = true
+
+        createdAdvantageItemId = await page.evaluate(async (attackerName) => {
+            const attacker = game.actors?.getName(attackerName) as any
+            const source = (await game.packs?.get('Ilaris.vorteile')?.getDocuments())?.find(
+                (item: any) => item.name === 'Niederwerfen',
+            ) as any
+            if (!attacker || !source) throw new Error('Niederwerfen-Vorteil fehlt.')
+            const [item] = await attacker.createEmbeddedDocuments('Item', [source.toObject()])
+            return item.id as string
+        }, ACTOR_NAME)
+
+        const weaponName = await page.evaluate((attackerName) => {
+            const attacker = game.actors?.getName(attackerName) as any
+            return attacker?.items.find((item: any) => item.type === 'nahkampfwaffe')?.name
+        }, ACTOR_NAME)
+        if (!weaponName) throw new Error(`${ACTOR_NAME} has no melee weapon for the test.`)
+        const attackerSheet = await openActorSheet(page, ACTOR_NAME)
+        await openMeleeAttackDialogForWeapon(attackerSheet, weaponName)
+        const attackDialog = page.locator('.application.angriff-dialog').last()
+        await expect(attackDialog).toBeVisible({ timeout: 15000 })
+        await attackDialog.locator('.maneuver-header').click()
+        const niederwerfen = attackDialog
+            .locator('.maneuver-item')
+            .filter({ hasText: 'Niederwerfen' })
+        await expect(niederwerfen).toBeVisible()
+        await niederwerfen.locator('input[type="checkbox"]').check()
+
+        async function selectDefender() {
+            await attackDialog.locator('[data-action="showNearby"]').click()
+            const targetDialog = page
+                .locator('.target-selection-dialog, .window-app.target-sel, .dialog.target-sel')
+                .last()
+            await expect(targetDialog).toBeVisible({ timeout: 10000 })
+            const targetRow = targetDialog
+                .locator('.target-sel-row')
+                .filter({ hasText: defenderName })
+                .first()
+            await expect(targetRow).toBeVisible({ timeout: 10000 })
+            await targetRow.click()
+            await targetDialog.locator('button.submit').click()
+            await expect(attackDialog.locator('.selected-actors-list')).toContainText(defenderName)
+        }
+
+        async function rollAttackAndDefend(
+            attackDie: number,
+            defenseDie: number,
+            selectTarget = true,
+            attackModifier = 0,
+        ) {
+            if (selectTarget) await selectDefender()
+            await attackDialog.locator('input[id^="modifikator-"]').fill(String(attackModifier))
+            await page.evaluate((die) => {
+                CONFIG.Dice.randomUniform = () => die
+            }, attackDie)
+            const playerMessageBaseline = await playerPage!.evaluate(
+                () => game.messages.contents.length,
+            )
+            const attackButton = attackDialog.locator(
+                '.modifier-summary.attack-summary.clickable-summary[data-action="angreifen"]',
+            )
+            await expect(attackButton).toBeVisible()
+            await attackButton.click()
+            await playerPage!.waitForFunction(
+                ({ actorName, baseline }) => {
+                    const actor = game.actors?.getName(actorName)
+                    return game.messages.contents
+                        .slice(baseline)
+                        .some(
+                            (message: any) =>
+                                message.flags?.Ilaris?.defensePrompt &&
+                                message.flags?.Ilaris?.targetActorId === actor?.id,
+                        )
+                },
+                { actorName: defenderName, baseline: playerMessageBaseline },
+                { timeout: 20000 },
+            )
+            await showPlayerChat()
+            const defenseButton = playerPage!
+                .locator('.chat-message .defend-button[data-attack-type="melee"]')
+                .last()
+            await expect(defenseButton).toBeVisible({ timeout: 10000 })
+            await defenseButton.click()
+            const defenseDialog = playerPage!
+                .locator('.application.angriff-dialog')
+                .filter({ hasText: `Verteidigung gegen ${ACTOR_NAME}` })
+                .last()
+            await expect(defenseDialog).toBeVisible({ timeout: 15000 })
+            await playerPage!.evaluate((die) => {
+                CONFIG.Dice.randomUniform = () => die
+            }, defenseDie)
+            const resolutionBaseline = await page.evaluate(() => game.messages.contents.length)
+            await defenseDialog
+                .locator(
+                    '.modifier-summary.defense-summary.clickable-summary[data-action="verteidigen"]',
+                )
+                .click()
+            await page.waitForFunction(
+                (baseline) =>
+                    game.messages.contents
+                        .slice(baseline)
+                        .some((message: any) => message.content?.includes('attack-resolution')),
+                resolutionBaseline,
+                { timeout: 15000 },
+            )
+            const resolution = await page.evaluate(
+                (baseline) =>
+                    game.messages.contents
+                        .slice(baseline)
+                        .find((message: any) => message.content?.includes('attack-resolution'))
+                        ?.content ?? '',
+                resolutionBaseline,
+            )
+            return resolution
+        }
+
+        const successfulPromptBaseline = await playerPage.evaluate(
+            () =>
+                game.messages.contents.filter((message: any) => message.flags?.ilaris?.resistPrompt)
+                    .length,
+        )
+        const successfulDefenseResolution = await rollAttackAndDefend(0.99, 0.01, true, -25)
+        expect(successfulDefenseResolution).toContain('wehrt den Angriff erfolgreich ab')
+        await expect
+            .poll(() =>
+                playerPage!.evaluate(
+                    () =>
+                        game.messages.contents.filter(
+                            (message: any) => message.flags?.ilaris?.resistPrompt,
+                        ).length,
+                ),
+            )
+            .toBe(successfulPromptBaseline)
+
+        const firstPromptBaseline = await playerPage.evaluate(() => game.messages.contents.length)
+        const failedDefenseResolution = await rollAttackAndDefend(0.01, 0.99, false)
+        expect(failedDefenseResolution).toContain('durchbricht die Verteidigung')
+        await playerPage.waitForFunction(
+            (baseline) =>
+                game.messages.contents
+                    .slice(baseline)
+                    .some((message: any) => message.flags?.ilaris?.resistPrompt),
+            firstPromptBaseline,
+            { timeout: 15000 },
+        )
+        await showPlayerChat()
+        const resistancePrompt = playerPage.locator('.chat-message .resist-button').last()
+        await expect(resistancePrompt).toBeVisible()
+        await clickResistButton(playerPage)
+        const resistanceDialog = playerPage.locator('.application.fertigkeit-dialog').last()
+        await expect(resistanceDialog).toBeVisible({ timeout: 15000 })
+        await expect(resistanceDialog).toContainText('Widerstandsprobe')
+        await resistanceDialog.screenshot({
+            path: testInfo.outputPath('e2e-035-niederwerfen-resistance-dialog.png'),
+        })
+        const initialEffectIds = await playerPage.evaluate((actorName) => {
+            const actor = game.actors?.getName(actorName) as any
+            return actor.effects.map((effect: any) => effect.id)
+        }, defenderName)
+        await playerPage.evaluate(() => {
+            CONFIG.Dice.randomUniform = () => 0.99
+        })
+        await resistanceDialog.locator('.probe-summary.clickable-summary').click()
+        await playerPage.waitForFunction(
+            ({ actorName, initialIds }) => {
+                const actor = game.actors?.getName(actorName) as any
+                return actor?.effects.some(
+                    (effect: any) =>
+                        !initialIds.includes(effect.id) && effect.statuses?.has('Position4'),
+                )
+            },
+            { actorName: defenderName, initialIds: initialEffectIds },
+        )
+        const resultingEffects = await playerPage.evaluate(
+            ({ actorName, initialIds }) => {
+                const actor = game.actors?.getName(actorName) as any
+                return actor.effects
+                    .filter(
+                        (effect: any) =>
+                            !initialIds.includes(effect.id) && effect.statuses?.has('Position4'),
+                    )
+                    .map((effect: any) => ({ id: effect.id, name: effect.name }))
+            },
+            { actorName: defenderName, initialIds: initialEffectIds },
+        )
+        createdEffectIds.push(...resultingEffects.map((effect: { id: string }) => effect.id))
+        expect(resultingEffects.length).toBeGreaterThan(0)
+        expect(
+            resultingEffects.some((effect: { name: string }) => effect.name.includes('Liegend')),
+        ).toBe(true)
+        createdChatMessageIds.push(
+            ...(await page.evaluate(
+                (priorIds) =>
+                    game.messages.contents
+                        .filter((message: any) => !priorIds.includes(message.id))
+                        .map((message: any) => message.id),
+                chatMessageIdsBefore,
+            )),
+        )
     })
 
     test('Niederwerfen and Umreißen materialize Liegend after their resistance gate fails', async () => {

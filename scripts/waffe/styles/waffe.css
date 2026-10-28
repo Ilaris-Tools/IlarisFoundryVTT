@@ -68,6 +68,10 @@
   margin: 0 0 8px;
 }
 
+.ilaris.item.waffe .weapon-damage-type {
+  margin: 10px 0;
+}
+
 .ilaris.item.waffe .weapon-enchantment-entry,
 .ilaris.item.waffe .item-effect-entry {
   box-sizing: border-box;

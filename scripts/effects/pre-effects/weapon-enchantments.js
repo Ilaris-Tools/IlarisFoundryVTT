@@ -63,6 +63,32 @@ export function getWeaponEnchantments(item) {
     return asArray(item?.flags?.ilaris?.weaponEnchantments)
 }
 
+/** Present legacy weapon enchantments with an explanation derived from stored effects. */
+export function getWeaponEnchantmentRows(item) {
+    return getWeaponEnchantments(item).map((entry) => {
+        const descriptions = []
+        if (entry.magisch === true) descriptions.push('Schadenstyp Magisch')
+        if (Number(entry.banishmentBonus) > 0)
+            descriptions.push(`AT +${entry.banishmentBonus} gegen beschworene Wesen`)
+        const persistent = entry.lifecycle?.type === 'persistent'
+        return {
+            ...entry,
+            sourceLabel: entry.source?.spellName || 'Unbekannte Quelle',
+            lifecycleLabel: persistent
+                ? 'Bis Bindung gelöst wird'
+                : `${Number(entry.lifecycle?.remaining || 0)} Initiativephasen`,
+            banishmentBonusLabel:
+                Number(entry.banishmentBonus) > 0
+                    ? `+${entry.banishmentBonus} gegen Beschworene`
+                    : '',
+            persistent,
+            tooltip: descriptions.length
+                ? descriptions.join(' · ')
+                : 'Weitere Wirkung: Details der Verzauberung prüfen',
+        }
+    })
+}
+
 function activeItemEffects(item) {
     return itemValues(item?.effects).filter(
         (effect) => !effect?.disabled && !effect?.isSuppressed && effect?.active !== false,

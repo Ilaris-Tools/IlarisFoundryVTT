@@ -284,6 +284,54 @@ describe('AngriffDialog summary context', () => {
         )
     })
 
+    it.each([
+        ['failed', 12, {}, {}, 'onConfirmedHit'],
+        ['successful', 20, {}, {}, 'onSuccessfulDefense'],
+        ['critical attack', 20, { crit: true }, {}, 'onConfirmedHit'],
+        ['fumbled attack', 12, { fumble: true }, {}, 'onSuccessfulDefense'],
+        ['critical defense', 12, {}, { crit: true }, 'onSuccessfulDefense'],
+        ['fumbled defense', 20, {}, { fumble: true }, 'onConfirmedHit'],
+    ])(
+        'passes a confirmed %s defense outcome to maneuver effects',
+        async (_outcome, defenseTotal, attackFlags, defenseFlags, activation) => {
+            const attacker = { id: 'attacker', name: 'Attacker' }
+            const defender = { id: 'defender', name: 'Defender' }
+            const dialog = Object.create(AngriffDialog.prototype)
+            dialog.actor = defender
+            dialog.attackingActor = attacker
+            dialog.item = { manoever: [] }
+            dialog.attackRoll = {
+                success: false,
+                roll: { total: 18 },
+                ilarisManeuverPreEffects: [{ id: 'niederwerfen' }],
+                ...attackFlags,
+            }
+            dialog.lastDefenseRoll = {
+                success: false,
+                actor: defender,
+                roll: { total: defenseTotal },
+                ...defenseFlags,
+            }
+            dialog._dispatchManeuverPreEffects = jest.fn()
+            dialog.updateModifierDisplay = jest.fn()
+            global.ChatMessage.create = jest.fn().mockResolvedValue(undefined)
+            global.CONST = { CHAT_MESSAGE_STYLES: { OTHER: 0 } }
+
+            await dialog.resolveAttackVsDefense()
+
+            expect(dialog._dispatchManeuverPreEffects).toHaveBeenCalledWith(
+                expect.anything(),
+                activation,
+                expect.anything(),
+                expect.anything(),
+                expect.objectContaining({
+                    success: true,
+                    roll: { total: activation === 'onConfirmedHit' ? 18 : defenseTotal },
+                }),
+            )
+        },
+    )
+
     it('dispatches a selected successful-defense maneuver only to the attacker', async () => {
         const defender = { id: 'defender', uuid: 'Actor.defender', system: {} }
         const attacker = { id: 'attacker', name: 'Attacker', effects: [], system: {} }

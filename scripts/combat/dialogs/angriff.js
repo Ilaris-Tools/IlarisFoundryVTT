@@ -381,7 +381,7 @@ export class AngriffDialog extends CombatDialog {
         rollResult.ilarisArmedAttackContext = this.armedAttackContext
         rollResult.ilarisWeaponEnchantmentContext = weaponEnchantment
         rollResult.ilarisAttackDialogId = this.dialogId
-        if (!rollResult.success || !this.selectedActors?.length) {
+        if (!this.selectedActors?.length) {
             this.armedDamageFormula = await resolveArmedAttack(
                 this.actor,
                 this.armedAttackContext,
@@ -570,9 +570,11 @@ export class AngriffDialog extends CombatDialog {
 
         // Clean up the stored rolls
         const armedContext = this.attackRoll?.ilarisArmedAttackContext
+        const confirmedHit = !defenderWins
         const armedDamage = await resolveArmedAttack(this.attackingActor, armedContext, {
-            confirmedHit: !defenderWins && this.attackRoll?.success !== false,
+            confirmedHit,
         })
+        const outcomeRoll = defenderWins ? this.lastDefenseRoll : this.attackRoll
         await this._dispatchManeuverPreEffects(
             defenderWins
                 ? this._selectedManeuverPreEffects()
@@ -580,7 +582,7 @@ export class AngriffDialog extends CombatDialog {
             defenderWins ? 'onSuccessfulDefense' : 'onConfirmedHit',
             defenderWins ? this.actor : this.lastDefenseRoll.actor,
             defenderWins ? this.actor : this.attackingActor,
-            defenderWins ? this.lastDefenseRoll : this.attackRoll,
+            { ...outcomeRoll, success: true },
         )
         if (armedDamage) {
             this.attackRoll.ilarisArmedDamageFormula = armedDamage

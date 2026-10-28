@@ -70,6 +70,10 @@ export function registerResistHandler() {
                     })
 
                     await handleResistClick(actor, preEffectData, clickedButton)
+                    if (!clickedButton.disabled) {
+                        chatMessage.classList.remove('resist-handled')
+                        chatMessage.classList.add('ilaris-resist-prompt-highlight')
+                    }
                 })
             })
         })
@@ -159,19 +163,15 @@ async function handleResistClick(actor, preEffectData, button) {
 
     if (avoidTest.fertigkeit) {
         // Skill-based resist: find the skill by name in the actor's profan.fertigkeiten array
-        const skillIndex = actor.profan.fertigkeiten.findIndex(
-            (f) => f.name === avoidTest.fertigkeit,
-        )
+        const skills = Array.isArray(actor.profan?.fertigkeiten) ? actor.profan.fertigkeiten : []
+        const skillIndex = skills.findIndex((f) => f.name === avoidTest.fertigkeit)
 
         if (skillIndex === -1) {
-            ui.notifications.warn(
-                `Fertigkeit "${avoidTest.fertigkeit}" nicht auf diesem Akteur gefunden.`,
-            )
-            button.disabled = false
+            await resolveMissingCreatureResistance(actor, preEffectData, button)
             return
         }
 
-        const skill = actor.profan.fertigkeiten[skillIndex]
+        const skill = skills[skillIndex]
 
         const { options: talentOptions } = await buildAssociatedTalentOptions(
             skill.name,
@@ -237,6 +237,44 @@ async function handleResistClick(actor, preEffectData, button) {
         preEffectData,
         spellUuid: spellItemUuid,
     }
+}
+
+/** Let the GM judge a missing creature resistance without inventing a probe value. */
+async function resolveMissingCreatureResistance(actor, preEffectData, button) {
+    if (!game.user?.isGM) {
+        ui.notifications.warn(
+            'Die Fertigkeit fehlt. Ein Spielleiter muss den Widerstand entscheiden.',
+        )
+        button.disabled = false
+        return
+    }
+
+    const escape = (value) =>
+        String(value ?? '').replace(
+            /[&<>"']/g,
+            (character) =>
+                ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;',
+                })[character],
+        )
+    const decision = await foundry.applications.api.DialogV2.wait({
+        window: { title: 'Widerstand manuell entscheiden' },
+        content: `<p><strong>${escape(actor.name)}</strong> besitzt die geforderte Fertigkeit <strong>${escape(preEffectData.avoidTest?.fertigkeit)}</strong> für <strong>${escape(preEffectData.spellName)}</strong> nicht. Entscheide den Widerstand manuell; es wird kein Probenwert angenommen.</p>`,
+        buttons: [
+            { action: 'success', label: 'Widerstand gelungen', callback: () => true },
+            { action: 'failure', label: 'Widerstand misslungen', callback: () => false },
+        ],
+        rejectClose: false,
+    })
+    if (typeof decision !== 'boolean') {
+        button.disabled = false
+        return
+    }
+    await processResistResult(null, { rollResult: { success: decision } }, preEffectData)
 }
 
 /**

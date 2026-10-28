@@ -144,7 +144,7 @@ test.describe('E2E-037 · Structured spell modifications', () => {
         )
     })
 
-    test('Miasmafaxius inherits Pestgestank effects while changing the cast profile', async () => {
+    test('Miasmafaxius inherits Pestgestank effects while changing the cast profile', async ({}, testInfo) => {
         const page = session!.page
         const result = await page.evaluate(async (packId) => {
             const pack = game.packs?.get(packId)
@@ -155,8 +155,10 @@ test.describe('E2E-037 · Structured spell modifications', () => {
             const { resolveSpellModificationContext } =
                 await import('/systems/Ilaris/scripts/items/data/spell-modifications.js')
             const context = resolveSpellModificationContext(spell, ['miasmafaxius'])
+            const both = resolveSpellModificationContext(spell, ['miasmafaxius', 'miasmasphaero'])
             return {
                 valid: context.valid,
+                bothValid: both.valid,
                 profile: context.profile,
                 basePreEffects: Object.values(spell.system.preEffects ?? {}).length,
                 effectivePreEffects: context.preEffects.length,
@@ -166,10 +168,44 @@ test.describe('E2E-037 · Structured spell modifications', () => {
 
         expect(result).toMatchObject({
             valid: true,
+            bothValid: false,
             profile: { difficulty: 8, cost: 8, target: 'Einzelperson' },
             includesInstantDamage: true,
         })
         expect(result.effectivePreEffects).toBe(result.basePreEffects)
+
+        const createdItemId = await page.evaluate(async (packId) => {
+            const actor = game.actors?.getName('HatAlles') as any
+            const source = (await game.packs?.get(packId)?.getDocuments())?.find(
+                (entry: any) => entry.name === 'Tlalucs Odem Pestgestank',
+            ) as any
+            if (!actor || !source) throw new Error('Tlalucs oder HatAlles fehlt.')
+            const [item] = await actor.createEmbeddedDocuments('Item', [source.toObject()])
+            return item.id
+        }, SPELL_PACK)
+        createdItemIds.push(createdItemId)
+
+        const actorWindow = await openActorSheet(page, ACTOR_NAME)
+        await openSpellDialog(actorWindow, 'Tlalucs Odem Pestgestank')
+        const dialog = page
+            .locator('.window-app, .application')
+            .filter({ hasText: 'Tlalucs Odem Pestgestank' })
+            .last()
+        const section = dialog.locator('.spell-modifications-section')
+        await expect(section).toBeVisible()
+        await expect(section.locator('.spell-modification-group')).toHaveCount(1)
+        const sphere = section.locator('input.spell-modification[value="miasmasphaero"]')
+        const faxius = section.locator('input.spell-modification[value="miasmafaxius"]')
+        await expect(sphere).toHaveAttribute('type', 'radio')
+        await expect(faxius).toHaveAttribute('type', 'radio')
+        await sphere.check()
+        await expect(sphere).toBeChecked()
+        await faxius.check()
+        await expect(faxius).toBeChecked()
+        await expect(sphere).not.toBeChecked()
+        await expect(section).toContainText('Die Wolke trifft eine Einzelperson.')
+        await expect(section).toContainText('Schwierigkeit 8, Kosten 8, Ziel Einzelperson')
+        await dialog.screenshot({ path: testInfo.outputPath('tlalucs-exclusive-forms.png') })
     })
 
     test('Schimmernder Schild replaces Fortifex and summons a form-provenanced shield', async () => {

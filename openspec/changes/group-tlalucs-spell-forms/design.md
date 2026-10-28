@@ -12,6 +12,10 @@ Tlalucs defines Miasmasphaero and Miasmafaxius but has no exclusive group; the c
 
 Use Foundry v14 [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html). No new Hook or utility; consult [community helper guidance](https://foundryvtt.wiki/en/development/api) for collection/cloning patterns.
 
+## UI Acceptance Contract
+
+The cast dialog places a collapsible Zaubermodifikationen row above maneuvers. Expanding it reveals the two Tlalucs forms with their descriptions and effective profile. Radio selection permits at most one form. The collapsed row remains visible in the existing dark-theme dialog without clipping.
+
 ## Risks and Rollback
 
 Older owned copies require update before they gain group metadata. Revert source JSON and repack to roll back. Never edit LevelDB directly.

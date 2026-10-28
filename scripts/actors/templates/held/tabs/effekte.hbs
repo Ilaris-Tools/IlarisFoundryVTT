@@ -73,7 +73,7 @@
         <tbody>
             {{#each effectsRows as |effect|}}
             <tr class="effekt-row" data-itemid="{{effect._id}}">
-                <td class="effekt-name">{{effect.name}}</td>
+                <td class="effekt-name">{{effect.name}}{{#if effect.effectRuleLabel}}<span class="effekt-note" data-tooltip="{{effect.effectRuleLabel}}">{{effect.effectRuleLabel}}</span>{{/if}}</td>
                 <td class="effekt-art">
                     {{#if effect.isPermanent}}
                     <span class="effekt-art-badge effekt-art-badge--permanent">

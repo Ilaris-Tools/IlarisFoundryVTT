@@ -52,7 +52,7 @@ export const LLM_PRE_EFFECT_CAPABILITIES = Object.freeze({
     modifierOperations: Object.values(IlarisModifierOperation),
     changeTypes: ['add', 'custom', 'multiply', 'override'],
     itemTypes: ['nahkampfwaffe', 'fernkampfwaffe', 'ruestung'],
-    itemPaths: ['system.haerte', 'system.schadenBonus', 'system.rs', 'system.schadensart'],
+    itemPaths: ['system.haerte', 'system.schadenBonus', 'system.rs', 'system.schadenstyp'],
     zoneShapes: ['circle'],
     formModes: ['inherit', 'extend', 'replace'],
 })

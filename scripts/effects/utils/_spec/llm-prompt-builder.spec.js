@@ -2,6 +2,7 @@
  * Tests for llm-prompt-builder.js
  */
 import { buildPreEffectPrompt } from '../llm-prompt-builder.js'
+import { parsePreEffectProposal } from '../llm-pre-effect-proposal.js'
 
 const mockSpellData = {
     text: 'Eine Flammenlanze fügt dem Ziel 4W6 TP zu und verursacht Nachbrennen.',
@@ -16,7 +17,7 @@ const mockSpellData = {
 
 const mockDamageTypes = [
     { value: 'PROFAN', label: 'Profan (Wunden)', behavior: {} },
-    { value: 'FEUER', label: 'Feuer', behavior: {} },
+    { value: 'FEUER', label: 'Feuer', behavior: { elementalSideEffect: 'nachbrennen' } },
     {
         value: 'HEALING_WOUND',
         label: 'Heilung (Wunden)',
@@ -72,6 +73,86 @@ describe('buildPreEffectPrompt', () => {
         expect(systemMsg).toContain('amplifiedByMaechtigeMagie')
         expect(systemMsg).toContain('strongest-supernatural')
         expect(systemMsg).toContain('Hauptattribute')
+    })
+
+    it('omits an independent resistance when none exists and explains inherited fire effects', () => {
+        const result = buildPreEffectPrompt(
+            { ...mockSpellData, ballistic: { enabled: true } },
+            'Ignifaxius',
+            mockDamageTypes,
+            mockSystemKeys,
+            mockModel,
+        )
+
+        expect(result.messages[0].content).not.toContain('"enabled": false,            // Nur true')
+        expect(result.messages[0].content).toContain('avoidTest vollständig weglassen')
+        expect(result.messages[0].content).toContain('nachbrennen')
+        expect(result.messages[1].content).toContain('"enabled":true')
+    })
+
+    it('keeps the prompt response example compatible with the proposal validator', () => {
+        const result = buildPreEffectPrompt(
+            mockSpellData,
+            'Ignifaxius',
+            mockDamageTypes,
+            mockSystemKeys,
+            mockModel,
+        )
+        const prompt = result.messages[0].content
+        expect(prompt).toContain('avoidTest vollständig weglassen')
+        expect(prompt).not.toMatch(/"avoidTest"\s*:\s*\{[^}]*"enabled"\s*:\s*false/s)
+
+        const exampleResponse = {
+            classification: 'complete',
+            ruleAssessment: [
+                {
+                    source: 'Ignifaxius verursacht Feuerschaden',
+                    status: 'automated',
+                    explanation: 'Sofortiger Schaden wird abgebildet.',
+                    updateFields: ['preEffects'],
+                },
+            ],
+            updates: {
+                preEffects: [
+                    {
+                        instant: true,
+                        changes: [
+                            {
+                                key: 'system.gesundheit.wunden',
+                                type: 'add',
+                                value: '4W6',
+                                damageType: 'FEUER',
+                            },
+                        ],
+                    },
+                ],
+            },
+        }
+        expect(
+            parsePreEffectProposal(JSON.stringify(exampleResponse), {
+                systemKeys: mockSystemKeys,
+                damageTypes: mockDamageTypes,
+                itemType: 'zauber',
+            }).applicable,
+        ).toBe(true)
+    })
+
+    it('describes Ignifaxius side effects and preserves existing ballistic context', () => {
+        const result = buildPreEffectPrompt(
+            { ...mockSpellData, ballistic: { enabled: true, range: 16 } },
+            'Ignifaxius',
+            mockDamageTypes,
+            mockSystemKeys,
+            mockModel,
+        )
+
+        expect(result.messages[0].content).toContain('Nebeneffekt nachbrennen über Schadenstyp')
+        expect(result.messages[0].content).toContain(
+            'Ballistische Regeln nicht als fehlende Automatisierung einstufen',
+        )
+        expect(result.messages[1].content).toContain('"enabled":true')
+        expect(result.messages[1].content).toContain('"range":16')
+        expect(result.messages[1].content).not.toContain('"ballistic":null')
     })
 
     it('system message lists all damage types', () => {

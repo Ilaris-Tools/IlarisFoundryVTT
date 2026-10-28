@@ -9,6 +9,7 @@ import {
     applyPreEffects,
     createActiveEffectFromPreEffect,
     materializePreEffectValue,
+    getIndependentSideEffectIds,
     toArray,
 } from '../pre-effects-processor.js'
 
@@ -74,6 +75,81 @@ describe('toArray', () => {
 
     it('returns empty array for empty object', () => {
         expect(toArray({})).toEqual([])
+    })
+})
+
+describe('elemental side effect deduplication', () => {
+    it('does not request a separate Nachbrennen test for Feuer damage on the same cast', () => {
+        global.game.settings.get = jest.fn((_namespace, key) =>
+            key === 'damageTypes'
+                ? JSON.stringify([
+                      {
+                          value: 'FEUER',
+                          label: 'Feuer',
+                          behavior: { elementalSideEffect: 'nachbrennen' },
+                      },
+                  ])
+                : undefined,
+        )
+        const preEffect = {
+            changes: [{ key: 'system.gesundheit.wunden', damageType: 'FEUER', value: '4W6' }],
+            elementalSideEffectIds: ['nachbrennen'],
+        }
+        expect(getIndependentSideEffectIds(preEffect)).toEqual([])
+    })
+
+    it('keeps a standalone effect when only another Pre-Effect contains Feuer damage', () => {
+        global.game.settings.get = jest.fn((_namespace, key) =>
+            key === 'damageTypes'
+                ? JSON.stringify([
+                      {
+                          value: 'FEUER',
+                          label: 'Feuer',
+                          behavior: { elementalSideEffect: 'nachbrennen' },
+                      },
+                  ])
+                : undefined,
+        )
+        const independent = { elementalSideEffectIds: ['nachbrennen'], changes: [] }
+        expect(getIndependentSideEffectIds(independent)).toEqual(['nachbrennen'])
+    })
+
+    it('applies a configured Feuer effect without opening a second standalone resistance prompt', async () => {
+        const target = createTargetActor()
+        global.game.actors = { get: jest.fn(() => target) }
+        global.game.settings.get = jest.fn((_namespace, key) =>
+            key === 'damageTypes'
+                ? JSON.stringify([
+                      {
+                          value: 'FEUER',
+                          label: 'Feuer',
+                          behavior: { elementalSideEffect: 'nachbrennen' },
+                      },
+                  ])
+                : undefined,
+        )
+        const preEffect = {
+            baseDuration: 1,
+            changes: [
+                { key: 'system.gesundheit.wunden', type: 'add', value: '1', damageType: 'FEUER' },
+            ],
+            elementalSideEffectIds: ['nachbrennen'],
+        }
+        await applyPreEffects(
+            { success: true },
+            {
+                item: {
+                    uuid: 'Item.fire',
+                    name: 'Feuerprobe',
+                    system: { preEffects: [preEffect] },
+                },
+                actor: { id: 'caster', uuid: 'Actor.caster' },
+                selectedActors: [{ actorId: target.id }],
+                speaker: {},
+            },
+        )
+        expect(global.ChatMessage.create).not.toHaveBeenCalled()
+        expect(global.ActiveEffect.createDocuments).toHaveBeenCalledTimes(1)
     })
 })
 

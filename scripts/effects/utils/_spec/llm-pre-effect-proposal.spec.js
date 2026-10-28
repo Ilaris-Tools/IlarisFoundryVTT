@@ -3,6 +3,7 @@ import {
     createPreEffectReview,
     buildAcceptedPreEffectUpdate,
 } from '../llm-pre-effect-proposal.js'
+import { buildPreEffectPrompt } from '../llm-prompt-builder.js'
 
 const options = {
     systemKeys: ['system.gesundheit.wunden', 'system.abgeleitete.gs'],
@@ -98,6 +99,74 @@ describe('reviewable LLM pre-effect proposal', () => {
                 options,
             ),
         ).toThrow()
+    })
+
+    it('rejects a disabled avoidTest and accepts an enabled independent resistance', () => {
+        const effect = {
+            instant: true,
+            changes: [
+                {
+                    key: 'system.gesundheit.wunden',
+                    type: 'add',
+                    value: '4W6',
+                    damageType: 'FEUER',
+                },
+            ],
+        }
+        expect(() =>
+            parsePreEffectProposal(
+                proposal(
+                    { preEffects: [{ ...effect, avoidTest: { enabled: false } }] },
+                    'complete',
+                ),
+                options,
+            ),
+        ).toThrow(/avoidTest.enabled muss wahr sein/)
+
+        const accepted = parsePreEffectProposal(
+            proposal(
+                {
+                    preEffects: [
+                        {
+                            ...effect,
+                            avoidTest: {
+                                enabled: true,
+                                fertigkeit: 'Ausweichen',
+                                resistDifficulty: 12,
+                            },
+                        },
+                    ],
+                },
+                'complete',
+            ),
+            options,
+        )
+        expect(accepted.applicable).toBe(true)
+        expect(accepted.updates.preEffects[0].avoidTest).toEqual({
+            enabled: true,
+            fertigkeit: 'Ausweichen',
+            resistDifficulty: 12,
+        })
+    })
+
+    it('prompts Ignifaxius without an independent resistance despite fire side effects', () => {
+        const prompt = buildPreEffectPrompt(
+            {
+                text: 'Ignifaxius verursacht Feuerschaden und Nachbrennen.',
+                ballistic: { enabled: true, range: 16 },
+            },
+            'Ignifaxius',
+            [{ value: 'FEUER', label: 'Feuer', behavior: { elementalSideEffect: 'nachbrennen' } }],
+            options.systemKeys,
+            'gpt-4o',
+        )
+        expect(prompt.messages[0].content).toContain(
+            'Ohne solche Probe avoidTest vollständig weglassen',
+        )
+        expect(prompt.messages[0].content).toContain(
+            'nicht zusätzlich als eigenständige Widerstandsprobe',
+        )
+        expect(prompt.messages[1].content).toContain('"ballistic":{"enabled":true,"range":16}')
     })
 
     it('requires a manual remainder for bounded partial proposals', () => {

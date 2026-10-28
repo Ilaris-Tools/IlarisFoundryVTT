@@ -17,6 +17,7 @@ import {
     closeOpenApplications,
     createE2ESession,
     openActorSheet,
+    openPreEffectsTab,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
     restoreDiceRandomUniform,
@@ -225,6 +226,29 @@ test.describe('E2E-049 · weapon enchantments', () => {
         const page = session!.page
         const [firstWeapon, secondWeapon] = setup.weapons
 
+        await page.evaluate(
+            ({ actorName, spellName }) => {
+                const actor = game.actors?.getName(actorName) as any
+                actor.items.find((item: any) => item.name === spellName)?.sheet.render(true)
+            },
+            { actorName: ACTOR_NAME, spellName: SPELL_NAME },
+        )
+        const spellSheet = page
+            .locator('.application.sheet.item')
+            .filter({ hasText: SPELL_NAME })
+            .last()
+        await expect(spellSheet).toBeVisible()
+        await openPreEffectsTab(spellSheet)
+        await expect(spellSheet.locator('.item-target-editor')).toContainText(
+            'Gegenstand verändern',
+        )
+        await expect(spellSheet.locator('.item-target-editor')).toContainText('Schadenstyp')
+        await expect(spellSheet.locator('.item-target-editor select[name$=".value"]')).toHaveValue(
+            'MAGISCH',
+        )
+        await spellSheet.screenshot({ path: testInfo.outputPath('bannschwert-source-editor.png') })
+        await closeOpenApplications(page)
+
         await castBannschwert(page, firstWeapon, testInfo.outputPath('bannschwert-selector.png'))
         await closeOpenApplications(page)
         await castBannschwert(page, secondWeapon)
@@ -274,6 +298,18 @@ test.describe('E2E-049 · weapon enchantments', () => {
         await expect(enchantments).toBeVisible({ timeout: 15000 })
         await expect(enchantments).toContainText('Aktive Verzauberungen')
         await expect(enchantments).toContainText(SPELL_NAME)
+        await expect(weaponSheet.locator('.weapon-damage-type')).toContainText('Magisch')
+        const enchantmentRow = enchantments
+            .locator('.item-effect-entry')
+            .filter({ hasText: SPELL_NAME })
+        await expect(enchantmentRow).toHaveAttribute('data-tooltip', /Schadenstyp Magisch/)
+        await expect(enchantmentRow).toHaveAttribute(
+            'data-tooltip',
+            /AT \+2 gegen beschworene Wesen/,
+        )
+        await enchantmentRow.hover()
+        await expect(page.locator('#tooltip')).toContainText('Schadenstyp Magisch')
+        await page.screenshot({ path: testInfo.outputPath('bannschwert-weapon-tooltip.png') })
         const releaseControls = enchantments
             .locator('.item-effect-entry')
             .filter({ hasText: SPELL_NAME })

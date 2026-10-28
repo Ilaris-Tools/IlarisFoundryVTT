@@ -49,7 +49,21 @@ export function prepareEffectRows(effects) {
                   .join(', ')}`
             : ''
 
-        const effectDurationLabel = Number.isFinite(remaining) ? `Dauer: ${remaining} Runden` : ''
+        const burningTurns =
+            effect.system?.ilarisCondition?.statusId === 'Nachbrennen'
+                ? sourceEntries
+                      .filter((source) => source.type === 'nachbrennen')
+                      .map((source) => Number(source.timing?.remaining))
+                      .filter((value) => Number.isFinite(value))
+                : []
+        const effectDurationLabel = burningTurns.length
+            ? `Noch ${Math.min(...burningTurns)} eigene Züge`
+            : Number.isFinite(remaining)
+              ? `Dauer: ${remaining} Runden`
+              : ''
+        const effectRuleLabel = burningTurns.length
+            ? 'Nachbrennen: Nach dem vierten eigenen Zug entsteht 1 Wunde, falls der Effekt bis dahin besteht.'
+            : ''
         const armedChargesLabel = Number.isFinite(
             effect.system?.ilarisArmedCombat?.remainingCharges,
         )
@@ -62,6 +76,7 @@ export function prepareEffectRows(effects) {
             flags: effect.flags,
             system: effect.system,
             effectDurationLabel,
+            effectRuleLabel,
             armedChargesLabel,
             conditionSourcesLabel,
             sourceLabel: SOURCE_LABELS[effect.flags?.ilaris?.sourceType] ?? UNKNOWN_SOURCE_LABEL,

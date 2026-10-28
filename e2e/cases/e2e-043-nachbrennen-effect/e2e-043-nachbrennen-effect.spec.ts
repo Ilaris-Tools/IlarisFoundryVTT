@@ -674,6 +674,12 @@ test.describe('E2E-043 · Nachbrennen', () => {
             .last()
         await expect(targetSheet).toBeVisible()
         await targetSheet.locator('nav [data-tab="effekte"]').click()
+        await expect(targetSheet.locator(`tr[data-itemid="${state.effectId}"]`)).toContainText(
+            'Noch 4 eigene Züge',
+        )
+        await expect(targetSheet.locator(`tr[data-itemid="${state.effectId}"]`)).toContainText(
+            '1 Wunde',
+        )
         const deleteControl = targetSheet.locator(
             `[data-action="itemDelete"][data-itemclass="effect"][data-itemid="${state.effectId}"]`,
         )

@@ -734,7 +734,7 @@ describe('resolveInitialResistTalent', () => {
 })
 
 describe('resistance dialog talent options', () => {
-    async function clickPrompt(avoidTest) {
+    async function clickPrompt(avoidTest, payloadOverrides = {}) {
         registerResistHandler()
         const button = {
             dataset: {
@@ -742,6 +742,7 @@ describe('resistance dialog talent options', () => {
                     JSON.stringify({
                         targetActorId: 'target',
                         avoidTest,
+                        ...payloadOverrides,
                     }),
                 ),
             },
@@ -820,6 +821,59 @@ describe('resistance dialog talent options', () => {
                     fertigkeitKey: 'KO',
                     pw: 9,
                 }),
+            )
+        } finally {
+            open.mockRestore()
+        }
+    })
+
+    it('asks the GM for a manual result when a creature lacks the exact resistance skill', async () => {
+        global.game.user = { isGM: true }
+        const actor = { id: 'target', name: 'Waldgeist', profan: { fertigkeiten: [] }, system: {} }
+        global.game.actors.get.mockReturnValue(actor)
+        global.foundry.applications = { api: { DialogV2: { wait: jest.fn(async () => true) } } }
+        const open = jest.spyOn(skillsApi, 'openSkillDialog')
+        try {
+            await clickPrompt({ fertigkeit: 'Selbstbeherrschung' }, { spellName: 'Feuerzauber' })
+            expect(global.foundry.applications.api.DialogV2.wait).toHaveBeenCalledWith(
+                expect.objectContaining({ content: expect.stringContaining('Selbstbeherrschung') }),
+            )
+            expect(open).not.toHaveBeenCalled()
+            expect(effectCreate).not.toHaveBeenCalled()
+        } finally {
+            open.mockRestore()
+        }
+    })
+
+    it('applies the configured outcome after the GM marks missing creature resistance as failed', async () => {
+        global.game.user = { isGM: true }
+        const actor = { id: 'target', name: 'Waldgeist', profan: {}, system: {} }
+        global.game.actors.get.mockReturnValue(actor)
+        global.foundry.applications = { api: { DialogV2: { wait: jest.fn(async () => false) } } }
+        await clickPrompt(
+            { fertigkeit: 'Selbstbeherrschung' },
+            preEffect({
+                avoidTest: { fertigkeit: 'Selbstbeherrschung' },
+                spellName: 'Feuerzauber',
+            }),
+        )
+        expect(effectCreate).toHaveBeenCalledTimes(1)
+        expect(effectCreate.mock.calls[0][1]).toEqual({ parent: actor })
+    })
+
+    it('does not let a non-GM decide an absent creature skill or fabricate a PW', async () => {
+        global.game.user = { isGM: false }
+        global.game.actors.get.mockReturnValue({
+            id: 'target',
+            profan: { fertigkeiten: [] },
+            system: {},
+        })
+        const open = jest.spyOn(skillsApi, 'openSkillDialog')
+        try {
+            await clickPrompt({ fertigkeit: 'Selbstbeherrschung' })
+            expect(open).not.toHaveBeenCalled()
+            expect(global.ui.notifications.warn).toHaveBeenCalledWith(
+                expect.stringContaining('Spielleiter'),
             )
         } finally {
             open.mockRestore()
