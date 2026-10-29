@@ -80,21 +80,17 @@ function validateModifier(modifier) {
     ) {
         throw new Error('Hauptattribute benötigen roll-phase Modifikatoren.')
     }
-    if (modifier.stacking !== undefined)
-        assertEnum(modifier.stacking, 'Modifikator.stacking', C.modifierStacking)
     if (modifier.operation !== undefined)
         assertEnum(modifier.operation, 'Modifikator.operation', C.modifierOperations)
     if (modifier.selector !== undefined) {
-        assertRecord(modifier.selector, 'Modifikator.selector', [
-            'fertigkeit',
-            'talent',
-            'situation',
-            'attribute',
-        ])
+        assertRecord(modifier.selector, 'Modifikator.selector', C.modifierSelectorFields)
         for (const value of Object.values(modifier.selector)) {
             if (!Array.isArray(value) || value.some((entry) => typeof entry !== 'string')) {
                 throw new Error('Modifikator.selector: Textliste erwartet.')
             }
+        }
+        if (modifier.selector.probeKind?.some((kind) => !C.probeKinds.includes(kind))) {
+            throw new Error('Modifikator.selector.probeKind: attribut oder fertigkeit erwartet.')
         }
     }
     assertOptionalBoolean(
@@ -263,18 +259,49 @@ function validateZone(zone) {
 function validateForms(forms, options) {
     if (!Array.isArray(forms) || !forms.length)
         throw new Error('spellModifications: Nichtleere Liste erwartet.')
+    const ids = new Set()
     for (const form of forms) {
         assertRecord(form, 'Form', ['id', 'name', 'group', 'effectMode', 'profile', 'preEffects'])
         assertString(form.id, 'Form.id')
+        if (ids.has(form.id)) throw new Error(`Form.id doppelt: ${form.id}.`)
+        ids.add(form.id)
         assertString(form.name, 'Form.name')
         if (form.group !== undefined) assertString(form.group, 'Form.group', true)
         if (form.effectMode !== undefined)
             assertEnum(form.effectMode, 'Form.effectMode', C.formModes)
-        if (form.profile !== undefined) assertRecord(form.profile, 'Form.profile', [])
-        if (!Array.isArray(form.preEffects) || !form.preEffects.length)
-            throw new Error('Form ohne Pre-Effect.')
-        form.preEffects.forEach((effect) => validatePreEffect(effect, options, true))
+        let profileMeaningful = false
+        if (form.profile !== undefined) {
+            assertRecord(form.profile, 'Form.profile', ['difficulty', 'aimedHitZone'])
+            if (form.profile.difficulty !== undefined) {
+                const difficulty = form.profile.difficulty
+                if (!Number.isInteger(difficulty) || difficulty < -12 || difficulty > 0)
+                    throw new Error(
+                        'Form.profile.difficulty: Ganzzahl zwischen -12 und 0 erwartet.',
+                    )
+                profileMeaningful = true
+            }
+            if (form.profile.aimedHitZone !== undefined) {
+                assertRecord(form.profile.aimedHitZone, 'Form.profile.aimedHitZone', ['enabled'])
+                if (form.profile.aimedHitZone.enabled !== true)
+                    throw new Error('Form.profile.aimedHitZone.enabled muss wahr sein.')
+                profileMeaningful = true
+            }
+            if (form.profile.aimedHitZone?.enabled && form.profile.difficulty !== -4)
+                throw new Error(
+                    'Gezielter Strahl benötigt genau die unterstützte Schwierigkeit -4.',
+                )
+        }
+        const preEffects = form.preEffects === undefined ? [] : form.preEffects
+        if (!Array.isArray(preEffects)) throw new Error('Form.preEffects: Liste erwartet.')
+        preEffects.forEach((effect) => validatePreEffect(effect, options, true))
+        if (!profileMeaningful && !preEffects.length)
+            throw new Error('Form ohne unterstützte Wirkung.')
     }
+}
+
+function validateBallistic(value) {
+    assertRecord(value, 'ballistic', ['enabled'])
+    if (value.enabled !== true) throw new Error('ballistic.enabled muss wahr sein.')
 }
 
 /** Parse and validate an untrusted OpenAI-compatible response content string. */
@@ -308,6 +335,7 @@ export function parsePreEffectProposal(raw, options = {}) {
         parsed.updates.preEffects.forEach((effect) => validatePreEffect(effect, options))
     }
     if (hasOwn(parsed.updates, 'zone')) validateZone(parsed.updates.zone)
+    if (hasOwn(parsed.updates, 'ballistic')) validateBallistic(parsed.updates.ballistic)
     if (hasOwn(parsed.updates, 'spellModifications'))
         validateForms(parsed.updates.spellModifications, options)
     let automated = 0
@@ -359,8 +387,41 @@ export function parsePreEffectProposal(raw, options = {}) {
     return { ...parsed, applicable: !nonApplicable }
 }
 
-const fieldHasData = (value) =>
-    value != null && value !== false && (typeof value !== 'object' || Object.keys(value).length > 0)
+const fieldHasData = (value) => {
+    if (value == null || value === false || value === '') return false
+    if (Array.isArray(value)) return value.length > 0
+    if (typeof value === 'object') return Object.values(value).some(fieldHasData)
+    return true
+}
+
+function toArray(value) {
+    if (Array.isArray(value)) return value
+    if (value && typeof value === 'object') return Object.values(value)
+    return []
+}
+
+function findFormConflicts(proposedForms, existingForms) {
+    const existing = toArray(existingForms).filter((form) => form && typeof form === 'object')
+    const conflicts = []
+    for (const form of proposedForms || []) {
+        const byId = existing.find((candidate) => candidate.id === form.id)
+        const byName = existing.find(
+            (candidate) =>
+                String(candidate.name || '')
+                    .trim()
+                    .toLocaleLowerCase() === form.name.trim().toLocaleLowerCase(),
+        )
+        const collision = byId || byName
+        if (collision)
+            conflicts.push({
+                id: form.id,
+                name: form.name,
+                existingId: collision.id || '',
+                reason: byId ? 'id' : 'name',
+            })
+    }
+    return conflicts
+}
 
 /** Capture only fields the proposal intends to replace. */
 export function createPreEffectReview(proposal, item) {
@@ -368,7 +429,14 @@ export function createPreEffectReview(proposal, item) {
         name,
         previous: structuredClone(item.system?.[name] ?? null),
         next: structuredClone(value),
-        requiresOptIn: fieldHasData(item.system?.[name]),
+        requiresOptIn:
+            name === 'ballistic'
+                ? item.system?.ballistic?.enabled === true
+                : fieldHasData(item.system?.[name]),
+        conflicts:
+            name === 'spellModifications'
+                ? findFormConflicts(value, item.system?.spellModifications)
+                : [],
     }))
     const sourceKeys = [
         'text',
@@ -407,7 +475,22 @@ export function buildAcceptedPreEffectUpdate(review, selectedFields, item) {
         if (JSON.stringify(item.system?.[field.name] ?? null) !== JSON.stringify(field.previous)) {
             throw new Error('Das Item hat sich geändert; bitte erneut generieren.')
         }
-        if (selected.has(field.name)) update[`system.${field.name}`] = structuredClone(field.next)
+        if (!selected.has(field.name)) continue
+        if (field.name === 'spellModifications') {
+            const conflicts = findFormConflicts(field.next, item.system?.spellModifications)
+            if (conflicts.length)
+                throw new Error(
+                    `Zaubermodifikationen kollidieren mit bestehenden Formen (${conflicts.map(({ name }) => name).join(', ')}); bitte vor der Übernahme ausdrücklich auflösen.`,
+                )
+            update['system.spellModifications'] = [
+                ...toArray(structuredClone(item.system?.spellModifications)),
+                ...structuredClone(field.next),
+            ]
+        } else if (field.name === 'ballistic') {
+            update['system.ballistic.enabled'] = field.next.enabled
+        } else {
+            update[`system.${field.name}`] = structuredClone(field.next)
+        }
     }
     return update
 }

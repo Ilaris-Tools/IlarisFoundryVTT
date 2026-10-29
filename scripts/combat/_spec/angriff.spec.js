@@ -48,6 +48,7 @@ describe('AngriffDialog summary context', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         game.settings.get.mockReturnValue(false)
+        game.user = { isGM: true }
     })
 
     function createDialog(options = {}) {
@@ -168,19 +169,16 @@ describe('AngriffDialog summary context', () => {
                             phase: 'roll',
                             target: 'at',
                             value: '4',
-                            stacking: 'strongest-supernatural',
                         },
                         {
                             phase: 'roll',
                             target: 'damage',
                             value: '3',
-                            stacking: 'strongest-supernatural',
                         },
                         {
                             phase: 'roll',
                             target: 'vt',
                             value: '3',
-                            stacking: 'strongest-supernatural',
                         },
                     ],
                 },
@@ -194,13 +192,11 @@ describe('AngriffDialog summary context', () => {
                             phase: 'roll',
                             target: 'at',
                             value: '2',
-                            stacking: 'strongest-supernatural',
                         },
                         {
                             phase: 'roll',
                             target: 'waffenschaden',
                             value: '2',
-                            stacking: 'strongest-supernatural',
                         },
                     ],
                 },
@@ -229,6 +225,7 @@ describe('AngriffDialog summary context', () => {
     })
 
     it('dispatches a selected confirmed-hit maneuver only to the resolved defender', async () => {
+        global.game.user = { isGM: true }
         const attacker = { id: 'attacker', uuid: 'Actor.attacker', system: {} }
         const defender = { id: 'defender', name: 'Defender', effects: [], system: {} }
         global.game.actors = { get: jest.fn((id) => (id === 'defender' ? defender : null)) }
@@ -294,6 +291,7 @@ describe('AngriffDialog summary context', () => {
     ])(
         'passes a confirmed %s defense outcome to maneuver effects',
         async (_outcome, defenseTotal, attackFlags, defenseFlags, activation) => {
+            global.game.user = { isGM: true }
             const attacker = { id: 'attacker', name: 'Attacker' }
             const defender = { id: 'defender', name: 'Defender' }
             const dialog = Object.create(AngriffDialog.prototype)
@@ -322,17 +320,19 @@ describe('AngriffDialog summary context', () => {
             expect(dialog._dispatchManeuverPreEffects).toHaveBeenCalledWith(
                 expect.anything(),
                 activation,
-                expect.anything(),
-                expect.anything(),
+                activation === 'onSuccessfulDefense' ? attacker : defender,
+                activation === 'onSuccessfulDefense' ? defender : attacker,
                 expect.objectContaining({
                     success: true,
                     roll: { total: activation === 'onConfirmedHit' ? 18 : defenseTotal },
                 }),
             )
+            expect(dialog._dispatchManeuverPreEffects).toHaveBeenCalledTimes(1)
         },
     )
 
     it('dispatches a selected successful-defense maneuver only to the attacker', async () => {
+        global.game.user = { isGM: true }
         const defender = { id: 'defender', uuid: 'Actor.defender', system: {} }
         const attacker = { id: 'attacker', name: 'Attacker', effects: [], system: {} }
         global.game.actors = { get: jest.fn((id) => (id === 'attacker' ? attacker : null)) }
@@ -340,6 +340,7 @@ describe('AngriffDialog summary context', () => {
 
         const dialog = Object.create(AngriffDialog.prototype)
         dialog.item = {
+            uuid: 'Actor.defender.Item.weapon',
             manoever: [
                 {
                     id: 'binden',
@@ -373,10 +374,55 @@ describe('AngriffDialog summary context', () => {
         )
 
         const effect = global.ActiveEffect.createDocuments.mock.calls[0][0][0]
+        expect(global.ActiveEffect.createDocuments).toHaveBeenCalledTimes(1)
         expect(effect.system.ilarisModifiers).toEqual([
             expect.objectContaining({ target: 'vt', value: '-2' }),
         ])
+        expect(effect.flags.ilaris.sourceActorUuid).toBe('Actor.defender')
         expect(global.ActiveEffect.createDocuments.mock.calls[0][1]).toEqual({ parent: attacker })
+    })
+
+    it('routes a successful-defense effect through the GM when the defender cannot edit the attacker', async () => {
+        const defender = { id: 'defender', uuid: 'Actor.defender', system: {} }
+        const attacker = {
+            id: 'attacker',
+            uuid: 'Actor.attacker',
+            canUserModify: jest.fn(() => false),
+        }
+        global.game.user = { id: 'defender-user', isGM: false }
+        global.game.socket = { emit: jest.fn() }
+        global.ActiveEffect.createDocuments = jest.fn()
+
+        const dialog = Object.create(AngriffDialog.prototype)
+        dialog.lastDefenseMessageId = 'defense-message'
+        dialog.item = {
+            manoever: [
+                {
+                    id: 'binden',
+                    uuid: 'Compendium.Ilaris.manover.Item.bind',
+                    name: 'Binden',
+                    inputValue: { field: 'NUMBER', value: 2 },
+                    applicationId: 'application-1',
+                    system: {
+                        preEffects: [{ activation: 'onSuccessfulDefense', baseDuration: 1 }],
+                    },
+                },
+            ],
+        }
+
+        await dialog._dispatchManeuverPreEffects(
+            dialog._selectedManeuverPreEffects(),
+            'onSuccessfulDefense',
+            attacker,
+            defender,
+            { success: true, roll: { total: 18 } },
+        )
+
+        expect(global.game.socket.emit).toHaveBeenCalledWith('system.Ilaris', {
+            type: 'applyManeuverDefenseEffect',
+            data: { defenseMessageId: 'defense-message' },
+        })
+        expect(global.ActiveEffect.createDocuments).not.toHaveBeenCalled()
     })
 
     it.each([
@@ -385,6 +431,7 @@ describe('AngriffDialog summary context', () => {
     ])(
         'preserves the %s maneuver roll total for a resistance prompt',
         async (activation, total) => {
+            global.game.user = { isGM: true }
             const sourceActor = { id: 'source', uuid: 'Actor.source', system: {} }
             const targetActor = { id: 'target', name: 'Target', effects: [], system: {} }
             global.game.actors = { get: jest.fn((id) => (id === 'target' ? targetActor : null)) }
@@ -434,6 +481,7 @@ describe('AngriffDialog summary context', () => {
     )
 
     it('does not materialize the same maneuver application twice', async () => {
+        global.game.user = { isGM: true }
         const attacker = { id: 'attacker', uuid: 'Actor.attacker', system: {} }
         const defender = { id: 'defender', name: 'Defender', effects: [], system: {} }
         global.game.actors = { get: jest.fn(() => defender) }

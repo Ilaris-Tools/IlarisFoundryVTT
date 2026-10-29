@@ -9,8 +9,6 @@ import {
     IlarisModifierPhaseLabels,
     IlarisModifierSource,
     IlarisModifierSourceLabels,
-    IlarisModifierStacking,
-    IlarisModifierStackingLabels,
     IlarisModifierTarget,
     IlarisModifierTargetLabels,
     isMainAttributeTarget,
@@ -274,9 +272,6 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
                 phase: modifier.phase || IlarisModifierPhase.Roll,
                 target: modifier.target || IlarisModifierTarget.AT,
                 value: modifier.value ?? '',
-                stacking: isVorteilSource
-                    ? IlarisModifierStacking.Add
-                    : modifier.stacking || IlarisModifierStacking.Add,
                 comparisonValue: modifier.comparisonValue ?? '',
                 selector: {
                     fertigkeit: toArray(modifier.selector?.fertigkeit).join(', '),
@@ -292,7 +287,6 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
         context.ilarisModifierPhases = IlarisModifierPhaseLabels
         context.ilarisModifierTargets = IlarisModifierTargetLabels
         context.ilarisModifierSources = IlarisModifierSourceLabels
-        context.ilarisModifierStacking = IlarisModifierStackingLabels
     }
 
     #defaultIlarisModifier() {
@@ -300,7 +294,6 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
             phase: IlarisModifierPhase.Roll,
             target: IlarisModifierTarget.AT,
             value: '',
-            stacking: IlarisModifierStacking.Add,
             comparisonValue: '',
             selector: { fertigkeit: [], talent: [], situation: [] },
         }
@@ -327,9 +320,6 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
                     .map((value) => value.trim())
                     .filter(Boolean),
             },
-            stacking: isVorteilSource
-                ? IlarisModifierStacking.Add
-                : modifier.stacking || IlarisModifierStacking.Add,
         }))
 
         if (

@@ -160,7 +160,7 @@ export const registerIlarisGameSettings = () => {
         {
             settingsName: IlarisGameSettingNames.supernaturalEffectStacking,
             name: 'Übernatürliche Effekte stapeln',
-            hint: 'Ilaris behält alle Effekte und wählt getrennt den stärksten positiven und negativen übernatürlichen Modifikator. Foundry addiert unterschiedliche Effekte, ersetzt beim erneuten Wirken aber alle Active Effects derselben übernatürlichen Quelle.',
+            hint: 'Diese Welteinstellung steuert alle übernatürlichen Ilaris-Modifikatoren. Ilaris wählt je Kontext den stärksten positiven und negativen Modifikator getrennt; Foundry addiert sie. Profane Effekte und Vorteile addieren sich immer.',
             config: false,
             type: String,
             scope: 'world',

@@ -52,6 +52,48 @@ describe('UebernatuerlichTalentSheet shared Pre-Effect composition', () => {
         expect(blank.title).toBe('Neue Zaubermodifikation')
     })
 
+    it('prepares the related-skill preview for nested form pre-effects without persisting view data', () => {
+        const modifier = {
+            target: 'probe',
+            selector: { probeKind: 'fertigkeit', attribute: 'MU' },
+        }
+        const sheet = Object.create(UebernatuerlichTalentSheet.prototype)
+        sheet._relatedSkillAttributeIndex = {
+            available: true,
+            skillsByAttribute: { MU: ['Selbstbeherrschung'] },
+        }
+        sheet.item = {
+            system: {
+                spellModifications: [
+                    {
+                        name: 'Mut',
+                        preEffects: [{ ilarisModifiers: [modifier] }],
+                    },
+                ],
+            },
+        }
+
+        const [form] = sheet._getSpellModificationForms()
+
+        expect(form.preEffects[0].pathPrefix).toBe('system.spellModifications.0.preEffects.0')
+        expect(form.preEffects[0].ilarisModifiers[0].relatedSkillPreview.message).toBe(
+            'Gilt für: Selbstbeherrschung',
+        )
+        expect(sheet.item.system.spellModifications[0].preEffects[0].ilarisModifiers[0]).toEqual(
+            modifier,
+        )
+        const template = readFileSync(
+            join(process.cwd(), 'scripts', 'items', 'templates', 'partials', 'pre-effect-card.hbs'),
+            'utf8',
+        )
+        expect(template).toContain('data-related-skill-preview>{{relatedSkillPreview.message}}')
+        expect(template).toContain('.selector.attribute" value="{{selector.attribute}}"')
+        expect(template).toContain('.selector.probeKind" value="{{selector.probeKind}}"')
+        expect(template).not.toContain(
+            'name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.relatedSkillPreview',
+        )
+    })
+
     it('keeps the supernatural form while inheriting the shared Pre-Effects part', () => {
         expect(UebernatuerlichTalentSheet.prototype).toBeInstanceOf(PreEffectItemSheet)
         expect(UebernatuerlichTalentSheet.PARTS).toMatchObject({
@@ -290,6 +332,69 @@ describe('UebernatuerlichTalentSheet LLM review flow', () => {
         expect(sheet._getLLMReviewContext()).toMatchObject({ applicable: false })
         await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.acceptLLMPreEffect.call(sheet)
         expect(sheet.document.update).not.toHaveBeenCalled()
+    })
+
+    it('labels recognized automation separately from written fields and exposes form conflicts', () => {
+        const { sheet } = makeSheet()
+        sheet._llmReview = {
+            proposal: {
+                classification: 'bounded-partial',
+                applicable: true,
+                ruleAssessment: [
+                    {
+                        source: 'Ballistischer Zauber',
+                        status: 'automated',
+                        explanation: 'Zur Übernahme vorgeschlagen.',
+                        updateFields: ['ballistic'],
+                    },
+                    {
+                        source: 'Flugbahn',
+                        status: 'manual',
+                        explanation: 'Bleibt manuell.',
+                        updateFields: [],
+                    },
+                ],
+            },
+            fields: [
+                {
+                    name: 'ballistic',
+                    previous: { enabled: false },
+                    next: { enabled: true },
+                    requiresOptIn: false,
+                    conflicts: [],
+                },
+                {
+                    name: 'spellModifications',
+                    previous: [{ id: 'same', name: 'Gezielter Strahl' }],
+                    next: [{ id: 'generated', name: 'Gezielter Strahl' }],
+                    requiresOptIn: true,
+                    conflicts: [
+                        {
+                            id: 'generated',
+                            name: 'Gezielter Strahl',
+                            existingId: 'same',
+                            reason: 'name',
+                        },
+                    ],
+                },
+            ],
+        }
+
+        const context = sheet._getLLMReviewContext()
+        expect(context.rules[0]).toMatchObject({
+            statusLabel: 'Regel erkannt · zur automatischen Übernahme vorgeschlagen',
+            updateLabels: ['Ballistischer Zauber'],
+        })
+        expect(context.rules[1].statusLabel).toBe('Regel erkannt · bleibt manuell')
+        expect(context.fields[0]).toMatchObject({
+            label: 'Ballistischer Zauber',
+            selectedByDefault: true,
+        })
+        expect(context.fields[1]).toMatchObject({
+            mergeMode: true,
+            hasConflicts: true,
+            selectedByDefault: false,
+        })
     })
 
     it('reports an HTTP failure without displaying provider text or the API key', async () => {

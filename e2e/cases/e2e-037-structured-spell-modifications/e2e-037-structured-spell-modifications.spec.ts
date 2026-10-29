@@ -15,7 +15,10 @@ import {
     closeOpenApplications,
     createE2ESession,
     openActorSheet,
+    openChatSidebar,
     openSpellDialog,
+    restoreFoundrySetting,
+    setFoundrySettingForTest,
 } from '../../shared/fixtures/foundry'
 
 const ACTOR_NAME = 'HatAlles'
@@ -24,6 +27,7 @@ const SPELL_PACK = 'Ilaris.zauberspruche-und-rituale'
 test.describe('E2E-037 · Structured spell modifications', () => {
     let createdItemIds: string[] = []
     let createdEffectIds: string[] = []
+    let c10StackingSetting: Awaited<ReturnType<typeof setFoundrySettingForTest>> | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -39,6 +43,7 @@ test.describe('E2E-037 · Structured spell modifications', () => {
         const page = session!.page
         createdItemIds = []
         createdEffectIds = []
+        c10StackingSetting = undefined
         await closeOpenApplications(page).catch(() => {})
         await clearChatLog(page)
     })
@@ -68,6 +73,13 @@ test.describe('E2E-037 · Structured spell modifications', () => {
                             effectIds: createdEffectIds,
                         },
                     ),
+            },
+            {
+                name: 'restore C10 stacking mode',
+                run: () =>
+                    c10StackingSetting
+                        ? restoreFoundrySetting(page, c10StackingSetting)
+                        : Promise.resolve(),
             },
             { name: 'clear chat', run: () => clearChatLog(page) },
             { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
@@ -138,10 +150,216 @@ test.describe('E2E-037 · Structured spell modifications', () => {
                     phase: 'roll',
                     target: 'probe',
                     value: '+1',
-                    selector: expect.objectContaining({ attribute: ['FF'] }),
+                    selector: { probeKind: 'fertigkeit', attribute: ['FF'] },
                 }),
             ]),
         )
+        expect(result.effect.modifiers).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ selector: { probeKind: 'attribut' } }),
+            ]),
+        )
+    })
+
+    test('Attributo preselects MU and its visible rolls show +2, +1, or no bonus in both stacking modes', async ({}, testInfo) => {
+        const page = session!.page
+        const setup = await page.evaluate(
+            async ({ actorName, packId }) => {
+                const actor = game.actors?.getName(actorName) as any
+                const source = (await game.packs?.get(packId)?.getDocuments())?.find(
+                    (entry: any) => entry.name === 'Attributo',
+                ) as any
+                if (!actor || !source) throw new Error('Attributo oder HatAlles fehlt.')
+                const skill = Object.entries(actor.profan?.fertigkeiten ?? {}).find(
+                    ([, entry]: [string, any]) =>
+                        ![
+                            entry.system?.attribut_0,
+                            entry.system?.attribut_1,
+                            entry.system?.attribut_2,
+                        ].includes('MU'),
+                ) as [string, any] | undefined
+                const relatedSkill = Object.entries(actor.profan?.fertigkeiten ?? {}).find(
+                    ([, entry]: [string, any]) =>
+                        entry.name === 'Selbstbeherrschung' &&
+                        [
+                            entry.system?.attribut_0,
+                            entry.system?.attribut_1,
+                            entry.system?.attribut_2,
+                        ].includes('MU'),
+                ) as [string, any] | undefined
+                if (!skill || !relatedSkill)
+                    throw new Error(
+                        'HatAlles needs MU-based Selbstbeherrschung and an unrelated skill.',
+                    )
+
+                const itemData = source.toObject()
+                delete itemData._id
+                itemData.name = 'E2E Attributo Default'
+                const [spell] = await actor.createEmbeddedDocuments('Item', [itemData])
+                const muForm = source.system.spellModifications.find(
+                    (form: any) => form.id === 'mu',
+                )
+                const modifiers = JSON.parse(
+                    JSON.stringify(muForm?.preEffects?.[0]?.ilarisModifiers ?? []),
+                )
+                if (modifiers.length !== 2)
+                    throw new Error('Attributo MU modifiers are incomplete.')
+                const { materializePreEffectValue } =
+                    await import('/systems/Ilaris/scripts/effects/pre-effects/pre-effects-processor.js')
+                const makeEffect = (name: string, entries: any[], disabled = false) => ({
+                    name,
+                    disabled,
+                    changes: [],
+                    system: { ilarisSource: 'uebernatuerlich', ilarisModifiers: entries },
+                    flags: { ilaris: { sourceType: 'uebernatuerlich' } },
+                })
+                const amplifiedModifiers = modifiers.map((modifier: any) => ({
+                    ...modifier,
+                    value: materializePreEffectValue(modifier, 1),
+                }))
+                const [effect, amplifiedEffect] = await actor.createEmbeddedDocuments(
+                    'ActiveEffect',
+                    [
+                        makeEffect('E2E Attributo MU', modifiers),
+                        makeEffect('E2E Attributo MU Mächtig', amplifiedModifiers, true),
+                    ],
+                )
+                return {
+                    itemId: spell.id,
+                    effectId: effect.id,
+                    amplifiedEffectId: amplifiedEffect.id,
+                    relatedSkillKey: relatedSkill[0],
+                    unrelatedSkillKey: skill[0],
+                }
+            },
+            { actorName: ACTOR_NAME, packId: SPELL_PACK },
+        )
+        createdItemIds.push(setup.itemId)
+        createdEffectIds.push(setup.effectId, setup.amplifiedEffectId)
+
+        const actorWindow = await openActorSheet(page, ACTOR_NAME)
+        await openSpellDialog(actorWindow, 'E2E Attributo Default')
+        const castDialog = page.locator('.application.uebernatuerlich-dialog').last()
+        const formSection = castDialog.locator('.spell-modifications-section')
+        await expect(formSection).toBeVisible()
+        const muChoice = formSection.locator('input.spell-modification[value="mu"]')
+        const klChoice = formSection.locator('input.spell-modification[value="kl"]')
+        await expect(muChoice).toBeChecked()
+        await expect(formSection.locator('.notification.error')).toHaveCount(0)
+        await klChoice.check()
+        await expect(klChoice).toBeChecked()
+        await expect(muChoice).not.toBeChecked()
+        await castDialog.screenshot({
+            path: testInfo.outputPath('attributo-default-and-override.png'),
+        })
+        await castDialog.locator('button[data-action="close"]').click()
+        await openSpellDialog(actorWindow, 'E2E Attributo Default')
+        const reopenedDialog = page.locator('.application.uebernatuerlich-dialog').last()
+        await expect(reopenedDialog.locator('.spell-modification[value="mu"]')).toBeChecked()
+        await reopenedDialog.locator('button[data-action="close"]').click()
+
+        c10StackingSetting = await setFoundrySettingForTest(
+            page,
+            'Ilaris',
+            'supernaturalEffectStacking',
+            'ilaris',
+        )
+
+        const runVisibleRoll = async (
+            kind: 'attribut' | 'fertigkeit',
+            key: string,
+            expectedBonus: number | null,
+            screenshotName?: string,
+            sourceName = 'E2E Attributo MU',
+        ) => {
+            if (kind === 'attribut') {
+                await actorWindow.locator('nav [data-tab="attribute"]').click()
+                await actorWindow.locator(`.attribute-wrapper[data-attribut="${key}"]`).click()
+            } else {
+                await actorWindow.locator('nav [data-tab="fertigkeiten"]').click()
+                await actorWindow
+                    .locator(
+                        `section.tab.fertigkeiten [data-action="rollable"][data-rolltype="fertigkeit_diag"][data-fertigkeit="${key}"]`,
+                    )
+                    .click()
+            }
+            const rollDialog = page.locator('.application.ilaris.fertigkeit-dialog').last()
+            const modifierLine = rollDialog.locator('.modifier-item').filter({
+                hasText: `Ilaris: ${sourceName}`,
+            })
+            if (expectedBonus === null) {
+                await expect(modifierLine).toHaveCount(0)
+            } else {
+                await expect(modifierLine).toContainText(`+${expectedBonus}`)
+            }
+            if (screenshotName) {
+                await rollDialog.screenshot({ path: testInfo.outputPath(screenshotName) })
+            }
+            await rollDialog.locator('button[data-action="previewClick"]').click()
+            await openChatSidebar(page)
+            const latestChatMessage = page.locator('.chat-message').last()
+            if (expectedBonus === null) {
+                await expect(latestChatMessage).not.toContainText(sourceName)
+            } else {
+                await expect(latestChatMessage).toContainText(sourceName)
+            }
+            await rollDialog.locator('button[data-action="close"]').click()
+        }
+
+        for (const [modeIndex, mode] of ['ilaris', 'foundry'].entries()) {
+            if (modeIndex > 0) {
+                await page.evaluate(
+                    (value) => game.settings.set('Ilaris', 'supernaturalEffectStacking', value),
+                    mode,
+                )
+            }
+            await runVisibleRoll('attribut', 'MU', 2)
+            await runVisibleRoll(
+                'fertigkeit',
+                setup.relatedSkillKey,
+                1,
+                `attributo-related-skill-${mode}.png`,
+            )
+            await runVisibleRoll('fertigkeit', setup.unrelatedSkillKey, null)
+
+            await page.evaluate(
+                async ({ actorName, baseId, amplifiedId }) => {
+                    const actor = game.actors?.getName(actorName) as any
+                    await actor.updateEmbeddedDocuments('ActiveEffect', [
+                        { _id: baseId, disabled: true },
+                        { _id: amplifiedId, disabled: false },
+                    ])
+                },
+                {
+                    actorName: ACTOR_NAME,
+                    baseId: setup.effectId,
+                    amplifiedId: setup.amplifiedEffectId,
+                },
+            )
+            await runVisibleRoll('attribut', 'MU', 4, undefined, 'E2E Attributo MU Mächtig')
+            await runVisibleRoll(
+                'fertigkeit',
+                setup.relatedSkillKey,
+                2,
+                undefined,
+                'E2E Attributo MU Mächtig',
+            )
+            await runVisibleRoll('fertigkeit', setup.unrelatedSkillKey, null)
+            await page.evaluate(
+                async ({ actorName, baseId, amplifiedId }) => {
+                    const actor = game.actors?.getName(actorName) as any
+                    await actor.updateEmbeddedDocuments('ActiveEffect', [
+                        { _id: baseId, disabled: false },
+                        { _id: amplifiedId, disabled: true },
+                    ])
+                },
+                {
+                    actorName: ACTOR_NAME,
+                    baseId: setup.effectId,
+                    amplifiedId: setup.amplifiedEffectId,
+                },
+            )
+        }
     })
 
     test('Miasmafaxius inherits Pestgestank effects while changing the cast profile', async ({}, testInfo) => {

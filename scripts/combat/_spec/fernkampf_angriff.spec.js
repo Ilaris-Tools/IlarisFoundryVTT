@@ -188,13 +188,11 @@ describe('FernkampfAngriffDialog summary context', () => {
                             phase: 'roll',
                             target: 'at',
                             value: '2',
-                            stacking: 'strongest-supernatural',
                         },
                         {
                             phase: 'roll',
                             target: 'damage',
                             value: '1W6',
-                            stacking: 'strongest-supernatural',
                         },
                     ],
                 },

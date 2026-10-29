@@ -315,6 +315,7 @@ export async function openDefenseForTarget(
     rollResult,
     attackType,
     htmlDOM,
+    attackMessageId = '',
 ) {
     if (weaponId === 'no-defense' && rollResult.ilarisBallisticSpell) {
         await dispatchBallisticDefenseOutcome({
@@ -361,5 +362,6 @@ export async function openDefenseForTarget(
         isDefenseMode: true,
         attackingActor: attackingActor,
         attackRoll: effectiveRollResult,
+        attackMessageId,
     })
 }

@@ -270,7 +270,6 @@ test.describe('E2E-028 · Pre-Effect Buff ActiveEffect Creation', () => {
                             phase: modifier.phase,
                             target: modifier.target,
                             value: modifier.value,
-                            stacking: modifier.stacking,
                         }),
                     ),
                     expectedDuration: (source?.baseDuration ?? 0) + 1,
@@ -327,7 +326,6 @@ test.describe('E2E-028 · Pre-Effect Buff ActiveEffect Creation', () => {
                             phase: 'roll',
                             target: 'at',
                             value: '2',
-                            stacking: 'strongest-supernatural',
                             amplifiedByMaechtigeMagie: true,
                             maechtigBonus: '+1',
                             diminishedValue: '-2',
@@ -399,7 +397,6 @@ test.describe('E2E-028 · Pre-Effect Buff ActiveEffect Creation', () => {
                         phase: 'prepare',
                         target: 'mr',
                         value: '4',
-                        stacking: 'strongest-supernatural',
                     },
                 ],
             }

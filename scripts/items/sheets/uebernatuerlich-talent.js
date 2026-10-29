@@ -70,6 +70,7 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
             preEffects: 'Pre-Effects',
             zone: 'Zone',
             spellModifications: 'Strukturierte Zaubermodifikationen',
+            ballistic: 'Ballistischer Zauber',
         }
         return {
             classification: labels[review.proposal.classification],
@@ -77,10 +78,11 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
             rules: review.proposal.ruleAssessment.map((rule) => ({
                 ...rule,
                 statusLabel: {
-                    automated: 'Automatisiert',
-                    manual: 'Manuell',
-                    narrative: 'Erzählerisch',
+                    automated: 'Regel erkannt · zur automatischen Übernahme vorgeschlagen',
+                    manual: 'Regel erkannt · bleibt manuell',
+                    narrative: 'Erzählerisch erkannt',
                 }[rule.status],
+                updateLabels: rule.updateFields.map((field) => fieldLabels[field] || field),
             })),
             fields: review.fields.map((field) => ({
                 name: field.name,
@@ -88,7 +90,13 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
                 oldJson: JSON.stringify(field.previous, null, 2),
                 newJson: JSON.stringify(field.next, null, 2),
                 requiresOptIn: field.requiresOptIn,
-                selectedByDefault: !field.requiresOptIn,
+                mergeMode: field.name === 'spellModifications',
+                conflicts: (field.conflicts || []).map((conflict) => ({
+                    ...conflict,
+                    label: conflict.reason === 'id' ? 'ID-Kollision' : 'Namenskonflikt',
+                })),
+                hasConflicts: Boolean(field.conflicts?.length),
+                selectedByDefault: !field.requiresOptIn && !field.conflicts?.length,
             })),
         }
     }

@@ -2,7 +2,7 @@
 
 ### Requirement: Native ActiveEffects store semantic Ilaris modifiers
 
-An Ilaris [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) SHALL store context-sensitive rule modifiers in `system.ilarisModifiers`, separately from Foundry's native `changes` array. Each modifier SHALL declare its `phase` (`prepare` or `roll`), canonical target, additive value, and optional selector. Legacy persisted `stacking` values SHALL remain readable but SHALL NOT determine supernatural competition. A selector SHALL support at least `fertigkeit`, `talent`, and `situation`; an omitted selector dimension SHALL match every value of that dimension. A `situation` selector SHALL match any tag in the dialog's expanded condition set. A modifier needing non-numeric magnitude comparison SHALL declare `comparisonValue`.
+An Ilaris [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) SHALL store context-sensitive rule modifiers in `system.ilarisModifiers`, separately from Foundry's native `changes` array. Each modifier SHALL declare its `phase` (`prepare` or `roll`), canonical target, additive value, and optional selector. No modifier SHALL store a local `stacking` field after the pre-release source and world migration. A selector SHALL support at least `fertigkeit`, `talent`, and `situation`; an omitted selector dimension SHALL match every value of that dimension. A `situation` selector SHALL match any tag in the dialog's expanded condition set. A modifier needing non-numeric magnitude comparison SHALL declare `comparisonValue`.
 
 #### Scenario: Core and semantic changes coexist
 
@@ -27,7 +27,7 @@ An Ilaris [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.document
 
 ### Requirement: Resolver selects competing supernatural components by context
 
-The system SHALL resolve modifiers from [Actor#allApplicableEffects](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html#allApplicableEffects), using one output context and comparison group at a time. Semantic targets eligible for one skill or attribute roll SHALL form one comparison group; TP and Waffenschaden SHALL share a damage group. Every matching ordinary contribution SHALL add. In Ilaris mode, the strongest positive and strongest negative matching components from supernatural effects SHALL each be selected regardless of any legacy local `stacking` value. Components from the same or different ActiveEffects SHALL compete by `comparisonValue` or their linear value. The ledger SHALL identify selected and suppressed components. Foundry mode SHALL add all matching semantic modifiers.
+The system SHALL resolve modifiers from [Actor#allApplicableEffects](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html#allApplicableEffects), using one output context and comparison group at a time. Semantic targets eligible for one skill or attribute roll SHALL form one comparison group; TP and Waffenschaden SHALL share a damage group. Every matching ordinary contribution SHALL add. In Ilaris mode, the strongest positive and strongest negative matching components from supernatural effects SHALL each be selected by world policy, without reading a local stacking value. Components from the same or different ActiveEffects SHALL compete by `comparisonValue` or their linear value. The ledger SHALL identify selected and suppressed components. Foundry mode SHALL add all matching semantic modifiers.
 
 #### Scenario: Specific supernatural component wins inside one effect
 
@@ -62,7 +62,7 @@ The system SHALL resolve modifiers from [Actor#allApplicableEffects](https://fou
 #### Scenario: General and talent targets overlap on one supernatural roll
 
 - **WHEN** a Zähigkeit check matches supernatural +1 `probe` for Selbstbeherrschung and +10 `talent` for Zähigkeit
-- **THEN** the result SHALL be +10 and the ledger SHALL suppress +1, regardless of legacy `stacking` flags.
+- **THEN** the result SHALL be +10 and the ledger SHALL suppress +1.
 
 #### Scenario: The ordinary component still adds on the same roll
 
@@ -74,7 +74,18 @@ The system SHALL resolve modifiers from [Actor#allApplicableEffects](https://fou
 - **WHEN** no talent is selected and only +1 general probe matches
 - **THEN** the result SHALL be +1.
 
-#### Scenario: Legacy local add does not override the world rule
+#### Scenario: Migrated supernatural effects use the world rule
 
-- **WHEN** two supernatural effects with saved `stacking: add` and `stacking: strongest-supernatural` overlap in Ilaris mode
+- **WHEN** two migrated supernatural effects overlap in Ilaris mode
 - **THEN** only the strongest component of each sign SHALL contribute.
+
+## ADDED Requirements
+
+### Requirement: Pre-release spell and effect data are fully migrated
+
+Before release, all affected compendium source and test-world [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html), [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html), and [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) documents SHALL be migrated through source JSON and Foundry Document APIs so no semantic modifier in a spell, form, maneuver, or effect retains a local `stacking` key. The runtime SHALL not include a legacy reader or migration branch.
+
+#### Scenario: Audit after migration
+
+- **WHEN** the source packs are rebuilt and the pre-release test world is migrated
+- **THEN** source, packed Items, owned spells, and Actor/Item ActiveEffects SHALL contain zero local semantic stacking keys.

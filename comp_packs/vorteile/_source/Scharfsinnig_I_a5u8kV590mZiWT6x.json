@@ -24,7 +24,6 @@
             "phase": "roll",
             "target": "probe",
             "value": "2",
-            "stacking": "add",
             "selector": { "situation": ["ermittlungRecherche"] }
           }
         ]

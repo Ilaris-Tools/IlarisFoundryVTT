@@ -78,7 +78,6 @@
                 "phase": "roll",
                 "target": "probe",
                 "value": "-8",
-                "stacking": "strongest-supernatural",
                 "selector": {
                   "fertigkeit": "Hellsicht"
                 },

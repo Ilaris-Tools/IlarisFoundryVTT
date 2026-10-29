@@ -42,6 +42,15 @@
         {{#if spellModificationProfile.ballistic.enabled}}
         <p class="description ballistic-profile-notice"><strong>Ballistischer Zauber:</strong> Das Ziel kann den Treffer verteidigen; Schaden und Pre-Effekte folgen erst nach dem Verteidigungsvergleich.</p>
         {{/if}}
+        {{#if spellModificationProfile.aimedHitZone.enabled}}
+        <div class="flexrow aimed-hit-zone-selector">
+            <label for="aimed-hit-zone-{{dialogId}}">Trefferzone (Gezielter Strahl):</label>
+            <select id="aimed-hit-zone-{{dialogId}}" class="aimed-hit-zone">
+                <option value="">-- Trefferzone auswählen --</option>
+                {{selectOptions aimedHitZoneOptions selected=aimedHitZoneSelection}}
+            </select>
+        </div>
+        {{/if}}
         {{#each itemTargetSelectors}}
         <div class="item-target-selector">
             <h3>{{heading}}</h3>
@@ -218,7 +227,7 @@
                 <p>{{magicResistance.targetName}}: MR {{magicResistance.magicResistance}} + 1W20</p>
                 <button class="combat-button-narrow" type="button" data-action="requestMagicResistance">MR würfeln anfragen</button>
                 {{else if (ifEq magicResistance.status "resolved")}}
-                <p><strong>Magieresistenz:</strong> {{magicResistance.magicResistance}} + {{magicResistance.d20}} = {{magicResistance.difficulty}}</p>
+                <p><strong>Magieresistenz des Ziels:</strong> {{magicResistance.difficulty}}</p>
                 {{/if}}
             </div>
             {{/if}}

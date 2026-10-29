@@ -24,18 +24,27 @@ import { serializeDefaultSideEffectDefinitions } from '../../../scripts/settings
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
+    clickResistButton,
     closeOpenApplications,
     createE2ESession,
+    enableTargetSelectionForTest,
     foundryConfig,
+    clearChatLog,
     loginAndJoinWorld,
+    openActorSheet,
+    openChatSidebar,
     openPreEffectsTab,
+    openSpellDialog,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
     restoreFoundrySetting,
     setFoundrySettingForTest,
 } from '../../shared/fixtures/foundry'
 
 const ACTOR_NAME = 'HatAlles'
 const SPELL_NAME = 'Ignifaxius Flammenstrahl'
+const CAST_SPELL_NAME = 'Ignifaxius Flammenstrahl [E2E-027 no-damage resistance]'
 const PROFANE_PACK_ID = 'Ilaris.fertigkeiten-und-talente'
 const PROFANE_SKILL = 'Athletik'
 const PROFANE_TALENT = 'Akrobatik'
@@ -97,6 +106,11 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
     let originalSideEffects:
         | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
         | undefined
+    let originalTargetSelection:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
+    let restoreDice = false
+    let castItemId: string | null = null
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -121,6 +135,9 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         importedItemId = null
         originalDamageTypes = undefined
         originalSideEffects = undefined
+        originalTargetSelection = undefined
+        restoreDice = false
+        castItemId = null
         snapshot = undefined
         await loginAndJoinWorld(page, foundryConfig)
         snapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
@@ -188,6 +205,24 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
                         : Promise.resolve(),
             },
             {
+                name: 'remove exact actor-owned casting fixture',
+                run: () =>
+                    castItemId
+                        ? page.evaluate(
+                              async ({ actorName, id }) => {
+                                  const actor = game.actors.getName(actorName) as any
+                                  if (!actor?.items.has(id)) return
+                                  await actor.deleteEmbeddedDocuments('Item', [id])
+                                  if (actor.items.has(id))
+                                      throw new Error(
+                                          `Casting fixture Item ${id} remains after cleanup`,
+                                      )
+                              },
+                              { actorName: ACTOR_NAME, id: castItemId },
+                          )
+                        : Promise.resolve(),
+            },
+            {
                 name: 'restore actor',
                 run: () =>
                     snapshot ? restoreActorFromDefaultSnapshot(page, snapshot) : Promise.resolve(),
@@ -205,6 +240,17 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
                     originalSideEffects
                         ? restoreFoundrySetting(page, originalSideEffects)
                         : Promise.resolve(),
+            },
+            {
+                name: 'restore target-selection setting',
+                run: () =>
+                    originalTargetSelection
+                        ? restoreFoundrySetting(page, originalTargetSelection)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore dice function',
+                run: () => (restoreDice ? restoreDiceRandomUniform(page) : Promise.resolve()),
             },
             {
                 name: 'runtime diagnostics',
@@ -278,13 +324,13 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         )
         await expect(card.locator('.effects-group > legend')).toHaveText('Wirkungen')
         await expect(card.locator('.ilaris-modifiers-list h4')).toHaveText('Ilaris-Modifikatoren')
-        await card.locator('select[name$=".changes.0.damageType"]').selectOption('TRUE_DAMAGE')
+        await card.locator('select[name$=".changes.0.damageType"]').selectOption('MAGISCH')
         const label = await card
             .locator('select[name$=".changes.0.damageType"] option:checked')
             .textContent()
         await expect(card.locator('.authoring-summary-chips')).toContainText(label!.trim())
         await expect(card.locator('.change-summary').first()).toContainText(label!.trim())
-        await expect(card.locator('.pre-effect-summary')).not.toContainText('TRUE_DAMAGE')
+        await expect(card.locator('.pre-effect-summary')).not.toContainText('MAGISCH')
         const advanced = card.locator('.change-advanced').first()
         await expect(advanced.locator('input[name$=".key"]')).toBeHidden()
         await advanced.locator('> summary').click()
@@ -308,9 +354,7 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         const saved = reopened.locator('.pre-effects-list .pre-effect-card').first()
         await saved.locator('.change-advanced > summary').first().click()
         await expect(saved.locator('input[name$=".changes.0.priority"]')).toHaveValue('8')
-        await expect(saved.locator('select[name$=".changes.0.damageType"]')).toHaveValue(
-            'TRUE_DAMAGE',
-        )
+        await expect(saved.locator('select[name$=".changes.0.damageType"]')).toHaveValue('MAGISCH')
         const deletion = saved.locator('.delete-pre-effect')
         await expect(deletion).toHaveAttribute('data-tooltip', 'Pre-Effekt löschen')
         expect(await deletion.evaluate((button) => button.closest('summary') === null)).toBe(true)
@@ -583,16 +627,19 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         ).toHaveCount(0)
         expect(
             await elemental.evaluate((section) => {
-                const resistance = section.parentElement?.querySelector('.avoid-test-section')
+                const resistance = section
+                    .closest('.pre-effect-card')
+                    ?.querySelector('.avoid-test-section')
                 return Boolean(
                     resistance &&
                     section.compareDocumentPosition(resistance) & Node.DOCUMENT_POSITION_FOLLOWING,
                 )
             }),
         ).toBe(true)
-        await elemental.locator('select[name$="elementalDamageType"]').selectOption('FEUER')
+        await elemental.locator('.independent-side-effects > summary').click()
         await elemental.locator('input[type="checkbox"][name$=".niederschmettern"]').check()
         await elemental.locator('input[type="checkbox"][name$=".zurueckstossen"]').check()
+        await elemental.locator('select[name$="elementalDamageType"]').selectOption('FEUER')
 
         await expect
             .poll(() =>
@@ -628,6 +675,169 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         await expect(
             reopenedElemental.locator('input[type="checkbox"][name$=".zurueckstossen"]'),
         ).toBeChecked()
+    })
+
+    test('shows damage-derived side effects as provenance and normalizes only that duplicate on save', async () => {
+        const page = session!.page
+        originalDamageTypes = await page.evaluate(() => ({
+            namespace: 'Ilaris',
+            key: 'damageTypes',
+            value: game.settings.get('Ilaris', 'damageTypes'),
+        }))
+        originalSideEffects = await page.evaluate(() => ({
+            namespace: 'Ilaris',
+            key: 'sideEffectDefinitions',
+            value: game.settings.get('Ilaris', 'sideEffectDefinitions'),
+        }))
+        await setFoundrySettingForTest(page, 'Ilaris', 'damageTypes', serializeDefaultDamageTypes())
+        await setFoundrySettingForTest(
+            page,
+            'Ilaris',
+            'sideEffectDefinitions',
+            serializeDefaultSideEffectDefinitions(),
+        )
+        await page.evaluate((id) => {
+            const item = game.items.get(id) as any
+            const preEffects = foundry.utils.deepClone(item.system.preEffects)
+            const first = Array.isArray(preEffects) ? preEffects[0] : Object.values(preEffects)[0]
+            first.changes = [
+                {
+                    key: 'system.gesundheit.wunden',
+                    type: 'add',
+                    value: '1W6',
+                    damageType: 'FEUER',
+                },
+            ]
+            first.elementalSideEffectIds = ['nachbrennen', 'erfrieren', 'legacy']
+            return item.update({ 'system.preEffects': preEffects })
+        }, importedItemId)
+
+        const itemWindow = await openImportedSpellSheet(page)
+        await openPreEffectsTab(itemWindow)
+        const card = itemWindow.locator('.pre-effects-list .pre-effect-card').first()
+        const sideEffects = card.locator('.elemental-side-effects-section')
+        await expect(sideEffects).toContainText('Feuer → Nachbrennen')
+        await expect(
+            sideEffects.locator('input[name$="elementalSideEffectSelection.nachbrennen"]'),
+        ).toHaveCount(0)
+        await expect(
+            sideEffects.locator('input[name$="elementalSideEffectSelection.erfrieren"]'),
+        ).toBeChecked()
+        await card.locator('input[name$="baseDuration"]').fill('6')
+        await card.locator('input[name$="baseDuration"]').dispatchEvent('change')
+        await expect
+            .poll(() =>
+                page.evaluate((id) => {
+                    const entry = (game.items.get(id) as any)?.system?.preEffects?.[0]
+                    return entry?.elementalSideEffectIds
+                }, importedItemId),
+            )
+            .toEqual(['erfrieren', 'legacy'])
+
+        await page.evaluate((id) => game.items.get(id)?.sheet?.close(), importedItemId)
+        const reopened = await openImportedSpellSheet(page)
+        await openPreEffectsTab(reopened)
+        const reopenedSideEffects = reopened
+            .locator('.pre-effects-list .pre-effect-card')
+            .first()
+            .locator('.elemental-side-effects-section')
+        await expect(reopenedSideEffects).toContainText('Feuer → Nachbrennen')
+        await expect(
+            reopenedSideEffects.locator('input[name$="elementalSideEffectSelection.erfrieren"]'),
+        ).toBeChecked()
+        await expect(reopenedSideEffects).toContainText('Unbekannter Nebeneffekt (legacy)')
+    })
+
+    test('casts a no-damage independent side effect and opens its resistance request', async () => {
+        const page = session!.page
+        originalTargetSelection = await enableTargetSelectionForTest(page)
+        await captureDiceRandomUniform(page)
+        restoreDice = true
+
+        castItemId = await page.evaluate(
+            async ({ actorName, spellName, importedId }) => {
+                const actor = game.actors.getName(actorName) as any
+                const imported = game.items.get(importedId) as any
+                if (!actor || !imported)
+                    throw new Error('E2E-027 fixture: caster Actor or imported spell is missing')
+                await actor.update({ 'system.abgeleitete.asp_stern': 50 })
+                const source = imported.toObject()
+                delete source._id
+                source.name = spellName
+                const current = foundry.utils.deepClone(source.system.preEffects ?? [])
+                const entries = Array.isArray(current) ? current : Object.values(current)
+                entries.push({
+                    baseDuration: 0,
+                    instant: true,
+                    changes: [],
+                    elementalSideEffectIds: ['erfrieren'],
+                    avoidTest: {
+                        enabled: true,
+                        fertigkeit: '',
+                        attribut: 'KO',
+                        diminishedOnly: false,
+                        resistDifficulty: 12,
+                    },
+                })
+                source.system.preEffects = entries
+                const [created] = await actor.createEmbeddedDocuments('Item', [source])
+                if (!created) throw new Error('E2E-027 fixture: failed to create casting Item')
+                return created.id
+            },
+            { actorName: ACTOR_NAME, spellName: CAST_SPELL_NAME, importedId: importedItemId },
+        )
+        await clearChatLog(page)
+        const actorWindow = await openActorSheet(page, ACTOR_NAME)
+        await openSpellDialog(actorWindow, CAST_SPELL_NAME)
+        const spellDialog = page.locator('.application.uebernatuerlich-dialog').last()
+        await expect(spellDialog).toBeVisible()
+        await spellDialog.locator('button[data-action="showNearby"]').click()
+        const targetDialog = page.locator('.target-selection-dialog').last()
+        await expect(targetDialog).toBeVisible()
+        await targetDialog
+            .locator('.target-sel-row')
+            .filter({ hasText: ACTOR_NAME })
+            .first()
+            .click()
+        await targetDialog.locator('button.submit').click()
+
+        const neutralModifier = await page.evaluate(
+            ({ actorName, spellName }) => {
+                const spell = (game.actors.getName(actorName) as any)?.items.find((item: any) =>
+                    item.name?.includes(spellName),
+                )
+                return -(spell?.system?.pw ?? 0)
+            },
+            { actorName: ACTOR_NAME, spellName: CAST_SPELL_NAME },
+        )
+        const modifier = spellDialog.locator('input[id^="modifikator-"]')
+        await modifier.fill(String(neutralModifier))
+        await modifier.dispatchEvent('change')
+        await page.evaluate(() => {
+            CONFIG.Dice.randomUniform = () => 0.01
+        })
+        const beforeMessages = await page.evaluate(() => game.messages.contents.length)
+        await spellDialog
+            .locator('.modifier-summary.talent-summary.clickable-summary[data-action="angreifen"]')
+            .click()
+        await page.waitForFunction((count) => game.messages.contents.length > count, beforeMessages)
+        await closeOpenApplications(page)
+        await openChatSidebar(page)
+        const noDefense = page.locator('.defend-button[data-weapon-id="no-defense"]').last()
+        await expect(noDefense).toBeVisible()
+        await noDefense.click()
+        const request = page.locator('.chat-message .resist-button').last()
+        await expect(request).toBeVisible()
+        await clickResistButton(page)
+
+        const resistanceDialog = page.locator('.application.fertigkeit-dialog').last()
+        await expect(resistanceDialog).toBeVisible({ timeout: 15000 })
+        await expect(resistanceDialog.locator('.window-title')).toContainText('Widerstandsprobe')
+        await expect(resistanceDialog).toContainText('Erschwernis')
+        await expect(resistanceDialog).toContainText('12')
+        await resistanceDialog.screenshot({
+            path: 'test-results/e2e-027-independent-resistance.png',
+        })
     })
 
     test('outcome panels remain legible in Foundry light and dark application themes', async () => {
@@ -938,6 +1148,7 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         await openPreEffectsTab(itemWindow)
         const card = itemWindow.locator('.pre-effects-list .pre-effect-card').first()
         const modifiers = card.locator('.ilaris-modifier-card')
+        await expect(card.locator('.effects-group > legend')).toHaveText('Wirkungen')
         const initialCount = await modifiers.count()
 
         await card.locator('.add-ilaris-modifier').click()
@@ -946,7 +1157,7 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         await modifier.locator('select[name$=".phase"]').selectOption('roll')
         await modifier.locator('select[name$=".target"]').selectOption('at')
         await modifier.locator('input[name$=".value"]').fill('2')
-        await modifier.locator('select[name$=".stacking"]').selectOption('strongest-supernatural')
+        await expect(modifier.locator('[name$=".stacking"]')).toHaveCount(0)
         await modifier.locator('input[name$=".selector.fertigkeit"]').fill('Klingenwaffen')
         await modifier.locator('input[name$=".selector.fertigkeit"]').dispatchEvent('change')
 
@@ -954,7 +1165,10 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
             ({ id, count }) => {
                 const preEffects = game.items.get(id)?.system?.preEffects ?? []
                 const effect = Object.values(preEffects)[0] as any
-                return Object.values(effect?.ilarisModifiers ?? {}).length === count
+                const modifiers = Object.values(effect?.ilarisModifiers ?? {}) as any[]
+                return (
+                    modifiers.length === count && !Object.hasOwn(modifiers.at(-1) ?? {}, 'stacking')
+                )
             },
             { id: importedItemId, count: initialCount + 1 },
             { timeout: 10000 },
@@ -968,6 +1182,7 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
             .first()
             .locator('.ilaris-modifier-card')
             .last()
+        await expect(reopenedModifier.locator('[name$=".stacking"]')).toHaveCount(0)
         await expect(reopenedModifier.locator('select[name$=".target"]')).toHaveValue('at')
         await expect(reopenedModifier.locator('input[name$=".value"]')).toHaveValue('2')
         await expect(reopenedModifier.locator('input[name$=".selector.fertigkeit"]')).toHaveValue(

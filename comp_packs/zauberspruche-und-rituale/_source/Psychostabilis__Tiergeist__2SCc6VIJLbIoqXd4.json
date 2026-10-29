@@ -28,7 +28,6 @@
             "phase": "prepare",
             "target": "mr",
             "value": "4",
-            "stacking": "strongest-supernatural",
             "comparisonValue": "",
             "selector": {},
             "amplifiedByMaechtigeMagie": true,

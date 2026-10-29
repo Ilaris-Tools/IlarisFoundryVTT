@@ -30,7 +30,6 @@
             "phase": "roll",
             "target": "probe",
             "value": "4",
-            "stacking": "strongest-supernatural",
             "selector": {
               "fertigkeit": "Wahrnehmung"
             },

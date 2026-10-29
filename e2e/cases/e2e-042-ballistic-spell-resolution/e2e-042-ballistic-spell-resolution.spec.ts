@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { assertE2EBaseline } from '../../shared/baseline'
 import { runE2ECleanups } from '../../shared/isolation.js'
+import { serializeDefaultDamageTypes } from '../../../scripts/settings/damage-types.js'
+import { serializeDefaultSideEffectDefinitions } from '../../../scripts/settings/side-effect-definitions.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
@@ -16,6 +18,7 @@ import {
     restoreActorFromDefaultSnapshot,
     restoreDiceRandomUniform,
     restoreFoundrySetting,
+    setFoundrySettingForTest,
 } from '../../shared/fixtures/foundry'
 
 const CASTER_NAME = 'HatAlles'
@@ -119,6 +122,8 @@ async function createTarget(page: import('@playwright/test').Page) {
 test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
     let casterSnapshot: ActorDefaultSnapshot | undefined
     let targetSelectionSetting: Awaited<ReturnType<typeof enableTargetSelectionForTest>> | undefined
+    let damageTypesSetting: Awaited<ReturnType<typeof setFoundrySettingForTest>> | undefined
+    let sideEffectsSetting: Awaited<ReturnType<typeof setFoundrySettingForTest>> | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
     test.beforeAll(async ({ browser }) => {
@@ -134,12 +139,26 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
         const page = session!.page
         casterSnapshot = undefined
         targetSelectionSetting = undefined
+        damageTypesSetting = undefined
+        sideEffectsSetting = undefined
         await captureDiceRandomUniform(page)
         await closeOpenApplications(page).catch(() => {})
         await removeBallisticFixtures(page)
         await clearChatLog(page)
         await openChatSidebar(page)
         targetSelectionSetting = await enableTargetSelectionForTest(page)
+        damageTypesSetting = await setFoundrySettingForTest(
+            page,
+            'Ilaris',
+            'damageTypes',
+            serializeDefaultDamageTypes(),
+        )
+        sideEffectsSetting = await setFoundrySettingForTest(
+            page,
+            'Ilaris',
+            'sideEffectDefinitions',
+            serializeDefaultSideEffectDefinitions(),
+        )
         casterSnapshot = await captureActorDefaultSnapshot(page, CASTER_NAME)
         await page.evaluate(
             async ({ casterName, packId, spellName }) => {
@@ -170,6 +189,20 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
                 run: () =>
                     casterSnapshot
                         ? restoreActorFromDefaultSnapshot(page, casterSnapshot)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore side effect definitions',
+                run: () =>
+                    sideEffectsSetting
+                        ? restoreFoundrySetting(page, sideEffectsSetting)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore damage types',
+                run: () =>
+                    damageTypesSetting
+                        ? restoreFoundrySetting(page, damageTypesSetting)
                         : Promise.resolve(),
             },
             {
@@ -226,6 +259,7 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
         await expect(dialog.locator('.ballistic-profile-notice')).toContainText(
             'Das Ziel kann den Treffer verteidigen',
         )
+        await expect(dialog.locator('.aimed-hit-zone')).toHaveCount(0)
         await expect(dialog.locator('.selected-actors-list')).toBeVisible()
         await expect(dialog.locator('[data-action="angreifen"]')).toBeVisible()
         await dialog.screenshot({ path: 'test-results/e2e-042-ballistic-dialog.png' })
@@ -325,5 +359,82 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
                 ),
             )
             .toBe(woundBefore)
+    })
+
+    test('selected Gezielter Strahl applies -4 and carries the chosen zone through target defense', async () => {
+        const page = session!.page
+        const { targetTokenId } = await createTarget(page)
+        const woundBefore = await page.evaluate((tokenId) => {
+            return (canvas.tokens?.get(tokenId)?.actor as any)?.system?.gesundheit?.wunden ?? 0
+        }, targetTokenId)
+        await page.evaluate(
+            async ({ actorName, spellName }) => {
+                const actor = game.actors.getName(actorName) as any
+                const spell = actor?.items.find((item: any) => item.name === spellName)
+                if (!spell) throw new Error('Ignifaxius fehlt im E2E-Akteur.')
+                await spell.update({
+                    'system.spellModifications': [
+                        {
+                            id: 'gezielter-strahl',
+                            name: 'Gezielter Strahl',
+                            profile: { difficulty: -4, aimedHitZone: { enabled: true } },
+                            preEffects: [],
+                        },
+                    ],
+                })
+            },
+            { actorName: CASTER_NAME, spellName: SPELL_NAME },
+        )
+
+        const actorSheet = await openActorSheet(page, CASTER_NAME)
+        await openSpellDialog(actorSheet, SPELL_NAME)
+        const dialog = page.locator('.application.uebernatuerlich-dialog').last()
+        await expect(dialog).toBeVisible()
+        const formChoice = dialog.locator('.spell-modification[value="gezielter-strahl"]')
+        await expect(formChoice).toBeVisible()
+        await formChoice.check()
+        const zoneChoice = dialog.locator('.aimed-hit-zone')
+        await expect(zoneChoice).toBeVisible()
+        await zoneChoice.selectOption('6')
+        await actorSheet.getByRole('button', { name: 'Close Window' }).click()
+        await expect(actorSheet).not.toBeVisible()
+        await page.evaluate(() => {
+            ;(CONFIG.Dice as any).randomUniform = () => 0.01
+        })
+
+        await dialog.locator('[data-action="angreifen"]').click()
+        await openChatSidebar(page)
+        const castMessage = page
+            .locator('.chat-message')
+            .filter({ hasText: 'Gezielter Strahl' })
+            .last()
+        await expect(castMessage).toContainText('Schwierigkeit: 8')
+        await expect(castMessage).toContainText('Trefferzone: Kopf')
+        const decline = page.locator('.defend-button[data-weapon-id="no-defense"]').last()
+        await expect(decline).toBeVisible({ timeout: 20000 })
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (tokenId) =>
+                        (canvas.tokens?.get(tokenId)?.actor as any)?.system?.gesundheit?.wunden ??
+                        0,
+                    targetTokenId,
+                ),
+            )
+            .toBe(woundBefore)
+        await decline.click()
+        await expect(
+            page.locator('.chat-message').filter({ hasText: 'Trefferzone: Kopf' }).last(),
+        ).toBeVisible()
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    ({ tokenId, baseline }) =>
+                        ((canvas.tokens?.get(tokenId)?.actor as any)?.system?.gesundheit?.wunden ??
+                            0) > baseline,
+                    { tokenId: targetTokenId, baseline: woundBefore },
+                ),
+            )
+            .toBe(true)
     })
 })

@@ -28,8 +28,7 @@
             "operation": "multiply",
             "phase": "prepare",
             "target": "dh",
-            "value": "2",
-            "stacking": "strongest-supernatural"
+            "value": "2"
           }
         ]
       }

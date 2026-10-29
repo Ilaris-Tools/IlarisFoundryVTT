@@ -98,8 +98,41 @@ export class UebernatuerlichDialog extends CombatDialog {
         this.ilarisSituationSelection = []
         this.ilarisSituationControls = { boolean: [], exclusive: [] }
         this.armedInputValues = {}
+        const { groups, modifications } = normalizeSpellModifications(this.item.system)
+        const modificationById = new Map(modifications.map((form) => [form.id, form]))
         this.selectedSpellModificationIds = []
-        this.spellModificationContext = resolveSpellModificationContext(this.item, [])
+        for (const requestedId of Array.isArray(options.selectedSpellModificationIds)
+            ? options.selectedSpellModificationIds
+            : []) {
+            const form = modificationById.get(String(requestedId || '').trim())
+            if (!form) continue
+            if (
+                form.group &&
+                this.selectedSpellModificationIds.some(
+                    (selectedId) => modificationById.get(selectedId)?.group === form.group,
+                )
+            ) {
+                continue
+            }
+            if (!this.selectedSpellModificationIds.includes(form.id)) {
+                this.selectedSpellModificationIds.push(form.id)
+            }
+        }
+        for (const group of groups) {
+            if (
+                group.defaultFormId &&
+                !this.selectedSpellModificationIds.some(
+                    (selectedId) => modificationById.get(selectedId)?.group === group.id,
+                )
+            ) {
+                this.selectedSpellModificationIds.push(group.defaultFormId)
+            }
+        }
+        this.aimedHitZoneSelection = ''
+        this.spellModificationContext = resolveSpellModificationContext(
+            this.item,
+            this.selectedSpellModificationIds,
+        )
         this.zonePlacement = null
         this.zoneCasterTokenId = ''
         this.zoneRangeBonus = 0
@@ -128,6 +161,11 @@ export class UebernatuerlichDialog extends CombatDialog {
                 await this.render()
                 await this.updateModifierDisplay()
             })
+        })
+        this.element.querySelector('.aimed-hit-zone')?.addEventListener('change', async (event) => {
+            this.aimedHitZoneSelection = event.currentTarget.value
+            await this.render()
+            await this.updateModifierDisplay()
         })
         this.element.querySelectorAll('.summon-creature-type').forEach((input) => {
             input.addEventListener('change', () => {
@@ -451,6 +489,9 @@ export class UebernatuerlichDialog extends CombatDialog {
             weaponEnchantmentSelectors,
             itemTargetSelectors,
             ...this._getSpellModificationTemplateContext(),
+            aimedHitZoneOptions: CONFIG.ILARIS.trefferzonenOptions.filter(
+                (option) => option.value !== '0',
+            ),
         }
     }
 
@@ -459,6 +500,11 @@ export class UebernatuerlichDialog extends CombatDialog {
     /* -------------------------------------------- */
 
     async _angreifenKlick() {
+        const spellProfile = this.getEffectiveSpellModificationContext().profile
+        if (spellProfile.aimedHitZone?.enabled && !this.aimedHitZoneSelection) {
+            ui.notifications.warn('Wähle für Gezielter Strahl eine Trefferzone aus.')
+            return
+        }
         if (this._isMagicResistancePending()) {
             ui.notifications.warn('Fordere zuerst den W20 für die Magieresistenz an.')
             return
@@ -512,6 +558,13 @@ export class UebernatuerlichDialog extends CombatDialog {
             this.fumble_val,
             true,
         )
+
+        if (spellProfile.aimedHitZone?.enabled) {
+            rollResult.ilarisAimedHitZone = {
+                value: this.aimedHitZoneSelection,
+                label: CONFIG.ILARIS.trefferzonen[this.aimedHitZoneSelection] || '',
+            }
+        }
 
         this.attackType = this._isBallisticSpell() ? 'ranged' : undefined
         const castMessage = await postRollToChat(rollResult, this.speaker, this.rollmode, {
@@ -991,7 +1044,19 @@ export class UebernatuerlichDialog extends CombatDialog {
         })
         return {
             ...rollResult,
-            ilarisBallisticSpell: { resolutionId, initiatorUserId },
+            ilarisBallisticSpell: {
+                resolutionId,
+                initiatorUserId,
+                targetActorId: target?.actorId || target?.actor?.id || '',
+                targetTokenId: target?.tokenId || target?.token?.id || '',
+                targetName: target?.name || '',
+                hitZone: this.getEffectiveSpellModificationContext().profile.aimedHitZone?.enabled
+                    ? {
+                          value: this.aimedHitZoneSelection,
+                          label: CONFIG.ILARIS.trefferzonen[this.aimedHitZoneSelection] || '',
+                      }
+                    : null,
+            },
         }
     }
 
@@ -1001,9 +1066,12 @@ export class UebernatuerlichDialog extends CombatDialog {
 
     async _postBallisticOutcome(target, action) {
         const targetName = target?.name || 'das Ziel'
+        const hitZone = this.getEffectiveSpellModificationContext().profile.aimedHitZone?.enabled
+            ? CONFIG.ILARIS.trefferzonen[this.aimedHitZoneSelection]
+            : ''
         await ChatMessage.create({
             speaker: this.speaker,
-            content: `<p>${this.item.name} ${action} ${targetName}.</p>`,
+            content: `<p>${this.item.name} ${action} ${targetName}${hitZone ? ` (Trefferzone: ${hitZone})` : ''}.</p>`,
             style: CONST.CHAT_MESSAGE_STYLES.OTHER,
         })
     }
@@ -1603,7 +1671,11 @@ export class UebernatuerlichDialog extends CombatDialog {
             .map((form) => form.description)
             .filter(Boolean)
             .join('\n')
-        return `\nZaubermodifikation: ${formNames}\nZiel: ${profile.target || this.item.system.ziel}\nReichweite: ${profile.range || this.item.system.reichweite}\nWirkungsdauer: ${profile.duration || this.item.system.wirkungsdauer}${profile.permanentCost ? `\nPermanente Kosten: ${profile.permanentCost}` : ''}${descriptions ? `\nWirkung: ${descriptions}` : ''}`
+        const hitZone =
+            profile.aimedHitZone?.enabled && this.aimedHitZoneSelection
+                ? `\nTrefferzone: ${CONFIG.ILARIS.trefferzonen[this.aimedHitZoneSelection]}`
+                : ''
+        return `\nZaubermodifikation: ${formNames}\nSchwierigkeit: ${profile.difficulty}\nZiel: ${profile.target || this.item.system.ziel}\nReichweite: ${profile.range || this.item.system.reichweite}\nWirkungsdauer: ${profile.duration || this.item.system.wirkungsdauer}${profile.permanentCost ? `\nPermanente Kosten: ${profile.permanentCost}` : ''}${descriptions ? `\nWirkung: ${descriptions}` : ''}${hitZone}`
     }
 
     _updateSpellModificationSelection() {
@@ -1626,7 +1698,7 @@ export class UebernatuerlichDialog extends CombatDialog {
                 this.selectedSpellModificationIds,
             )
             context.preEffects = foundry.utils.deepClone(context.preEffects)
-            for (const [index, selection] of this.summonCreatureSelections) {
+            for (const [index, selection] of this.summonCreatureSelections || []) {
                 if (context.preEffects[index]?.summonCreature && selection.uuid) {
                     context.preEffects[index].summonCreature.selectedCreatureUuid = selection.uuid
                 }
@@ -1709,6 +1781,7 @@ export class UebernatuerlichDialog extends CombatDialog {
                 .filter((form) => !form.group)
                 .map((form) => ({ ...form, selected: selectedIds.includes(form.id) })),
             spellModificationProfile: this.getEffectiveSpellProfile(),
+            aimedHitZoneSelection: this.aimedHitZoneSelection,
             spellModificationErrors: this.getEffectiveSpellModificationContext().errors,
         }
     }

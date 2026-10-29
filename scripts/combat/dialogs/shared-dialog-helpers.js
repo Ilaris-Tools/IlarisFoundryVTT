@@ -18,6 +18,19 @@ let cachedDamageTypes = []
 let hasCachedDamageTypes = false
 const warnedDamageTypes = new Set()
 
+export function formatHealingMessage({
+    targetName,
+    pool,
+    amount,
+    healingAmount = amount,
+    lepMode = false,
+}) {
+    if (lepMode) return `${targetName} erhält ${amount} LEP zurück!`
+
+    const poolName = pool === 'erschoepfung' ? 'Erschöpfung' : amount === 1 ? 'Wunde' : 'Wunden'
+    return `${targetName} heilt ${amount} ${poolName}! (Heilung: ${healingAmount})`
+}
+
 function readDamageTypes() {
     let raw = ''
     try {
@@ -572,7 +585,11 @@ export async function _applyDamageDirectly(
             if (remainingDamage < currentDamage) {
                 await targetActor.update({ 'system.gesundheit.wunden': remainingDamage })
                 await ChatMessage.create({
-                    content: `${targetActor.name} erhält ${currentDamage - remainingDamage} Heilung!`,
+                    content: formatHealingMessage({
+                        targetName: targetActor.name,
+                        amount: currentDamage - remainingDamage,
+                        lepMode: true,
+                    }),
                     speaker: speaker,
                     style: CONST.CHAT_MESSAGE_STYLES.OTHER,
                 })
@@ -585,9 +602,12 @@ export async function _applyDamageDirectly(
                 const newValue = Math.max(0, currentValue - woundsToRemove)
                 await targetActor.update({ [statKey]: newValue })
                 await ChatMessage.create({
-                    content: `${targetActor.name} heilt ${woundsToRemove} Einschränkung${
-                        woundsToRemove > 1 ? 'en' : ''
-                    }! (Heilung: ${healAmount})`,
+                    content: formatHealingMessage({
+                        targetName: targetActor.name,
+                        pool: behavior.targetsErschoepfung ? 'erschoepfung' : 'wunden',
+                        amount: woundsToRemove,
+                        healingAmount: healAmount,
+                    }),
                     speaker: speaker,
                     style: CONST.CHAT_MESSAGE_STYLES.OTHER,
                 })

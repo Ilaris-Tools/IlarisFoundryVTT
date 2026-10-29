@@ -196,7 +196,6 @@ function materializeIlarisModifier(modifier, maechtigeQs, armedInputValues = {})
         phase: modifier.phase || 'roll',
         target: modifier.target || 'probe',
         value,
-        stacking: modifier.stacking || 'add',
         comparisonValue:
             modifier.comparisonValue === undefined || modifier.comparisonValue === ''
                 ? ''
@@ -222,7 +221,6 @@ function getEffectPayload(preEffect, maechtigeQs, armedInputValues = {}) {
                 phase: 'roll',
                 target,
                 value: materializePreEffectValue(change, maechtigeQs),
-                stacking: 'strongest-supernatural',
                 comparisonValue: '',
                 selector: {},
             })
@@ -650,7 +648,7 @@ export async function createActiveEffectFromPreEffect(
         changes,
         duration: durationType === 'ownerTurns' ? { turns: effectiveDuration } : {},
         system: {
-            ilarisSource: 'uebernatuerlich',
+            ilarisSource: sourceType === 'maneuver' ? 'ordinary' : 'uebernatuerlich',
             ilarisModifiers,
             ilarisArmedCombat,
             ilarisEnding,

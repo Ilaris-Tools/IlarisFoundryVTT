@@ -11,6 +11,7 @@ import {
 import { IlarisModifierPhase } from '../../effects/utils/ilaris-modifier-constants.js'
 import { resolveIlarisModifiers } from '../../effects/utils/ilaris-modifier-resolver.js'
 import { getGermanRollModes } from '../../dice/roll-mode-labels.js'
+import { resolveTargetActorForDamage } from './shared-dialog-helpers.js'
 
 export { getGermanRollModes } from '../../dice/roll-mode-labels.js'
 
@@ -821,6 +822,7 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
      * @param {'melee'|'ranged'} attackType - The type of attack.
      */
     async handleTargetSelection(rollResult, attackType) {
+        this.lastAttackMessageId = ''
         // Check if target selection feature is enabled
         const useTargetSelection = game.settings.get(
             ConfigureGameSettingsCategories.Ilaris,
@@ -856,12 +858,32 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
                 rollResult.templatePath,
                 templateData,
             )
-            await rollResult.roll.toMessage({
+            const targetActorUuids = this.selectedActors
+                .map((target) => resolveTargetActorForDamage(target).targetActor?.uuid)
+                .filter(Boolean)
+            const gmRecipients = game.users
+                .filter((user) => user.active && user.isGM)
+                .map((user) => user.id)
+            const attackMessage = await rollResult.roll.toMessage({
                 speaker: this.speaker,
                 flavor: html_roll,
                 blind: true,
-                whisper: [game.user.id],
+                whisper: Array.from(new Set([game.user.id, ...gmRecipients])),
+                ...(attackType === 'melee'
+                    ? {
+                          flags: {
+                              Ilaris: {
+                                  attackResolution: {
+                                      actorUuid: this.actor.uuid,
+                                      itemUuid: this.item.uuid,
+                                      targetActorUuids,
+                                  },
+                              },
+                          },
+                      }
+                    : {}),
             })
+            if (attackType === 'melee') this.lastAttackMessageId = attackMessage?.id || ''
         } else {
             await postRollToChat(rollResult, this.speaker, this.rollmode)
         }

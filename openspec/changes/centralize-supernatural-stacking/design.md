@@ -4,31 +4,32 @@
 
 ## Goals / Non-Goals
 
-**Goals:** One world-level decision for supernatural competition; ordinary and Vorteil additions remain unchanged; old saved effects remain readable.
+**Goals:** One world-level decision for supernatural competition; ordinary and Vorteil additions remain unchanged; migrate every pre-release spell/effect instance and remove the local field entirely.
 
 **Non-Goals:** Alter native Foundry `changes`, recast replacement, or the magnitude comparison algorithm.
 
 ## Decisions
 
-1. In `ilaris` mode, every matching modifier whose _effect source_ is supernatural enters the strongest-positive/strongest-negative comparison. Ignore a legacy local `stacking` value in resolution. In `foundry` mode, all matching semantic modifiers add. Alternative: expose an “advanced exception” per modifier; rejected because it recreates the confusing local policy. Existing Fesselranken/Bannschwert `add` entries are audited and brought under the world rule.
-2. Remove the local select in both editors and stop writing `stacking` for new modifiers, including LLM-generated ones. Keep the persisted field readable for old data until normal data migrations can retire it; do not rewrite every world effect eagerly. The LLM validator may accept a legacy field during transition but SHALL not teach the model to emit it.
-3. Reuse the current resolver's selected/suppressed ledger and the world setting. Separate ordinary/Vorteil classification still decides additive behavior.
+1. In `ilaris` mode, every matching modifier whose _effect source_ is supernatural enters the strongest-positive/strongest-negative comparison. In `foundry` mode, all matching semantic modifiers add. The resolver no longer reads a local stacking value. Alternative: expose an “advanced exception” per modifier; rejected because it recreates the confusing local policy. Existing Fesselranken/Bannschwert `add` entries are audited and brought under the world rule. Maneuver effects such as Binden and Umklammern are ordinary effects, so their formerly local `add` behavior is represented by `ilarisSource: ordinary` at creation and in migrated test-world effects.
+2. Remove the local select and field from both editors, the modifier schema/defaults, and the LLM prompt/validator. New data cannot write it.
+3. Migrate `_source` JSON for spells, liturgies, maneuvers, and other affected Items/ActiveEffects, including nested form Pre-Effects and embedded effect data, then pack. Use a one-time Foundry Document API migration for owned test-world spell Items and Actor/Item ActiveEffects. Inventory before and after; require zero persisted local stacking keys. Do not keep a runtime compatibility shim.
+4. Reuse the current resolver's selected/suppressed ledger and the world setting. Separate ordinary/Vorteil classification still decides additive behavior.
 
 ## API Surface
 
-- Classes: [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) `allApplicableEffects`; [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html); [ClientSettings](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html) `get`.
+- Classes: [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) `update` for owned spells, [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) `allApplicableEffects` and embedded-document updates, [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html), and [ClientSettings](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html) `get`.
 - Hooks: none added, listened to, or triggered explicitly.
 - Utilities: inspect existing `foundry.utils.deepClone` for editor drafts; use the existing effect collection. Check [community API guidance](https://foundryvtt.wiki/en/development/api) before creating any helper.
 
 ## Risks / Trade-offs
 
-- Saved supernatural `add` modifiers change meaning when this version loads. Explain this in the breaking-change dialog and release note; provide a rollback path via world backup and previous system version.
-- A source-classification error could suppress an ordinary effect. Keep ordinary/Vorteil control tests and test legacy `add` values explicitly.
+- Existing pre-release test-world data must be updated without touching user-customized rule text or unrelated fields. Back up exact documents, use `Item.update` and embedded-document APIs, and verify the post-migration inventory.
+- A source-classification error could suppress an ordinary effect. Keep ordinary/Vorteil control tests and inspect formerly additive source entries explicitly.
 
 ## Migration Plan
 
-No eager data rewrite. Old `stacking` values remain in documents but are ignored for supernatural comparison; new editors omit them. Reimport compendium Items for corrected authoring defaults. Rollback requires the previous system version and a pre-upgrade world backup to restore prior results.
+Before release, remove `stacking` from all relevant `_source` entries, rebuild packs, and run the one-time migration against the development/test world through Foundry Document APIs. Store a recoverable backup of touched document data and verify zero remaining local stacking keys in source, compendiums, and owned Items/ActiveEffects. Rollback restores that backup and the prior source revision. No legacy reader, field, or ongoing migration code ships.
 
 ## Testing Strategy
 
-Pure resolver tests cover both modes, legacy flags, ordinary/Vorteil behavior, opposite signs, and same-effect overlap. E2E verifies mode switches on already-created ActiveEffects and both editors. Restart Foundry before E2E; no compendium repack unless source data is changed.
+Pure resolver tests cover both modes, ordinary/Vorteil behavior, opposite signs, and same-effect overlap. Source-data checks reject any local stacking key. E2E verifies migrated spells/effects and mode switches plus both editors. Run `PackAndRestart` after source migration and before E2E.

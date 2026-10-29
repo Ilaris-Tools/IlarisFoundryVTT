@@ -79,6 +79,8 @@
             {{#if capabilities.allowRawChanges}}
             {{#if (hasItems preEffect.changes)}}
             {{> effect-wirkung pathPrefix=pathPrefix changes=preEffect.changes}}
+            {{else}}
+            <button type="button" class="add-change" data-action="addAuthoringEntry" data-path="{{pathPrefix}}.changes" data-entry-type="change">+ Schaden hinzufügen</button>
             {{/if}}
             {{/if}}
 
@@ -140,9 +142,7 @@
             {{/if}}
             {{/if}}
 
-            </fieldset>
             {{#if capabilities.allowIlarisModifiers}}
-            {{#if (or (hasItems preEffect.ilarisModifiers) (hasItems preEffect.changes))}}
             <div class="ilaris-modifiers-list">
                 <h4>Ilaris-Modifikatoren</h4>
                 {{#each preEffect.ilarisModifiers}}
@@ -161,16 +161,14 @@
                             {{selectOptions @root.ilarisModifierTargets selected=target}}
                         </select>
                     </div>
+                    <div class="form-group">
+                        <label>Probenart:</label>
+                        <input type="text" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.selector.probeKind" value="{{selector.probeKind}}" placeholder="attribut oder fertigkeit" />
+                    </div>
 
                     <div class="form-group">
                         <label>Wert:</label>
                         <input type="text" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.value" value="{{value}}" placeholder="z. B. +2, +1W6 oder Faktor 2" />
-                    </div>
-                    <div class="form-group">
-                        <label>Stapelung:</label>
-                        <select name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.stacking">
-                            {{selectOptions @root.ilarisModifierStacking selected=stacking}}
-                        </select>
                     </div>
                     <div class="form-group">
                         <label>Vergleichswert:</label>
@@ -180,6 +178,13 @@
                         <label>Fertigkeiten:</label>
                         <input type="text" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.selector.fertigkeit" value="{{selector.fertigkeit}}" placeholder="Kommagetrennt" />
                     </div>
+                    <div class="form-group">
+                        <label>Attribute:</label>
+                        <input type="text" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.selector.attribute" value="{{selector.attribute}}" placeholder="z. B. MU" />
+                    </div>
+                    {{#if relatedSkillPreview}}
+                    <p class="hint related-skill-preview" data-related-skill-preview>{{relatedSkillPreview.message}}</p>
+                    {{/if}}
                     <div class="form-group">
                         <label>Talente:</label>
                         <input type="text" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.selector.talent" value="{{selector.talent}}" placeholder="Kommagetrennt" />
@@ -227,7 +232,39 @@
                 {{/unless}}
             </div>
             {{/if}}
+
+            {{#if capabilities.allowResistance}}
+            <div class="elemental-side-effects-section">
+                <h4>Nebeneffekte</h4>
+                <p class="hint">Schadenstypen lösen ihren konfigurierten Nebeneffekt automatisch aus.</p>
+                {{#each preEffect.derivedSideEffects}}
+                <p class="hint">Automatisch durch Schadenstyp: {{damageType}} → {{label}}</p>
+                {{/each}}
+                {{#if preEffect.hasRedundantSideEffects}}
+                <p class="hint warning">Ein zusätzlich gewählter Nebeneffekt ist bereits durch den Schadenstyp abgedeckt und löst keine zweite Widerstandsprobe aus.</p>
+                {{/if}}
+                <details class="independent-side-effects" {{#if preEffect.hasIndependentSideEffects}}open{{/if}}>
+                    {{#if preEffect.hasIndependentSideEffects}}<summary>Eigenständige Nebeneffekte bearbeiten</summary>{{else}}<summary>+ Nebeneffekt hinzufügen</summary>{{/if}}
+                    <div class="form-group">
+                        <label>Zugeordnete Schadensart (optional):</label>
+                        <select name="{{pathPrefix}}.elementalDamageType">
+                            <option value="">— Keine —</option>
+                            {{#each @root.sideEffectDamageTypeOptions}}
+                            <option value="{{value}}" {{#if (ifEq value ../preEffect.elementalDamageType)}}selected{{/if}}>{{label}}</option>
+                            {{/each}}
+                            {{#if preEffect.unknownElementalDamageType}}<option value="{{preEffect.unknownElementalDamageType}}" selected>Schadensart ohne gültigen Nebeneffekt ({{preEffect.unknownElementalDamageType}})</option>{{/if}}
+                        </select>
+                    </div>
+                    <input type="hidden" name="{{pathPrefix}}.elementalSideEffectSelection.__present" value="true" />
+                    {{#each preEffect.elementalSideEffectOptions}}
+                    <div class="form-group">
+                        <label><input type="checkbox" name="{{../pathPrefix}}.elementalSideEffectSelection.{{id}}" value="true" {{checked selected}} /> {{label}}</label>
+                    </div>
+                    {{/each}}
+                </details>
+            </div>
             {{/if}}
+            </fieldset>
 
             {{#if capabilities.allowPhysicalExertion}}
             {{#if preEffect.physicalExertion.enabled}}
@@ -429,38 +466,6 @@
             {{/if}}
             {{/if}}
 
-            {{#if capabilities.allowResistance}}
-            <div class="elemental-side-effects-section">
-                <h4>Zusätzliche Nebeneffekte</h4>
-                <p class="hint">Diese Auswahl ist für eigenständige Nebeneffekte. Ein Schadenstyp löst seinen konfigurierten Nebeneffekt bereits automatisch aus.</p>
-                {{#if preEffect.derivedSideEffects}}
-                {{#each preEffect.derivedSideEffects}}
-                <p class="hint">Automatisch durch Schadenstyp: {{damageType}} → {{label}}</p>
-                {{/each}}
-                {{/if}}
-                {{#if preEffect.hasRedundantSideEffects}}
-                <p class="hint warning">Ein zusätzlich gewählter Nebeneffekt ist bereits durch den Schadenstyp abgedeckt und löst keine zweite Widerstandsprobe aus.</p>
-                {{/if}}
-                <div class="form-group">
-                    <label>Zugeordnete Schadensart (optional):</label>
-                    <select name="{{pathPrefix}}.elementalDamageType">
-                        <option value="">— Keine —</option>
-                        {{#each @root.sideEffectDamageTypeOptions}}
-                        <option value="{{value}}" {{#if (ifEq value ../preEffect.elementalDamageType)}}selected{{/if}}>{{label}}</option>
-                        {{/each}}
-                        {{#if preEffect.unknownElementalDamageType}}<option value="{{preEffect.unknownElementalDamageType}}" selected>Schadensart ohne gültigen Nebeneffekt ({{preEffect.unknownElementalDamageType}})</option>{{/if}}
-                    </select>
-                </div>
-                <input type="hidden" name="{{pathPrefix}}.elementalSideEffectSelection.__present" value="true" />
-                {{#each preEffect.elementalSideEffectOptions}}
-                <div class="form-group">
-                    <label>
-                        <input type="checkbox" name="{{../pathPrefix}}.elementalSideEffectSelection.{{id}}" value="true" {{checked selected}} />
-                        {{label}}
-                    </label>
-                </div>
-                {{/each}}
-            </div>
             {{#if preEffect.avoidTest.enabled}}
             <div class="avoid-test-section">
                 <input type="hidden" name="{{pathPrefix}}.avoidTest.enabled" value="true" />
@@ -575,7 +580,6 @@
                 </fieldset>
                 {{/with}}
             </div>
-            {{/if}}
             {{/if}}
         </div>
     </details>

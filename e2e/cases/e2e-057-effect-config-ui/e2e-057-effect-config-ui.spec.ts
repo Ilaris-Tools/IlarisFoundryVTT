@@ -180,7 +180,7 @@ test.describe('E2E-057 · Active Effect editor', () => {
             for (const heading of ['Zählung', 'Ablauf', 'Foundry-Dauer']) {
                 await expect(duration.locator('legend', { hasText: heading })).toBeVisible()
             }
-            await expect(duration.locator('.foundry-duration .hint')).toContainText(
+            await expect(duration.locator('.foundry-duration-warning')).toContainText(
                 'keine Wirkung auf die Ilaris-Mechanik',
             )
 
@@ -259,6 +259,46 @@ test.describe('E2E-057 · Active Effect editor', () => {
         }
     })
 
+    test('marks the Foundry duration notice accessibly in both application themes', async ({}, testInfo) => {
+        const page = session!.page
+        const editor = await openEffectEditor()
+        await editor.locator('nav [data-tab="duration"]').click()
+        const warning = editor.locator('.foundry-duration-warning')
+        await expect(warning).toHaveAttribute('role', 'note')
+        await expect(warning.locator('i[aria-hidden="true"]')).toBeVisible()
+        await expect(warning).toContainText('Foundry und Module können die Werte dennoch verwenden')
+
+        const savedUiConfig = await page.evaluate(() =>
+            foundry.utils.deepClone(game.settings.get('core', 'uiConfig')),
+        )
+        try {
+            for (const theme of ['light', 'dark']) {
+                await page.evaluate(
+                    async ({ config, colorScheme }) => {
+                        await game.settings.set('core', 'uiConfig', {
+                            ...config,
+                            colorScheme: {
+                                ...(config.colorScheme ?? {}),
+                                applications: colorScheme,
+                            },
+                        })
+                    },
+                    { config: savedUiConfig, colorScheme: theme },
+                )
+                await expect(page.locator(`body.theme-${theme}`)).toBeVisible()
+                await expect(warning).toBeVisible()
+                await warning.screenshot({
+                    path: testInfo.outputPath(`duration-warning-${theme}.png`),
+                })
+            }
+        } finally {
+            await page.evaluate(
+                (config) => game.settings.set('core', 'uiConfig', config),
+                savedUiConfig,
+            )
+        }
+    })
+
     test('keeps modifier cards and inherited Core tabs usable', async ({}, testInfo) => {
         const page = session!.page
         const editor = await openEffectEditor()
@@ -320,7 +360,6 @@ test.describe('E2E-057 · Active Effect editor', () => {
                             phase: 'roll',
                             target: 'probe',
                             value: '1',
-                            stacking: 'add',
                             selector: {
                                 fertigkeit: ['Ehemalige Fertigkeit'],
                                 talent: [],
@@ -385,7 +424,8 @@ test.describe('E2E-057 · Active Effect editor', () => {
                 const effect = (game.actors?.getName(actorName) as any)?.effects.get(id)
                 return (
                     effect?.system?.ilarisModifiers?.[0]?.selector?.situation?.[0] ===
-                    'sozialesDuell'
+                        'sozialesDuell' &&
+                    !Object.hasOwn(effect?.system?.ilarisModifiers?.[0] ?? {}, 'stacking')
                 )
             },
             { actorName: ACTOR_NAME, id: effectId },
@@ -398,6 +438,10 @@ test.describe('E2E-057 · Active Effect editor', () => {
                         source: effect?.system?.ilarisSource,
                         target: effect?.system?.ilarisModifiers?.[0]?.target,
                         selector: effect?.system?.ilarisModifiers?.[0]?.selector,
+                        localStacking: Object.hasOwn(
+                            effect?.system?.ilarisModifiers?.[0] ?? {},
+                            'stacking',
+                        ),
                     }
                 },
                 { actorName: ACTOR_NAME, id: effectId },
@@ -410,6 +454,7 @@ test.describe('E2E-057 · Active Effect editor', () => {
                 talent: ['Zähigkeit'],
                 situation: ['sozialesDuell'],
             },
+            localStacking: false,
         })
 
         await closeOpenApplications(page)

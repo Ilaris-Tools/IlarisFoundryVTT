@@ -567,6 +567,12 @@ export async function restoreActorFromDefaultSnapshot(page: Page, snapshot: Acto
                 const current = actor.items.get(saved.id)
                 if (!current) return null
                 const data = clone(saved.source)
+                // Foundry owns _stats timestamps and changes them on document writes.
+                // Only restore Items whose gameplay source differs.
+                const currentData = clone(current.toObject())
+                delete data._stats
+                delete currentData._stats
+                if (foundry.utils.equals(data, currentData)) return null
                 data._id = saved.id
                 return data
             })
@@ -708,6 +714,7 @@ export async function openChatSidebar(page: Page): Promise<void> {
     await page.evaluate(() => {
         // Prefer Foundry's sidebar API (V13+/V14: changeTab; older: activateTab)
         // https://foundryvtt.com/api/v14/classes/foundry.applications.sidebar.Sidebar.html
+        ui.sidebar?.expand?.()
         if (ui.sidebar?.changeTab) {
             ui.sidebar.changeTab('chat', 'primary')
         } else if (ui.sidebar?.activateTab) {

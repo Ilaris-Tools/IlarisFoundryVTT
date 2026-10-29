@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals'
 import {
     normalizeSpellModifications,
     resolveSpellModificationContext,
@@ -48,6 +49,39 @@ describe('structured spell modifications', () => {
         expect(normalized.modifications[0]).toMatchObject({ id: 'faxius', effectMode: 'inherit' })
     })
 
+    test('accepts a default form only when it belongs to its configured group', () => {
+        const valid = normalizeSpellModifications({
+            spellModificationGroups: [
+                { id: 'attribute', label: 'Attribut', required: true, defaultFormId: 'mu' },
+            ],
+            spellModifications: [
+                { id: 'mu', name: 'MU', group: 'attribute' },
+                { id: 'kl', name: 'KL', group: 'attribute' },
+            ],
+        })
+        expect(valid.groups[0]).toMatchObject({
+            id: 'attribute',
+            required: true,
+            defaultFormId: 'mu',
+        })
+
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+        try {
+            const invalid = normalizeSpellModifications({
+                spellModificationGroups: [{ id: 'attribute', required: true, defaultFormId: 'mu' }],
+                spellModifications: [{ id: 'mu', group: 'other' }],
+            })
+            expect(invalid.groups[0]).not.toHaveProperty('defaultFormId')
+            expect(warn).toHaveBeenCalledWith(
+                expect.stringContaining(
+                    'defaultFormId "mu" because it does not belong to group "attribute"',
+                ),
+            )
+        } finally {
+            warn.mockRestore()
+        }
+    })
+
     test('requires exactly one member of a required group', () => {
         const source = item({
             ...baseSystem,
@@ -91,6 +125,31 @@ describe('structured spell modifications', () => {
         expect(resolveSpellModificationContext(source, ['replace']).preEffects).toEqual([
             { id: 'replacement' },
         ])
+    })
+
+    test('keeps the aimed hit-zone choice scoped to the selected form', () => {
+        const source = item({
+            ...baseSystem,
+            spellModifications: [
+                {
+                    id: 'gezielter-strahl',
+                    name: 'Gezielter Strahl',
+                    profile: { difficulty: -4, aimedHitZone: { enabled: true } },
+                    preEffects: [],
+                },
+            ],
+        })
+
+        expect(resolveSpellModificationContext(source, []).profile).toMatchObject({
+            difficulty: 12,
+            aimedHitZone: { enabled: false },
+        })
+        expect(resolveSpellModificationContext(source, ['gezielter-strahl']).profile).toMatchObject(
+            {
+                difficulty: 8,
+                aimedHitZone: { enabled: true },
+            },
+        )
     })
 
     test('rejects unknown ids and conflicting independent set overrides', () => {

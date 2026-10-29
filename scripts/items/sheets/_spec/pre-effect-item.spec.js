@@ -11,6 +11,7 @@ const {
     mergePreEffectFormData,
     normalizePreEffect,
     normalizePreEffectFormData,
+    removeDamageDerivedSideEffectDuplicates,
     normalizeSpellModificationFormData,
     prepareZoneEditor,
     mergeAuthoringFormData,
@@ -46,6 +47,55 @@ describe('PreEffectItemSheet', () => {
             }).elementalSideEffectIds,
         ).toEqual(['glut', 'legacy'])
     })
+    it('shows damage-derived provenance without offering a duplicate and preserves independent or unknown IDs', () => {
+        global.game.settings.get.mockImplementation((_scope, key) => {
+            if (key === 'damageTypes')
+                return JSON.stringify([
+                    {
+                        value: 'FEUER',
+                        label: 'Feuer',
+                        behavior: { elementalSideEffect: 'nachbrennen' },
+                    },
+                ])
+            if (key === 'sideEffectDefinitions')
+                return JSON.stringify([
+                    {
+                        id: 'nachbrennen',
+                        label: 'Nachbrennen',
+                        attribute: 'KO',
+                        behaviorKind: 'nachbrennen',
+                    },
+                    {
+                        id: 'erfrieren',
+                        label: 'Erfrieren',
+                        attribute: 'KO',
+                        behaviorKind: 'erfrieren',
+                    },
+                ])
+            return '[]'
+        })
+        const sheet = Object.create(PreEffectItemSheet.prototype)
+        const preEffect = {
+            changes: [{ key: 'system.gesundheit.wunden', damageType: 'FEUER' }],
+            elementalSideEffectIds: ['nachbrennen', 'erfrieren', 'legacy'],
+        }
+
+        const prepared = sheet._prepareEditorPreEffect(preEffect, 'system.preEffects.0')
+        expect(prepared.derivedSideEffects).toEqual([
+            { damageType: 'Feuer', id: 'nachbrennen', label: 'Nachbrennen' },
+        ])
+        expect(prepared.elementalSideEffectOptions.map(({ id }) => id)).toEqual([
+            'erfrieren',
+            'legacy',
+        ])
+        expect(prepared.hasRedundantSideEffects).toBe(true)
+        expect(
+            removeDamageDerivedSideEffectDuplicates([preEffect], sheet._getDamageTypeOptions(), [
+                { id: 'nachbrennen' },
+                { id: 'erfrieren' },
+            ])[0].elementalSideEffectIds,
+        ).toEqual(['erfrieren', 'legacy'])
+    })
     it('shows configured damage labels in card chips and nested damage summaries', () => {
         global.game.settings.get.mockImplementation((_scope, key) =>
             key === 'damageTypes' ? '[{"value":"TRUE_DAMAGE","label":"SP-Schaden"}]' : '[]',
@@ -57,6 +107,149 @@ describe('PreEffectItemSheet', () => {
         expect(prepared.summaryChips).toContain('SP-Schaden')
         expect(prepared.changes[0].summary).toBe('4W6 · SP-Schaden')
         expect(source.changes[0]).toEqual({ damageType: 'TRUE_DAMAGE', value: '4W6' })
+    })
+    it('creates local Ilaris modifiers without a stacking field', () => {
+        const sheet = Object.create(PreEffectItemSheet.prototype)
+        expect(sheet._defaultIlarisModifier()).not.toHaveProperty('stacking')
+    })
+    it('previews related skills from configured Fertigkeiten index metadata without changing source data', async () => {
+        const pack = {
+            getIndex: jest.fn().mockResolvedValue(undefined),
+            index: [
+                {
+                    name: 'Selbstbeherrschung',
+                    type: 'fertigkeit',
+                    system: { attribut_0: 'MU', attribut_1: 'KO', attribut_2: 'IN' },
+                },
+                {
+                    name: 'Klettern',
+                    type: 'fertigkeit',
+                    system: { attribut_0: 'GE', attribut_1: 'KK', attribut_2: 'KO' },
+                },
+                {
+                    name: 'Nichtfertigkeit',
+                    type: 'talent',
+                    system: { attribut_0: 'MU' },
+                },
+            ],
+        }
+        global.game.settings.get.mockImplementation((_scope, key) =>
+            key === 'fertigkeitenPacks' ? '["Ilaris.fertigkeiten"]' : '[]',
+        )
+        global.game.packs = new Map([['Ilaris.fertigkeiten', pack]])
+        const sheet = Object.create(PreEffectItemSheet.prototype)
+        const source = {
+            ilarisModifiers: [
+                {
+                    target: 'probe',
+                    selector: { probeKind: 'fertigkeit', attribute: ['MU'] },
+                },
+            ],
+        }
+        sheet._relatedSkillAttributeIndex = await sheet._buildRelatedSkillAttributeIndex()
+
+        const [prepared] = sheet._getEditorPreEffects([source])
+
+        expect(pack.getIndex).toHaveBeenCalledWith({
+            fields: ['type', 'system.attribut_0', 'system.attribut_1', 'system.attribut_2'],
+        })
+        expect(prepared.ilarisModifiers[0].relatedSkillPreview).toEqual({
+            available: true,
+            skills: ['Selbstbeherrschung'],
+            message: 'Gilt für: Selbstbeherrschung',
+        })
+        expect(source.ilarisModifiers[0]).not.toHaveProperty('relatedSkillPreview')
+        expect(source.ilarisModifiers[0].selector.attribute).toEqual(['MU'])
+    })
+    it('shows an actionable fallback when configured Fertigkeiten metadata is unavailable', async () => {
+        global.game.settings.get.mockImplementation((_scope, key) =>
+            key === 'fertigkeitenPacks' ? '["Ilaris.missing"]' : '[]',
+        )
+        global.game.packs = new Map()
+        const sheet = Object.create(PreEffectItemSheet.prototype)
+        sheet._relatedSkillAttributeIndex = await sheet._buildRelatedSkillAttributeIndex()
+
+        const [prepared] = sheet._getEditorPreEffects([
+            {
+                ilarisModifiers: [
+                    {
+                        target: 'probe',
+                        selector: { probeKind: ['fertigkeit'], attribute: 'MU' },
+                    },
+                ],
+            },
+        ])
+
+        expect(prepared.ilarisModifiers[0].relatedSkillPreview).toMatchObject({
+            available: false,
+            message: expect.stringContaining('konfigurierten Fertigkeiten-Pakete'),
+        })
+    })
+    it('removes only configured damage-derived duplicates on the next actual Item save', async () => {
+        const originalExpandObject = foundry.utils.expandObject
+        foundry.utils.expandObject = (flat) => {
+            const expanded = {}
+            for (const [path, value] of Object.entries(flat))
+                foundry.utils.setProperty(expanded, path, value)
+            return expanded
+        }
+        global.game.settings.get.mockImplementation((_scope, key) => {
+            if (key === 'damageTypes')
+                return JSON.stringify([
+                    {
+                        value: 'FEUER',
+                        label: 'Feuer',
+                        behavior: { elementalSideEffect: 'nachbrennen' },
+                    },
+                ])
+            if (key === 'sideEffectDefinitions')
+                return JSON.stringify([
+                    {
+                        id: 'nachbrennen',
+                        label: 'Nachbrennen',
+                        attribute: 'KO',
+                        behaviorKind: 'nachbrennen',
+                    },
+                ])
+            return '[]'
+        })
+        const sheet = Object.create(PreEffectItemSheet.prototype)
+        sheet.document = {
+            system: {
+                preEffects: [
+                    {
+                        baseDuration: 4,
+                        changes: [
+                            { key: 'system.gesundheit.wunden', damageType: 'FEUER', value: '1W6' },
+                        ],
+                        elementalSideEffectIds: ['nachbrennen', 'erfrieren', 'legacy'],
+                    },
+                ],
+            },
+            update: jest.fn(),
+        }
+
+        try {
+            await PreEffectItemSheet.DEFAULT_OPTIONS.form.handler.call(
+                sheet,
+                {},
+                {},
+                { object: { 'system.preEffects.0.baseDuration': 5 } },
+            )
+        } finally {
+            foundry.utils.expandObject = originalExpandObject
+        }
+
+        expect(sheet.document.update).toHaveBeenCalledWith({
+            system: {
+                preEffects: [
+                    expect.objectContaining({
+                        baseDuration: 5,
+                        elementalSideEffectIds: ['erfrieren', 'legacy'],
+                    }),
+                ],
+            },
+        })
     })
 
     it('routes nested deletion by explicit payload path without removing base modifiers', async () => {

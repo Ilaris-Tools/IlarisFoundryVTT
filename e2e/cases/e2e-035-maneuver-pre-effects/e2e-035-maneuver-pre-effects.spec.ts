@@ -27,6 +27,7 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
     let actorSnapshot: import('../../shared/fixtures/foundry').ActorDefaultSnapshot | undefined
     let defenderSnapshot: ActorDefaultSnapshot | undefined
     let createdEffectIds: string[] = []
+    let additionalCreatedEffects: Array<{ actorName: string; effectIds: string[] }> = []
     let createdAdvantageItemId = ''
     let createdEffectActorName = ACTOR_NAME
     let defenderEffectIdsBefore: string[] = []
@@ -53,6 +54,7 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
         await assertE2EBaseline(session!.page)
         const page = session!.page
         createdEffectIds = []
+        additionalCreatedEffects = []
         createdAdvantageItemId = ''
         createdEffectActorName = ACTOR_NAME
         defenderEffectIdsBefore = []
@@ -113,6 +115,29 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
                             effectIds: createdEffectIds,
                             baselineEffectIds: defenderEffectIdsBefore,
                         },
+                    ),
+            },
+            {
+                name: 'remove any Binden effect from the other actor',
+                run: () =>
+                    Promise.all(
+                        additionalCreatedEffects.map(({ actorName, effectIds }) =>
+                            page.evaluate(
+                                async ({ actorName, effectIds }) => {
+                                    const actor = game.actors?.getName(actorName)
+                                    if (!actor) throw new Error(`Missing actor ${actorName}`)
+                                    const presentIds = effectIds.filter((id) =>
+                                        actor.effects.get(id),
+                                    )
+                                    if (presentIds.length)
+                                        await actor.deleteEmbeddedDocuments(
+                                            'ActiveEffect',
+                                            presentIds,
+                                        )
+                                },
+                                { actorName, effectIds },
+                            ),
+                        ),
                     ),
             },
             {
@@ -232,6 +257,258 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
         await page.waitForFunction(
             ({ actorName, effectId }) => !game.actors?.getName(actorName)?.effects.get(effectId),
             { actorName: ACTOR_NAME, effectId: result.effectId },
+        )
+    })
+
+    test('a Binden defense keeps its immediate VT cost and applies one effect to the attacker', async ({
+        browser,
+    }) => {
+        const page = session!.page
+        const defenderName = 'Testlauf-Held'
+        playerContext = await browser.newContext()
+        playerPage = await playerContext.newPage()
+        await loginAndJoinWorld(playerPage, { ...foundryConfig, username: 'e2e-player' })
+        await assertE2EBaseline(playerPage)
+        defenderSnapshot = await captureActorDefaultSnapshot(page, defenderName)
+        const defenderBaselineEffectIds = await page.evaluate((actorName) => {
+            const actor = game.actors?.getName(actorName) as any
+            return actor?.effects.map((effect: any) => effect.id) ?? []
+        }, defenderName)
+        createdEffectActorName = ACTOR_NAME
+        defenderEffectIdsBefore = await page.evaluate((actorName) => {
+            const actor = game.actors?.getName(actorName) as any
+            return actor?.effects.map((effect: any) => effect.id) ?? []
+        }, ACTOR_NAME)
+        const attackerBaselineEffectIds = [...defenderEffectIdsBefore]
+        targetSelectionSetting = await enableTargetSelectionForTest(page)
+        await captureDiceRandomUniform(page)
+        gmDiceCaptured = true
+        await captureDiceRandomUniform(playerPage)
+        playerDiceCaptured = true
+
+        const weaponName = await page.evaluate((actorName) => {
+            const actor = game.actors?.getName(actorName) as any
+            return actor?.items.find((item: any) => item.type === 'nahkampfwaffe')?.name
+        }, ACTOR_NAME)
+        if (!weaponName) throw new Error(`${ACTOR_NAME} has no melee weapon for the test.`)
+        const actorSheet = await openActorSheet(page, ACTOR_NAME)
+        await openMeleeAttackDialogForWeapon(actorSheet, weaponName)
+        const attackDialog = page.locator('.application.angriff-dialog').last()
+        await expect(attackDialog).toBeVisible({ timeout: 15000 })
+        await attackDialog.locator('[data-action="showNearby"]').click()
+        const targetDialog = page
+            .locator('.target-selection-dialog, .window-app.target-sel, .dialog.target-sel')
+            .last()
+        await expect(targetDialog).toBeVisible({ timeout: 10000 })
+        const targetRow = targetDialog
+            .locator('.target-sel-row')
+            .filter({ hasText: defenderName })
+            .first()
+        await expect(targetRow).toBeVisible({ timeout: 10000 })
+        await targetRow.click()
+        await targetDialog.locator('button.submit').click()
+        await expect(attackDialog.locator('.selected-actors-list')).toContainText(defenderName)
+        // Avoid a critical hit, which wins regardless of the defender's VT.
+        await page.evaluate(() => (CONFIG.Dice.randomUniform = () => 0.5))
+        const playerMessageBaseline = await playerPage.evaluate(() => game.messages.contents.length)
+        await attackDialog
+            .locator('.modifier-summary.attack-summary.clickable-summary[data-action="angreifen"]')
+            .click()
+        await playerPage.waitForFunction(
+            ({ actorName, baseline }) => {
+                const actor = game.actors?.getName(actorName)
+                return game.messages.contents
+                    .slice(baseline)
+                    .some(
+                        (message: any) =>
+                            message.flags?.Ilaris?.defensePrompt &&
+                            message.flags?.Ilaris?.targetActorId === actor?.id,
+                    )
+            },
+            { actorName: defenderName, baseline: playerMessageBaseline },
+            { timeout: 20000 },
+        )
+        await openChatSidebar(playerPage)
+        const defenseButton = playerPage
+            .locator('.chat-message .defend-button[data-attack-type="melee"]')
+            .last()
+        await expect(defenseButton).toBeVisible({ timeout: 10000 })
+        await defenseButton.click()
+        const defenseDialog = playerPage
+            .locator('.application.angriff-dialog')
+            .filter({ hasText: `Verteidigung gegen ${ACTOR_NAME}` })
+            .last()
+        await expect(defenseDialog).toBeVisible({ timeout: 15000 })
+        await defenseDialog.locator('.maneuver-header').click()
+        const binden = defenseDialog.locator('.maneuver-item').filter({ hasText: 'Binden' })
+        await expect(binden).toBeVisible()
+        await binden.locator('input[type="number"]').fill('2')
+        await expect(defenseDialog.locator('.modifier-summary.defense-summary')).toContainText(
+            'Binden: -2',
+        )
+        const selectedManeuvers = await playerPage.evaluate(() => {
+            const app = Array.from(foundry.applications.instances.values()).find(
+                (candidate: any) =>
+                    candidate.constructor?.name === 'AngriffDialog' && candidate.isDefenseMode,
+            ) as any
+            return app?._selectedManeuverPreEffects().map((maneuver: any) => ({
+                name: maneuver.name,
+                activations: maneuver.system.preEffects.map((effect: any) => effect.activation),
+            }))
+        })
+        expect(selectedManeuvers).toContainEqual({
+            name: 'Binden',
+            activations: ['onSuccessfulDefense'],
+        })
+        // The published actor has far less VT than the attacker's AT. Make the
+        // defended outcome deterministic through the visible dialog modifier.
+        const defenseModifier = defenseDialog.locator('input[id^="modifikator-"]')
+        await defenseModifier.fill('100')
+        await defenseModifier.dispatchEvent('change')
+        await playerPage.evaluate(() => (CONFIG.Dice.randomUniform = () => 0.5))
+        const resolutionBaseline = await page.evaluate(() => game.messages.contents.length)
+        await defenseDialog
+            .locator(
+                '.modifier-summary.defense-summary.clickable-summary[data-action="verteidigen"]',
+            )
+            .click()
+        await page.waitForFunction(
+            (baseline) =>
+                game.messages.contents
+                    .slice(baseline)
+                    .some((message: any) => message.content?.includes('attack-resolution')),
+            resolutionBaseline,
+            { timeout: 15000 },
+        )
+        await page
+            .waitForFunction(
+                ({ attackerName, baselineIds }) => {
+                    const attacker = game.actors?.getName(attackerName) as any
+                    return attacker?.effects.some(
+                        (effect: any) =>
+                            effect.name === 'Binden' && !baselineIds.includes(effect.id),
+                    )
+                },
+                { attackerName: ACTOR_NAME, baselineIds: attackerBaselineEffectIds },
+                { timeout: 15000 },
+            )
+            .catch(async () => {
+                const state = await page.evaluate(
+                    ({ attackerName, defenderName }) => ({
+                        attackerEffects: game.actors
+                            ?.getName(attackerName)
+                            ?.effects.map((effect: any) => ({ id: effect.id, name: effect.name })),
+                        defenderEffects: game.actors
+                            ?.getName(defenderName)
+                            ?.effects.map((effect: any) => ({ id: effect.id, name: effect.name })),
+                        tokenEffects: canvas.tokens?.placeables
+                            ?.filter((token: any) =>
+                                [attackerName, defenderName].includes(token.actor?.name),
+                            )
+                            .map((token: any) => ({
+                                name: token.actor?.name,
+                                effects: token.actor?.effects.map((effect: any) => effect.name),
+                            })),
+                        resolution: game.messages.contents
+                            .filter((message: any) =>
+                                message.content?.includes('attack-resolution'),
+                            )
+                            .at(-1)
+                            ?.content?.slice(0, 700),
+                        rollMessages: game.messages.contents
+                            .filter((message: any) => message.rolls?.length)
+                            .slice(-4)
+                            .map((message: any) => ({
+                                id: message.id,
+                                author: message.author?.id,
+                                speaker: message.speaker,
+                                flags: message.flags?.Ilaris,
+                                total: message.rolls?.[0]?.total,
+                                dice: message.rolls?.[0]?.dice?.[0]?.results,
+                            })),
+                    }),
+                    { attackerName: ACTOR_NAME, defenderName },
+                )
+                const playerMessages = await playerPage.evaluate(() =>
+                    game.messages.contents
+                        .filter((message: any) => message.rolls?.length)
+                        .slice(-4)
+                        .map((message: any) => ({
+                            id: message.id,
+                            author: message.author?.id,
+                            flags: message.flags?.Ilaris,
+                        })),
+                )
+                throw new Error(
+                    `Binden effect missing after won defense: ${JSON.stringify({ ...state, playerMessages })}`,
+                )
+            })
+
+        const effects = await page.evaluate(
+            ({ attackerName, defenderName, attackerBaselineIds, defenderBaselineIds }) => {
+                const attacker = game.actors?.getName(attackerName) as any
+                const defender = game.actors?.getName(defenderName) as any
+                const effect = attacker?.effects.find(
+                    (entry: any) =>
+                        !attackerBaselineIds.includes(entry.id) && entry.name === 'Binden',
+                ) as any
+                return {
+                    attackerEffectCount: attacker?.effects.filter(
+                        (entry: any) =>
+                            entry.name === 'Binden' && !attackerBaselineIds.includes(entry.id),
+                    ).length,
+                    defenderEffectCount: defender?.effects.filter(
+                        (entry: any) =>
+                            entry.name === 'Binden' && !defenderBaselineIds.includes(entry.id),
+                    ).length,
+                    newDefenderEffectIds:
+                        defender?.effects
+                            .filter((entry: any) => !defenderBaselineIds.includes(entry.id))
+                            .map((entry: any) => entry.id) ?? [],
+                    effectId: effect?.id,
+                    sourceActorUuid: effect?.flags?.ilaris?.sourceActorUuid,
+                    penalty: effect?.system?.ilarisModifiers?.[0]?.value,
+                }
+            },
+            {
+                attackerName: ACTOR_NAME,
+                defenderName,
+                attackerBaselineIds: attackerBaselineEffectIds,
+                defenderBaselineIds: defenderBaselineEffectIds,
+            },
+        )
+        additionalCreatedEffects.push({
+            actorName: defenderName,
+            effectIds: effects.newDefenderEffectIds,
+        })
+        const defenderUuid = await page.evaluate(
+            (actorName) => game.actors?.getName(actorName)?.uuid,
+            defenderName,
+        )
+        expect(effects).toMatchObject({
+            attackerEffectCount: 1,
+            defenderEffectCount: 0,
+            effectId: expect.any(String),
+            sourceActorUuid: defenderUuid,
+            penalty: '-2',
+        })
+        createdEffectIds.push(effects.effectId!)
+
+        const expiry = await page.evaluate(
+            async ({ actorName, effectId }) => {
+                const actor = game.actors?.getName(actorName) as any
+                const effect = actor?.effects.get(effectId)
+                const { reduceEffectDurationForCombatant } =
+                    await import('/systems/Ilaris/scripts/effects/combat-turn-hooks.js')
+                await reduceEffectDurationForCombatant({ actor })
+                await Hooks.callAll('updateCombat', { combatants: [{ actor }] }, { turn: 0 })
+                return { effectId: effect?.id }
+            },
+            { actorName: ACTOR_NAME, effectId: effects.effectId! },
+        )
+        await page.waitForFunction(
+            ({ actorName, effectId }) => !game.actors?.getName(actorName)?.effects.get(effectId),
+            { actorName: ACTOR_NAME, effectId: expiry.effectId },
         )
     })
 

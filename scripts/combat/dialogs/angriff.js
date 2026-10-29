@@ -55,6 +55,8 @@ export class AngriffDialog extends CombatDialog {
         this.isDefenseMode = options.isDefenseMode || false
         this.attackingActor = options.attackingActor || null
         this.attackRoll = options.attackRoll || null
+        this.attackMessageId = options.attackMessageId || ''
+        this.lastDefenseMessageId = ''
         this.isHumanoid = false
         this.banishmentAgainstSummoned = false
 
@@ -439,17 +441,46 @@ export class AngriffDialog extends CombatDialog {
                 rollResult.templatePath,
                 templateData,
             )
-            await rollResult.roll.toMessage({
+            const defenseMessage = await rollResult.roll.toMessage({
                 speaker: this.speaker,
                 flavor: html_roll,
                 blind: true,
-                whisper: [game.user.id],
+                whisper: Array.from(
+                    new Set([
+                        game.user.id,
+                        ...game.users
+                            .filter((user) => user.active && user.isGM)
+                            .map((user) => user.id),
+                    ]),
+                ),
+                ...(this.attackMessageId
+                    ? {
+                          flags: {
+                              Ilaris: {
+                                  defenseResolution: {
+                                      attackMessageId: this.attackMessageId,
+                                      actorUuid: this.actor.uuid,
+                                      itemUuid: this.item.uuid,
+                                      selectedManeuvers: this._selectedManeuverPreEffects().map(
+                                          (maneuver) => ({
+                                              uuid: maneuver.uuid,
+                                              inputValue: maneuver.inputValue,
+                                          }),
+                                      ),
+                                  },
+                              },
+                          },
+                      }
+                    : {}),
             })
+            this.lastDefenseMessageId = defenseMessage.id
 
             // Store the defense roll result
             this.lastDefenseRoll = {
                 roll: rollResult.roll,
                 success: rollResult.success,
+                crit: rollResult.crit,
+                fumble: rollResult.fumble,
                 is16OrHigher: rollResult.is16OrHigher,
                 templateData: rollResult.templateData,
                 actor: this.actor,
@@ -528,6 +559,9 @@ export class AngriffDialog extends CombatDialog {
 
         // Add the reason for the result
         resultText += `<div style="font-style: italic; margin-top: 5px;">${reason}</div>`
+        const aimedHitZone = this.attackRoll?.ilarisBallisticSpell?.hitZone?.label
+        if (aimedHitZone)
+            resultText += `<div style="margin-top: 5px;">Trefferzone: ${aimedHitZone}</div>`
 
         // Add any special conditions that occurred
         const rollMessages = [
@@ -580,8 +614,8 @@ export class AngriffDialog extends CombatDialog {
                 ? this._selectedManeuverPreEffects()
                 : this.attackRoll?.ilarisManeuverPreEffects,
             defenderWins ? 'onSuccessfulDefense' : 'onConfirmedHit',
-            defenderWins ? this.actor : this.lastDefenseRoll.actor,
-            defenderWins ? this.actor : this.attackingActor,
+            defenderWins ? this.attackingActor : this.lastDefenseRoll.actor,
+            defenderWins ? this.lastDefenseRoll.actor : this.attackingActor,
             { ...outcomeRoll, success: true },
         )
         if (armedDamage) {
@@ -625,6 +659,18 @@ export class AngriffDialog extends CombatDialog {
                 (effect) => effect.activation === activation,
             )
             if (!preEffects.length) continue
+            if (
+                activation === 'onSuccessfulDefense' &&
+                !game.user.isGM &&
+                !targetActor?.canUserModify?.(game.user, 'update')
+            ) {
+                if (!this.lastDefenseMessageId) continue
+                game.socket.emit('system.Ilaris', {
+                    type: 'applyManeuverDefenseEffect',
+                    data: { defenseMessageId: this.lastDefenseMessageId },
+                })
+                continue
+            }
             await applyPreEffects(
                 triggeringRollResult ?? { success: true },
                 {

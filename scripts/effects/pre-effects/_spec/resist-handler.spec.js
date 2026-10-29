@@ -449,7 +449,6 @@ describe('resist result listener', () => {
                                     phase: 'roll',
                                     target: 'probe',
                                     value: '-4',
-                                    stacking: 'strongest-supernatural',
                                     selector: {},
                                 },
                             ],

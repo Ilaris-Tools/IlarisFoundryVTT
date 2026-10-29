@@ -34,11 +34,19 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
         > | null = null
         let createdItemId = ''
         let createdEffectId = ''
+        let casterAspBefore: number | null = null
 
         try {
             await loginAndJoinWorld(gmPage, foundryConfig)
             await loginAndJoinWorld(playerPage, playerConfig)
             await captureDiceRandomUniform(gmPage)
+            casterAspBefore = await gmPage.evaluate(async (actorName) => {
+                const actor = game.actors?.getName(actorName) as any
+                if (!actor) throw new Error(`Missing caster ${actorName}`)
+                const current = Number(actor.system?.abgeleitete?.asp_stern ?? 0)
+                await actor.update({ 'system.abgeleitete.asp_stern': 50 })
+                return current
+            }, CASTER_NAME)
             targetSelectionSetting = await enableTargetSelectionForTest(gmPage)
             await clearChatLog(gmPage)
             await playerPage.waitForFunction(() => game.messages.contents.length === 0)
@@ -87,10 +95,10 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
                 playerPage.locator('.ilaris-magic-resistance-result').last(),
             ).toContainText('Magieresistenz:')
 
-            await expect(spellDialog.locator('.magic-resistance-section')).toContainText(
-                'Magieresistenz:',
-                { timeout: 20000 },
-            )
+            const resolvedMrSection = spellDialog.locator('.magic-resistance-section')
+            await expect(resolvedMrSection).toContainText('Magieresistenz des Ziels:', {
+                timeout: 20000,
+            })
             const challenge = await gmPage.evaluate(() => {
                 const dialog = Array.from(
                     (foundry.applications as any).instances?.values() ?? [],
@@ -105,6 +113,10 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
                 magicResistance: targetMr,
                 difficulty: targetMr + challenge.d20,
             })
+            await expect(resolvedMrSection).toContainText(
+                `Magieresistenz des Ziels: ${challenge.difficulty}`,
+            )
+            await expect(resolvedMrSection).not.toContainText(`${targetMr} + ${challenge.d20}`)
 
             const firstDifficulty = challenge.difficulty
             await gmPage.evaluate(
@@ -188,7 +200,10 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
                               durationType: effect.system?.ilarisTiming?.durationType,
                               remaining: effect.system?.ilarisTiming?.remaining,
                               value: effect.system?.ilarisModifiers?.[0]?.value,
-                              stacking: effect.system?.ilarisModifiers?.[0]?.stacking,
+                              hasLocalStacking: Object.hasOwn(
+                                  effect.system?.ilarisModifiers?.[0] || {},
+                                  'stacking',
+                              ),
                           }
                         : null
                 },
@@ -199,7 +214,7 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
                 durationType: 'ownerTurns',
                 remaining: 4,
                 value: '-2',
-                stacking: 'strongest-supernatural',
+                hasLocalStacking: false,
             })
             createdEffectId = blitzEffect!.id
 
@@ -234,6 +249,20 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
             }
         } finally {
             await runE2ECleanups([
+                {
+                    name: 'restore caster energy',
+                    run: () =>
+                        casterAspBefore === null
+                            ? Promise.resolve()
+                            : gmPage.evaluate(
+                                  ({ actorName, asp }) => {
+                                      const actor = game.actors?.getName(actorName) as any
+                                      if (!actor) throw new Error(`Missing caster ${actorName}`)
+                                      return actor.update({ 'system.abgeleitete.asp_stern': asp })
+                                  },
+                                  { actorName: CASTER_NAME, asp: casterAspBefore },
+                              ),
+                },
                 {
                     name: 'remove MR test effect',
                     run: () =>
@@ -375,7 +404,15 @@ test.describe('E2E-039 · Target Magieresistenz', () => {
             const remoteRollButton = playerPage.locator('.magic-resistance-roll-button').last()
             await expect(remoteRollButton).toBeVisible({ timeout: 20000 })
             await remoteRollButton.evaluate((button: HTMLButtonElement) => button.click())
-            await expect(dialog.locator('.magic-resistance-section')).toContainText('99 +')
+            const resistanceSection = dialog.locator('.magic-resistance-section')
+            await expect(resistanceSection).toContainText(/Magieresistenz des Ziels:\s*\d+/)
+            const resistanceText = await resistanceSection.textContent()
+            const resistanceTotal = Number(
+                resistanceText?.match(/Magieresistenz des Ziels:\s*(\d+)/)?.[1],
+            )
+            expect(resistanceTotal).toBeGreaterThanOrEqual(100)
+            expect(resistanceTotal).toBeLessThanOrEqual(119)
+            expect(resistanceText).not.toContain('99 +')
 
             const before = await gmPage.evaluate((actorName) => {
                 const actor = game.actors?.getName(actorName) as any

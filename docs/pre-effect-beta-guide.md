@@ -10,6 +10,12 @@ Foundry wendet die geprüfte mechanische Wirkung nach der Probe an. Öffne das I
 
 _Im Item-Blatt werden die automatischen Wirkungen festgelegt. Der Beta-Stand darüber sagt, wie vollständig der mitgelieferte Eintrag geprüft wurde._
 
+### Übernatürliche Modifikatoren stapeln
+
+Die Welteinstellung **Übernatürliche Effekte stapeln** bestimmt die Regel für alle passenden übernatürlichen Ilaris-Modifikatoren. Im Modus **Ilaris** wirkt pro Probenkontext der stärkste positive und getrennt davon der stärkste negative Modifikator. Im Modus **Foundry** addieren sich unterschiedliche Modifikatoren. Profane Effekte und Vorteile addieren sich in beiden Modi. Ein einzelner Modifikator hat dafür keinen eigenen Schalter mehr.
+
+Vor der Beta-Veröffentlichung wurden die vorhandenen Zauber, Liturgien und Effekte auf diese Regel umgestellt. In einer bereits angelegten Testwelt müssen eigene Kopien und Active Effects ebenfalls migriert werden; anschließend darf dort kein altes lokales Stapelungsfeld verbleiben.
+
 ## Teilweise
 
 Ein Teil der Wirkung läuft automatisch, der Rest bleibt bei der Spielrunde. Der Abschnitt **Automatisierung:** im Regeltext und die Beschreibung beim Beta-Stand nennen die genaue Grenze für **dieses** Item. Lies sie vor der Anwendung; „Teilweise“ bedeutet nicht, dass sämtliche Regeln des Zaubers erledigt sind.
@@ -37,3 +43,5 @@ _Der Regeltext bleibt die Grundlage für die Entscheidung am Tisch. Strukturiert
 ## Hausregeln und bestehende Charaktere
 
 Gleichnamige Hausregel-Items erhalten keinen Beta-Stand der mitgelieferten Quelle allein durch ihren Namen. Bei importierten Charakter-Items zeigt der Stand ausdrücklich die **Kompendiumvorlage**. Prüfe die Effekte der tatsächlich verwendeten Kopie. Die Aktion **Charakter mit Kompendium synchronisieren** kann die mitgelieferten Automatisierungsfelder gezielt übernehmen; ihre Details stehen in der [vollständigen Beta-Liste](pre-effect-beta.md#hausregeln-und-bestehende-charaktere).
+
+Die korrigierten Widerstandsproben von _Fluch des Gewürms_, _Krabbelnder Schrecken_, _Hexengalle_ und _Tlalucs Odem Pestgestank_ stehen nach dem Pack-Update in den mitgelieferten Kompendien. Bereits kopierte Charakter-Items behalten ihre bisherigen Felder, bis sie gezielt mit der Kompendiumvorlage synchronisiert oder neu importiert werden. Prüfe dabei selbst veränderte Hausregel-Felder, bevor du sie ersetzt.

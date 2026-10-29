@@ -14,8 +14,8 @@ import {
     clearChatLog,
     enableTargetSelectionForTest,
     foundryConfig,
-    getActorWounds,
     loginAndJoinWorld,
+    openChatSidebar,
     openActorSheet,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
@@ -147,12 +147,38 @@ test.describe('E2E-030 · Pre-Effect Instant Healing', () => {
         ])
     })
 
-    for (const lepSystem of [false, true]) {
-        test(`Balsam heals accumulated wounds in ${lepSystem ? 'LEP' : 'wound'} mode`, async ({
-            page,
-        }) => {
-            if (lepSystem)
+    for (const healingMode of ['wounds', 'lep', 'exhaustion'] as const) {
+        test(`Balsam heals the ${healingMode} pool through its dialog`, async ({ page }) => {
+            const lepSystem = healingMode === 'lep'
+            const healthKey = healingMode === 'exhaustion' ? 'erschoepfung' : 'wunden'
+            if (healingMode === 'exhaustion') {
+                lepSystemSetting = await setFoundrySettingForTest(
+                    page,
+                    'Ilaris',
+                    'lepSystem',
+                    false,
+                )
+                await page.evaluate(async () => {
+                    const raw = game.settings.get('Ilaris', 'damageTypes')
+                    const types = JSON.parse(raw || '[]')
+                    const healingType = types.find((type: any) => type.value === 'HEALING_WOUND')
+                    if (!healingType) throw new Error('HEALING_WOUND damage type is unavailable')
+                    healingType.behavior = {
+                        ...healingType.behavior,
+                        healing: true,
+                        targetsErschoepfung: true,
+                        bypassesArmor: false,
+                    }
+                    await game.settings.set('Ilaris', 'damageTypes', JSON.stringify(types))
+                    const actor = game.actors.getName('HatAlles')
+                    await actor?.update({
+                        'system.gesundheit.wunden': 0,
+                        'system.gesundheit.erschoepfung': 1,
+                    })
+                })
+            } else if (lepSystem) {
                 lepSystemSetting = await setFoundrySettingForTest(page, 'Ilaris', 'lepSystem', true)
+            }
             const actorWindow = await openActorSheet(page, ACTOR_NAME)
             await openSpellDialog(actorWindow, SPELL_NAME)
 
@@ -184,7 +210,13 @@ test.describe('E2E-030 · Pre-Effect Instant Healing', () => {
                 CONFIG.Dice.randomUniform = () => 0.01
             })
 
-            const woundsBefore = await getActorWounds(page, ACTOR_NAME)
+            const healthBefore = await page.evaluate(
+                ({ actorName, key }) => {
+                    const actor = game.actors.getName(actorName) as any
+                    return Number(actor?.system?.gesundheit?.[key] ?? 0)
+                },
+                { actorName: ACTOR_NAME, key: healthKey },
+            )
             const messageCount = await page.evaluate(() => game.messages.contents.length)
             const rollButton = spellDialog.locator(
                 '.modifier-summary.talent-summary.clickable-summary[data-action="angreifen"]',
@@ -222,26 +254,45 @@ test.describe('E2E-030 · Pre-Effect Instant Healing', () => {
             )
 
             await page.waitForFunction(
-                ({ name, before }) => {
+                ({ name, key, before }) => {
                     const actor = game.actors.getName(name) as any
-                    return (actor?.system?.gesundheit?.wunden ?? before) < before
+                    return (actor?.system?.gesundheit?.[key] ?? before) < before
                 },
-                { name: ACTOR_NAME, before: woundsBefore.wunden },
+                { name: ACTOR_NAME, key: healthKey, before: healthBefore },
                 { timeout: 20000 },
             )
 
-            const woundsAfter = await getActorWounds(page, ACTOR_NAME)
+            const healthAfter = await page.evaluate(
+                ({ actorName, key }) => {
+                    const actor = game.actors.getName(actorName) as any
+                    return Number(actor?.system?.gesundheit?.[key] ?? 0)
+                },
+                { actorName: ACTOR_NAME, key: healthKey },
+            )
             const healingAmount = await page.evaluate(
-                ({ baseline, lepSystem }) => {
+                ({ baseline, lepSystem, healingMode }) => {
                     const healingMessage = game.messages.contents
                         .slice(baseline)
-                        .find((message: any) => (message.content ?? '').includes('Heilung'))
+                        .find(
+                            (message: any) =>
+                                (message.content ?? '').includes(
+                                    lepSystem ? 'LEP zurück' : 'heilt',
+                                ) &&
+                                (lepSystem ||
+                                    (message.content ?? '').includes(
+                                        healingMode === 'exhaustion' ? 'Erschöpfung' : 'Wunde',
+                                    )),
+                        )
                     const match = lepSystem
-                        ? (healingMessage?.content ?? '').match(/erhält\s*(\d+)\s*Heilung/)
+                        ? (healingMessage?.content ?? '').match(/erhält\s*(\d+)\s*LEP zurück/)
                         : (healingMessage?.content ?? '').match(/Heilung:\s*(\d+)/)
+                    if (!match)
+                        throw new Error(
+                            `Healing amount missing in chat: ${JSON.stringify(game.messages.contents.slice(baseline).map((message: any) => message.content))}`,
+                        )
                     return Number(match?.[1] ?? NaN)
                 },
-                { baseline: messageCount, lepSystem },
+                { baseline: messageCount, lepSystem, healingMode },
             )
             const ws = await page.evaluate((name) => {
                 const actor = game.actors.getName(name) as any
@@ -253,18 +304,32 @@ test.describe('E2E-030 · Pre-Effect Instant Healing', () => {
                   ? Math.floor((healingAmount - 1) / ws)
                   : 0
             expect(healingAmount).toBeGreaterThan(0)
-            expect(woundsAfter.wunden).toBe(Math.max(0, woundsBefore.wunden - expectedReduction))
-            expect(woundsAfter.wunden).toBe(0)
+            expect(healthAfter).toBe(Math.max(0, healthBefore - expectedReduction))
+            expect(healthAfter).toBe(0)
 
             const hasHealingMessage = await page.evaluate(
-                ({ baseline, lepSystem }) => {
+                ({ baseline, lepSystem, healingMode }) => {
                     return game.messages.contents.slice(baseline).some((message: any) => {
-                        return (message.content ?? '').includes(lepSystem ? 'Heilung' : 'heilt')
+                        const content = message.content ?? ''
+                        return lepSystem
+                            ? content.includes('LEP zurück') && !content.includes('Wunde')
+                            : healingMode === 'exhaustion'
+                              ? content.includes('heilt') && content.includes('Erschöpfung')
+                              : content.includes('heilt') && content.includes('Wunde')
                     })
                 },
-                { baseline: messageCount, lepSystem },
+                { baseline: messageCount, lepSystem, healingMode },
             )
             expect(hasHealingMessage).toBe(true)
+            if (healingMode === 'exhaustion') {
+                await openChatSidebar(page)
+                const exhaustionMessage = page
+                    .locator('.chat-message')
+                    .filter({ hasText: 'Erschöpfung' })
+                    .last()
+                await expect(exhaustionMessage).toBeVisible()
+                await expect(exhaustionMessage).toContainText('heilt 1 Erschöpfung')
+            }
         })
     }
 })

@@ -2,7 +2,6 @@ import {
     IlarisModifierPhase,
     IlarisModifierOperation,
     IlarisModifierSource,
-    IlarisModifierStacking,
     IlarisSupernaturalStackingMode,
     normalizeIlarisModifierTarget,
 } from './ilaris-modifier-constants.js'
@@ -28,6 +27,12 @@ function selectorMatches(selectorValue, contextValue) {
         return contextValue.some((value) => choices.includes(String(value)))
     }
     return choices.includes(String(contextValue || ''))
+}
+
+function attributeSelectorMatches(selectorValue, contextValue) {
+    const choices = toSelectorList(selectorValue).map((value) => value.toLowerCase())
+    if (!choices.length) return true
+    return toSelectorList(contextValue).some((value) => choices.includes(value.toLowerCase()))
 }
 
 function effectIsVorteil(effect) {
@@ -119,7 +124,8 @@ function modifierMatchesContext(modifier, context) {
     return (
         selectorMatches(selector.fertigkeit, context.fertigkeit) &&
         selectorMatches(selector.talent, context.talent) &&
-        selectorMatches(selector.attribute, context.attributes) &&
+        attributeSelectorMatches(selector.attribute, context.attributes) &&
+        selectorMatches(selector.probeKind, context.probeKind) &&
         selectorMatches(selector.situation, context.situation) &&
         selectorMatches(selector.itemId, context.itemId)
     )
@@ -169,10 +175,6 @@ export function resolveIlarisModifiers(context) {
                     sourceName: effect.name || effect.label || 'Unbenannter Effekt',
                     parsed,
                     comparisonMagnitude: getIlarisComparisonMagnitude(modifier),
-                    stacking:
-                        effectIsVorteil(effect) || source !== IlarisModifierSource.Supernatural
-                            ? IlarisModifierStacking.Add
-                            : modifier.stacking || IlarisModifierStacking.Add,
                 })
             } catch (error) {
                 invalid.push({
@@ -193,8 +195,7 @@ export function resolveIlarisModifiers(context) {
     for (const candidate of matching) {
         if (
             mode === IlarisSupernaturalStackingMode.Ilaris &&
-            candidate.source === IlarisModifierSource.Supernatural &&
-            candidate.stacking === IlarisModifierStacking.StrongestSupernatural
+            candidate.source === IlarisModifierSource.Supernatural
         ) {
             supernatural.push(candidate)
         } else {
@@ -281,10 +282,6 @@ export function resolveIlarisMultipliers(context) {
                     sourceName: effect.name || effect.label || 'Unbenannter Effekt',
                     factor,
                     comparisonMagnitude: multiplierComparisonMagnitude(factor),
-                    stacking:
-                        effectIsVorteil(effect) || source !== IlarisModifierSource.Supernatural
-                            ? IlarisModifierStacking.Add
-                            : modifier.stacking || IlarisModifierStacking.Add,
                 })
             } catch (error) {
                 invalid.push({ effect, modifier, index, reason: error.message })
@@ -299,8 +296,7 @@ export function resolveIlarisMultipliers(context) {
     for (const candidate of matching) {
         if (
             mode === IlarisSupernaturalStackingMode.Ilaris &&
-            candidate.source === IlarisModifierSource.Supernatural &&
-            candidate.stacking === IlarisModifierStacking.StrongestSupernatural
+            candidate.source === IlarisModifierSource.Supernatural
         ) {
             supernatural.push(candidate)
         } else {

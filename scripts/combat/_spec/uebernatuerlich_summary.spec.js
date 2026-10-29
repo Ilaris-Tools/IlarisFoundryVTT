@@ -49,7 +49,7 @@ describe('UebernatuerlichDialog summary context', () => {
         game.settings.get.mockReturnValue(false)
     })
 
-    function createDialog() {
+    function createDialog(system = {}, options = {}) {
         const actor = {
             type: 'held',
             system: {
@@ -82,11 +82,62 @@ describe('UebernatuerlichDialog summary context', () => {
                 kosten: '8',
                 schwierigkeit: 'variabel',
                 manoever: {},
+                ...system,
             },
         }
 
-        return new UebernatuerlichDialog(actor, item)
+        return new UebernatuerlichDialog(actor, item, options)
     }
+
+    it('preselects a valid group default and preserves an explicit dialog choice', () => {
+        const system = {
+            spellModificationGroups: [
+                { id: 'attribute', label: 'Attribut', required: true, defaultFormId: 'mu' },
+            ],
+            spellModifications: [
+                { id: 'mu', name: 'MU', group: 'attribute' },
+                { id: 'kl', name: 'KL', group: 'attribute' },
+            ],
+        }
+        const dialog = createDialog(system)
+        expect(dialog.selectedSpellModificationIds).toEqual(['mu'])
+        expect(
+            dialog
+                ._getSpellModificationTemplateContext()
+                .spellModificationGroups[0].forms.map(({ id, selected }) => ({ id, selected })),
+        ).toEqual([
+            { id: 'mu', selected: true },
+            { id: 'kl', selected: false },
+        ])
+
+        dialog.element = {
+            querySelectorAll: () => [{ value: 'kl' }],
+        }
+        dialog._updateSpellModificationSelection()
+        expect(dialog.selectedSpellModificationIds).toEqual(['kl'])
+        expect(
+            dialog
+                ._getSpellModificationTemplateContext()
+                .spellModificationGroups[0].forms.map(({ id, selected }) => ({ id, selected })),
+        ).toEqual([
+            { id: 'mu', selected: false },
+            { id: 'kl', selected: true },
+        ])
+        expect(dialog.item.system).not.toHaveProperty('selectedSpellModificationIds')
+
+        const resumed = createDialog(system, { selectedSpellModificationIds: ['kl'] })
+        expect(resumed.selectedSpellModificationIds).toEqual(['kl'])
+    })
+
+    it('does not infer a choice for a required group without a valid default', () => {
+        const dialog = createDialog({
+            spellModificationGroups: [{ id: 'attribute', label: 'Attribut', required: true }],
+            spellModifications: [{ id: 'mu', name: 'MU', group: 'attribute' }],
+        })
+
+        expect(dialog.selectedSpellModificationIds).toEqual([])
+        expect(dialog.getEffectiveSpellModificationContext().valid).toBe(false)
+    })
 
     it('builds template-ready talent and energy summary data', () => {
         const dialog = createDialog()

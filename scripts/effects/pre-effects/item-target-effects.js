@@ -161,7 +161,6 @@ export async function createItemTargetEffects({
         phase: modifier.phase || 'roll',
         target: modifier.target || 'probe',
         value: String(modifier.value ?? ''),
-        stacking: modifier.stacking || 'strongest-supernatural',
         comparisonValue: modifier.comparisonValue || '',
         selector: { ...modifier.selector, itemId: item.id },
     }))

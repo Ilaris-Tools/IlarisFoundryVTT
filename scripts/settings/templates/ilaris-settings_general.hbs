@@ -70,7 +70,7 @@
             <div class="setting-label-block">
                 <label class="setting-label" for="setting-supernatural-stacking">Übernatürliche Effekte stapeln</label>
                 <span class="setting-scope"><i class="fas fa-globe"></i> Welt</span>
-                <p class="setting-hint">Ilaris behält alle Effekte und wählt den stärksten positiven und den stärksten negativen übernatürlichen Effekt getrennt. Foundry addiert unterschiedliche Ilaris-Modifikatoren, ersetzt beim erneuten Wirken aber alle Active Effects derselben übernatürlichen Quelle.</p>
+                <p class="setting-hint">Diese Welteinstellung steuert alle übernatürlichen Ilaris-Modifikatoren. Ilaris behält die Effekte und wählt je Probenkontext den stärksten positiven und negativen Modifikator getrennt. Foundry addiert unterschiedliche Modifikatoren, ersetzt beim erneuten Wirken aber alle Active Effects derselben übernatürlichen Quelle. Profane Effekte und Vorteile addieren sich immer.</p>
             </div>
             <select id="setting-supernatural-stacking" name="general.supernaturalEffectStacking">
                 <option value="ilaris" {{#if (ifEq settings.supernaturalEffectStacking "ilaris")}}selected{{/if}}>Ilaris</option>

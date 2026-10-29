@@ -30,7 +30,6 @@
             "phase": "prepare",
             "target": "dh",
             "value": "2",
-            "stacking": "strongest-supernatural",
             "amplifiedByMaechtigeMagie": true,
             "maechtigIncrement": 1,
             "maechtigEvery": 2,

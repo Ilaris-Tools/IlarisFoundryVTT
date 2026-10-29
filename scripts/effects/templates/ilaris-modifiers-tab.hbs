@@ -39,10 +39,6 @@
                 <div class="form-fields"><input type="text" name="system.ilarisModifiers.{{@index}}.value" value="{{value}}" placeholder="z. B. +2 oder +1W6"></div>
             </div>
             <div class="form-group">
-                <label>Stapelung</label>
-                <div class="form-fields"><select name="system.ilarisModifiers.{{@index}}.stacking" {{#if ../isVorteilSource}}disabled{{/if}}>{{selectOptions ../ilarisModifierStacking selected=stacking}}</select></div>
-            </div>
-            <div class="form-group">
                 <label>Vergleichswert</label>
                 <div class="form-fields"><input type="number" name="system.ilarisModifiers.{{@index}}.comparisonValue" value="{{comparisonValue}}" step="any"></div>
             </div>

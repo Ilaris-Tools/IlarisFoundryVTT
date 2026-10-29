@@ -27,7 +27,6 @@
             "phase": "roll",
             "target": "talent",
             "value": "4",
-            "stacking": "strongest-supernatural",
             "comparisonValue": "",
             "selector": { "talent": ["Selbstbeherrschung"] },
             "amplifiedByMaechtigeMagie": true,

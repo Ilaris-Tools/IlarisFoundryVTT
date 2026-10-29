@@ -66,9 +66,8 @@ Jeder Pre-Effect hat folgende Struktur (als JSON-Array):
     "phase": "roll",            // "prepare" für explizite GS-Werte, sonst "roll"
     "target": "at",             // gs | at | vt | damage | probe | talent | mu | kl | in | ch | ff | ge | ko | kk
     "value": string,             // additive Zahl oder lineares XW6, z. B. "+2" oder "+1W6"
-    "stacking": "strongest-supernatural", // "add" | "strongest-supernatural"
     "comparisonValue": "",      // optionaler numerischer Vergleichswert
-    "selector": {"fertigkeit": [], "talent": [], "situation": []},
+    "selector": {"fertigkeit": [], "talent": [], "situation": [], "probeKind": []},
     "amplifiedByMaechtigeMagie": false,
     "maechtigBonus": "",
     "diminishedValue": "",
@@ -81,7 +80,9 @@ Optionales Feld nur bei einer eigenständigen Widerstandsprobe: "avoidTest":{"en
 
 ## Weitere validierte Beta-Formen
 - updates.zone: nur echte räumliche Zone mit shape="circle", distance > 0 und optional placement/lifecycle/duration/trigger. Ein Einzelziel ist keine Zone. Eine Zone ohne automatisierte Wirkung kann eine sichtbare Markierung sein; weitere Folgen als manual aufführen.
-- updates.spellModifications: Liste strukturierter Formen mit id, name, optional group/effectMode, profile={} und wirksamen preEffects. Bestehende Formen nicht stillschweigend überschreiben.
+- updates.spellModifications: Liste strukturierter Formen mit id, name, optional group/effectMode, profile und optionalen preEffects. Unterstütztes profile: difficulty als ganze Zahl von -12 bis 0 sowie aimedHitZone:{enabled:true}. Profile-only-Formen dürfen preEffects auslassen oder [] verwenden.
+- updates.ballistic: {"enabled":true} nur wenn der Quelltext den Zauber ausdrücklich als ballistisch beschreibt und die bestehende Einstellung noch nicht aktiviert ist. Das Feld wird separat und nur nach GM-Auswahl übernommen.
+- Für „Gezielter Strahl“ darfst du nur bei expliziter Quellregel eine Form mit profile:{"difficulty":-4,"aimedHitZone":{"enabled":true}} vorschlagen. Die Auswahl einer Trefferzone wird zur Laufzeit angezeigt und der Verteidigung zugeordnet; weitere Trefferzonenfolgen, Rüstung/Deckung und Flugbahn bleiben manuell.
 - preEffects[].marker={"enabled":true,"label":"..."}: sichtbarer Zielmarker; Erzählwirkung manuell.
 - preEffects[].itemTarget: enabled=true, types aus ${C.itemTypes.join(', ')}, changes mit Item-Pfaden ${C.itemPaths.join(', ')}. Für Item-Änderungen kein Actor-Pfad.
 - Nicht validiert in diesem Generator: Beschwörungen, komplexe Widerstandsfolgen, bewaffnete Kampfeffekte, Verbrauchsmechanik, physische Erschöpfungsintervalle und beliebige unbekannte Felder. Als manual-only oder needs-runtime einstufen; bei teilweise umsetzbaren Regeln manuelle Restregel nennen.
@@ -92,13 +93,14 @@ Optionales Feld nur bei einer eigenständigen Widerstandsprobe: "avoidTest":{"en
 - Rüstung ignorieren: einen Schadenstyp mit Verhalten "ignoriert Rüstung" verwenden
 - Buffs/Debuffs mit Dauer: instant=false, baseDuration aus Wirkungsdauer ableiten
 - Verwende "changes" nur für unbedingte, nicht-attributbasierte system.*-Pfade. Direkte Hauptattribute (MU, KL, IN, CH, FF, GE, KO, KK) gehören immer in "ilarisModifiers" und sind roll-only.
-- Kontextabhängige AT, VT, TP/Waffenschaden, Fertigkeits-, Talent- und Situationsboni gehören immer in "ilarisModifiers". Für Zauber, Liturgien und Anrufungen ist bei übernatürlicher Konkurrenz normalerweise "strongest-supernatural" zu verwenden.
+- Kontextabhängige AT, VT, TP/Waffenschaden, Fertigkeits-, Talent- und Situationsboni gehören immer in "ilarisModifiers". Die Stapelung übernatürlicher Modifikatoren bestimmt allein die Welteinstellung; gib kein lokales Stapelungsfeld aus.
 - Ein "selector" begrenzt die Wirkung auf passende Fertigkeit, Talent oder Situation; "sozialesDuell" ist eine mögliche Situation.
+- selector.probeKind kann Proben auf "attribut" oder "fertigkeit" beschränken.
 - Mächtige Magie und abgeschwächte Widerstands-Werte werden für "ilarisModifiers" genauso angegeben wie für "changes".
 - Mächtige Magie Bonus aus dem maechtig-Text extrahieren
 - avoidTest.enabled NUR wenn der Zaubertext eine eigenständige Widerstandsprobe beschreibt (nicht Magieresistenz als Schwierigkeit und nicht den Nebeneffekt eines Schadenstyps). Ohne solche Probe avoidTest vollständig weglassen.
 - Ein Nebeneffekt, der bereits dem Schadenstyp zugeordnet ist, wird durch diesen Schadenstyp ausgelöst; ihn nicht zusätzlich als eigenständige Widerstandsprobe vorschlagen.
-- Eine bestehende ballistische Einstellung ist Kontext und bleibt erhalten; dieser Generator bietet kein update-Feld für ballistic. Ballistische Regeln nicht als fehlende Automatisierung einstufen, wenn ballistic bereits aktiviert ist.
+- Eine bestehende ballistische Einstellung ist Kontext und bleibt erhalten, sofern ballistic nicht ausdrücklich als eigenes akzeptiertes Update vorgeschlagen wurde. Wenn ballistic bereits aktiviert ist, keine erneute Änderung vorschlagen und die vorhandene Ballistik als bereits automatisierten Kontext (narrative) beschreiben. Nur Flugbahn, Deckung und weitere nicht unterstützte Folgen als manual-rest nennen.
 - Automatische Änderung nur für Felder und Werte aus diesem Vertrag; jede unsichere Regel als manual markieren.`
 
     const source = {

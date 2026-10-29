@@ -21,6 +21,10 @@ const liturgySourceDirectory = join(process.cwd(), 'comp_packs', 'liturgien-und-
 const weaponSourceDirectory = join(process.cwd(), 'comp_packs', 'waffen', '_source')
 const itemSourceDirectory = join(process.cwd(), 'comp_packs', 'gegenstande', '_source')
 const creatureSourceDirectory = join(process.cwd(), 'comp_packs', 'kreaturen', '_source')
+const skillSourceDirectories = [
+    'fertigkeiten-und-talente',
+    'fertigkeiten-und-talente-advanced',
+].map((pack) => join(process.cwd(), 'comp_packs', pack, '_source'))
 
 function readSpell(filename) {
     return JSON.parse(readFileSync(join(spellSourceDirectory, filename), 'utf8'))
@@ -56,6 +60,64 @@ function expectDamageChange(preEffect, { value, damageType, maechtigBonus = '' }
 }
 
 describe('reviewed supported spell pre-effect source data', () => {
+    it('keeps every enabled spell and liturgy resistance check linked to configured skill and talent data', () => {
+        const configuredSkills = new Set()
+        const configuredTalents = new Map()
+        for (const directory of skillSourceDirectories) {
+            for (const filename of readdirSync(directory).filter((name) =>
+                name.endsWith('.json'),
+            )) {
+                const entry = JSON.parse(readFileSync(join(directory, filename), 'utf8'))
+                if (entry.type === 'fertigkeit') configuredSkills.add(entry.name)
+                if (entry.type === 'talent')
+                    configuredTalents.set(entry.name, entry.system?.fertigkeit)
+            }
+        }
+
+        const enabledChecks = []
+        for (const directory of [spellSourceDirectory, liturgySourceDirectory]) {
+            for (const filename of readdirSync(directory).filter((name) =>
+                name.endsWith('.json'),
+            )) {
+                const item = JSON.parse(readFileSync(join(directory, filename), 'utf8'))
+                for (const preEffect of item.system?.preEffects || []) {
+                    if (preEffect.avoidTest?.enabled) {
+                        enabledChecks.push({ item: item.name, avoidTest: preEffect.avoidTest })
+                    }
+                }
+            }
+        }
+
+        expect(enabledChecks.map(({ item }) => item).sort()).toEqual([
+            'Aeolitus Windgebraus',
+            'Fluch des Gewürms',
+            'Hexengalle',
+            'Krabbelnder Schrecken',
+            'Tlalucs Odem Pestgestank',
+        ])
+        for (const { item, avoidTest } of enabledChecks) {
+            if (avoidTest.talent) {
+                expect(configuredSkills.has(avoidTest.fertigkeit)).toBe(true)
+                expect(configuredTalents.get(avoidTest.talent)).toBe(avoidTest.fertigkeit)
+            } else {
+                expect(avoidTest.fertigkeit).toBe('')
+                expect(avoidTest.attribut).toBe('KK')
+            }
+            if (item === 'Fluch des Gewürms' || item === 'Krabbelnder Schrecken') {
+                expect(avoidTest).toMatchObject({
+                    fertigkeit: 'Selbstbeherrschung',
+                    talent: 'Willenskraft',
+                })
+            }
+            if (item === 'Hexengalle' || item === 'Tlalucs Odem Pestgestank') {
+                expect(avoidTest).toMatchObject({
+                    fertigkeit: 'Selbstbeherrschung',
+                    talent: 'Zähigkeit',
+                })
+            }
+        }
+    })
+
     it('limits Brazoraghs Hieb to an owned melee weapon while scaling its damage bonus', () => {
         const spell = readSpell('Brazoraghs_Hieb_ap7DIMYTNnDQ04Rh.json')
         const profile = spell.system.preEffects[0].itemTarget
@@ -164,13 +226,13 @@ describe('reviewed supported spell pre-effect source data', () => {
         expect(spell.system.text).toContain('MR-16-Gegenprobe')
     })
 
-    it('applies Attributo Mächtige scaling to every base and Tiergeist attribute choice', () => {
+    it('defaults Attributo to MU and scopes every amplified attribute and skill modifier', () => {
         const files = [
             'Attributo_Eez4aStXBRDyv7w4.json',
             'Attributo__Tiergeist__wOgQVikKBkL7190O.json',
         ]
         const attributes = ['MU', 'KL', 'IN', 'CH', 'FF', 'GE', 'KO', 'KK']
-        const resolvedBonus = (modifier, stage, target, attribute) =>
+        const resolvedBonus = (modifiers, stage, target, attribute, probeKind, stackingMode) =>
             resolveIlarisModifiers({
                 actor: {
                     allApplicableEffects: () => [
@@ -178,34 +240,68 @@ describe('reviewed supported spell pre-effect source data', () => {
                             name: 'Attributo',
                             system: {
                                 ilarisSource: 'uebernatuerlich',
-                                ilarisModifiers: [
-                                    {
-                                        ...modifier,
-                                        value: materializePreEffectValue(modifier, stage),
-                                    },
-                                ],
+                                ilarisModifiers: modifiers.map((modifier) => ({
+                                    ...modifier,
+                                    value: materializePreEffectValue(modifier, stage),
+                                })),
                             },
                         },
                     ],
                 },
                 phase: 'roll',
                 target,
+                probeKind,
                 attributes: [attribute],
-                stackingMode: 'ilaris',
+                stackingMode,
             }).value
 
         for (const file of files) {
             const spell = readSpell(file)
+            expect(spell.system.spellModificationGroups).toEqual([
+                { id: 'attribute', label: 'Attribut', required: true, defaultFormId: 'mu' },
+            ])
             expect(spell.system.spellModifications.map((choice) => choice.name)).toEqual(attributes)
             for (const choice of spell.system.spellModifications) {
                 const [attributeBonus, skillBonus] = choice.preEffects[0].ilarisModifiers
+                expect(attributeBonus.selector).toEqual({ probeKind: 'attribut' })
+                expect(skillBonus.selector).toEqual({
+                    probeKind: 'fertigkeit',
+                    attribute: [choice.name],
+                })
                 for (const stage of [0, 1, 2]) {
-                    expect(resolvedBonus(attributeBonus, stage, choice.id, choice.name)).toBe(
-                        2 + 2 * stage,
-                    )
-                    expect(resolvedBonus(skillBonus, stage, 'probe', choice.name)).toBe(1 + stage)
+                    for (const stackingMode of ['ilaris', 'foundry']) {
+                        expect(
+                            resolvedBonus(
+                                [attributeBonus, skillBonus],
+                                stage,
+                                choice.id,
+                                choice.name,
+                                'attribut',
+                                stackingMode,
+                            ),
+                        ).toBe(2 + 2 * stage)
+                        expect(
+                            resolvedBonus(
+                                [attributeBonus, skillBonus],
+                                stage,
+                                'probe',
+                                choice.name,
+                                'fertigkeit',
+                                stackingMode,
+                            ),
+                        ).toBe(1 + stage)
+                        expect(
+                            resolvedBonus(
+                                [attributeBonus, skillBonus],
+                                stage,
+                                'probe',
+                                'MU',
+                                'fertigkeit',
+                                stackingMode,
+                            ),
+                        ).toBe(choice.name === 'MU' ? 1 + stage : 0)
+                    }
                 }
-                expect(resolvedBonus(skillBonus, 2, 'probe', 'wrong attribute')).toBe(0)
             }
         }
     })
@@ -717,7 +813,6 @@ describe('reviewed supported spell pre-effect source data', () => {
                 phase: 'prepare',
                 target: 'rs',
                 value: '1',
-                stacking: 'strongest-supernatural',
                 amplifiedByMaechtigeMagie: true,
                 maechtigBonus: '+1',
                 maechtigEvery: 2,
@@ -796,7 +891,6 @@ describe('reviewed supported spell pre-effect source data', () => {
                             phase: 'prepare',
                             target: 'dh',
                             value: '2',
-                            stacking: 'strongest-supernatural',
                             amplifiedByMaechtigeMagie: true,
                             maechtigIncrement: 1,
                             maechtigEvery: 2,
@@ -831,7 +925,6 @@ describe('reviewed supported spell pre-effect source data', () => {
                         phase: 'prepare',
                         target: 'dh',
                         value: '2',
-                        stacking: 'strongest-supernatural',
                     }),
                 ],
             },
@@ -887,7 +980,8 @@ describe('reviewed supported spell pre-effect source data', () => {
                     instant: false,
                     avoidTest: expect.objectContaining({
                         enabled: true,
-                        fertigkeit: 'Zähigkeit',
+                        fertigkeit: 'Selbstbeherrschung',
+                        talent: 'Zähigkeit',
                         resistDifficulty: 16,
                     }),
                     changes: [],
@@ -1036,7 +1130,8 @@ describe('reviewed supported spell pre-effect source data', () => {
                     baseDuration: 2,
                     instant: false,
                     avoidTest: expect.objectContaining({
-                        fertigkeit: 'Zähigkeit',
+                        fertigkeit: 'Selbstbeherrschung',
+                        talent: 'Zähigkeit',
                         resistDifficulty: 16,
                     }),
                     changes: [],
@@ -1053,7 +1148,8 @@ describe('reviewed supported spell pre-effect source data', () => {
                 baseDuration: 16,
                 instant: false,
                 avoidTest: expect.objectContaining({
-                    fertigkeit: 'Willenskraft',
+                    fertigkeit: 'Selbstbeherrschung',
+                    talent: 'Willenskraft',
                     diminishedOnly: false,
                     resistDifficulty: 16,
                 }),
@@ -1075,6 +1171,10 @@ describe('reviewed supported spell pre-effect source data', () => {
             expect.arrayContaining([
                 expect.objectContaining({
                     baseDuration: 16,
+                    avoidTest: expect.objectContaining({
+                        fertigkeit: 'Selbstbeherrschung',
+                        talent: 'Willenskraft',
+                    }),
                     resistanceOutcomes: expect.objectContaining({
                         failure: expect.objectContaining({
                             marker: expect.objectContaining({ id: 'handlungsunfaehig' }),
@@ -1374,7 +1474,6 @@ describe('reviewed supported spell pre-effect source data', () => {
                         phase: 'roll',
                         target: 'probe',
                         value: '-2',
-                        stacking: 'strongest-supernatural',
                         selector: {},
                         amplifiedByMaechtigeMagie: true,
                         maechtigBonus: '-1',
@@ -1400,7 +1499,6 @@ describe('reviewed supported spell pre-effect source data', () => {
                         phase: 'roll',
                         target: 'probe',
                         value: '-4',
-                        stacking: 'add',
                         selector: {},
                     }),
                 ],
@@ -1440,7 +1538,6 @@ describe('reviewed supported spell pre-effect source data', () => {
                     phase: 'prepare',
                     target: 'gs',
                     value: '4',
-                    stacking: 'strongest-supernatural',
                     amplifiedByMaechtigeMagie: true,
                     maechtigBonus: '+2',
                 }),
@@ -1479,7 +1576,6 @@ describe('reviewed supported spell pre-effect source data', () => {
                     phase: 'roll',
                     target: 'talent',
                     value: '4',
-                    stacking: 'strongest-supernatural',
                     selector: { talent: talents },
                     amplifiedByMaechtigeMagie: true,
                     maechtigBonus: '+2',
@@ -1570,7 +1666,6 @@ describe('reviewed supported spell pre-effect source data', () => {
                             phase: 'roll',
                             target: 'probe',
                             value: '-8',
-                            stacking: 'strongest-supernatural',
                             selector: { fertigkeit: 'Dämonisch' },
                             amplifiedByMaechtigeMagie: true,
                             maechtigBonus: '-4',
@@ -1661,7 +1756,6 @@ describe('reviewed supported spell pre-effect source data', () => {
                         phase: 'prepare',
                         target: 'mr',
                         value: '4',
-                        stacking: 'strongest-supernatural',
                         amplifiedByMaechtigeMagie: true,
                         maechtigBonus: '+2',
                     }),

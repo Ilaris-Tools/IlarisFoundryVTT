@@ -22,7 +22,8 @@
       {
         "id": "attribute",
         "label": "Attribut",
-        "required": true
+        "required": true,
+        "defaultFormId": "mu"
       }
     ],
     "spellModifications": [
@@ -45,8 +46,7 @@
                 "value": "+2",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+2",
-                "stacking": "strongest-supernatural",
-                "selector": {}
+                "selector": { "probeKind": "attribut" }
               },
               {
                 "phase": "roll",
@@ -54,10 +54,7 @@
                 "value": "+1",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+1",
-                "stacking": "strongest-supernatural",
-                "selector": {
-                  "attribute": ["MU"]
-                }
+                "selector": { "probeKind": "fertigkeit", "attribute": ["MU"] }
               }
             ]
           }
@@ -82,8 +79,7 @@
                 "value": "+2",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+2",
-                "stacking": "strongest-supernatural",
-                "selector": {}
+                "selector": { "probeKind": "attribut" }
               },
               {
                 "phase": "roll",
@@ -91,10 +87,7 @@
                 "value": "+1",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+1",
-                "stacking": "strongest-supernatural",
-                "selector": {
-                  "attribute": ["KL"]
-                }
+                "selector": { "probeKind": "fertigkeit", "attribute": ["KL"] }
               }
             ]
           }
@@ -119,8 +112,7 @@
                 "value": "+2",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+2",
-                "stacking": "strongest-supernatural",
-                "selector": {}
+                "selector": { "probeKind": "attribut" }
               },
               {
                 "phase": "roll",
@@ -128,10 +120,7 @@
                 "value": "+1",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+1",
-                "stacking": "strongest-supernatural",
-                "selector": {
-                  "attribute": ["IN"]
-                }
+                "selector": { "probeKind": "fertigkeit", "attribute": ["IN"] }
               }
             ]
           }
@@ -156,8 +145,7 @@
                 "value": "+2",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+2",
-                "stacking": "strongest-supernatural",
-                "selector": {}
+                "selector": { "probeKind": "attribut" }
               },
               {
                 "phase": "roll",
@@ -165,10 +153,7 @@
                 "value": "+1",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+1",
-                "stacking": "strongest-supernatural",
-                "selector": {
-                  "attribute": ["CH"]
-                }
+                "selector": { "probeKind": "fertigkeit", "attribute": ["CH"] }
               }
             ]
           }
@@ -193,8 +178,7 @@
                 "value": "+2",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+2",
-                "stacking": "strongest-supernatural",
-                "selector": {}
+                "selector": { "probeKind": "attribut" }
               },
               {
                 "phase": "roll",
@@ -202,10 +186,7 @@
                 "value": "+1",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+1",
-                "stacking": "strongest-supernatural",
-                "selector": {
-                  "attribute": ["FF"]
-                }
+                "selector": { "probeKind": "fertigkeit", "attribute": ["FF"] }
               }
             ]
           }
@@ -230,8 +211,7 @@
                 "value": "+2",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+2",
-                "stacking": "strongest-supernatural",
-                "selector": {}
+                "selector": { "probeKind": "attribut" }
               },
               {
                 "phase": "roll",
@@ -239,10 +219,7 @@
                 "value": "+1",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+1",
-                "stacking": "strongest-supernatural",
-                "selector": {
-                  "attribute": ["GE"]
-                }
+                "selector": { "probeKind": "fertigkeit", "attribute": ["GE"] }
               }
             ]
           }
@@ -267,8 +244,7 @@
                 "value": "+2",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+2",
-                "stacking": "strongest-supernatural",
-                "selector": {}
+                "selector": { "probeKind": "attribut" }
               },
               {
                 "phase": "roll",
@@ -276,10 +252,7 @@
                 "value": "+1",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+1",
-                "stacking": "strongest-supernatural",
-                "selector": {
-                  "attribute": ["KO"]
-                }
+                "selector": { "probeKind": "fertigkeit", "attribute": ["KO"] }
               }
             ]
           }
@@ -304,8 +277,7 @@
                 "value": "+2",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+2",
-                "stacking": "strongest-supernatural",
-                "selector": {}
+                "selector": { "probeKind": "attribut" }
               },
               {
                 "phase": "roll",
@@ -313,10 +285,7 @@
                 "value": "+1",
                 "amplifiedByMaechtigeMagie": true,
                 "maechtigBonus": "+1",
-                "stacking": "strongest-supernatural",
-                "selector": {
-                  "attribute": ["KK"]
-                }
+                "selector": { "probeKind": "fertigkeit", "attribute": ["KK"] }
               }
             ]
           }

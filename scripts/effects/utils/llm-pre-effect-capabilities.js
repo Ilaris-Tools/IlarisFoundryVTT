@@ -1,7 +1,6 @@
 import {
     IlarisModifierOperation,
     IlarisModifierPhase,
-    IlarisModifierStacking,
     IlarisModifierTarget,
 } from './ilaris-modifier-constants.js'
 
@@ -9,7 +8,7 @@ import {
 export const LLM_PRE_EFFECT_CAPABILITIES = Object.freeze({
     classifications: ['complete', 'bounded-partial', 'marker-only', 'manual-only', 'needs-runtime'],
     statuses: ['automated', 'manual', 'narrative'],
-    updateFields: ['preEffects', 'zone', 'spellModifications'],
+    updateFields: ['preEffects', 'zone', 'spellModifications', 'ballistic'],
     preEffectFields: [
         'baseDuration',
         'durationType',
@@ -37,7 +36,6 @@ export const LLM_PRE_EFFECT_CAPABILITIES = Object.freeze({
         'phase',
         'target',
         'value',
-        'stacking',
         'selector',
         'operation',
         'amplifiedByMaechtigeMagie',
@@ -48,8 +46,9 @@ export const LLM_PRE_EFFECT_CAPABILITIES = Object.freeze({
     ],
     modifierTargets: Object.values(IlarisModifierTarget),
     modifierPhases: Object.values(IlarisModifierPhase),
-    modifierStacking: Object.values(IlarisModifierStacking),
     modifierOperations: Object.values(IlarisModifierOperation),
+    modifierSelectorFields: ['fertigkeit', 'talent', 'situation', 'attribute', 'probeKind'],
+    probeKinds: ['attribut', 'fertigkeit'],
     changeTypes: ['add', 'custom', 'multiply', 'override'],
     itemTypes: ['nahkampfwaffe', 'fernkampfwaffe', 'ruestung'],
     itemPaths: ['system.haerte', 'system.schadenBonus', 'system.rs', 'system.schadenstyp'],

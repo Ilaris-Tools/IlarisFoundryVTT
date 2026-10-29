@@ -64,7 +64,10 @@
 
     <fieldset class="foundry-duration">
         <legend>Foundry-Dauer</legend>
-        <p class="hint">Diese Werte haben keine Wirkung auf die Ilaris-Mechanik. Ilaris rechnet ausschließlich mit den Initiativephasen oben. Foundry und Module können die Werte dennoch verwenden.</p>
+        <div class="foundry-duration-warning" role="note">
+            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+            <p>Diese Werte haben keine Wirkung auf die Ilaris-Mechanik. Ilaris rechnet ausschließlich mit den Initiativephasen oben. Foundry und Module können die Werte dennoch verwenden.</p>
+        </div>
         <div class="form-group slim duration" data-duration>
             <label class="flexrow" for="{{rootId}}-duration.value">
                 <span>{{localize "EFFECT.DURATION.Label"}}</span>

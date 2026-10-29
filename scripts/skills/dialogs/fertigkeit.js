@@ -259,6 +259,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             actor: this.actor,
             phase: IlarisModifierPhase.Roll,
             target: Array.from(targets),
+            probeKind: this.probeType === 'attribut' ? 'attribut' : 'fertigkeit',
             fertigkeit: this.fertigkeitName,
             talent,
             attributes: this.attributeTargets,

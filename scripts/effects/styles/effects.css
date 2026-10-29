@@ -82,6 +82,27 @@
   margin-bottom: 10px;
 }
 
+.ilaris-effect-config .foundry-duration-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin: 0.5rem 0 1rem;
+  padding: 0.65rem 0.8rem;
+  color: var(--color-text-warning, var(--color-text-primary));
+  background: color-mix(in srgb, var(--color-level-warning, #b7791f) 14%, transparent);
+  border-inline-start: 3px solid var(--color-level-warning, #b7791f);
+  border-radius: 3px;
+}
+
+.ilaris-effect-config .foundry-duration-warning > i {
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+}
+
+.ilaris-effect-config .foundry-duration-warning > p {
+  margin: 0;
+}
+
 .ilaris-effect-config .ilaris-modifier-card {
   position: relative;
   margin: 10px 0;

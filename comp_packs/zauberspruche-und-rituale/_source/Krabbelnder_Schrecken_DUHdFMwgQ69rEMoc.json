@@ -25,8 +25,8 @@
         "ilarisModifiers": [],
         "avoidTest": {
           "enabled": true,
-          "fertigkeit": "Willenskraft",
-          "talent": "",
+          "fertigkeit": "Selbstbeherrschung",
+          "talent": "Willenskraft",
           "attribut": "",
           "diminishedOnly": false,
           "resistDifficulty": 16
@@ -54,7 +54,6 @@
                 "phase": "roll",
                 "target": "probe",
                 "value": "-4",
-                "stacking": "strongest-supernatural",
                 "comparisonValue": "",
                 "selector": {},
                 "amplifiedByMaechtigeMagie": false,

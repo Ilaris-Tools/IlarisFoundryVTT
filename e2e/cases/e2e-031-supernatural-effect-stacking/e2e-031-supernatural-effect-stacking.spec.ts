@@ -44,7 +44,6 @@ test.describe('E2E-031 - Supernatural effect stacking', () => {
                             phase: 'roll',
                             target: 'at',
                             value,
-                            stacking: 'strongest-supernatural',
                             selector: {},
                         },
                     ],
@@ -55,6 +54,16 @@ test.describe('E2E-031 - Supernatural effect stacking', () => {
                 makeEffect('E2E Mirakel +8', '8'),
                 makeEffect('E2E Fluch -5', '-5'),
                 makeEffect('E2E Fluch -3', '-3'),
+                {
+                    ...makeEffect('E2E profan +1', '1'),
+                    system: {
+                        ilarisSource: 'ordinary',
+                        ilarisModifiers: [
+                            { phase: 'roll', target: 'at', value: '1', selector: {} },
+                        ],
+                    },
+                    flags: { ilaris: { sourceType: 'ordinary' } },
+                },
             ])
             return created.map((effect: any) => effect.id)
         }, ACTOR_NAME)
@@ -111,6 +120,7 @@ test.describe('E2E-031 - Supernatural effect stacking', () => {
     }) => {
         const ilaris = await readCombatContext(page)
 
+        expect(ilaris.value).toBe(4)
         expect(ilaris.selected).toEqual(expect.arrayContaining(['E2E Mirakel +8', 'E2E Fluch -5']))
         expect(ilaris.suppressed).toContain('E2E Fluch -3')
         expect(ilaris.attackRows).toEqual(
@@ -127,7 +137,7 @@ test.describe('E2E-031 - Supernatural effect stacking', () => {
         await expect(attackSummary).toContainText('Ilaris: E2E Mirakel +8')
         await expect(attackSummary).toContainText('Ilaris: E2E Fluch -5')
         await expect(attackSummary).not.toContainText('Ilaris: E2E Fluch -3')
-        const disclosure = attackSummary.locator('details.ilaris-suppression-ledger')
+        const disclosure = attackSummary.locator('..').locator('details.ilaris-suppression-ledger')
         await disclosure.locator('summary').click()
         await expect(disclosure).toContainText('E2E Fluch -3')
 
@@ -136,9 +146,21 @@ test.describe('E2E-031 - Supernatural effect stacking', () => {
         )
         const foundry = await readCombatContext(page)
 
+        expect(foundry.value).toBe(1)
         expect(foundry.selected).toEqual(
             expect.arrayContaining(['E2E Mirakel +8', 'E2E Fluch -5', 'E2E Fluch -3']),
         )
         expect(foundry.suppressed).toHaveLength(0)
+
+        const localStackingKeys = await page.evaluate((actorName) => {
+            const actor = game.actors.getName(actorName)
+            if (!actor) throw new Error(`Actor not found: ${actorName}`)
+            return Array.from(actor.effects).flatMap((effect: any) =>
+                (effect.system?.ilarisModifiers || [])
+                    .filter((modifier: any) => Object.hasOwn(modifier, 'stacking'))
+                    .map(() => effect.name),
+            )
+        }, ACTOR_NAME)
+        expect(localStackingKeys).toEqual([])
     })
 })

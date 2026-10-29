@@ -743,6 +743,7 @@ describe('pre-effect processor', () => {
             target,
             {
                 changes: [{ key: 'system.modifikatoren.nahkampfmod', type: 'add', value: '-1' }],
+                ilarisModifiers: [{ phase: 'roll', target: 'vt', value: '-1' }],
                 ilarisEnding: { type: 'opposedEscape' },
             },
             { uuid: 'Actor.grappler' },
@@ -756,6 +757,8 @@ describe('pre-effect processor', () => {
         )
 
         const created = global.ActiveEffect.createDocuments.mock.calls[0][0][0]
+        expect(created.system.ilarisSource).toBe('ordinary')
+        expect(created.system.ilarisModifiers[0]).not.toHaveProperty('stacking')
         expect(created.flags.ilaris).toMatchObject({
             sourceType: 'maneuver',
             maneuverUuid: 'Compendium.Ilaris.manover.Item.umklammern',
@@ -983,7 +986,6 @@ describe('pre-effect processor', () => {
                         phase: 'prepare',
                         target: 'dh',
                         value: '2',
-                        stacking: 'strongest-supernatural',
                         amplifiedByMaechtigeMagie: true,
                         maechtigIncrement: 1,
                         maechtigEvery: 2,
@@ -1124,7 +1126,6 @@ describe('pre-effect processor', () => {
                         phase: 'roll',
                         target: 'at',
                         value: '2',
-                        stacking: 'strongest-supernatural',
                         amplifiedByMaechtigeMagie: true,
                         maechtigBonus: '+1',
                         diminishedValue: '1',
@@ -1134,7 +1135,6 @@ describe('pre-effect processor', () => {
                         phase: 'prepare',
                         target: 'gs',
                         value: '0.5',
-                        stacking: 'strongest-supernatural',
                         amplifiedByMaechtigeMagie: true,
                         maechtigFactor: '0.5',
                     },

@@ -30,7 +30,6 @@
             "phase": "roll",
             "target": "at",
             "value": "2",
-            "stacking": "strongest-supernatural",
             "selector": {},
             "amplifiedByMaechtigeMagie": true,
             "maechtigBonus": "+1"

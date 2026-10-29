@@ -243,7 +243,6 @@ describe('IlarisActiveEffectConfig._getIlarisTimingData', () => {
                         phase: 'roll',
                         target: 'at',
                         value: '2',
-                        stacking: 'strongest-supernatural',
                     },
                 ],
             },
@@ -253,9 +252,8 @@ describe('IlarisActiveEffectConfig._getIlarisTimingData', () => {
         const context = await cfg._prepareContext({})
 
         expect(context.ilarisSource).toBe('ordinary')
-        expect(context.ilarisModifiers).toEqual([
-            expect.objectContaining({ target: 'at', stacking: 'add' }),
-        ])
+        expect(context.ilarisModifiers).toEqual([expect.objectContaining({ target: 'at' })])
+        expect(context.ilarisModifiers[0]).not.toHaveProperty('stacking')
         expect(cfg.document.changes).toEqual([
             { key: 'system.modifikatoren.manuellermod', value: '1' },
         ])

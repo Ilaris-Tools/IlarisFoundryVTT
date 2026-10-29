@@ -198,6 +198,8 @@ async function resolveCountercheck(
     await expect(escapeDialog).toBeVisible({ timeout: 15000 })
     await escapeDialog.locator('[data-action="previewClick"]').click()
 
+    // The Actor sheet used to start the escape can cover the chat action.
+    await closeOpenApplications(page)
     await openChatSidebar(page)
     const counterPrompt = page.locator('.ilaris-opposed-escape-button').last()
     await expect(counterPrompt).toBeVisible({ timeout: 15000 })
@@ -377,7 +379,10 @@ test.describe('E2E-045 · Fesselranken Pre-Effect', () => {
                               modifier: current.system?.ilarisModifiers?.[0]
                                   ? {
                                         value: current.system.ilarisModifiers[0].value,
-                                        stacking: current.system.ilarisModifiers[0].stacking,
+                                        hasLocalStacking: Object.hasOwn(
+                                            current.system.ilarisModifiers[0],
+                                            'stacking',
+                                        ),
                                     }
                                   : null,
                               ending: current.system?.ilarisEnding?.type,
@@ -392,7 +397,7 @@ test.describe('E2E-045 · Fesselranken Pre-Effect', () => {
                 durationType: 'ownerTurns',
                 remaining: 4,
                 changes: [{ key: 'system.abgeleitete.gs', value: '0' }],
-                modifier: { value: '-4', stacking: 'add' },
+                modifier: { value: '-4', hasLocalStacking: false },
                 ending: 'opposedEscape',
             })
             createdEffectId = effect!.id

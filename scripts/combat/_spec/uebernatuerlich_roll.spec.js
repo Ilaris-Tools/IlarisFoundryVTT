@@ -372,6 +372,34 @@ describe('UebernatuerlichDialog roll execution', () => {
         )
     })
 
+    test('associates an explicitly selected aimed hit zone with the target defense roll', () => {
+        global.CONFIG.ILARIS.trefferzonen = { 6: 'Kopf' }
+        const dialog = Object.create(UebernatuerlichDialog.prototype)
+        dialog.actor = { id: 'caster' }
+        dialog.item = { name: 'Ignifaxius' }
+        dialog.selectedSpellModificationIds = ['gezielter-strahl']
+        dialog.aimedHitZoneSelection = '6'
+        dialog.getSelectedSpellModificationId = () => 'gezielter-strahl'
+        dialog.getEffectiveSpellModificationContext = () => ({
+            profile: { ballistic: { enabled: true }, aimedHitZone: { enabled: true } },
+            preEffects: [],
+        })
+        const roll = dialog.createBallisticTargetRoll(
+            { success: true },
+            {
+                actorId: 'target-actor',
+                tokenId: 'target-token',
+                name: 'Ziel',
+            },
+        )
+
+        expect(roll.ilarisBallisticSpell).toMatchObject({
+            targetActorId: 'target-actor',
+            targetTokenId: 'target-token',
+            hitZone: { value: '6', label: 'Kopf' },
+        })
+    })
+
     test('rejects a missing required spell-form choice before mutating maneuver state', async () => {
         const item = {
             name: 'Attributo',

@@ -33,7 +33,6 @@
             "phase": "roll",
             "target": "probe",
             "value": "-2",
-            "stacking": "strongest-supernatural",
             "selector": {
               "fertigkeit": "Autorität"
             },
@@ -44,7 +43,6 @@
             "phase": "roll",
             "target": "probe",
             "value": "-2",
-            "stacking": "strongest-supernatural",
             "selector": {
               "fertigkeit": "Beeinflussung"
             },
@@ -55,7 +53,6 @@
             "phase": "roll",
             "target": "probe",
             "value": "-2",
-            "stacking": "strongest-supernatural",
             "selector": {
               "fertigkeit": "Gebräuche"
             },

@@ -2,9 +2,15 @@
     <h3>KI-Vorschlag prüfen</h3>
     <p><strong>Einstufung:</strong> {{review.classification}}</p>
     <p class="hint">Vergleiche die Regeln mit dem Zaubertext. Die KI kann Regeln falsch einordnen.</p>
+    <h4>Erkannte Regeln</h4>
     <ul class="llm-review-rules">
         {{#each review.rules as |rule|}}
-        <li><strong>{{rule.statusLabel}}:</strong> {{rule.source}} — {{rule.explanation}}</li>
+        <li>
+            <strong>{{rule.statusLabel}}:</strong> {{rule.source}} — {{rule.explanation}}
+            {{#if rule.updateLabels.length}}
+            <div class="hint">Vorgeschlagene Felder (noch nicht geschrieben): {{#each rule.updateLabels}}{{#unless @first}}, {{/unless}}{{this}}{{/each}}</div>
+            {{/if}}
+        </li>
         {{/each}}
     </ul>
     {{#if review.applicable}}
@@ -13,9 +19,16 @@
         <fieldset class="llm-review-field">
             <legend>{{field.label}}</legend>
             <label>
-                <input type="checkbox" class="llm-review-field" data-field="{{field.name}}" {{checked field.selectedByDefault}} />
-                Dieses Feld übernehmen{{#if field.requiresOptIn}} (bestehende Werte ersetzen){{/if}}
+                <input type="checkbox" class="llm-review-field" data-field="{{field.name}}" {{checked field.selectedByDefault}} {{#if field.hasConflicts}}disabled{{/if}} />
+                Nach GM-Freigabe schreiben{{#if field.requiresOptIn}}{{#unless field.mergeMode}} (bisherige Werte dieses Felds ersetzen){{/unless}}{{/if}}
             </label>
+            {{#if field.mergeMode}}<p class="hint">Neue Formen werden ergänzt; bestehende Formen bleiben erhalten.</p>{{/if}}
+            {{#if field.hasConflicts}}
+            <p class="notification warning">Dieses Feld hat einen Konflikt. Es wird nicht überschrieben. Bitte die vorhandene Form im Item ausdrücklich auflösen, den Vorschlag schließen und danach neu erzeugen.</p>
+            <ul class="llm-review-conflicts">
+                {{#each field.conflicts}}<li>{{label}}: {{name}} (bestehende ID: {{existingId}})</li>{{/each}}
+            </ul>
+            {{/if}}
             <div class="llm-review-comparison">
                 <div><h4>Bisher</h4><pre>{{field.oldJson}}</pre></div>
                 <div><h4>Vorschlag</h4><pre>{{field.newJson}}</pre></div>

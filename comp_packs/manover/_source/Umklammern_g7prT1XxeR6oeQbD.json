@@ -51,7 +51,6 @@
             "target": "probe",
             "value": "-1",
             "scaleWithInput": true,
-            "stacking": "add",
             "comparisonValue": "",
             "selector": {}
           }

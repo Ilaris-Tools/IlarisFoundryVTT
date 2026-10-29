@@ -32,6 +32,7 @@ function normalizeProfile(profile) {
     const costMode = cost.mode === 'set' || cost.mode === 'add' ? cost.mode : ''
     return {
         difficulty: numeric(source.difficulty),
+        aimedHitZone: { enabled: source.aimedHitZone?.enabled === true },
         cost:
             costMode && Number.isFinite(Number(cost.value))
                 ? { mode: costMode, value: Number(cost.value) }
@@ -58,6 +59,7 @@ export function normalizeSpellModifications(system = {}) {
             id: asText(group.id),
             label: asText(group.label) || asText(group.id),
             required: Boolean(group.required),
+            requestedDefaultFormId: asText(group.defaultFormId),
         }))
 
     const knownGroupIds = new Set(groups.map((group) => group.id))
@@ -82,7 +84,26 @@ export function normalizeSpellModifications(system = {}) {
             return !modification.group || knownGroupIds.has(modification.group)
         })
 
-    return { groups, modifications }
+    const normalizedGroups = groups.map((group) => {
+        const { requestedDefaultFormId, ...normalized } = group
+        if (!requestedDefaultFormId) return normalized
+
+        if (
+            modifications.some(
+                (modification) =>
+                    modification.id === requestedDefaultFormId && modification.group === group.id,
+            )
+        ) {
+            return { ...normalized, defaultFormId: requestedDefaultFormId }
+        }
+
+        console.warn(
+            `Ilaris | Ignoring defaultFormId "${requestedDefaultFormId}" because it does not belong to group "${group.id}".`,
+        )
+        return normalized
+    })
+
+    return { groups: normalizedGroups, modifications }
 }
 
 function baseProfile(system = {}) {
@@ -130,10 +151,12 @@ export function resolveSpellModificationContext(item, selectedIds = []) {
     }
 
     const profile = baseProfile(system)
+    profile.aimedHitZone = { enabled: false }
     const overrideOwners = new Map()
     let preEffects = toArray(clone(system.preEffects))
     for (const form of modifications.filter((candidate) => uniqueIds.includes(candidate.id))) {
         profile.difficulty += form.profile.difficulty
+        if (form.profile.aimedHitZone.enabled) profile.aimedHitZone = { enabled: true }
         if (form.profile.cost) {
             if (form.profile.cost.mode === 'add') profile.cost += form.profile.cost.value
             else if (overrideOwners.has('cost') && profile.cost !== form.profile.cost.value) {

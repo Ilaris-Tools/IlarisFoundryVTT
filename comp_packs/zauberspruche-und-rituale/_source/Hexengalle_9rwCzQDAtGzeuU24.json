@@ -52,8 +52,8 @@
         "changes": [],
         "avoidTest": {
           "enabled": true,
-          "fertigkeit": "Zähigkeit",
-          "talent": "",
+          "fertigkeit": "Selbstbeherrschung",
+          "talent": "Zähigkeit",
           "attribut": "",
           "diminishedOnly": false,
           "resistDifficulty": 16

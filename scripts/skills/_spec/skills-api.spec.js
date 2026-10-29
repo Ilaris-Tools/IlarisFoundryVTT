@@ -233,7 +233,6 @@ describe('FertigkeitDialog hooks', () => {
                         phase: 'roll',
                         target: 'probe',
                         value: '1',
-                        stacking: 'strongest-supernatural',
                         selector: { fertigkeit: ['Selbstbeherrschung'] },
                     },
                 ],
@@ -248,7 +247,6 @@ describe('FertigkeitDialog hooks', () => {
                         phase: 'roll',
                         target: 'talent',
                         value: '10',
-                        stacking: 'strongest-supernatural',
                         selector: { talent: ['Zähigkeit'] },
                     },
                 ],
@@ -406,7 +404,6 @@ describe('FertigkeitDialog hooks', () => {
                             phase: 'roll',
                             target: 'talent',
                             value: '2',
-                            stacking: 'strongest-supernatural',
                             selector: { talent: ['Zähigkeit'] },
                         },
                     ],
@@ -541,7 +538,6 @@ describe('FertigkeitDialog hooks', () => {
                             phase: 'roll',
                             target: 'ge',
                             value: '2',
-                            stacking: 'strongest-supernatural',
                         },
                     ],
                 },
@@ -555,7 +551,6 @@ describe('FertigkeitDialog hooks', () => {
                             phase: 'roll',
                             target: 'probe',
                             value: '3',
-                            stacking: 'add',
                             selector: { situation: ['sozialesDuell'] },
                         },
                     ],
@@ -570,7 +565,6 @@ describe('FertigkeitDialog hooks', () => {
                             phase: 'roll',
                             target: 'ge',
                             value: '1',
-                            stacking: 'strongest-supernatural',
                         },
                     ],
                 },
@@ -615,6 +609,65 @@ describe('FertigkeitDialog hooks', () => {
             expect.arrayContaining([
                 expect.objectContaining({ sourceName: 'Schwaches Attributo GE' }),
             ]),
+        )
+    })
+
+    it('distinguishes direct attribute checks from attribute-based skill checks', () => {
+        actor.system.abgeleitete.globalermod = 0
+        actor.allApplicableEffects = () => [
+            {
+                name: 'Attributo MU',
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'mu',
+                            value: '+2',
+                            selector: { probeKind: 'attribut' },
+                        },
+                        {
+                            phase: 'roll',
+                            target: 'probe',
+                            value: '+1',
+                            selector: { probeKind: 'fertigkeit', attribute: ['MU'] },
+                        },
+                    ],
+                },
+            },
+        ]
+        const direct = new FertigkeitDialog(actor, {
+            probeType: 'attribut',
+            fertigkeitName: 'MU',
+            pw: 10,
+            attributeTargets: ['MU'],
+        })
+        direct.element = createDialogElement(direct.dialogId)
+
+        const relatedSkill = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitName: 'Selbstbeherrschung',
+            pw: 10,
+            attributeTargets: ['MU', 'KO', 'KK'],
+        })
+        relatedSkill.element = createDialogElement(relatedSkill.dialogId)
+
+        const unrelatedSkill = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitName: 'Schleichen',
+            pw: 10,
+            attributeTargets: ['GE', 'FF'],
+        })
+        unrelatedSkill.element = createDialogElement(unrelatedSkill.dialogId)
+
+        expect(direct._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 2, finalPW: 12 }),
+        )
+        expect(relatedSkill._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 1, finalPW: 11 }),
+        )
+        expect(unrelatedSkill._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 0, finalPW: 10 }),
         )
     })
 
@@ -680,7 +733,6 @@ describe('FertigkeitDialog hooks', () => {
                             phase: 'roll',
                             target: 'probe',
                             value: '-4',
-                            stacking: 'strongest-supernatural',
                             selector: {
                                 fertigkeit: ['Athletik'],
                                 situation: ['bewegung'],

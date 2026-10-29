@@ -14,7 +14,9 @@ import {
 } from '../../shared/fixtures/foundry'
 
 const CREATURE_NAME = E2E_BASELINE.actors.npc
-const MISSING_SKILL = 'Zähigkeit'
+const MISSING_SKILL = 'Selbstbeherrschung'
+const SPELL_NAME = 'Fluch des Gewürms'
+const SPELL_PACK = 'Ilaris.zauberspruche-und-rituale'
 
 test('creature skill resistance uses an owned skill or asks the GM to decide missing data', async ({
     page,
@@ -41,36 +43,59 @@ test('creature skill resistance uses an owned skill or asks the GM to decide mis
             await openChatSidebar(page)
         }
 
-        const fixture = await page.evaluate(async (creatureName) => {
-            const creature = game.actors.getName(creatureName) as any
-            const caster = game.actors.getName('HatAlles') as any
-            if (!creature || !caster) throw new Error('E2E creature or caster is missing')
-            if (creature.type !== 'kreatur')
-                throw new Error(`Expected ${creatureName} to be a creature Actor`)
-            const skill = Array.isArray(creature.profan?.fertigkeiten)
-                ? creature.profan.fertigkeiten.find(
-                      (entry: any) =>
-                          typeof entry?.name === 'string' &&
-                          Number.isFinite(Number(entry?.system?.pw)),
-                  )
-                : null
-            const [spell] = await Item.createDocuments([
-                {
-                    name: `E2E-060 Widerstand ${foundry.utils.randomID(8)}`,
-                    type: 'zauber',
-                    system: { preEffects: [] },
-                } as any,
-            ])
-            return {
-                creatureId: creature.id,
-                casterId: caster.id,
-                spellId: spell.id,
-                spellUuid: spell.uuid,
-                casterUuid: caster.uuid,
-                skill: skill ? { name: skill.name, pw: Number(skill.system.pw) } : null,
-                effectIds: Array.from(creature.effects, (effect: any) => effect.id),
-            }
-        }, CREATURE_NAME)
+        const fixture = await page.evaluate(
+            async ({ creatureName, spellName, spellPack }) => {
+                const creature = game.actors.getName(creatureName) as any
+                const caster = game.actors.getName('HatAlles') as any
+                if (!creature || !caster) throw new Error('E2E creature or caster is missing')
+                if (creature.type !== 'kreatur')
+                    throw new Error(`Expected ${creatureName} to be a creature Actor`)
+                const skill = Array.isArray(creature.profan?.fertigkeiten)
+                    ? creature.profan.fertigkeiten.find(
+                          (entry: any) =>
+                              typeof entry?.name === 'string' &&
+                              Number.isFinite(Number(entry?.system?.pw)),
+                      )
+                    : null
+                const pack = game.packs.get(spellPack) as any
+                if (!pack) throw new Error(`Configured spell pack missing: ${spellPack}`)
+                const source = (await pack.getDocuments()).find(
+                    (item: any) => item.name === spellName,
+                )
+                if (!source) throw new Error(`${spellName} is missing from the shipped spell pack`)
+                const sourceData = foundry.utils.deepClone(source.toObject())
+                const avoidTest = sourceData.system?.preEffects?.[0]?.avoidTest
+                if (
+                    avoidTest?.fertigkeit !== 'Selbstbeherrschung' ||
+                    avoidTest?.talent !== 'Willenskraft'
+                ) {
+                    throw new Error(`${spellName} does not contain the corrected resistance pair`)
+                }
+                if (
+                    (creature.profan?.fertigkeiten ?? []).some(
+                        (entry: any) => entry.name === avoidTest.fertigkeit,
+                    )
+                ) {
+                    throw new Error(
+                        `${creatureName} unexpectedly has ${avoidTest.fertigkeit}; missing-skill fallback cannot be exercised`,
+                    )
+                }
+                delete sourceData._id
+                sourceData.name = `${spellName} [E2E-060]`
+                const [spell] = await Item.createDocuments([sourceData])
+                return {
+                    creatureId: creature.id,
+                    casterId: caster.id,
+                    spellId: spell.id,
+                    spellUuid: spell.uuid,
+                    casterUuid: caster.uuid,
+                    avoidTest: foundry.utils.deepClone(avoidTest),
+                    skill: skill ? { name: skill.name, pw: Number(skill.system.pw) } : null,
+                    effectIds: Array.from(creature.effects, (effect: any) => effect.id),
+                }
+            },
+            { creatureName: CREATURE_NAME, spellName: SPELL_NAME, spellPack: SPELL_PACK },
+        )
         creatureId = fixture.creatureId
         temporarySpellId = fixture.spellId
         initialEffectIds.push(...fixture.effectIds)
@@ -80,7 +105,7 @@ test('creature skill resistance uses an owned skill or asks the GM to decide mis
                 targetActorId: creatureId,
                 spellUuid: fixture.spellUuid,
                 casterUuid: fixture.casterUuid,
-                spellName: 'E2E-060 exact skill',
+                spellName: `E2E-060 ${SPELL_NAME} exact skill`,
                 avoidTest: { fertigkeit: fixture.skill.name, resistDifficulty: 12 },
             })
             chatMessageIds.push(messageId)
@@ -99,7 +124,7 @@ test('creature skill resistance uses an owned skill or asks the GM to decide mis
             testInfo.annotations.push({
                 type: 'coverage-note',
                 description:
-                    'The published creature fixture has no supported exact skill; the missing-skill GM path is exercised below.',
+                    'The published creature fixture has no supported exact skill; the corrected Fluch des Gewürms resistance uses the missing-skill GM path below.',
             })
         }
 
@@ -111,8 +136,8 @@ test('creature skill resistance uses an owned skill or asks the GM to decide mis
                 targetActorId: creatureId,
                 spellUuid: fixture.spellUuid,
                 casterUuid: fixture.casterUuid,
-                spellName: `E2E-060 ${expectedOutcome}`,
-                avoidTest: { fertigkeit: MISSING_SKILL, resistDifficulty: 12 },
+                spellName: `E2E-060 ${SPELL_NAME} ${expectedOutcome}`,
+                avoidTest: fixture.avoidTest,
                 baseDuration: 1,
                 instant: false,
                 changes: [
@@ -152,7 +177,7 @@ test('creature skill resistance uses an owned skill or asks the GM to decide mis
             await expect(manualDialog).toBeVisible()
             await expect(manualDialog).toContainText(CREATURE_NAME)
             await expect(manualDialog).toContainText(MISSING_SKILL)
-            await expect(manualDialog).toContainText(`E2E-060 ${expectedOutcome}`)
+            await expect(manualDialog).toContainText(`E2E-060 ${SPELL_NAME} ${expectedOutcome}`)
             await expect(manualDialog).not.toContainText(/PW\s*\d+/)
             await manualDialog.screenshot({
                 path: testInfo.outputPath(`manual-resistance-${expectedOutcome}.png`),

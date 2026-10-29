@@ -30,7 +30,6 @@
             "phase": "roll",
             "target": "kl",
             "value": "-4",
-            "stacking": "strongest-supernatural",
             "selector": {},
             "amplifiedByMaechtigeMagie": true,
             "maechtigBonus": "-2"
@@ -39,7 +38,6 @@
             "phase": "roll",
             "target": "in",
             "value": "-4",
-            "stacking": "strongest-supernatural",
             "selector": {},
             "amplifiedByMaechtigeMagie": true,
             "maechtigBonus": "-2"
@@ -48,7 +46,6 @@
             "phase": "roll",
             "target": "probe",
             "value": "-2",
-            "stacking": "strongest-supernatural",
             "selector": {
               "attribute": ["KL", "IN"]
             },

@@ -30,7 +30,6 @@
             "phase": "prepare",
             "target": "gs",
             "value": "4",
-            "stacking": "strongest-supernatural",
             "selector": {},
             "amplifiedByMaechtigeMagie": true,
             "maechtigBonus": "+2"

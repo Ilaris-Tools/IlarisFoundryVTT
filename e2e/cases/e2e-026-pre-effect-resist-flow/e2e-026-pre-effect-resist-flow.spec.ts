@@ -38,12 +38,18 @@ import {
 
 const ACTOR_NAME = 'HatAlles'
 const SPELL_NAME = 'Ignifaxius'
+const IMPORTED_FLUCH_NAME = 'Fluch des Gewürms [E2E-026 korrigiert]'
 const RESIST_ATTRIBUT = 'KO'
 const RESIST_DIFFICULTY = 12
 
-async function openResistDialog(page: any) {
+async function openResistDialog(
+    page: any,
+    spellName = SPELL_NAME,
+    resistDifficulty = RESIST_DIFFICULTY,
+    requiresDefenseDecline = true,
+) {
     const actorWindow = await openActorSheet(page, ACTOR_NAME)
-    await openSpellDialog(actorWindow, SPELL_NAME)
+    await openSpellDialog(actorWindow, spellName)
 
     const spellDialog = page.locator('.application.uebernatuerlich-dialog').last()
     await expect(spellDialog).toBeVisible({ timeout: 15000 })
@@ -59,7 +65,7 @@ async function openResistDialog(page: any) {
             const spell = actor?.items.find((item: any) => item.name?.includes(spellName))
             return -(spell?.system?.pw ?? 0)
         },
-        { name: ACTOR_NAME, spellName: SPELL_NAME },
+        { name: ACTOR_NAME, spellName },
     )
     const modInput = spellDialog.locator('input[id^="modifikator-"]')
     await modInput.fill(String(neutralMod))
@@ -94,13 +100,31 @@ async function openResistDialog(page: any) {
     }
 
     await openChatSidebar(page)
-    await declineBallisticDefense(page)
-    await page.waitForFunction(() => document.querySelectorAll('.resist-button').length > 0, {
-        timeout: 20000,
-    })
+    if (requiresDefenseDecline) await declineBallisticDefense(page)
+    await page
+        .waitForFunction(() => document.querySelectorAll('.resist-button').length > 0, undefined, {
+            timeout: 20000,
+        })
+        .catch(async () => {
+            const state = await page.evaluate(() => ({
+                messages: game.messages.contents.slice(-4).map((message: any) => ({
+                    content: String(message.content ?? '').slice(0, 240),
+                    flavor: message.flavor,
+                })),
+                dialogs: Array.from(foundry.applications.instances.values())
+                    .filter((app: any) => app.item?.type === 'zauber')
+                    .map((app: any) => ({
+                        item: app.item.name,
+                        preEffects: app.getEffectiveSpellModificationContext?.().preEffects?.length,
+                        targets: app.selectedActors?.length,
+                    })),
+            }))
+            throw new Error(`No resistance request after cast: ${JSON.stringify(state)}`)
+        })
     await clickResistButton(page)
     const fertigkeitDialog = page.locator('.application.fertigkeit-dialog').last()
     await expect(fertigkeitDialog).toBeVisible({ timeout: 15000 })
+    await expect(fertigkeitDialog).toContainText(String(resistDifficulty))
     return fertigkeitDialog
 }
 
@@ -251,7 +275,6 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
                                         phase: 'roll',
                                         target: 'probe',
                                         value: '-4',
-                                        stacking: 'strongest-supernatural',
                                         selector: {},
                                     },
                                 ],
@@ -320,9 +343,14 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
                                         `Embedded Item ${saved.id} is missing after restore`,
                                     )
                                 }
+                                const expectedSource = foundry.utils.deepClone(saved.source)
+                                const currentSource = current.toObject()
+                                // Foundry regenerates _stats on Document API updates.
+                                delete expectedSource._stats
+                                delete currentSource._stats
                                 const difference = foundry.utils.diffObject(
-                                    saved.source,
-                                    current.toObject(),
+                                    expectedSource,
+                                    currentSource,
                                     { bidirectional: true },
                                 )
                                 if (Object.keys(difference).length > 0) {
@@ -711,6 +739,84 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
             modifiers: [expect.objectContaining({ target: 'probe', value: '-4' })],
             outcome: 'success',
         })
+    })
+
+    test('imports Fluch des Gewürms and resolves its corrected resistance pair and failure branch', async ({}, testInfo) => {
+        const page = session!.page
+        const diagnostics: string[] = []
+        const onConsole = (message: import('@playwright/test').ConsoleMessage) => {
+            if (['warning', 'error'].includes(message.type())) diagnostics.push(message.text())
+        }
+        const onPageError = (error: Error) => diagnostics.push(error.message)
+        page.on('console', onConsole)
+        page.on('pageerror', onPageError)
+        try {
+            const fixture = await page.evaluate(async (actorName) => {
+                const actor = game.actors.getName(actorName) as any
+                const pack = game.packs.get('Ilaris.zauberspruche-und-rituale') as any
+                if (!actor || !pack)
+                    throw new Error('Fluch E2E fixture: actor or spell pack is missing')
+                const source = (await pack.getDocuments()).find(
+                    (item: any) => item.name === 'Fluch des Gewürms',
+                )
+                if (!source)
+                    throw new Error('Fluch des Gewürms is missing from the shipped spell pack')
+                const sourceData = foundry.utils.deepClone(source.toObject())
+                delete sourceData._id
+                sourceData.name = 'Fluch des Gewürms [E2E-026 korrigiert]'
+                const [created] = await actor.createEmbeddedDocuments('Item', [sourceData])
+                if (!created)
+                    throw new Error('Fluch E2E fixture: failed to import the shipped spell')
+                return {
+                    itemId: created.id,
+                    preEffect: foundry.utils.deepClone(created.system.preEffects[0]),
+                }
+            }, ACTOR_NAME)
+
+            expect(fixture.preEffect.avoidTest).toMatchObject({
+                enabled: true,
+                fertigkeit: 'Selbstbeherrschung',
+                talent: 'Willenskraft',
+                resistDifficulty: 16,
+            })
+
+            const dialog = await openResistDialog(page, IMPORTED_FLUCH_NAME, 16, false)
+            await expect(dialog).toContainText('Widerstandsprobe')
+            await expect(dialog).toContainText('Selbstbeherrschung')
+            await expect(dialog.locator('select[id^="talent-"] option:checked')).toContainText(
+                'Willenskraft',
+            )
+            await dialog.screenshot({ path: testInfo.outputPath('fluch-resistance-pair.png') })
+
+            // The visible resistance request and configured pair are exercised through the UI;
+            // this hook supplies only a deterministic failure result for the source outcome branch.
+            await resolveResist(page, false)
+            await expect
+                .poll(() =>
+                    page.evaluate(
+                        ({ actorName, importedId }) => {
+                            const actor = game.actors.getName(actorName) as any
+                            return Array.from(actor.effects as any[]).some(
+                                (effect: any) =>
+                                    effect.flags?.ilaris?.resistanceOutcome === 'failure' &&
+                                    effect.flags?.ilaris?.sourceItemUuid ===
+                                        `Actor.${actor.id}.Item.${importedId}` &&
+                                    effect.flags?.ilaris?.markerId === 'handlungsunfaehig',
+                            )
+                        },
+                        { actorName: ACTOR_NAME, importedId: fixture.itemId },
+                    ),
+                )
+                .toBe(true)
+        } finally {
+            page.off('console', onConsole)
+            page.off('pageerror', onPageError)
+        }
+        expect(
+            diagnostics.filter(
+                (message) => message !== 'Waffeneigenschaft "Test" not found - skipping',
+            ),
+        ).toEqual([])
     })
 
     test('preselects a configured profane talent owned by the target', async () => {

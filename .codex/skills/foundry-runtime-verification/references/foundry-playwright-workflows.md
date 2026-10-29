@@ -25,6 +25,7 @@
 ## State and cleanup
 
 - Assert published baseline fields before capturing a per-test snapshot; a snapshot of already-polluted Actor or setting state only carries the failure into later tests. Report the exact drifted field and use the dedicated-world baseline for recovery, not a newly captured dirty value.
+- If the designated test world contains user-created or edited documents, preserve them. Run baseline-dependent browser cases in an isolated copy with its own system packs, and record separately any intentional migration performed in the original world through Foundry Document APIs.
 - Snapshot the precise world state that a case changes. Track document IDs created by the case; never delete by broad name, type, pack, or collection scans.
 - Use `try`/`finally` for cleanup on success and ordinary failure. A killed process cannot execute `finally`, so the next run must detect or recover identifiable test-owned leftovers. Restore settings, user targets, tokens, Regions/templates, Active Effects, temporary items, and chat messages; never swallow a restoration error.
 - Identify embedded documents returned from a batch creation by a stable ID, flag, or unique name. Foundry does not guarantee that the return array matches the input order; a reversed result can look like a geometry or targeting flake.

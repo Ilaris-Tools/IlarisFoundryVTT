@@ -2,7 +2,32 @@ import {
     processModification,
     handleModifications,
     applyOperator,
+    formatHealingMessage,
 } from '../dialogs/shared-dialog-helpers.js'
+
+describe('formatHealingMessage', () => {
+    it.each([
+        ['wunden', 1, 'HatAlles heilt 1 Wunde! (Heilung: 6)'],
+        ['wunden', 2, 'HatAlles heilt 2 Wunden! (Heilung: 11)'],
+        ['erschoepfung', 1, 'HatAlles heilt 1 Erschöpfung! (Heilung: 6)'],
+        ['erschoepfung', 2, 'HatAlles heilt 2 Erschöpfung! (Heilung: 11)'],
+    ])('names the %s pool and quantity', (pool, amount, expected) => {
+        expect(
+            formatHealingMessage({
+                targetName: 'HatAlles',
+                pool,
+                amount,
+                healingAmount: amount === 1 ? 6 : 11,
+            }),
+        ).toBe(expected)
+    })
+
+    it('reports restored LEP without claiming to remove wound thresholds', () => {
+        const message = formatHealingMessage({ targetName: 'HatAlles', amount: 12, lepMode: true })
+        expect(message).toBe('HatAlles erhält 12 LEP zurück!')
+        expect(message).not.toMatch(/Wunde|Einschränkung/)
+    })
+})
 
 describe('processModification', () => {
     let rollValues
@@ -1172,6 +1197,8 @@ describe('_applyDamageDirectly — Healing', () => {
         // healAmount = 12, ws = 5, woundsToRemove = floor((12 - 1)/5) = 2
         // newValue = max(0, 3 - 2) = 1, key = system.gesundheit.erschoepfung
         expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.erschoepfung': 1 })
+        expect(global.ChatMessage.create.mock.calls[0][0].content).toContain('2 Erschöpfung')
+        expect(global.ChatMessage.create.mock.calls[0][0].content).not.toContain('Wunden')
     })
 
     it('LEP healing removes accumulated damage directly', async () => {
@@ -1195,6 +1222,8 @@ describe('_applyDamageDirectly — Healing', () => {
         await _applyDamageDirectly(targetActor, 10, 'HEALING_WOUND', false, {})
 
         expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 0 })
+        expect(global.ChatMessage.create.mock.calls[0][0].content).toContain('10 LEP zurück')
+        expect(global.ChatMessage.create.mock.calls[0][0].content).not.toContain('Wunde')
     })
 
     it('LEP healing floors accumulated damage at zero without wunden_max', async () => {
@@ -1227,6 +1256,7 @@ describe('_applyDamageDirectly — Healing', () => {
 
         const chatCall = global.ChatMessage.create.mock.calls[0][0]
         expect(chatCall.content).toContain('heilt')
+        expect(chatCall.content).toContain('2 Wunden')
         expect(chatCall.style).toBe(0)
     })
 

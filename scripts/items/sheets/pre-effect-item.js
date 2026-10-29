@@ -8,8 +8,6 @@ import { summarizeDamage, summarizePreEffect } from './summaries.js'
 import {
     IlarisModifierPhase,
     IlarisModifierPhaseLabels,
-    IlarisModifierStacking,
-    IlarisModifierStackingLabels,
     IlarisModifierTarget,
     IlarisModifierTargetLabels,
 } from '../../effects/utils/ilaris-modifier-constants.js'
@@ -126,6 +124,29 @@ export function normalizePreEffectFormData(updateData) {
             preEffects: toPreEffectArray(updateData.system.preEffects).map(normalizePreEffect),
         },
     }
+}
+
+/** Remove only explicit side effects already supplied by a configured damage type. */
+export function removeDamageDerivedSideEffectDuplicates(preEffects, damageTypes, definitions) {
+    const definitionIds = new Set(definitions.map((definition) => definition.id))
+    const damageSideEffects = new Map(
+        damageTypes.map((type) => [type.value, type.behavior?.elementalSideEffect]),
+    )
+    return toPreEffectArray(preEffects).map((preEffect) => {
+        const inheritedIds = new Set(
+            toPreEffectArray(preEffect.changes)
+                .filter((change) => change.key === 'system.gesundheit.wunden')
+                .map((change) => damageSideEffects.get(change.damageType))
+                .filter((id) => definitionIds.has(id)),
+        )
+        if (!inheritedIds.size) return preEffect
+        return {
+            ...preEffect,
+            elementalSideEffectIds: toPreEffectArray(preEffect.elementalSideEffectIds).filter(
+                (id) => !inheritedIds.has(id),
+            ),
+        }
+    })
 }
 
 /**
@@ -248,7 +269,29 @@ export class PreEffectItemSheet extends IlarisItemSheet {
     static async #onSubmitForm(event, form, formData) {
         const expanded = foundry.utils.expandObject(formData.object)
         const updateData = normalizePreEffectFormData(normalizeSpellModificationFormData(expanded))
-        await this.document.update(mergeAuthoringFormData(this.document.system, updateData))
+        const merged = mergeAuthoringFormData(this.document.system, updateData)
+        const damageTypes = this._getDamageTypeOptions()
+        const definitions = getConfiguredSideEffectDefinitions()
+        if (merged.system.preEffects) {
+            merged.system.preEffects = removeDamageDerivedSideEffectDuplicates(
+                merged.system.preEffects,
+                damageTypes,
+                definitions,
+            )
+        }
+        if (merged.system.spellModifications) {
+            merged.system.spellModifications = toPreEffectArray(
+                merged.system.spellModifications,
+            ).map((modification) => ({
+                ...modification,
+                preEffects: removeDamageDerivedSideEffectDuplicates(
+                    modification.preEffects,
+                    damageTypes,
+                    definitions,
+                ),
+            }))
+        }
+        await this.document.update(merged)
     }
 
     static async onAddPreEffect() {
@@ -328,6 +371,7 @@ export class PreEffectItemSheet extends IlarisItemSheet {
         context.summonCreatureOptions = await this._buildSummonCreatureOptions()
         context.avoidTestAttributeOptions = CONFIG.ILARIS.attribute || []
         context.damageTypeOptions = this._getDamageTypeOptions()
+        this._relatedSkillAttributeIndex = await this._buildRelatedSkillAttributeIndex()
         const sideEffects = indexSideEffectDefinitions()
         context.sideEffectDamageTypeOptions = getMappedSideEffectDamageTypes(
             context.damageTypeOptions,
@@ -338,7 +382,6 @@ export class PreEffectItemSheet extends IlarisItemSheet {
         }))
         context.ilarisModifierPhases = IlarisModifierPhaseLabels
         context.ilarisModifierTargets = IlarisModifierTargetLabels
-        context.ilarisModifierStacking = IlarisModifierStackingLabels
         context.preEffects = this._getEditorPreEffects(this.item.system?.preEffects)
         context.zoneEditor = prepareZoneEditor(this.item.system?.zone || {})
         context.statusEffectOptions = Object.values(CONFIG.statusEffects || {}).map((effect) => ({
@@ -396,10 +439,15 @@ export class PreEffectItemSheet extends IlarisItemSheet {
         }
         const prepared = {
             ...preEffect,
-            elementalSideEffectOptions: this._getSideEffectOptions(preEffect).map((option) => ({
-                ...option,
-                redundant: option.selected && inheritedIds.has(option.id),
-            })),
+            elementalSideEffectOptions: this._getSideEffectOptions(preEffect)
+                .filter((option) => !inheritedIds.has(option.id))
+                .map((option) => ({
+                    ...option,
+                    redundant: option.selected && inheritedIds.has(option.id),
+                })),
+            hasIndependentSideEffects: toPreEffectArray(preEffect.elementalSideEffectIds).some(
+                (id) => !inheritedIds.has(id),
+            ),
             derivedSideEffects,
             hasRedundantSideEffects: toPreEffectArray(preEffect.elementalSideEffectIds).some((id) =>
                 inheritedIds.has(id),
@@ -416,7 +464,13 @@ export class PreEffectItemSheet extends IlarisItemSheet {
                 ...change,
                 summary: summarizeDamage(change, labels),
             })),
-            ilarisModifiers: toPreEffectArray(preEffect.ilarisModifiers),
+            ilarisModifiers: toPreEffectArray(preEffect.ilarisModifiers).map((modifier) => {
+                const relatedSkillPreview = this._getRelatedSkillPreview(modifier)
+                return {
+                    ...modifier,
+                    ...(relatedSkillPreview && { relatedSkillPreview }),
+                }
+            }),
             itemTarget: preEffect.itemTarget
                 ? {
                       ...preEffect.itemTarget,
@@ -452,6 +506,113 @@ export class PreEffectItemSheet extends IlarisItemSheet {
                 (prepared.changes.length ? 'Schaden' : feature?.label) ||
                 'Pre-Effekt',
             summaryChips: summary === '—' ? ['Noch keine Wirkung'] : summary.split(' · '),
+        }
+    }
+
+    /** Load configured Fertigkeiten index metadata for editor-only scope previews. */
+    async _buildRelatedSkillAttributeIndex() {
+        let packIds
+        try {
+            const configured = game.settings.get('Ilaris', IlarisGameSettingNames.fertigkeitenPacks)
+            packIds = Array.isArray(configured) ? configured : JSON.parse(configured || '[]')
+        } catch (error) {
+            console.warn(
+                'Ilaris | Could not read Fertigkeiten-Pakete for related-skill preview:',
+                error,
+            )
+            return { available: false, skillsByAttribute: {} }
+        }
+
+        if (!packIds.length) return { available: false, skillsByAttribute: {} }
+
+        const skills = []
+        let complete = true
+        let readablePacks = 0
+        for (const packId of packIds) {
+            const pack = game.packs.get(packId)
+            if (!pack) {
+                complete = false
+                continue
+            }
+            try {
+                await pack.getIndex({
+                    fields: ['type', 'system.attribut_0', 'system.attribut_1', 'system.attribut_2'],
+                })
+                readablePacks += 1
+                for (const entry of pack.index) {
+                    if (entry.type !== 'fertigkeit' || !entry.name) continue
+                    skills.push({
+                        name: entry.name,
+                        attributes: [
+                            entry.system?.attribut_0,
+                            entry.system?.attribut_1,
+                            entry.system?.attribut_2,
+                        ]
+                            .filter(Boolean)
+                            .map((attribute) => String(attribute).toLocaleUpperCase('de')),
+                    })
+                }
+            } catch (error) {
+                complete = false
+                console.warn(`Ilaris | Could not read related-skill preview from ${packId}:`, error)
+            }
+        }
+
+        if (!complete || !readablePacks) return { available: false, skillsByAttribute: {} }
+        const skillsByAttribute = {}
+        for (const skill of skills) {
+            for (const attribute of skill.attributes) {
+                skillsByAttribute[attribute] ??= []
+                skillsByAttribute[attribute].push(skill.name)
+            }
+        }
+        for (const names of Object.values(skillsByAttribute)) {
+            names.sort((first, second) => first.localeCompare(second, 'de'))
+        }
+        return { available: true, skillsByAttribute }
+    }
+
+    /** Derive a read-only list for explicitly scoped related-skill probe modifiers. */
+    _getRelatedSkillPreview(modifier) {
+        const selector = modifier?.selector || {}
+        const probeKinds = Array.isArray(selector.probeKind)
+            ? selector.probeKind
+            : String(selector.probeKind || '')
+                  .split(',')
+                  .map((value) => value.trim())
+        if (modifier?.target !== 'probe' || !probeKinds.includes('fertigkeit')) return null
+
+        const attributes = (
+            Array.isArray(selector.attribute)
+                ? selector.attribute
+                : String(selector.attribute || '').split(',')
+        )
+            .map((attribute) => String(attribute).trim().toLocaleUpperCase('de'))
+            .filter(Boolean)
+        const index = this._relatedSkillAttributeIndex
+        if (!index?.available) {
+            return {
+                available: false,
+                message:
+                    'Fertigkeitsdaten sind nicht verfügbar. Prüfe die konfigurierten Fertigkeiten-Pakete.',
+            }
+        }
+        if (!attributes.length) {
+            return {
+                available: true,
+                skills: [],
+                message: 'Wähle ein Attribut, um passende Fertigkeiten anzuzeigen.',
+            }
+        }
+        const skills = [
+            ...new Set(attributes.flatMap((attribute) => index.skillsByAttribute[attribute] || [])),
+        ]
+        return {
+            available: true,
+            skills,
+            message: skills.length
+                ? `Gilt für: ${skills.join(', ')}`
+                : `In den konfigurierten Paketen wurde keine Fertigkeit mit ${attributes.join(', ')} gefunden.`,
         }
     }
 
@@ -834,7 +995,6 @@ export class PreEffectItemSheet extends IlarisItemSheet {
             phase: IlarisModifierPhase.Roll,
             target: IlarisModifierTarget.AT,
             value: '',
-            stacking: IlarisModifierStacking.StrongestSupernatural,
             comparisonValue: '',
             selector: { fertigkeit: [], talent: [], situation: [] },
             amplifiedByMaechtigeMagie: false,

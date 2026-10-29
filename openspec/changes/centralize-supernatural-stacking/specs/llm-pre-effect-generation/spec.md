@@ -2,7 +2,7 @@
 
 ### Requirement: Generated modifiers inherit the world stacking policy
 
-The generator SHALL describe supernatural competition as a [ClientSettings](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html) world policy and SHALL NOT request a per-modifier `stacking` value in new proposals. The validator SHALL safely read legacy proposals containing that field without letting it override the world mode.
+The generator SHALL describe supernatural competition as a [ClientSettings](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html) world policy and SHALL NOT request, accept, or write a per-modifier `stacking` value. No legacy proposal compatibility branch SHALL remain.
 
 #### Scenario: New supernatural modifier proposal
 

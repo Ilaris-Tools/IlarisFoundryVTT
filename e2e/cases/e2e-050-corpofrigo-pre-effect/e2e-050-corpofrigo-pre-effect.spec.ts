@@ -174,7 +174,17 @@ test.describe('E2E-050 · Corpofrigo Kälteschock', () => {
         const request = playerPage!.locator('.magic-resistance-roll-button').last()
         await expect(request).toBeVisible({ timeout: 20000 })
         await request.evaluate((button: HTMLButtonElement) => button.click())
-        await expect(dialog.locator('.magic-resistance-section')).toContainText('99 +')
+        const mrSection = dialog.locator('.magic-resistance-section')
+        await expect(mrSection).toContainText('Magieresistenz des Ziels:')
+        const challengeDifficulty = await page.evaluate(() => {
+            const dialog = Array.from((foundry.applications as any).instances?.values() ?? []).find(
+                (app: any) => app.constructor?.name === 'UebernatuerlichDialog',
+            ) as any
+            return Number(dialog?.magicResistanceChallenge?.difficulty)
+        })
+        expect(challengeDifficulty).toBeGreaterThan(99)
+        await expect(mrSection).toContainText(`Magieresistenz des Ziels: ${challengeDifficulty}`)
+        await expect(mrSection).not.toContainText('99 +')
 
         const effectsBefore = await page.evaluate((actorName) => {
             const actor = game.actors?.getName(actorName) as any
@@ -261,7 +271,6 @@ test.describe('E2E-050 · Corpofrigo Kälteschock', () => {
                                 phase: 'roll',
                                 target: 'probe',
                                 value: '-4',
-                                stacking: 'strongest-supernatural',
                                 selector: {
                                     fertigkeit: ['Athletik'],
                                     situation: ['bewegung'],

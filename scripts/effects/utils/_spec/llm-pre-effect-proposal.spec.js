@@ -268,6 +268,116 @@ describe('reviewable LLM pre-effect proposal', () => {
         ).toBe(true)
     })
 
+    it('validates an opt-in ballistic flag and a profile-only Gezielter Strahl form', () => {
+        const ballisticAssessment = [
+            {
+                source: 'Ballistischer Zauber',
+                status: 'automated',
+                explanation: 'Schriftlich als ballistisch angegeben.',
+                updateFields: ['ballistic'],
+            },
+        ]
+        const parsedBallistic = parsePreEffectProposal(
+            proposal({ ballistic: { enabled: true } }, 'complete', ballisticAssessment),
+            options,
+        )
+        expect(parsedBallistic.updates.ballistic).toEqual({ enabled: true })
+        expect(() =>
+            parsePreEffectProposal(
+                proposal({ ballistic: { enabled: false } }, 'complete', ballisticAssessment),
+                options,
+            ),
+        ).toThrow('ballistic.enabled muss wahr sein.')
+
+        const aimedForm = {
+            id: 'gezielter-strahl',
+            name: 'Gezielter Strahl',
+            profile: { difficulty: -4, aimedHitZone: { enabled: true } },
+            preEffects: [],
+        }
+        const parsedForm = parsePreEffectProposal(
+            proposal({ spellModifications: [aimedForm] }, 'complete', [
+                {
+                    source: 'Gezielter Strahl (-4) mit Wahl einer Trefferzone',
+                    status: 'automated',
+                    explanation: 'Form bildet beide unterstützten Regeln ab.',
+                    updateFields: ['spellModifications'],
+                },
+            ]),
+            options,
+        )
+        expect(parsedForm.updates.spellModifications[0]).toEqual(aimedForm)
+    })
+
+    it('rejects malformed aimed profiles, duplicate ids, and contradictory ballistic state', () => {
+        const aimed = {
+            id: 'gezielter-strahl',
+            name: 'Gezielter Strahl',
+            profile: { difficulty: -4, aimedHitZone: { enabled: true } },
+            preEffects: [],
+        }
+        const formAssessment = [
+            {
+                source: 'Gezielter Strahl',
+                status: 'automated',
+                explanation: 'Supported profile.',
+                updateFields: ['spellModifications'],
+            },
+        ]
+        const response = (forms, ballistic) =>
+            proposal(
+                { ...(ballistic ? { ballistic } : {}), spellModifications: forms },
+                'complete',
+                [
+                    {
+                        ...formAssessment[0],
+                        updateFields: ballistic
+                            ? ['ballistic', 'spellModifications']
+                            : ['spellModifications'],
+                    },
+                ],
+            )
+        expect(() =>
+            parsePreEffectProposal(
+                response([{ ...aimed, profile: { ...aimed.profile, invented: true } }]),
+                options,
+            ),
+        ).toThrow(/Unbekanntes Feld/)
+        expect(() => parsePreEffectProposal(response([aimed, aimed]), options)).toThrow(/doppelt/)
+        expect(() =>
+            parsePreEffectProposal(response([aimed], { enabled: false }), options),
+        ).toThrow(/ballistic\.enabled muss wahr sein/)
+    })
+
+    it('accepts probeKind selector values and rejects unsupported kinds', () => {
+        const selectorProposal = (probeKind) =>
+            proposal(
+                {
+                    preEffects: [
+                        {
+                            ilarisModifiers: [
+                                {
+                                    phase: 'roll',
+                                    target: 'probe',
+                                    value: '+2',
+                                    selector: { probeKind },
+                                },
+                            ],
+                        },
+                    ],
+                },
+                'complete',
+                [{ ...assessment[0], updateFields: ['preEffects'] }],
+            )
+        expect(
+            parsePreEffectProposal(selectorProposal(['attribut', 'fertigkeit']), options)
+                .applicable,
+        ).toBe(true)
+        expect(() => parsePreEffectProposal(selectorProposal(['zauberprobe']), options)).toThrow(
+            /probeKind/,
+        )
+    })
+
     it('rejects unsupported runtime families and direct main-attribute changes', () => {
         expect(() =>
             parsePreEffectProposal(
@@ -324,5 +434,75 @@ describe('reviewable LLM pre-effect proposal', () => {
         expect(() => buildAcceptedPreEffectUpdate(review, ['preEffects'], item)).toThrow(
             /geändert/i,
         )
+    })
+
+    it('merges accepted forms without replacing unrelated forms and blocks ID or name collisions', () => {
+        const generated = {
+            id: 'gezielter-strahl',
+            name: 'Gezielter Strahl',
+            profile: { difficulty: -4, aimedHitZone: { enabled: true } },
+            preEffects: [],
+        }
+        const parsed = parsePreEffectProposal(
+            proposal({ spellModifications: [generated] }, 'complete', [
+                {
+                    source: 'Gezielter Strahl',
+                    status: 'automated',
+                    explanation: 'Supported form.',
+                    updateFields: ['spellModifications'],
+                },
+            ]),
+            options,
+        )
+        const item = {
+            id: 'spell-1',
+            system: { spellModifications: [{ id: 'legacy', name: 'Bestehende Form' }] },
+        }
+        const review = createPreEffectReview(parsed, item)
+        expect(review.fields[0].conflicts).toEqual([])
+        expect(buildAcceptedPreEffectUpdate(review, ['spellModifications'], item)).toEqual({
+            'system.spellModifications': [item.system.spellModifications[0], generated],
+        })
+
+        item.system.spellModifications.push({ id: 'collision', name: generated.name })
+        expect(() => buildAcceptedPreEffectUpdate(review, ['spellModifications'], item)).toThrow(
+            /geändert/i,
+        )
+        const conflictReview = createPreEffectReview(parsed, item)
+        expect(conflictReview.fields[0].conflicts).toHaveLength(1)
+        expect(() =>
+            buildAcceptedPreEffectUpdate(conflictReview, ['spellModifications'], item),
+        ).toThrow(/kollidieren/)
+
+        const sameIdItem = {
+            id: 'spell-1',
+            system: { spellModifications: [{ id: generated.id, name: 'Andere Form' }] },
+        }
+        const sameIdReview = createPreEffectReview(parsed, sameIdItem)
+        expect(sameIdReview.fields[0].conflicts[0]).toMatchObject({ reason: 'id' })
+        expect(() =>
+            buildAcceptedPreEffectUpdate(sameIdReview, ['spellModifications'], sameIdItem),
+        ).toThrow(/kollidieren/)
+    })
+
+    it('keeps ballistic opt-in separate and preserves unrelated ballistic settings', () => {
+        const parsed = parsePreEffectProposal(
+            proposal({ ballistic: { enabled: true } }, 'complete', [
+                {
+                    source: 'Ballistischer Zauber',
+                    status: 'automated',
+                    explanation: 'Explicit rule.',
+                    updateFields: ['ballistic'],
+                },
+            ]),
+            options,
+        )
+        const item = { id: 'spell-1', system: { ballistic: { enabled: false, range: 12 } } }
+        const review = createPreEffectReview(parsed, item)
+        expect(review.fields[0].requiresOptIn).toBe(false)
+        expect(buildAcceptedPreEffectUpdate(review, [], item)).toEqual({})
+        expect(buildAcceptedPreEffectUpdate(review, ['ballistic'], item)).toEqual({
+            'system.ballistic.enabled': true,
+        })
     })
 })

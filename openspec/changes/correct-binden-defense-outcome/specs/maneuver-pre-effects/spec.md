@@ -15,3 +15,14 @@ On a successful Binden defense, the defender's current check SHALL retain its co
 
 - **WHEN** the Binden defense fails against the attack
 - **THEN** no continuing Binden effect SHALL be created on either Actor.
+
+#### Scenario: The defender does not own the attacker
+
+- **WHEN** the defending player wins with Binden against an Actor they cannot update
+- **THEN** the active GM SHALL apply the same single continuing effect to the attacker using the recorded attack and defense Rolls
+- **AND** a request without matching owner-authored roll messages, a permitted maneuver, and the recorded attack target SHALL create no effect.
+
+#### Scenario: A defense request is replayed
+
+- **WHEN** two requests cite the same attack and defender, including two different defense messages sent concurrently
+- **THEN** at most one set of continuing maneuver effects SHALL be created for that attack and defender.

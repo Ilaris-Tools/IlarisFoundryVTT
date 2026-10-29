@@ -25,6 +25,7 @@ export function registerDefenseButtonHook() {
                     const weaponId = this.dataset.weaponId
                     const attackerId = this.dataset.attackerId
                     const attackType = this.dataset.attackType
+                    const attackMessageId = this.dataset.attackMessageId
 
                     // Validate required data attributes before parsing
                     if (!this.dataset.rollResult) {
@@ -98,6 +99,7 @@ export function registerDefenseButtonHook() {
                         rollResult,
                         attackType,
                         htmlDOM,
+                        attackMessageId,
                     )
                 })
             })

@@ -38,9 +38,9 @@ describe('contextual Vorteil effects', () => {
                 phase: 'roll',
                 target: 'probe',
                 value,
-                stacking: 'add',
                 selector: expect.objectContaining({ situation }),
             }),
         )
+        expect(modifier).not.toHaveProperty('stacking')
     })
 })

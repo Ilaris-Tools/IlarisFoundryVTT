@@ -71,7 +71,8 @@ describe('buildPreEffectPrompt', () => {
         expect(systemMsg).toContain('ilarisModifiers')
         expect(systemMsg).toContain('avoidTest')
         expect(systemMsg).toContain('amplifiedByMaechtigeMagie')
-        expect(systemMsg).toContain('strongest-supernatural')
+        expect(systemMsg).not.toContain('"stacking"')
+        expect(systemMsg).toContain('Welteinstellung')
         expect(systemMsg).toContain('Hauptattribute')
     })
 
@@ -137,6 +138,37 @@ describe('buildPreEffectPrompt', () => {
         ).toBe(true)
     })
 
+    it('rejects a generated local stacking value', () => {
+        const response = {
+            classification: 'complete',
+            ruleAssessment: [
+                {
+                    source: 'Bonus auf AT',
+                    status: 'automated',
+                    explanation: 'Ilaris-Modifikator',
+                    updateFields: ['preEffects'],
+                },
+            ],
+            updates: {
+                preEffects: [
+                    {
+                        ilarisModifiers: [
+                            {
+                                phase: 'roll',
+                                target: 'at',
+                                value: '+2',
+                                stacking: 'add',
+                            },
+                        ],
+                    },
+                ],
+            },
+        }
+        expect(() =>
+            parsePreEffectProposal(JSON.stringify(response), { itemType: 'zauber' }),
+        ).toThrow(/stacking/)
+    })
+
     it('describes Ignifaxius side effects and preserves existing ballistic context', () => {
         const result = buildPreEffectPrompt(
             { ...mockSpellData, ballistic: { enabled: true, range: 16 } },
@@ -147,12 +179,26 @@ describe('buildPreEffectPrompt', () => {
         )
 
         expect(result.messages[0].content).toContain('Nebeneffekt nachbrennen über Schadenstyp')
-        expect(result.messages[0].content).toContain(
-            'Ballistische Regeln nicht als fehlende Automatisierung einstufen',
-        )
+        expect(result.messages[0].content).toContain('keine erneute Änderung vorschlagen')
         expect(result.messages[1].content).toContain('"enabled":true')
         expect(result.messages[1].content).toContain('"range":16')
         expect(result.messages[1].content).not.toContain('"ballistic":null')
+    })
+
+    it('describes opt-in ballistic updates and the narrow aimed-strike profile', () => {
+        const result = buildPreEffectPrompt(
+            { ...mockSpellData, text: 'Ballistischer Zauber. Gezielter Strahl (-4).' },
+            'Ignifaxius',
+            mockDamageTypes,
+            mockSystemKeys,
+            mockModel,
+        )
+        expect(result.messages[0].content).toContain('updates.ballistic')
+        expect(result.messages[0].content).toContain('aimedHitZone')
+        expect(result.messages[0].content).toContain(
+            'Trefferzonenfolgen, Rüstung/Deckung und Flugbahn bleiben manuell',
+        )
+        expect(result.messages[0].content).toContain('probeKind')
     })
 
     it('system message lists all damage types', () => {

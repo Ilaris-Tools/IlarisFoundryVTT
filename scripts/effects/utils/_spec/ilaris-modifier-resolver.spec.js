@@ -31,6 +31,73 @@ function resolve(effects, context = {}) {
 }
 
 describe('resolveIlarisModifiers', () => {
+    it('uses the world rule for supernatural modifiers without a local stacking field', () => {
+        const effects = [
+            effect('Schwächer', [{ phase: 'roll', target: 'at', value: '2' }]),
+            effect('Stärker', [{ phase: 'roll', target: 'at', value: '4' }]),
+        ]
+        expect(resolve(effects).value).toBe(4)
+        expect(resolve(effects).suppressed.map((entry) => entry.sourceName)).toEqual(['Schwächer'])
+        expect(resolve(effects, { stackingMode: 'foundry' }).value).toBe(6)
+    })
+
+    it.each(['ilaris', 'foundry'])(
+        'separates direct attribute and related skill bonuses in %s mode',
+        (stackingMode) => {
+            const effects = [
+                effect('Attributo MU', [
+                    {
+                        phase: 'roll',
+                        target: 'mu',
+                        value: '+2',
+                        selector: { probeKind: ['attribut'] },
+                    },
+                    {
+                        phase: 'roll',
+                        target: 'probe',
+                        value: '+1',
+                        selector: { probeKind: ['fertigkeit'], attribute: ['MU'] },
+                    },
+                ]),
+            ]
+            const context = {
+                target: ['mu', 'probe'],
+                attributes: ['mu'],
+                stackingMode,
+            }
+            expect(resolve(effects, { ...context, probeKind: 'attribut' }).value).toBe(2)
+            expect(resolve(effects, { ...context, probeKind: 'fertigkeit' }).value).toBe(1)
+            expect(
+                resolve(effects, {
+                    ...context,
+                    probeKind: 'fertigkeit',
+                    attributes: ['kl'],
+                }).value,
+            ).toBe(0)
+        },
+    )
+
+    it('keeps attribute selectors without probeKind on their previous matching path', () => {
+        const effects = [
+            effect('Unrestricted attribute modifier', [
+                {
+                    phase: 'roll',
+                    target: 'probe',
+                    value: '+3',
+                    selector: { attribute: ['MU'] },
+                },
+            ]),
+        ]
+
+        expect(
+            resolve(effects, {
+                target: ['probe', 'mu'],
+                probeKind: 'attribut',
+                attributes: ['mu'],
+            }).value,
+        ).toBe(3)
+    })
+
     it('compares supernatural general and talent targets for one selected talent check', () => {
         const effects = [
             effect('Allgemeine Selbstbeherrschung', [
@@ -38,7 +105,6 @@ describe('resolveIlarisModifiers', () => {
                     phase: 'roll',
                     target: 'probe',
                     value: '1',
-                    stacking: 'strongest-supernatural',
                     selector: { fertigkeit: ['Selbstbeherrschung'] },
                 },
             ]),
@@ -47,7 +113,6 @@ describe('resolveIlarisModifiers', () => {
                     phase: 'roll',
                     target: 'talent',
                     value: '10',
-                    stacking: 'strongest-supernatural',
                     selector: { talent: ['Zähigkeit'] },
                 },
             ]),
@@ -75,12 +140,11 @@ describe('resolveIlarisModifiers', () => {
     it('suppresses a same-effect general +1 AT behind a matching +2 Klingenwaffen component', () => {
         const result = resolve([
             effect('Attributo', [
-                { phase: 'roll', target: 'at', value: '1', stacking: 'strongest-supernatural' },
+                { phase: 'roll', target: 'at', value: '1' },
                 {
                     phase: 'roll',
                     target: 'at',
                     value: '2',
-                    stacking: 'strongest-supernatural',
                     selector: { fertigkeit: ['Klingenwaffen'] },
                 },
             ]),
@@ -95,12 +159,11 @@ describe('resolveIlarisModifiers', () => {
         const result = resolve(
             [
                 effect('Attributo', [
-                    { phase: 'roll', target: 'at', value: '1', stacking: 'strongest-supernatural' },
+                    { phase: 'roll', target: 'at', value: '1' },
                     {
                         phase: 'roll',
                         target: 'at',
                         value: '2',
-                        stacking: 'strongest-supernatural',
                         selector: { fertigkeit: ['Klingenwaffen'] },
                     },
                 ]),
@@ -114,15 +177,9 @@ describe('resolveIlarisModifiers', () => {
 
     it('selects the strongest positive and strongest negative components independently', () => {
         const result = resolve([
-            effect('Mirakel', [
-                { phase: 'roll', target: 'at', value: '8', stacking: 'strongest-supernatural' },
-            ]),
-            effect('Fluch -3', [
-                { phase: 'roll', target: 'at', value: '-3', stacking: 'strongest-supernatural' },
-            ]),
-            effect('Fluch -5', [
-                { phase: 'roll', target: 'at', value: '-5', stacking: 'strongest-supernatural' },
-            ]),
+            effect('Mirakel', [{ phase: 'roll', target: 'at', value: '8' }]),
+            effect('Fluch -3', [{ phase: 'roll', target: 'at', value: '-3' }]),
+            effect('Fluch -5', [{ phase: 'roll', target: 'at', value: '-5' }]),
         ])
 
         expect(result.value).toBe(3)
@@ -132,25 +189,17 @@ describe('resolveIlarisModifiers', () => {
 
     it('adds ordinary and Vorteil modifiers while competing supernatural components do not stack', () => {
         const result = resolve([
-            effect(
-                'Ordinary',
-                [{ phase: 'roll', target: 'at', value: '1', stacking: 'add' }],
-                'ordinary',
-            ),
+            effect('Ordinary', [{ phase: 'roll', target: 'at', value: '1' }], 'ordinary'),
             effect(
                 'Magischer Vorteil',
-                [{ phase: 'roll', target: 'at', value: '2', stacking: 'strongest-supernatural' }],
+                [{ phase: 'roll', target: 'at', value: '2' }],
                 'uebernatuerlich',
                 {
                     parent: { type: 'vorteil' },
                 },
             ),
-            effect('Mirakel', [
-                { phase: 'roll', target: 'at', value: '4', stacking: 'strongest-supernatural' },
-            ]),
-            effect('Attributo', [
-                { phase: 'roll', target: 'at', value: '3', stacking: 'strongest-supernatural' },
-            ]),
+            effect('Mirakel', [{ phase: 'roll', target: 'at', value: '4' }]),
+            effect('Attributo', [{ phase: 'roll', target: 'at', value: '3' }]),
         ])
 
         expect(result.value).toBe(7)
@@ -160,12 +209,8 @@ describe('resolveIlarisModifiers', () => {
     it('adds every matching component in Foundry stack mode', () => {
         const result = resolve(
             [
-                effect('Mirakel', [
-                    { phase: 'roll', target: 'at', value: '4', stacking: 'strongest-supernatural' },
-                ]),
-                effect('Attributo', [
-                    { phase: 'roll', target: 'at', value: '3', stacking: 'strongest-supernatural' },
-                ]),
+                effect('Mirakel', [{ phase: 'roll', target: 'at', value: '4' }]),
+                effect('Attributo', [{ phase: 'roll', target: 'at', value: '3' }]),
             ],
             { stackingMode: 'foundry' },
         )
@@ -178,15 +223,9 @@ describe('resolveIlarisModifiers', () => {
         expect(IlarisModifierTarget.MR).toBe('mr')
 
         const effects = [
-            effect('Psychostabilis', [
-                { phase: 'prepare', target: 'mr', value: '4', stacking: 'strongest-supernatural' },
-            ]),
-            effect('Kleiner Schutz', [
-                { phase: 'prepare', target: 'mr', value: '2', stacking: 'strongest-supernatural' },
-            ]),
-            effect('Fluch', [
-                { phase: 'prepare', target: 'mr', value: '-3', stacking: 'strongest-supernatural' },
-            ]),
+            effect('Psychostabilis', [{ phase: 'prepare', target: 'mr', value: '4' }]),
+            effect('Kleiner Schutz', [{ phase: 'prepare', target: 'mr', value: '2' }]),
+            effect('Fluch', [{ phase: 'prepare', target: 'mr', value: '-3' }]),
         ]
 
         expect(resolve(effects, { phase: 'prepare', target: 'mr' }).value).toBe(1)
@@ -198,15 +237,13 @@ describe('resolveIlarisModifiers', () => {
     it('resolves RS with the same preparation and supernatural stacking policy', () => {
         expect(IlarisModifierTarget.RS).toBe('rs')
 
-        const armatrutz = effect('Armatrutz', [
-            { phase: 'prepare', target: 'rs', value: '1', stacking: 'strongest-supernatural' },
-        ])
+        const armatrutz = effect('Armatrutz', [{ phase: 'prepare', target: 'rs', value: '1' }])
         const greaterProtection = effect('Größerer Schutz', [
-            { phase: 'prepare', target: 'rs', value: '2', stacking: 'strongest-supernatural' },
+            { phase: 'prepare', target: 'rs', value: '2' },
         ])
         const mundaneProtection = effect(
             'Schutztrank',
-            [{ phase: 'prepare', target: 'rs', value: '1', stacking: 'add' }],
+            [{ phase: 'prepare', target: 'rs', value: '1' }],
             'ordinary',
         )
 
@@ -224,12 +261,8 @@ describe('resolveIlarisModifiers', () => {
     })
 
     it('reactivates the next strongest component after the stronger effect expires', () => {
-        const mirakel = effect('Mirakel', [
-            { phase: 'roll', target: 'at', value: '8', stacking: 'strongest-supernatural' },
-        ])
-        const attributo = effect('Attributo', [
-            { phase: 'roll', target: 'at', value: '4', stacking: 'strongest-supernatural' },
-        ])
+        const mirakel = effect('Mirakel', [{ phase: 'roll', target: 'at', value: '8' }])
+        const attributo = effect('Attributo', [{ phase: 'roll', target: 'at', value: '4' }])
 
         expect(resolve([mirakel, attributo]).value).toBe(8)
         mirakel.disabled = true
@@ -246,7 +279,6 @@ describe('resolveIlarisModifiers', () => {
                             phase: 'roll',
                             target: 'tp',
                             value: '3',
-                            stacking: 'strongest-supernatural',
                         },
                     ],
                     'uebernatuerlich',
@@ -257,7 +289,6 @@ describe('resolveIlarisModifiers', () => {
                         phase: 'roll',
                         target: 'waffenschaden',
                         value: '2',
-                        stacking: 'strongest-supernatural',
                     },
                 ]),
             ],
@@ -288,7 +319,6 @@ describe('resolveIlarisMultipliers', () => {
                 phase: 'prepare',
                 target: 'gs',
                 value: '0.5',
-                stacking: 'strongest-supernatural',
             },
         ])
         const difficultGround = effect(
@@ -325,7 +355,6 @@ describe('resolveIlarisMultipliers', () => {
                         phase: 'prepare',
                         target: 'dh',
                         value,
-                        stacking: 'strongest-supernatural',
                     },
                 ],
                 'uebernatuerlich',

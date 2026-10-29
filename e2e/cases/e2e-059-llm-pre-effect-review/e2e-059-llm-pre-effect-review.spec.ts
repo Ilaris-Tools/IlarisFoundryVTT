@@ -16,6 +16,7 @@ import {
 const ENDPOINT = 'https://llm.example.test/v1/chat/completions'
 const SOURCE_PACK = 'Ilaris.zauberspruche-und-rituale'
 const SOURCE_NAME = 'Bannbaladin'
+const BALLISTIC_SOURCE_NAME = 'Ignifaxius Flammenstrahl'
 const PLAYER_USERNAME = process.env.E2E_PLAYER_USER ?? E2E_BASELINE.users.player
 
 const markerProposal = (label: string) => ({
@@ -41,6 +42,41 @@ const markerProposal = (label: string) => ({
     },
 })
 
+const ballisticIgnifaxiusProposal = {
+    classification: 'bounded-partial',
+    ruleAssessment: [
+        {
+            source: 'Ballistischer Zauber',
+            status: 'automated',
+            explanation: 'Das ausdrücklich genannte Merkmal wird als Feld angeboten.',
+            updateFields: ['ballistic'],
+        },
+        {
+            source: 'Gezielter Strahl (-4) mit Trefferzonenwahl',
+            status: 'automated',
+            explanation: 'Form, Schwierigkeit und Auswahlfeld werden angelegt.',
+            updateFields: ['spellModifications'],
+        },
+        {
+            source: 'Flugbahn, Deckung und weitere Trefferzonenfolgen',
+            status: 'manual',
+            explanation: 'Diese Folgen benötigen weiterhin die Spielleitung.',
+            updateFields: [],
+        },
+    ],
+    updates: {
+        ballistic: { enabled: true },
+        spellModifications: [
+            {
+                id: 'gezielter-strahl',
+                name: 'Gezielter Strahl',
+                profile: { difficulty: -4, aimedHitZone: { enabled: true } },
+                preEffects: [],
+            },
+        ],
+    },
+}
+
 test('GM reviews, opts in, accepts, cancels and rejects a no-op; player has no generator', async ({
     browser,
 }, testInfo) => {
@@ -49,6 +85,7 @@ test('GM reviews, opts in, accepts, cancels and rejects a no-op; player has no g
     const gmPage = await gmContext.newPage()
     const playerPage = await playerContext.newPage()
     let itemId = ''
+    let ballisticItemId = ''
     let originalGMSettings: Record<string, string> | null = null
     let originalPlayerSettings: Record<string, string> | null = null
     let proposal: object = markerProposal('KI-Marker 1')
@@ -231,6 +268,80 @@ test('GM reviews, opts in, accepts, cancels and rejects a no-op; player has no g
                 itemId,
             ),
         ).toBe('KI-Marker 1')
+
+        ballisticItemId = await gmPage.evaluate(
+            async ({ packId, spellName }) => {
+                const pack = game.packs.get(packId)
+                const entry = (await pack.getIndex()).find(
+                    (candidate) => candidate.name === spellName,
+                )
+                if (!entry) throw new Error(`${spellName} missing from ${packId}`)
+                const source = (await pack.getDocument(entry._id)).toObject()
+                delete source._id
+                source.name = `${spellName} [E2E-059 ${foundry.utils.randomID(8)}]`
+                const [created] = await Item.createDocuments([source])
+                return created.id
+            },
+            { packId: SOURCE_PACK, spellName: BALLISTIC_SOURCE_NAME },
+        )
+        const ballisticItemName = await gmPage.evaluate(
+            (id) => game.items.get(id).name,
+            ballisticItemId,
+        )
+        await gmPage.evaluate((id) => game.items.get(id).sheet.render(true), ballisticItemId)
+        const ballisticSheet = gmPage
+            .locator('.application.sheet.item')
+            .filter({ hasText: ballisticItemName })
+            .last()
+        await expect(ballisticSheet).toBeVisible()
+        await openPreEffectsTab(ballisticSheet)
+        proposal = ballisticIgnifaxiusProposal
+        await ballisticSheet.locator('.generate-pre-effect').click()
+        const ballisticReview = ballisticSheet.locator('.llm-pre-effect-review')
+        await expect(ballisticReview).toContainText(
+            'Flugbahn, Deckung und weitere Trefferzonenfolgen',
+        )
+        await expect(ballisticReview.locator('input.llm-review-field')).toHaveCount(2)
+        await ballisticReview.locator('input.llm-review-field').nth(0).check()
+        await ballisticReview.locator('input.llm-review-field').nth(1).check()
+        await ballisticReview.getByRole('button', { name: 'Ausgewählte Felder übernehmen' }).click()
+        await expect(ballisticSheet.locator('.llm-pre-effect-review')).toHaveCount(0)
+        expect(
+            await gmPage.evaluate((id) => {
+                const spell = game.items.get(id)
+                const forms = Array.isArray(spell.system.spellModifications)
+                    ? spell.system.spellModifications
+                    : Object.values(spell.system.spellModifications || {})
+                const form = forms.find((candidate) => candidate.id === 'gezielter-strahl')
+                return {
+                    ballistic: spell.system.ballistic.enabled,
+                    difficulty: form?.profile?.difficulty,
+                    aimedHitZone: form?.profile?.aimedHitZone?.enabled,
+                }
+            }, ballisticItemId),
+        ).toEqual({ ballistic: true, difficulty: -4, aimedHitZone: true })
+
+        await closeOpenApplications(gmPage)
+        await gmPage.evaluate((id) => game.items.get(id).sheet.render(true), ballisticItemId)
+        const reopenedSheet = gmPage
+            .locator('.application.sheet.item')
+            .filter({ hasText: ballisticItemName })
+            .last()
+        await expect(reopenedSheet).toBeVisible()
+        await openPreEffectsTab(reopenedSheet)
+        await expect(reopenedSheet).toContainText('Gezielter Strahl')
+        expect(
+            await gmPage.evaluate((id) => {
+                const spell = game.items.get(id)
+                const forms = Array.isArray(spell.system.spellModifications)
+                    ? spell.system.spellModifications
+                    : Object.values(spell.system.spellModifications || {})
+                return (
+                    spell.system.ballistic.enabled &&
+                    forms.some((form) => form.id === 'gezielter-strahl')
+                )
+            }, ballisticItemId),
+        ).toBe(true)
         const expectedNoOpError =
             /^error: KI-Vorschlag fehlgeschlagen: Pre-Effect ohne unterstützte Wirkung\.\s*$/
         const expectedManualWarning =
@@ -258,10 +369,11 @@ test('GM reviews, opts in, accepts, cancels and rejects a no-op; player has no g
             },
             {
                 name: 'delete temporary Item',
-                run: () =>
-                    itemId
-                        ? gmPage.evaluate((id) => game.items.get(id)?.delete(), itemId)
-                        : Promise.resolve(),
+                run: async () => {
+                    if (ballisticItemId)
+                        await gmPage.evaluate((id) => game.items.get(id)?.delete(), ballisticItemId)
+                    if (itemId) await gmPage.evaluate((id) => game.items.get(id)?.delete(), itemId)
+                },
             },
             {
                 name: 'restore GM LLM settings',

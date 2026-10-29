@@ -50,7 +50,6 @@
               "phase": "roll",
               "target": "at",
               "value": "2",
-              "stacking": "add",
               "selector": {
                 "situation": "banishmentAgainstSummoned"
               }

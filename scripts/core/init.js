@@ -563,6 +563,13 @@ function setupIlarisSocket() {
             case 'applyDamageByOwner':
                 await handleApplyDamageByOwnerRequest(data.data)
                 break
+            case 'applyManeuverDefenseEffect':
+                {
+                    const { handleManeuverDefenseEffectRequest } =
+                        await import('../combat/hooks/combat_dialog_handlers.js')
+                    await handleManeuverDefenseEffectRequest(data.data)
+                }
+                break
             case 'createDefensePromptByOwner':
                 await handleCreateDefensePromptByOwnerRequest(data.data)
                 break
