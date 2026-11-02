@@ -22,7 +22,7 @@ None.
 
 ## Impact
 
-- `ManoeverSheet`, shared `PreEffectItemSheet`, generator prompt/validator/review, and the shared Handlebars review partial. No compendium source edit is planned.
+- `ManoeverSheet`, shared `PreEffectItemSheet`, generator prompt/validator/review, and the shared Handlebars review partial. Consume the shared patterns from `codify-pre-effect-authoring-knowledge`; no compendium source edit is planned.
 - Foundry API: [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html), [ItemSheetV2](https://foundryvtt.com/api/v14/classes/foundry.applications.sheets.ItemSheetV2.html), and [ClientSettings](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html). Hooks: none. Utilities: existing `foundry.utils.deepClone`; verify helper behavior before use.
 
 ## Testing Impact
@@ -33,4 +33,4 @@ None.
 
 ## Proposal Self-Review
 
-**Decision: PASS.** Scope is maneuver Pre-Effect authoring only; no automatic rewrite of maneuver input or attack modifications. Existing `llm-pre-effect-generation` and `maneuver-pre-effects` requirements cover the new behavior. Foundry Item, ItemSheetV2, and ClientSettings APIs are identified above; method signatures require v14 verification during apply. Unit and browser tests cover acceptance, denial, and combat direction. No migration is required; cancellation and stale-review rejection preserve the Item. UI ordering uses the existing Pre-Effect section above Automation, with a maneuver-specific label. Reusable code and review guidance should be documented in the repository; a separate Codex skill is not needed for this bounded feature.
+**Decision: PASS_WITH_NOTES.** Scope is maneuver Pre-Effect authoring only; no automatic rewrite of maneuver input or attack modifications. Existing `llm-pre-effect-generation` and `maneuver-pre-effects` requirements cover the new behavior. Foundry Item, ItemSheetV2, and ClientSettings APIs are identified above; method signatures require v14 verification during apply. Unit and browser tests cover acceptance, denial, and combat direction. No migration is required; cancellation and stale-review rejection preserve the Item. UI ordering uses the existing Pre-Effect section above Automation, with a maneuver-specific label. Apply after the shared authoring knowledge change so the skill and generator use the same maneuver patterns.

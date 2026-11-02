@@ -1,6 +1,6 @@
 ## 1. API and shared workflow
 
-- [ ] 1.1 Verify `Item.update`, `ItemSheetV2` actions, and `ClientSettings.get` against Foundry API docs (v14); check foundryvtt.wiki for relevant `foundry.utils.*` helpers.
+- [ ] 1.1 Apply `codify-pre-effect-authoring-knowledge` first; verify `Item.update`, `ItemSheetV2` actions, and `ClientSettings.get` against Foundry API docs (v14); check foundryvtt.wiki for relevant `foundry.utils.*` helpers.
 - [ ] 1.2 Extract reusable LLM request/review orchestration from the supernatural Item sheet without weakening its spell-specific contract.
 
 ## 2. Maneuver proposal
@@ -17,10 +17,10 @@
 
 ## 4. E2E Tests
 
-- [ ] 4.1 Extend E2E-059 or add a maneuver-focused browser case for GM proposal, accept/reopen, cancel, and player denial.
+- [ ] 4.1 Extend E2E-059 or add a maneuver-focused browser case for GM proposal, accept/reopen, cancel, player denial, and inclusion of maneuver patterns without spell-only guidance.
 - [ ] 4.2 Extend E2E-035 with a generated Binden-style defense effect that penalizes the attacker after a winning defense, not the defender; restore actor and Item snapshots.
 
 ## 5. Validation and handoff
 
 - [ ] 5.1 Run `npm install`, `npm test`, `npm run lint`, strict OpenSpec validation, and lifecycle/E2E tests in an isolated baseline world.
-- [ ] 5.2 Review diff and test integrity, document reusable examples rather than a new skill, and commit only task-owned files after E2E passes.
+- [ ] 5.2 Review diff, test integrity, and consistency with the shared skill patterns; commit only task-owned files after E2E passes.

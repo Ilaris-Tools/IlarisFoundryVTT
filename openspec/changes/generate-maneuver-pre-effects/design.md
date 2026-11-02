@@ -10,7 +10,7 @@
 
 ## Decisions
 
-1. Extract the request/review orchestration from `UebernatuerlichTalentSheet` into a small shared service usable by `ManoeverSheet`; keep separate prompt contracts and validators selected by Item type. Do not loosen the spell validator with a generic schema that admits spell-only fields for maneuvers.
+1. Extract the request/review orchestration from `UebernatuerlichTalentSheet` into a small shared service usable by `ManoeverSheet`; keep separate prompt contracts and validators selected by Item type. Consume maneuver-applicable patterns from `codify-pre-effect-authoring-knowledge`. Do not loosen the spell validator with a generic schema that admits spell-only fields for maneuvers.
 2. The maneuver prompt receives name, group, rule text, existing input/modifications as context, and the existing Pre-Effects. It can propose `system.preEffects` only. Every proposed effect must specify a supported activation, meaningful outcome, and target direction; a successful-defense effect targeting the attacker must not be applied to the defender. Unknown branches remain manual.
 3. Reuse the shared Handlebars review partial with a maneuver-specific button label, rule assessment, old/new JSON, explicit replacement opt-in, stale-document check, and GM-only access. The button sits before the shared Automation section.
 4. Capture a snapshot of source text, group, input, modifications, and existing Pre-Effects. Acceptance fails if any relevant value changes. Preserve the existing `Item.update` path and avoid direct `_source` writes.
@@ -39,4 +39,4 @@ No data migration. Disable the new button to roll back; accepted maneuver Pre-Ef
 
 ## Open Questions
 
-No separate Codex skill is proposed now. Add repository examples and shared test fixtures first; consider a skill only if repeated authoring work outside the app needs a stable multi-step procedure.
+The shared `ilaris-pre-effect-authoring` skill is defined by `codify-pre-effect-authoring-knowledge`; this change adds maneuver generator integration without copying its examples.

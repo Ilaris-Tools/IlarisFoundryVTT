@@ -1,6 +1,6 @@
 ## 1. Catalog and API evidence
 
-- [ ] 1.1 Verify `CompendiumCollection.getIndex`, `Item.update`, `ItemSheetV2` actions, and `ClientSettings.get` against Foundry API docs (v14); check foundryvtt.wiki for relevant `foundry.utils.*` helpers.
+- [ ] 1.1 Apply `codify-pre-effect-authoring-knowledge` first; verify `CompendiumCollection.getIndex`, `Item.update`, `ItemSheetV2` actions, and `ClientSettings.get` against Foundry API docs (v14); check foundryvtt.wiki for relevant `foundry.utils.*` helpers.
 - [ ] 1.2 Build a reusable catalog of configured skills and their associated talents from selected pack indexes; handle missing packs and changed settings.
 
 ## 2. Proposal contract and review

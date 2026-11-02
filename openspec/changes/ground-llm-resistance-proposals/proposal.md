@@ -22,7 +22,7 @@ None.
 
 ## Impact
 
-- Generator prompt, validation, review, and supernatural Item sheet; configured `fertigkeitenPacks` and `talentePacks`. No compendium data change is planned.
+- Generator prompt, validation, review, and supernatural Item sheet; configured `fertigkeitenPacks` and `talentePacks`. Consume the shared resistance patterns from `codify-pre-effect-authoring-knowledge`; no compendium data change is planned.
 - Foundry API: [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html), [ItemSheetV2](https://foundryvtt.com/api/v14/classes/foundry.applications.sheets.ItemSheetV2.html), [CompendiumCollection](https://foundryvtt.com/api/v14/classes/foundry.documents.collections.CompendiumCollection.html), and [ClientSettings](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html). Hooks: none. Utilities: `foundry.utils.deepClone` if the existing review flow needs copies; no new helper assumed.
 
 ## Testing Impact
