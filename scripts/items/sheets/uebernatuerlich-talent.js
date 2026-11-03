@@ -7,6 +7,8 @@ import {
     createPreEffectReview,
     buildAcceptedPreEffectUpdate,
 } from '../../effects/utils/llm-pre-effect-proposal.js'
+import { loadConfiguredSkillCatalog } from '../../effects/utils/llm-pre-effect-catalog.js'
+import { requestPreEffectProposal } from '../../effects/utils/llm-pre-effect-request.js'
 
 export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
     /** @override */
@@ -161,6 +163,31 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
             (input) => input.dataset.field,
         )
         try {
+            const selectedResistanceEffects = [
+                ...(selected.includes('preEffects')
+                    ? (this._llmReview.proposal.updates.preEffects ?? [])
+                    : []),
+                ...(selected.includes('spellModifications')
+                    ? (this._llmReview.proposal.updates.spellModifications ?? []).flatMap(
+                          (form) => form.preEffects ?? [],
+                      )
+                    : []),
+            ]
+            if (
+                this._llmReview.skillCatalog &&
+                selectedResistanceEffects.some(
+                    (effect) => effect.avoidTest?.fertigkeit || effect.avoidTest?.talent,
+                )
+            ) {
+                const currentCatalog = await loadConfiguredSkillCatalog()
+                if (
+                    JSON.stringify(currentCatalog) !== JSON.stringify(this._llmReview.skillCatalog)
+                ) {
+                    throw new Error(
+                        'Der Fertigkeitenkatalog hat sich geändert; bitte den KI-Vorschlag erneut erzeugen.',
+                    )
+                }
+            }
             const update = buildAcceptedPreEffectUpdate(this._llmReview, selected, this.document)
             if (!Object.keys(update).length) {
                 ui.notifications.warn('Bitte mindestens ein Feld zur Übernahme auswählen.')
@@ -307,8 +334,6 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
         button.disabled = true
 
         let apiKey = ''
-        const controller = new AbortController()
-        const timeout = setTimeout(() => controller.abort(), 30_000)
         try {
             const apiUrl = game.settings.get('Ilaris', 'llmApiUrl')
             apiKey = game.settings.get('Ilaris', 'llmApiKey')
@@ -322,44 +347,58 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
                 await import('../../effects/utils/field-path-collector.js')
             const { buildPreEffectPrompt } =
                 await import('../../effects/utils/llm-prompt-builder.js')
+            const skillCatalog = await loadConfiguredSkillCatalog()
             const requestBody = buildPreEffectPrompt(
                 this.document.system,
                 this.document.name,
                 this._getDamageTypeOptions(),
                 collectActorSystemPaths(),
                 model,
+                skillCatalog,
             )
-            const response = await fetch(apiUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-                body: JSON.stringify({ model: requestBody.model, messages: requestBody.messages }),
-                signal: controller.signal,
+            const { proposal, review } = await requestPreEffectProposal({
+                item: this.document,
+                apiUrl,
+                apiKey,
+                requestBody,
+                parseProposal: (content) =>
+                    parsePreEffectProposal(content, {
+                        systemKeys: collectActorSystemPaths(),
+                        damageTypes: this._getDamageTypeOptions(),
+                        itemType: this.document.type,
+                        skillCatalog,
+                    }),
+                createReview: createPreEffectReview,
             })
-            if (!response.ok) {
-                throw new Error(`API-Fehler HTTP ${response.status}.`)
-            }
-            const responseText = await response.text()
-            if (responseText.length > 200_000) throw new Error('Die API-Antwort ist zu lang.')
-            let responseBody
-            try {
-                responseBody = JSON.parse(responseText)
-            } catch {
-                throw new Error('Die API-Antwort ist kein gültiges JSON.')
-            }
-            const content = responseBody?.choices?.[0]?.message?.content
-            if (!content) throw new Error('Keine Antwort vom LLM erhalten.')
-            const proposal = parsePreEffectProposal(content, {
-                systemKeys: collectActorSystemPaths(),
-                damageTypes: this._getDamageTypeOptions(),
-                itemType: this.document.type,
-            })
-            this._llmReview = createPreEffectReview(proposal, this.document)
+            this._llmReview = review
+            this._llmReview.skillCatalog = structuredClone(skillCatalog)
             await this.render()
             if (!proposal.applicable)
                 ui.notifications.warn(
                     'Keine sichere automatische Änderung vorgeschlagen. Hinweise im Bogen prüfen.',
                 )
         } catch (error) {
+            if (error.code === 'UNSAFE_RESISTANCE_CHOICE') {
+                this._llmReview = createPreEffectReview(
+                    {
+                        classification: 'manual-only',
+                        applicable: false,
+                        ruleAssessment: [
+                            {
+                                source: 'Widerstandsprobe',
+                                status: 'manual',
+                                explanation: error.message,
+                                updateFields: [],
+                            },
+                        ],
+                        updates: {},
+                    },
+                    this.document,
+                )
+                await this.render()
+                ui.notifications.warn('Die Widerstandsprobe muss im Vorschlag geprüft werden.')
+                return
+            }
             const message =
                 error.name === 'AbortError' ? 'Zeitüberschreitung nach 30 Sekunden.' : error.message
             const safe = String(message || 'Unbekannter Fehler.')
@@ -379,7 +418,6 @@ export class UebernatuerlichTalentSheet extends PreEffectItemSheet {
             )
             await this.render()
         } finally {
-            clearTimeout(timeout)
             this._llmRequestPending = false
             button.textContent = originalText
             button.disabled = false

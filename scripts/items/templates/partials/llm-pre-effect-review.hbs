@@ -1,7 +1,7 @@
 <section class="llm-pre-effect-review" aria-label="KI-Vorschlag prüfen">
     <h3>KI-Vorschlag prüfen</h3>
     <p><strong>Einstufung:</strong> {{review.classification}}</p>
-    <p class="hint">Vergleiche die Regeln mit dem Zaubertext. Die KI kann Regeln falsch einordnen.</p>
+    <p class="hint">Vergleiche die Regeln mit {{#if review.itemLabel}}{{review.itemLabel}}{{else}}dem Zaubertext{{/if}}. Die KI kann Regeln falsch einordnen.</p>
     <h4>Erkannte Regeln</h4>
     <ul class="llm-review-rules">
         {{#each review.rules as |rule|}}

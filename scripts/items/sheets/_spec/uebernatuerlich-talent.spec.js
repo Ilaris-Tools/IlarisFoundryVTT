@@ -13,6 +13,7 @@ global.foundry.applications.sheets = {
 
 const { UebernatuerlichTalentSheet } = require('../uebernatuerlich-talent.js')
 const { PreEffectItemSheet } = require('../pre-effect-item.js')
+const { createPreEffectReview } = require('../../../effects/utils/llm-pre-effect-proposal.js')
 
 describe('UebernatuerlichTalentSheet shared Pre-Effect composition', () => {
     it('uses group designations as option labels and retains stable serialized references', () => {
@@ -219,8 +220,36 @@ describe('UebernatuerlichTalentSheet LLM review flow', () => {
                     llmApiUrl: 'https://llm.example.test',
                     llmApiKey: 'secret-value',
                     llmModel: 'test-model',
+                    fertigkeitenPacks: '["Ilaris.skills"]',
+                    talentePacks: '["Ilaris.talents"]',
                 })[key],
         )
+        global.game.packs = new Map([
+            [
+                'Ilaris.skills',
+                {
+                    index: [],
+                    getIndex: jest.fn(async function () {
+                        this.index = [{ name: 'Wahrnehmung', type: 'fertigkeit' }]
+                    }),
+                },
+            ],
+            [
+                'Ilaris.talents',
+                {
+                    index: [],
+                    getIndex: jest.fn(async function () {
+                        this.index = [
+                            {
+                                name: 'Wachsamkeit',
+                                type: 'talent',
+                                system: { fertigkeit: 'Wahrnehmung' },
+                            },
+                        ]
+                    }),
+                },
+            ],
+        ])
         global.foundry.utils.escapeHTML = (value) => value.replaceAll('<', '&lt;')
         global.ui = { notifications: { warn: jest.fn(), error: jest.fn(), info: jest.fn() } }
         const button = { textContent: '🤖 Generieren', disabled: false }
@@ -277,6 +306,96 @@ describe('UebernatuerlichTalentSheet LLM review flow', () => {
         expect(button.disabled).toBe(false)
         expect(global.ui.notifications.error).toHaveBeenCalled()
         expect(global.ui.notifications.error.mock.calls[0][0]).not.toContain('secret-value')
+    })
+
+    it('shows the catalog pairing error and leaves the Item unchanged on resistance rejection', async () => {
+        const { sheet } = makeSheet()
+        const invalidResistance = {
+            baseDuration: 1,
+            avoidTest: { enabled: true, fertigkeit: 'Wahrnehmung', talent: 'Falsches Talent' },
+            resistanceOutcomes: {
+                failure: { enabled: true, ilarisModifiers: [{ target: 'vt', value: '-2' }] },
+            },
+        }
+        global.fetch = jest
+            .fn()
+            .mockResolvedValue(response({ preEffects: [invalidResistance] }, 'complete'))
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.generatePreEffect.call(sheet)
+        expect(sheet.document.update).not.toHaveBeenCalled()
+        expect(sheet._llmReview.proposal.applicable).toBe(false)
+        expect(sheet._llmReview.fields).toEqual([])
+        expect(sheet._llmReview.proposal.ruleAssessment[0].explanation).toContain(
+            'gehört nicht zu „Wahrnehmung“',
+        )
+        expect(global.ui.notifications.warn).toHaveBeenCalled()
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.acceptLLMPreEffect.call(sheet)
+        expect(sheet.document.update).not.toHaveBeenCalled()
+    })
+
+    it('does not accept a reviewed effect after the configured catalog changes', async () => {
+        const { sheet } = makeSheet()
+        const resistanceEffect = {
+            baseDuration: 1,
+            avoidTest: { enabled: true, fertigkeit: 'Wahrnehmung', talent: 'Wachsamkeit' },
+            resistanceOutcomes: {
+                failure: { enabled: true, ilarisModifiers: [{ target: 'vt', value: '-2' }] },
+            },
+        }
+        global.fetch = jest
+            .fn()
+            .mockResolvedValue(response({ preEffects: [resistanceEffect] }, 'complete'))
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.generatePreEffect.call(sheet)
+        sheet.element.querySelectorAll.mockReturnValue([{ dataset: { field: 'preEffects' } }])
+        global.game.settings.get.mockImplementation((_scope, key) => {
+            if (key === 'fertigkeitenPacks') return '[]'
+            if (key === 'talentePacks') return '[]'
+            return undefined
+        })
+
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.acceptLLMPreEffect.call(sheet)
+
+        expect(sheet.document.update).not.toHaveBeenCalled()
+        expect(global.ui.notifications.error).toHaveBeenCalledWith(
+            'Der Fertigkeitenkatalog hat sich geändert; bitte den KI-Vorschlag erneut erzeugen.',
+        )
+    })
+
+    it('also rechecks the catalog for a resistance nested in a selected spell form', async () => {
+        const { sheet } = makeSheet()
+        const proposal = {
+            applicable: true,
+            classification: 'complete',
+            ruleAssessment: [],
+            updates: {
+                spellModifications: [
+                    {
+                        id: 'test-form',
+                        preEffects: [
+                            {
+                                avoidTest: {
+                                    enabled: true,
+                                    fertigkeit: 'Wahrnehmung',
+                                    talent: 'Wachsamkeit',
+                                },
+                            },
+                        ],
+                    },
+                ],
+            },
+        }
+        sheet._llmReview = createPreEffectReview(proposal, sheet.document)
+        sheet._llmReview.skillCatalog = [{ fertigkeit: 'Wahrnehmung', talente: ['Wachsamkeit'] }]
+        sheet.element.querySelectorAll.mockReturnValue([
+            { dataset: { field: 'spellModifications' } },
+        ])
+        global.game.settings.get.mockReturnValue('[]')
+
+        await UebernatuerlichTalentSheet.DEFAULT_OPTIONS.actions.acceptLLMPreEffect.call(sheet)
+
+        expect(sheet.document.update).not.toHaveBeenCalled()
+        expect(global.ui.notifications.error).toHaveBeenCalledWith(
+            'Der Fertigkeitenkatalog hat sich geändert; bitte den KI-Vorschlag erneut erzeugen.',
+        )
     })
 
     it('does not request the provider for a player', async () => {

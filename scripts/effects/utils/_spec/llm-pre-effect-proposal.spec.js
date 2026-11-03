@@ -9,6 +9,10 @@ const options = {
     systemKeys: ['system.gesundheit.wunden', 'system.abgeleitete.gs'],
     damageTypes: [{ value: 'FEUER' }],
     itemType: 'zauber',
+    skillCatalog: [
+        { fertigkeit: 'Wahrnehmung', talente: ['Wachsamkeit'] },
+        { fertigkeit: 'Andere Fertigkeit', talente: ['Anderes Talent'] },
+    ],
 }
 
 const marker = {
@@ -101,7 +105,7 @@ describe('reviewable LLM pre-effect proposal', () => {
         ).toThrow()
     })
 
-    it('rejects a disabled avoidTest and accepts an enabled independent resistance', () => {
+    it('rejects a disabled or damage-gating avoidTest and accepts separate damage and resistance', () => {
         const effect = {
             instant: true,
             changes: [
@@ -123,30 +127,176 @@ describe('reviewable LLM pre-effect proposal', () => {
             ),
         ).toThrow(/avoidTest.enabled muss wahr sein/)
 
+        const resistance = {
+            baseDuration: 1,
+            avoidTest: {
+                enabled: true,
+                fertigkeit: 'Wahrnehmung',
+                talent: 'Wachsamkeit',
+                resistDifficulty: 12,
+            },
+            resistanceOutcomes: {
+                success: { enabled: true, ilarisModifiers: [{ target: 'at', value: '+2' }] },
+            },
+        }
+        expect(() =>
+            parsePreEffectProposal(
+                proposal(
+                    { preEffects: [{ ...effect, avoidTest: resistance.avoidTest }] },
+                    'complete',
+                ),
+                options,
+            ),
+        ).toThrow(/getrennte Pre-Effects/)
         const accepted = parsePreEffectProposal(
             proposal(
                 {
-                    preEffects: [
-                        {
-                            ...effect,
-                            avoidTest: {
-                                enabled: true,
-                                fertigkeit: 'Ausweichen',
-                                resistDifficulty: 12,
-                            },
-                        },
-                    ],
+                    preEffects: [effect, resistance],
                 },
                 'complete',
             ),
             options,
         )
         expect(accepted.applicable).toBe(true)
-        expect(accepted.updates.preEffects[0].avoidTest).toEqual({
+        expect(accepted.updates.preEffects[0].avoidTest).toBeUndefined()
+        expect(accepted.updates.preEffects[1].avoidTest).toEqual({
             enabled: true,
-            fertigkeit: 'Ausweichen',
+            fertigkeit: 'Wahrnehmung',
+            talent: 'Wachsamkeit',
             resistDifficulty: 12,
         })
+    })
+
+    it('rejects a wrong skill-talent pair and an orphan resistance', () => {
+        const effect = {
+            baseDuration: 1,
+            avoidTest: { enabled: true, fertigkeit: 'Andere Fertigkeit', talent: 'Wachsamkeit' },
+            resistanceOutcomes: {
+                failure: { enabled: true, ilarisModifiers: [{ target: 'vt', value: '-2' }] },
+            },
+        }
+        expect(() =>
+            parsePreEffectProposal(proposal({ preEffects: [effect] }, 'complete'), options),
+        ).toThrow(/gehört nicht zu/)
+        expect(() =>
+            parsePreEffectProposal(
+                proposal(
+                    { preEffects: [{ avoidTest: { enabled: true, attribut: 'KO' } }] },
+                    'complete',
+                ),
+                options,
+            ),
+        ).toThrow(/ohne unterstützte Wirkung/)
+    })
+
+    it('rejects missing, unknown, and ambiguous resistance choices before review', () => {
+        const effect = {
+            baseDuration: 1,
+            resistanceOutcomes: {
+                failure: { enabled: true, ilarisModifiers: [{ target: 'vt', value: '-2' }] },
+            },
+        }
+        for (const avoidTest of [
+            { enabled: true },
+            { enabled: true, attribut: 'XY' },
+            { enabled: true, attribut: 'KO', fertigkeit: 'Wahrnehmung', talent: 'Wachsamkeit' },
+        ]) {
+            expect(() =>
+                parsePreEffectProposal(
+                    proposal({ preEffects: [{ ...effect, avoidTest }] }, 'complete'),
+                    options,
+                ),
+            ).toThrow(/Widerstandsprobe/)
+        }
+        expect(
+            parsePreEffectProposal(
+                proposal(
+                    { preEffects: [{ ...effect, avoidTest: { enabled: true, attribut: 'KO' } }] },
+                    'complete',
+                ),
+                options,
+            ).applicable,
+        ).toBe(true)
+    })
+
+    it('accepts meaningful resistance outcome branches and rejects empty or unattached branches', () => {
+        const resistance = {
+            baseDuration: 1,
+            avoidTest: { enabled: true, fertigkeit: 'Wahrnehmung', talent: 'Wachsamkeit' },
+            resistanceOutcomes: {
+                failure: { enabled: true, ilarisModifiers: [{ target: 'vt', value: '-2' }] },
+                success: { enabled: true, ilarisModifiers: [{ target: 'vt', value: '+1' }] },
+            },
+        }
+        expect(
+            parsePreEffectProposal(proposal({ preEffects: [resistance] }, 'complete'), options)
+                .applicable,
+        ).toBe(true)
+        expect(() =>
+            parsePreEffectProposal(
+                proposal(
+                    {
+                        preEffects: [
+                            { ...resistance, resistanceOutcomes: { failure: { enabled: true } } },
+                        ],
+                    },
+                    'complete',
+                ),
+                options,
+            ),
+        ).toThrow(/wirksame Folge/)
+        expect(() =>
+            parsePreEffectProposal(
+                proposal({ preEffects: [{ ...resistance, avoidTest: undefined }] }, 'complete'),
+                options,
+            ),
+        ).toThrow(/benötigt eine eigenständige/)
+        expect(() =>
+            parsePreEffectProposal(
+                proposal(
+                    {
+                        preEffects: [
+                            {
+                                ...resistance,
+                                baseDuration: undefined,
+                                durationType: undefined,
+                            },
+                        ],
+                    },
+                    'complete',
+                ),
+                options,
+            ),
+        ).toThrow(/wirksame Dauer/)
+    })
+
+    it('keeps instant fire damage separate from the independent resistance outcomes', () => {
+        const damage = {
+            instant: true,
+            changes: [
+                {
+                    key: 'system.gesundheit.wunden',
+                    type: 'add',
+                    value: '4W6',
+                    damageType: 'FEUER',
+                },
+            ],
+        }
+        const resistance = {
+            baseDuration: 1,
+            avoidTest: { enabled: true, fertigkeit: 'Wahrnehmung', talent: 'Wachsamkeit' },
+            resistanceOutcomes: {
+                success: { enabled: true, ilarisModifiers: [{ target: 'vt', value: '+1' }] },
+                failure: { enabled: true, ilarisModifiers: [{ target: 'vt', value: '-2' }] },
+            },
+        }
+        const parsed = parsePreEffectProposal(
+            proposal({ preEffects: [damage, resistance] }, 'complete'),
+            options,
+        )
+        expect(parsed.updates.preEffects[0]).toEqual(damage)
+        expect(parsed.updates.preEffects[1]).toEqual(resistance)
+        expect(parsed.updates.preEffects[0]).not.toHaveProperty('avoidTest')
     })
 
     it('prompts Ignifaxius without an independent resistance despite fire side effects', () => {

@@ -7,11 +7,23 @@
  * @param {Array<{value: string, label: string, behavior?: object}>} damageTypes - Available damage types from the `damageTypes` setting
  * @param {string[]} systemKeys - Available `system.*` field paths from `collectActorSystemPaths()`
  * @param {string} model - The LLM model to use
+ * @param {{fertigkeit: string, talente: string[]}[]} skillCatalog - Configured skill/talent pairs
  * @returns {{model: string, messages: Array<{role: string, content: string}>}}
  */
 import { LLM_PRE_EFFECT_CAPABILITIES as C } from './llm-pre-effect-capabilities.js'
+import {
+    PRE_EFFECT_KNOWLEDGE_VERSION,
+    selectPreEffectPatterns,
+} from './pre-effect-authoring-knowledge.js'
 
-export function buildPreEffectPrompt(spellData, spellName, damageTypes, systemKeys, model) {
+export function buildPreEffectPrompt(
+    spellData,
+    spellName,
+    damageTypes,
+    systemKeys,
+    model,
+    skillCatalog = [],
+) {
     const damageTypeList = damageTypes
         .map((type) => {
             const behavior = type.behavior || {}
@@ -28,7 +40,20 @@ export function buildPreEffectPrompt(spellData, spellName, damageTypes, systemKe
             return `"${type.value}" (${type.label}; ${behaviorSummary})`
         })
         .join(', ')
+    const guidance = selectPreEffectPatterns('spell', spellData)
+        .map(
+            (pattern) =>
+                `- [${pattern.id}] ${pattern.guidance} Form: ${pattern.shape}. Grenze: ${pattern.manualBoundary} Beispiel: ${JSON.stringify(pattern.supported || pattern.unsupported)}`,
+        )
+        .join('\n')
     const systemKeyList = systemKeys.join('\n- ')
+    const skillTalentList = skillCatalog
+        .filter((entry) => entry && typeof entry.fertigkeit === 'string')
+        .map(
+            (entry) =>
+                `${entry.fertigkeit}: ${(entry.talente || []).join(', ') || '(keine Talente)'}`,
+        )
+        .join('\n')
 
     const systemMessage = `Du bist ein Assistent für das Foundry VTT Ilaris-System. Erstelle einen prüfbaren Vorschlag für Zauber, Liturgie oder Anrufung. Trenne Regelmechanik von erzählerischem Fluff. Erfinde weder Regelwerte noch Automatisierung.
 
@@ -39,11 +64,19 @@ Erlaubte classification-Werte: ${C.classifications.join(', ')}.
 Erlaubte update-Felder: ${C.updateFields.join(', ')}. Ein fehlendes Feld bleibt unverändert; niemals leere Arrays zum Löschen bestehender Daten vorschlagen.
 Jede mechanische Regel einzeln bewerten. Automatisierte Regel muss auf angebotene updateFields zeigen. Bei bounded-partial alle manuellen Restregeln konkret nennen. manual-only und needs-runtime: updates={} und kein automatisierter Eintrag. Rein erzählerischer Fluff braucht keine Mechanik; ein Ziel oder eine Zone kann als sichtbarer Marker abgebildet werden.
 
+## Kontextbezogene Autorierungshilfen (Version ${PRE_EFFECT_KNOWLEDGE_VERSION})
+Beispiele sind illustrativ; dynamische Kataloge und der Antwortvertrag gelten verbindlich.
+${guidance || 'Keine passenden Muster.'}
+
 ## Verfügbare Schadenstypen
 ${damageTypeList}
 
 ## Verfügbare system.* Key-Pfade
 - ${systemKeyList}
+
+## Konfigurierte Fertigkeit-Talent-Paare
+Nur die folgenden Kombinationen sind für avoidTest zulässig. Namen nicht aus Actor-Käufen ableiten.
+${skillTalentList || 'Kein konfiguriertes Paar verfügbar; Widerstandsproben mit Fertigkeit/Talent manuell einstufen.'}
 
 ## Pre-Effect JSON Schema
 Jeder Pre-Effect hat folgende Struktur (als JSON-Array):
@@ -76,7 +109,8 @@ Jeder Pre-Effect hat folgende Struktur (als JSON-Array):
 }]
 \`\`\`
 
-Optionales Feld nur bei einer eigenständigen Widerstandsprobe: "avoidTest":{"enabled":true,"fertigkeit":"...","attribut":"","diminishedOnly":false,"resistDifficulty":12}. Andernfalls avoidTest vollständig weglassen, nicht mit enabled=false ausgeben.
+Optionales Feld nur bei einer eigenständigen Widerstandsprobe: "avoidTest":{"enabled":true,"fertigkeit":"...","talent":"...","attribut":"","diminishedOnly":false,"resistDifficulty":12}. Bei Fertigkeitsproben müssen fertigkeit und talent exakt ein konfiguriertes Paar aus der Liste oben sein. Andernfalls die Probe als manuell bewerten. Ein Widerstands-Pre-Effect muss eine unterstützte Wirkung oder mindestens einen aktivierten, wirksamen Zweig in resistanceOutcomes enthalten.
+Optionale Ergebniszweige: "resistanceOutcomes":{"success":{"enabled":true,"ilarisModifiers":[...]},"failure":{"enabled":true,"ilarisModifiers":[...]}}. Unterstützt sind changes, ilarisModifiers, marker, condition und tableManagedDisplacement. Jeder aktivierte Zweig muss eine konkrete Wirkung enthalten. Unbedingter Schaden bleibt ein eigener instant-Pre-Effect; ein Nebeneffekt des Schadenstyps wird nicht zusätzlich als Widerstandszweig modelliert. Nicht unterstützte Folgen wie -4 PA bleiben als konkrete manuelle Restregel erhalten und dürfen nicht zu VT umgedeutet werden.
 
 ## Weitere validierte Beta-Formen
 - updates.zone: nur echte räumliche Zone mit shape="circle", distance > 0 und optional placement/lifecycle/duration/trigger. Ein Einzelziel ist keine Zone. Eine Zone ohne automatisierte Wirkung kann eine sichtbare Markierung sein; weitere Folgen als manual aufführen.

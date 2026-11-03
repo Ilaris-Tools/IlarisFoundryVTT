@@ -29,6 +29,8 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
     let createdEffectIds: string[] = []
     let additionalCreatedEffects: Array<{ actorName: string; effectIds: string[] }> = []
     let createdAdvantageItemId = ''
+    let generatedPackId = ''
+    let originalManeuverPacks: string | undefined
     let createdEffectActorName = ACTOR_NAME
     let defenderEffectIdsBefore: string[] = []
     let createdChatMessageIds: string[] = []
@@ -56,6 +58,8 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
         createdEffectIds = []
         additionalCreatedEffects = []
         createdAdvantageItemId = ''
+        generatedPackId = ''
+        originalManeuverPacks = undefined
         createdEffectActorName = ACTOR_NAME
         defenderEffectIdsBefore = []
         createdChatMessageIds = []
@@ -75,6 +79,21 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
     test.afterEach(async () => {
         const page = session!.page
         await runE2ECleanups([
+            {
+                name: 'restore maneuver packs and remove generated fixture',
+                run: async () => {
+                    if (originalManeuverPacks !== undefined)
+                        await page.evaluate(
+                            (value) => game.settings.set('Ilaris', 'manoeverPacks', value),
+                            originalManeuverPacks,
+                        )
+                    if (generatedPackId)
+                        await page.evaluate(
+                            (id) => game.packs.get(id)?.deleteCompendium(),
+                            generatedPackId,
+                        )
+                },
+            },
             {
                 name: 'remove test advantage',
                 run: () =>
@@ -269,6 +288,57 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
         playerPage = await playerContext.newPage()
         await loginAndJoinWorld(playerPage, { ...foundryConfig, username: 'e2e-player' })
         await assertE2EBaseline(playerPage)
+        // Duplicate only into the isolated E2E world; defense resolution re-reads
+        // trusted compendium Items rather than accepting a client-authored payload.
+        originalManeuverPacks = await page.evaluate(() =>
+            game.settings.get('Ilaris', 'manoeverPacks'),
+        )
+        generatedPackId = await page.evaluate(async () => {
+            const original = game.packs.get('Ilaris.manover')
+            const copy = await original.duplicateCompendium(
+                `E2E generated ${foundry.utils.randomID(8)}`,
+            )
+            return copy.collection
+        })
+        await page.evaluate(async (packId) => {
+            const pack = game.packs.get(packId)
+            const entry = (await pack.getIndex()).find((candidate) => candidate.name === 'Binden')
+            const item = await pack.getDocument(entry._id)
+            const { parseManeuverPreEffectProposal } =
+                await import('/systems/Ilaris/scripts/effects/utils/llm-maneuver-pre-effect.js')
+            const response = {
+                classification: 'complete',
+                ruleAssessment: [
+                    {
+                        source: 'Erfolgreiche Verteidigung',
+                        status: 'automated',
+                        explanation: 'Angreifer erhält einen Malus',
+                        updateFields: ['preEffects'],
+                    },
+                ],
+                updates: {
+                    preEffects: [
+                        {
+                            activation: 'onSuccessfulDefense',
+                            targetDirection: 'attacker',
+                            baseDuration: 1,
+                            ilarisModifiers: [{ phase: 'roll', target: 'at', value: '-2' }],
+                        },
+                    ],
+                },
+            }
+            const proposal = parseManeuverPreEffectProposal(JSON.stringify(response), {
+                systemKeys: [],
+            })
+            await item.update({ 'system.preEffects': proposal.updates.preEffects })
+            await game.settings.set('Ilaris', 'manoeverPacks', JSON.stringify([packId]))
+        }, generatedPackId)
+        await playerPage.waitForFunction(
+            (packId) =>
+                game.packs.has(packId) &&
+                JSON.parse(game.settings.get('Ilaris', 'manoeverPacks')).includes(packId),
+            generatedPackId,
+        )
         defenderSnapshot = await captureActorDefaultSnapshot(page, defenderName)
         const defenderBaselineEffectIds = await page.evaluate((actorName) => {
             const actor = game.actors?.getName(actorName) as any

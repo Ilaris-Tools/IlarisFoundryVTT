@@ -86,9 +86,11 @@ test('GM reviews, opts in, accepts, cancels and rejects a no-op; player has no g
     const playerPage = await playerContext.newPage()
     let itemId = ''
     let ballisticItemId = ''
+    let maneuverItemId = ''
     let originalGMSettings: Record<string, string> | null = null
     let originalPlayerSettings: Record<string, string> | null = null
     let proposal: object = markerProposal('KI-Marker 1')
+    const requestPrompts: string[] = []
     const diagnostics: string[] = []
     for (const page of [gmPage, playerPage]) {
         page.on('console', (message) => {
@@ -144,6 +146,8 @@ test('GM reviews, opts in, accepts, cancels and rejects a no-op; player has no g
         )
 
         await gmPage.route(ENDPOINT, async (route) => {
+            const request = route.request().postDataJSON()
+            requestPrompts.push(String(request?.messages?.[0]?.content ?? ''))
             await route.fulfill({
                 status: 200,
                 contentType: 'application/json',
@@ -297,6 +301,8 @@ test('GM reviews, opts in, accepts, cancels and rejects a no-op; player has no g
         await openPreEffectsTab(ballisticSheet)
         proposal = ballisticIgnifaxiusProposal
         await ballisticSheet.locator('.generate-pre-effect').click()
+        expect(requestPrompts.at(-1)).toContain('[instant-damage-resistance]')
+        expect(requestPrompts.at(-1)).not.toContain('[maneuver-direction]')
         const ballisticReview = ballisticSheet.locator('.llm-pre-effect-review')
         await expect(ballisticReview).toContainText(
             'Flugbahn, Deckung und weitere Trefferzonenfolgen',
@@ -321,6 +327,122 @@ test('GM reviews, opts in, accepts, cancels and rejects a no-op; player has no g
             }, ballisticItemId),
         ).toEqual({ ballistic: true, difficulty: -4, aimedHitZone: true })
 
+        await gmPage.evaluate(
+            (id) =>
+                game.items.get(id).update({
+                    'system.text':
+                        'Feuerschaden verursacht 4W6 TP. Eine eigenständige Widerstandsprobe bestimmt weitere Folgen; -4 PA bleibt manuell.',
+                }),
+            ballisticItemId,
+        )
+        const pair = await gmPage.evaluate(async () => {
+            const { loadConfiguredSkillCatalog } =
+                await import('/systems/Ilaris/scripts/effects/utils/llm-pre-effect-catalog.js')
+            const skill = (await loadConfiguredSkillCatalog()).find((entry) => entry.talente.length)
+            if (!skill) throw new Error('Configured skill catalog has no skill-talent pair')
+            return { fertigkeit: skill.fertigkeit, talent: skill.talente[0] }
+        })
+        proposal = {
+            classification: 'bounded-partial',
+            ruleAssessment: [
+                {
+                    source: 'Sofortiger Schaden',
+                    status: 'automated',
+                    explanation: 'Schaden unabhängig von der Widerstandsprobe',
+                    updateFields: ['preEffects'],
+                },
+                {
+                    source: 'Eigenständige Widerstandsprobe',
+                    status: 'automated',
+                    explanation: 'Erfolg und Misserfolg separat',
+                    updateFields: ['preEffects'],
+                },
+                {
+                    source: '-4 PA',
+                    status: 'manual',
+                    explanation: 'Parade bleibt manuell',
+                    updateFields: [],
+                },
+            ],
+            updates: {
+                preEffects: [
+                    {
+                        instant: true,
+                        changes: [
+                            {
+                                key: 'system.gesundheit.wunden',
+                                type: 'add',
+                                value: '4W6',
+                                damageType: 'FEUER',
+                            },
+                        ],
+                    },
+                    {
+                        baseDuration: 1,
+                        avoidTest: { enabled: true, ...pair, resistDifficulty: 16 },
+                        resistanceOutcomes: {
+                            success: {
+                                enabled: true,
+                                ilarisModifiers: [{ target: 'at', phase: 'roll', value: '-1' }],
+                            },
+                            failure: {
+                                enabled: true,
+                                ilarisModifiers: [{ target: 'at', phase: 'roll', value: '-2' }],
+                            },
+                        },
+                    },
+                ],
+            },
+        }
+        const beforeMixed = await gmPage.evaluate(
+            (id) => JSON.stringify(game.items.get(id).system.preEffects),
+            ballisticItemId,
+        )
+        await ballisticSheet.locator('.generate-pre-effect').click()
+        await expect(ballisticReview).toContainText('Parade bleibt manuell')
+        await expect(gmPage.locator('#notifications > .notification')).toHaveCount(0)
+        await ballisticSheet.screenshot({ path: testInfo.outputPath('spell-mixed-review.png') })
+        await ballisticReview.screenshot({ path: testInfo.outputPath('spell-review-detail.png') })
+        expect(requestPrompts.at(-1)).toContain('[instant-damage-resistance]')
+        await ballisticReview.getByRole('button', { name: 'Vorschlag schließen' }).click()
+        expect(
+            await gmPage.evaluate(
+                (id) => JSON.stringify(game.items.get(id).system.preEffects),
+                ballisticItemId,
+            ),
+        ).toBe(beforeMixed)
+        await ballisticSheet.locator('.generate-pre-effect').click()
+        await ballisticReview.locator('input.llm-review-field').check()
+        await ballisticReview.getByRole('button', { name: 'Ausgewählte Felder übernehmen' }).click()
+        await expect(ballisticReview).toHaveCount(0)
+        const mixed = await gmPage.evaluate(
+            (id) => game.items.get(id).system.preEffects,
+            ballisticItemId,
+        )
+        expect(mixed[0].instant).toBe(true)
+        expect(mixed[0].avoidTest?.enabled).not.toBe(true)
+        expect(mixed[1].avoidTest).toMatchObject({ ...pair, enabled: true })
+        expect(mixed[1].resistanceOutcomes.success.ilarisModifiers[0].value).toBe('-1')
+        expect(mixed[1].resistanceOutcomes.failure.ilarisModifiers[0].value).toBe('-2')
+        const acceptedMixed = await gmPage.evaluate(
+            (id) => JSON.stringify(game.items.get(id).system.preEffects),
+            ballisticItemId,
+        )
+        const badPairProposal = structuredClone(proposal) as any
+        badPairProposal.updates.preEffects[1].avoidTest.talent = 'Nicht vorhandenes Talent E2E'
+        proposal = badPairProposal
+        await ballisticSheet.locator('.generate-pre-effect').click()
+        await expect(ballisticReview).toContainText('Widerstandsprobe')
+        await expect(
+            ballisticReview.getByRole('button', { name: 'Ausgewählte Felder übernehmen' }),
+        ).toHaveCount(0)
+        await ballisticReview.getByRole('button', { name: 'Vorschlag schließen' }).click()
+        expect(
+            await gmPage.evaluate(
+                (id) => JSON.stringify(game.items.get(id).system.preEffects),
+                ballisticItemId,
+            ),
+        ).toBe(acceptedMixed)
         await closeOpenApplications(gmPage)
         await gmPage.evaluate((id) => game.items.get(id).sheet.render(true), ballisticItemId)
         const reopenedSheet = gmPage
@@ -342,14 +464,116 @@ test('GM reviews, opts in, accepts, cancels and rejects a no-op; player has no g
                 )
             }, ballisticItemId),
         ).toBe(true)
+        // A generated defense maneuver is reviewed without mutating the Item until acceptance.
+        maneuverItemId = await gmPage.evaluate(async (playerName) => {
+            const pack = game.packs.get('Ilaris.manover')
+            const entry = (await pack.getIndex()).find((candidate) => candidate.name === 'Binden')
+            if (!entry) throw new Error('Binden missing from maneuver pack')
+            const source = (await pack.getDocument(entry._id)).toObject()
+            delete source._id
+            source.name = `Binden [E2E-059 ${foundry.utils.randomID(8)}]`
+            source.ownership = { default: 0, [game.users.getName(playerName).id]: 3 }
+            const [created] = await Item.createDocuments([source])
+            return created.id
+        }, PLAYER_USERNAME)
+        const maneuverName = await gmPage.evaluate((id) => game.items.get(id).name, maneuverItemId)
+        await gmPage.evaluate((id) => game.items.get(id).sheet.render(true), maneuverItemId)
+        const maneuverSheet = gmPage
+            .locator('.application.sheet.item')
+            .filter({ hasText: maneuverName })
+            .last()
+        await expect(maneuverSheet).toBeVisible()
+        await openPreEffectsTab(maneuverSheet)
+        await playerPage.evaluate((id) => game.items.get(id).sheet.render(true), maneuverItemId)
+        const playerManeuver = playerPage
+            .locator('.application.sheet.item')
+            .filter({ hasText: maneuverName })
+            .last()
+        await expect(playerManeuver).toBeVisible()
+        await openPreEffectsTab(playerManeuver)
+        await expect(playerManeuver.locator('.generate-pre-effect')).toHaveCount(0)
+        proposal = {
+            classification: 'complete',
+            ruleAssessment: [
+                {
+                    source: 'Erfolgreiche Verteidigung erschwert den nächsten Angriff',
+                    status: 'automated',
+                    explanation: 'Malus für den Angreifer',
+                    updateFields: ['preEffects'],
+                },
+            ],
+            updates: {
+                preEffects: [
+                    {
+                        activation: 'onSuccessfulDefense',
+                        targetDirection: 'attacker',
+                        baseDuration: 1,
+                        ilarisModifiers: [{ phase: 'roll', target: 'at', value: '-2' }],
+                    },
+                ],
+            },
+        }
+        const maneuverBefore = await gmPage.evaluate(
+            (id) => JSON.stringify(game.items.get(id).system.preEffects),
+            maneuverItemId,
+        )
+        await maneuverSheet.locator('.generate-pre-effect').click()
+        const maneuverReview = maneuverSheet.locator('.llm-pre-effect-review')
+        await expect(maneuverReview).toContainText('Malus für den Angreifer')
+        await expect(gmPage.locator('#notifications > .notification')).toHaveCount(0)
+        await maneuverSheet.screenshot({ path: testInfo.outputPath('maneuver-review.png') })
+        await maneuverReview.screenshot({ path: testInfo.outputPath('maneuver-review-detail.png') })
+        expect(
+            await gmPage.evaluate(
+                (id) => JSON.stringify(game.items.get(id).system.preEffects),
+                maneuverItemId,
+            ),
+        ).toBe(maneuverBefore)
+        await maneuverReview.getByRole('button', { name: 'Vorschlag schließen' }).click()
+        expect(
+            await gmPage.evaluate(
+                (id) => JSON.stringify(game.items.get(id).system.preEffects),
+                maneuverItemId,
+            ),
+        ).toBe(maneuverBefore)
+        await maneuverSheet.locator('.generate-pre-effect').click()
+        await maneuverReview.locator('input.llm-review-field').check()
+        await maneuverReview.getByRole('button', { name: 'Ausgewählte Felder übernehmen' }).click()
+        await expect(maneuverReview).toHaveCount(0)
+        await closeOpenApplications(gmPage)
+        await gmPage.evaluate((id) => game.items.get(id).sheet.render(true), maneuverItemId)
+        const reopenedManeuver = gmPage
+            .locator('.application.sheet.item')
+            .filter({ hasText: maneuverName })
+            .last()
+        await expect(reopenedManeuver).toBeVisible()
+        await openPreEffectsTab(reopenedManeuver)
+        expect(
+            await gmPage.evaluate((id) => {
+                const effect = game.items.get(id).system.preEffects[0]
+                return {
+                    activation: effect.activation,
+                    target: effect.ilarisModifiers[0].target,
+                    value: effect.ilarisModifiers[0].value,
+                }
+            }, maneuverItemId),
+        ).toEqual({ activation: 'onSuccessfulDefense', target: 'at', value: '-2' })
         const expectedNoOpError =
             /^error: KI-Vorschlag fehlgeschlagen: Pre-Effect ohne unterstützte Wirkung\.\s*$/
         const expectedManualWarning =
             /^warning: Keine sichere automatische Änderung vorgeschlagen\. Hinweise im Bogen prüfen\.\s*$/
         expect(diagnostics.filter((entry) => expectedNoOpError.test(entry))).toHaveLength(1)
         expect(diagnostics.filter((entry) => expectedManualWarning.test(entry))).toHaveLength(1)
+        const expectedResistanceWarning =
+            /^warning: Die Widerstandsprobe muss im Vorschlag geprüft werden\.\s*$/
+        expect(diagnostics.filter((entry) => expectedResistanceWarning.test(entry))).toHaveLength(1)
         const warnings = diagnostics
-            .filter((entry) => entry.startsWith('warning: ') && !expectedManualWarning.test(entry))
+            .filter(
+                (entry) =>
+                    entry.startsWith('warning: ') &&
+                    !expectedManualWarning.test(entry) &&
+                    !expectedResistanceWarning.test(entry),
+            )
             .map((entry) => entry.replace(/^warning: /, ''))
         const classified = classifyUIRuntimeDiagnostics(warnings)
         expect([
@@ -370,6 +594,8 @@ test('GM reviews, opts in, accepts, cancels and rejects a no-op; player has no g
             {
                 name: 'delete temporary Item',
                 run: async () => {
+                    if (maneuverItemId)
+                        await gmPage.evaluate((id) => game.items.get(id)?.delete(), maneuverItemId)
                     if (ballisticItemId)
                         await gmPage.evaluate((id) => game.items.get(id)?.delete(), ballisticItemId)
                     if (itemId) await gmPage.evaluate((id) => game.items.get(id)?.delete(), itemId)

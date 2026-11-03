@@ -76,6 +76,39 @@ describe('buildPreEffectPrompt', () => {
         expect(systemMsg).toContain('Hauptattribute')
     })
 
+    it('limits resistance examples to configured skill-talent pairs', () => {
+        const catalog = [
+            { fertigkeit: 'Wahrnehmung', talente: ['Wachsamkeit'] },
+            { fertigkeit: 'Willenskraft', talente: ['Einschüchtern'] },
+        ]
+        const prompt = buildPreEffectPrompt(
+            mockSpellData,
+            'Ignifaxius',
+            mockDamageTypes,
+            mockSystemKeys,
+            mockModel,
+            catalog,
+        )
+        expect(prompt.messages[0].content).toContain('Wahrnehmung: Wachsamkeit')
+        expect(prompt.messages[0].content).toContain('Willenskraft: Einschüchtern')
+        expect(prompt.messages[0].content).toContain('resistanceOutcomes')
+        expect(prompt.messages[0].content).toContain('dürfen nicht zu VT umgedeutet werden')
+    })
+
+    it('explains that resistance pairs stay manual when configured packs are empty', () => {
+        const prompt = buildPreEffectPrompt(
+            mockSpellData,
+            'Ignifaxius',
+            mockDamageTypes,
+            mockSystemKeys,
+            mockModel,
+            [],
+        )
+        expect(prompt.messages[0].content).toContain(
+            'Kein konfiguriertes Paar verfügbar; Widerstandsproben mit Fertigkeit/Talent manuell einstufen.',
+        )
+    })
+
     it('omits an independent resistance when none exists and explains inherited fire effects', () => {
         const result = buildPreEffectPrompt(
             { ...mockSpellData, ballistic: { enabled: true } },

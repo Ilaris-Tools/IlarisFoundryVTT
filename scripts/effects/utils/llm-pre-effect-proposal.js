@@ -1,6 +1,7 @@
 import { LLM_PRE_EFFECT_CAPABILITIES as C } from './llm-pre-effect-capabilities.js'
 
 const MAX_RESPONSE_LENGTH = 100_000
+const RESIST_ATTRIBUTES = ['MU', 'KL', 'IN', 'CH', 'FF', 'GE', 'KO', 'KK']
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key)
 
@@ -107,6 +108,137 @@ function validateModifier(modifier) {
     }
 }
 
+function validateResistanceOutcome(outcomes, options) {
+    assertRecord(outcomes, 'resistanceOutcomes', ['failure', 'success'])
+    let meaningful = false
+    for (const [name, outcome] of Object.entries(outcomes)) {
+        assertRecord(outcome, `resistanceOutcomes.${name}`, [
+            'enabled',
+            'changes',
+            'ilarisModifiers',
+            'marker',
+            'condition',
+            'tableManagedDisplacement',
+        ])
+        if (outcome.enabled !== true)
+            throw new Error(`resistanceOutcomes.${name}.enabled muss wahr sein.`)
+        let branchMeaningful = false
+        if (outcome.changes !== undefined) {
+            if (!Array.isArray(outcome.changes))
+                throw new Error(`resistanceOutcomes.${name}.changes: Liste erwartet.`)
+            outcome.changes.forEach((change) => validateChange(change, options))
+            branchMeaningful ||= outcome.changes.length > 0
+        }
+        if (outcome.ilarisModifiers !== undefined) {
+            if (!Array.isArray(outcome.ilarisModifiers))
+                throw new Error(`resistanceOutcomes.${name}.ilarisModifiers: Liste erwartet.`)
+            outcome.ilarisModifiers.forEach(validateModifier)
+            branchMeaningful ||= outcome.ilarisModifiers.length > 0
+        }
+        if (outcome.marker !== undefined) {
+            assertRecord(outcome.marker, `resistanceOutcomes.${name}.marker`, [
+                'enabled',
+                'id',
+                'label',
+            ])
+            if (outcome.marker.enabled !== true)
+                throw new Error(`resistanceOutcomes.${name}.marker.enabled muss wahr sein.`)
+            assertString(outcome.marker.id, `resistanceOutcomes.${name}.marker.id`)
+            assertString(outcome.marker.label, `resistanceOutcomes.${name}.marker.label`)
+            branchMeaningful = true
+        }
+        if (outcome.condition !== undefined) {
+            assertRecord(outcome.condition, `resistanceOutcomes.${name}.condition`, [
+                'enabled',
+                'statusId',
+            ])
+            if (outcome.condition.enabled !== true)
+                throw new Error(`resistanceOutcomes.${name}.condition.enabled muss wahr sein.`)
+            assertString(
+                outcome.condition.statusId,
+                `resistanceOutcomes.${name}.condition.statusId`,
+            )
+            branchMeaningful = true
+        }
+        if (outcome.tableManagedDisplacement !== undefined) {
+            assertRecord(
+                outcome.tableManagedDisplacement,
+                `resistanceOutcomes.${name}.tableManagedDisplacement`,
+                ['enabled'],
+            )
+            if (outcome.tableManagedDisplacement.enabled !== true)
+                throw new Error(
+                    `resistanceOutcomes.${name}.tableManagedDisplacement.enabled muss wahr sein.`,
+                )
+            branchMeaningful = true
+        }
+        if (!branchMeaningful)
+            throw new Error(`resistanceOutcomes.${name}: wirksame Folge erwartet.`)
+        meaningful = true
+    }
+    if (!meaningful) throw new Error('resistanceOutcomes ohne aktivierte Folge.')
+}
+
+function invalidResistanceChoice(message) {
+    const error = new Error(message)
+    error.code = 'UNSAFE_RESISTANCE_CHOICE'
+    throw error
+}
+
+function validateAvoidTest(avoidTest, options) {
+    assertRecord(avoidTest, 'avoidTest', [
+        'enabled',
+        'fertigkeit',
+        'talent',
+        'attribut',
+        'diminishedOnly',
+        'resistDifficulty',
+        'resistDifficultySource',
+    ])
+    if (avoidTest.enabled !== true) throw new Error('avoidTest.enabled muss wahr sein.')
+    for (const key of ['fertigkeit', 'talent', 'attribut']) {
+        if (avoidTest[key] !== undefined) assertString(avoidTest[key], `avoidTest.${key}`)
+    }
+    assertOptionalBoolean(avoidTest.diminishedOnly, 'avoidTest.diminishedOnly')
+    if (avoidTest.resistDifficulty !== undefined)
+        assertFiniteNumber(avoidTest.resistDifficulty, 'avoidTest.resistDifficulty')
+    if (avoidTest.resistDifficultySource !== undefined)
+        assertEnum(avoidTest.resistDifficultySource, 'avoidTest.resistDifficultySource', [
+            'fixed',
+            'magicResistance',
+        ])
+    const hasSkill = Boolean(avoidTest.fertigkeit || avoidTest.talent)
+    const hasAttribute = Boolean(avoidTest.attribut)
+    if (hasSkill === hasAttribute)
+        invalidResistanceChoice(
+            'Widerstandsprobe benötigt genau ein gültiges Fertigkeit-Talent-Paar oder Attribut.',
+        )
+    if (hasAttribute && !RESIST_ATTRIBUTES.includes(avoidTest.attribut))
+        invalidResistanceChoice(
+            `Widerstandsprobe: Attribut „${avoidTest.attribut}“ ist nicht verfügbar.`,
+        )
+    if (avoidTest.fertigkeit || avoidTest.talent) {
+        if (!avoidTest.fertigkeit || !avoidTest.talent)
+            invalidResistanceChoice(
+                'Widerstandsprobe benötigt Fertigkeit und Talent aus dem konfigurierten Katalog.',
+            )
+        const catalog = options.skillCatalog
+        if (!Array.isArray(catalog))
+            invalidResistanceChoice(
+                'Fertigkeitenkatalog fehlt; Widerstandsprobe kann nicht geprüft werden.',
+            )
+        const skill = catalog.find((entry) => entry?.fertigkeit === avoidTest.fertigkeit)
+        if (!skill)
+            invalidResistanceChoice(
+                `Widerstandsprobe: Fertigkeit „${avoidTest.fertigkeit}“ fehlt im konfigurierten Katalog.`,
+            )
+        if (!Array.isArray(skill.talente) || !skill.talente.includes(avoidTest.talent))
+            invalidResistanceChoice(
+                `Widerstandsprobe: Talent „${avoidTest.talent}“ gehört nicht zu „${avoidTest.fertigkeit}“ oder ist nicht verfügbar.`,
+            )
+    }
+}
+
 function validatePreEffect(effect, options, form = false) {
     assertRecord(effect, 'Pre-Effect', C.preEffectFields)
     if (effect.baseDuration !== undefined) assertFiniteNumber(effect.baseDuration, 'baseDuration')
@@ -176,29 +308,35 @@ function validatePreEffect(effect, options, form = false) {
         meaningful = true
     }
     if (effect.avoidTest !== undefined) {
-        assertRecord(effect.avoidTest, 'avoidTest', [
-            'enabled',
-            'fertigkeit',
-            'talent',
-            'attribut',
-            'diminishedOnly',
-            'resistDifficulty',
-            'resistDifficultySource',
-        ])
-        if (effect.avoidTest.enabled !== true) throw new Error('avoidTest.enabled muss wahr sein.')
-        for (const key of ['fertigkeit', 'talent', 'attribut'])
-            if (effect.avoidTest[key] !== undefined)
-                assertString(effect.avoidTest[key], `avoidTest.${key}`, true)
-        assertOptionalBoolean(effect.avoidTest.diminishedOnly, 'avoidTest.diminishedOnly')
-        if (effect.avoidTest.resistDifficulty !== undefined)
-            assertFiniteNumber(effect.avoidTest.resistDifficulty, 'avoidTest.resistDifficulty')
-        if (effect.avoidTest.resistDifficultySource !== undefined)
-            assertEnum(
-                effect.avoidTest.resistDifficultySource,
-                'avoidTest.resistDifficultySource',
-                ['fixed', 'magicResistance'],
+        validateAvoidTest(effect.avoidTest, options)
+        if (
+            effect.instant === true &&
+            effect.changes?.some(
+                (change) =>
+                    change.damageType ||
+                    /^system\.gesundheit\.(wunden|erschoepfung)$/.test(change.key),
             )
+        ) {
+            throw new Error(
+                'Eigenständiger Sofortschaden und Widerstandsprobe benötigen getrennte Pre-Effects.',
+            )
+        }
     }
+    if (effect.resistanceOutcomes !== undefined) {
+        if (!effect.avoidTest)
+            throw new Error('resistanceOutcomes benötigt eine eigenständige avoidTest-Probe.')
+        if (effect.durationType !== 'infinite' && !(effect.baseDuration > 0))
+            throw new Error('resistanceOutcomes benötigt eine wirksame Dauer.')
+        validateResistanceOutcome(effect.resistanceOutcomes, options)
+        meaningful = true
+    }
+    if (
+        effect.avoidTest &&
+        !effect.changes?.length &&
+        !effect.ilarisModifiers?.length &&
+        !effect.resistanceOutcomes
+    )
+        throw new Error('Widerstandsprobe ohne unterstützte Wirkung oder Folge.')
     if (effect.instant === true && !effect.changes?.length)
         throw new Error('Sofortiger Effekt ohne Änderung.')
     if (!meaningful) throw new Error('Pre-Effect ohne unterstützte Wirkung.')

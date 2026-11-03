@@ -285,7 +285,13 @@ test.describe('E2E-026 · Pre-Effect Resist Flow', () => {
                     }
                 }
 
-                await spell.update({ 'system.preEffects': list })
+                // This case exercises the defense-then-resistance path. The
+                // published Actor fixture predates the ballistic flag, so set
+                // it explicitly instead of relying on an Item sync.
+                await spell.update({
+                    'system.preEffects': list,
+                    'system.ballistic.enabled': true,
+                })
             },
             {
                 name: ACTOR_NAME,

@@ -1,6 +1,6 @@
 <section class="pre-effects-section">
     {{#if @root.hasLLMPreEffectGeneration}}
-    <button type="button" class="generate-pre-effect" data-action="generatePreEffect">🤖 Zauber-Automatisierung vorschlagen</button>
+    <button type="button" class="generate-pre-effect" data-action="generatePreEffect">{{#if @root.llmPreEffectButtonLabel}}{{@root.llmPreEffectButtonLabel}}{{else}}🤖 Zauber-Automatisierung vorschlagen{{/if}}</button>
     {{/if}}
     {{#if @root.llmPreEffectReview}}
     {{> llm-pre-effect-review review=@root.llmPreEffectReview}}

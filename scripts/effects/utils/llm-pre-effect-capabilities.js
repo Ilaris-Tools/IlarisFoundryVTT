@@ -18,6 +18,7 @@ export const LLM_PRE_EFFECT_CAPABILITIES = Object.freeze({
         'marker',
         'itemTarget',
         'avoidTest',
+        'resistanceOutcomes',
     ],
     changeFields: [
         'key',
