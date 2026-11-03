@@ -23,6 +23,91 @@ import {
 const ACTOR_NAME = 'HatAlles'
 const SOURCE_ACTOR_NAME = 'Testlauf-Npc'
 
+async function completeOwnerTurnThroughCombatUI(
+    page: import('@playwright/test').Page,
+    actorName: string,
+    effectId: string,
+) {
+    const fixture = await page.evaluate(
+        async ({ actorName, sourceActorName }) => {
+            const previousViewedCombatId = ui.combat.viewed?.id ?? ''
+            const scene = canvas.scene as any
+            const actor = game.actors?.getName(actorName) as any
+            const source = game.actors?.getName(sourceActorName) as any
+            if (!scene || !actor || !source) throw new Error('Kampfablauf-Fixture fehlt.')
+            const grid = canvas.grid.size
+            const tokens = await scene.createEmbeddedDocuments('Token', [
+                { actorId: actor.id, actorLink: true, x: grid * 20, y: grid * 20 },
+                { actorId: source.id, actorLink: true, x: grid * 22, y: grid * 20 },
+            ])
+            const owners = tokens.filter((token: any) => token.actorId === actor.id)
+            const others = tokens.filter((token: any) => token.actorId === source.id)
+            if (owners.length !== 1 || others.length !== 1)
+                throw new Error('Kampfablauf-Fixture: Token-Zuordnung ist nicht eindeutig.')
+            const [ownerToken] = owners
+            const [otherToken] = others
+            const combat = await Combat.create({
+                name: 'E2E Manöver Ablauf',
+                scene: scene.id,
+                combatants: [
+                    { tokenId: ownerToken.id, initiative: 20 },
+                    { tokenId: otherToken.id, initiative: 10 },
+                ],
+            })
+            ui.combat.viewed = combat
+            ui.combat.render(true)
+            return {
+                combatId: combat.id,
+                tokenIds: [ownerToken.id, otherToken.id],
+                previousViewedCombatId,
+            }
+        },
+        { actorName, sourceActorName: SOURCE_ACTOR_NAME },
+    )
+    try {
+        await closeOpenApplications(page)
+        const attackDialog = page.locator('.application.ilaris.combat-dialog.angriff-dialog')
+        const attackDialogCount = await attackDialog.count()
+        if (attackDialogCount) {
+            const openAttackDialog = attackDialog.last()
+            await expect(openAttackDialog).toBeVisible()
+            const closeButton = openAttackDialog.locator('button[data-action="close"]')
+            await expect(closeButton).toBeVisible()
+            await closeButton.click()
+            await expect(openAttackDialog).toBeHidden()
+        }
+        await page.locator('#sidebar-tabs [data-tab="combat"]').first().click()
+        const controls = page.locator('#sidebar .combat-controls').last()
+        const startCombat = controls.locator('button[data-action="startCombat"]').last()
+        await expect(startCombat).toBeVisible()
+        await startCombat.click()
+        await expect
+            .poll(() => page.evaluate((id) => game.combats?.get(id)?.round, fixture.combatId))
+            .toBe(1)
+        const nextTurn = controls.locator('button[data-action="nextTurn"]').last()
+        await expect(nextTurn).toBeVisible()
+        await nextTurn.click()
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    ({ actorName, effectId }) =>
+                        !game.actors?.getName(actorName)?.effects.get(effectId),
+                    { actorName, effectId },
+                ),
+            )
+            .toBe(true)
+    } finally {
+        await page.evaluate(async ({ combatId, tokenIds, previousViewedCombatId }) => {
+            await game.combats?.get(combatId)?.delete()
+            const scene = canvas.scene as any
+            const present = tokenIds.filter((id: string) => scene?.tokens.get(id))
+            if (present.length) await scene.deleteEmbeddedDocuments('Token', present)
+            ui.combat.viewed = game.combats?.get(previousViewedCombatId) ?? null
+            ui.combat.render(true)
+        }, fixture)
+    }
+}
+
 test.describe('E2E-035 · maneuver pre-effects', () => {
     let actorSnapshot: import('../../shared/fixtures/foundry').ActorDefaultSnapshot | undefined
     let defenderSnapshot: ActorDefaultSnapshot | undefined
@@ -252,11 +337,6 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
                 ) as any
                 if (!effect) throw new Error('Binden-Effekt wurde nicht erstellt.')
 
-                const { reduceEffectDurationForCombatant } =
-                    await import('/systems/Ilaris/scripts/effects/combat-turn-hooks.js')
-                await reduceEffectDurationForCombatant({ actor })
-                await Hooks.callAll('updateCombat', { combatants: [{ actor }] }, { turn: 0 })
-
                 return {
                     effectId: effect.id,
                     penalty: effect.system.ilarisModifiers?.[0]?.value,
@@ -267,6 +347,7 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
             { actorName: ACTOR_NAME, sourceActorName: SOURCE_ACTOR_NAME },
         )
         createdEffectIds.push(result.effectId)
+        await completeOwnerTurnThroughCombatUI(page, ACTOR_NAME, result.effectId)
 
         expect(result).toMatchObject({
             penalty: '-2',
@@ -568,14 +649,11 @@ test.describe('E2E-035 · maneuver pre-effects', () => {
             async ({ actorName, effectId }) => {
                 const actor = game.actors?.getName(actorName) as any
                 const effect = actor?.effects.get(effectId)
-                const { reduceEffectDurationForCombatant } =
-                    await import('/systems/Ilaris/scripts/effects/combat-turn-hooks.js')
-                await reduceEffectDurationForCombatant({ actor })
-                await Hooks.callAll('updateCombat', { combatants: [{ actor }] }, { turn: 0 })
                 return { effectId: effect?.id }
             },
             { actorName: ACTOR_NAME, effectId: effects.effectId! },
         )
+        await completeOwnerTurnThroughCombatUI(page, ACTOR_NAME, expiry.effectId)
         await page.waitForFunction(
             ({ actorName, effectId }) => !game.actors?.getName(actorName)?.effects.get(effectId),
             { actorName: ACTOR_NAME, effectId: expiry.effectId },

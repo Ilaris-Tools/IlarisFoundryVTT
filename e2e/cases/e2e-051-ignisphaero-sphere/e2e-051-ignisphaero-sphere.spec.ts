@@ -818,9 +818,8 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
             .toBe(1)
         const nextTurn = combatControls.locator('button[data-action="nextTurn"]').last()
         await expect(nextTurn).toBeVisible()
-        // Starting Combat selects the caster without an owner-turn timing hook.
-        // The first transition enters the companion turn; the next two caster
-        // entries are the two owner turns that prepare each turn-end decrement.
+        // Starting Combat selects the caster. Each visible transition completes
+        // the prior owner's turn before entering the next owner's turn.
         await nextTurn.click()
         await expect
             .poll(() =>
@@ -861,23 +860,9 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
                 ),
             )
             .toEqual({ round: 2, turn: 1, remaining: 1 })
-        await nextTurn.click()
         await expect
-            .poll(() =>
-                gm.evaluate(
-                    ({ combatId, casterId, markerId }) => ({
-                        round: game.combats?.get(combatId)?.round,
-                        turn: game.combats?.get(combatId)?.turn,
-                        pendingExpiry: game.actors?.get(casterId)?.effects.get(markerId)?.system
-                            ?.ilarisTiming?._pendingExpiry,
-                    }),
-                    { ...timedSphere, casterId: fixture.casterId },
-                ),
-            )
-            .toEqual({ round: 3, turn: 0, pendingExpiry: true })
-        expect(await gm.evaluate((id) => Boolean(game.actors?.get(id)), timedSphere.actorId)).toBe(
-            true,
-        )
+            .poll(() => gm.evaluate((id) => Boolean(game.actors?.get(id)), timedSphere.actorId))
+            .toBe(true)
         const preExpiryEvidence = await gm.evaluate(
             ({ actorId, tokenId, markerId, casterId, targets }) => {
                 const scene = canvas.scene as any
@@ -932,6 +917,21 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
             },
             { ...timedSphere, casterId: fixture.casterId },
         )
+        await nextTurn.click()
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    ({ combatId, actorId, casterId, markerId }) => ({
+                        round: game.combats?.get(combatId)?.round,
+                        turn: game.combats?.get(combatId)?.turn,
+                        actor: Boolean(game.actors?.get(actorId)),
+                        marker: game.actors?.get(casterId)?.effects.get(markerId)?.system
+                            ?.ilarisTiming?.remaining,
+                    }),
+                    { ...timedSphere, casterId: fixture.casterId },
+                ),
+            )
+            .toEqual({ round: 3, turn: 0, actor: true, marker: 1 })
         await nextTurn.click()
         await expect
             .poll(() =>

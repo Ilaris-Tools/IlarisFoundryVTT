@@ -1,55 +1,12 @@
-/**
- * Owner-scoped turn timing hooks for Ilaris ActiveEffects.
- *
- * ## Architecture
- *
- * Effects with system.ilarisTiming.durationType === 'ownerTurns' are decremented
- * only on the owning combatant's turn. Core duration processing is suppressed for
- * these effects via IlarisActiveEffect.isExpiryEvent / updateDuration overrides.
- *
- * Two expiry modes (system.ilarisTiming.expiresOn):
- *
- *   turnStart — deleted immediately at the START of the owner's turn
- *               when remaining reaches 0. Handled entirely in
- *               reduceEffectDurationForCombatant.
- *
- *   turnEnd   — the effect still applies during the owner's current turn.
- *               Decrement and possible deletion are DEFERRED until the NEXT
- *               combatant's turn begins. This uses a two-phase flow:
- *
- *     Phase 1 (combatTurn / combatRound):
- *       reduceEffectDurationForCombatant computes newRemaining = remaining - 1
- *       but does NOT persist it. Instead it sets a flag:
- *         _pendingExpiry        → newRemaining <= 0 (will be deleted in Phase 2)
- *         _pendingDurationChange → newRemaining > 0  (will be decremented in Phase 2)
- *
- *     Phase 2 (updateCombat):
- *       When the combat turn index changes, all combatants are scanned for
- *       turnEnd effects with _pendingExpiry or _pendingDurationChange flags.
- *       The actual decrement (remaining - 1) or deletion happens here.
- *
- * ## Hooks used
- *
- *   combatTurn   — fires when the active turn changes. Decrements turnStart
- *                  effects immediately; flags turnEnd effects for Phase 2.
- *
- *   combatRound  — fires when the round advances. The last combatant in a round
- *                  may not receive a combatTurn event before the round rolls
- *                  over, so we also process them here.
- *
- *   updateCombat — Phase 2 for turnEnd effects. Scans all combatants for
- *                  flagged effects and applies the deferred decrement/expiry.
- */
-
 import { IlarisActiveEffect } from './active-effect.js'
-import { reduceConditionSourcesForCombatant } from './status-conditions.js'
+import {
+    planConditionSourcesForCombatant,
+    applyConditionSourceCompletion,
+    announceConditionSourceCompletion,
+} from './status-conditions.js'
 import { reduceWeaponEnchantmentsForCombatant } from './pre-effects/weapon-enchantments.js'
 import { detonateSpellSphere } from './pre-effects/spell-spheres.js'
-import { advancePhysicalExertionForPhase } from './physical-exertion-effects.js'
-
-// Transient turn windows intentionally avoid mutating infinite Zone timing.
-const pendingInfiniteDotTicks = new Set()
-const countedPhysicalExertionPhases = new WeakMap()
+import { planPhysicalExertionForPhase } from './physical-exertion-effects.js'
 
 function isAuthoritativeGM() {
     if (!game.user?.isGM) return false
@@ -58,10 +15,6 @@ function isAuthoritativeGM() {
         (user) => user.isGM && user.active,
     )
     return firstActiveGM?.id === game.user.id
-}
-
-function infiniteDotKey(actor, effect) {
-    return `${actor?.uuid || actor?.id || ''}:${effect?.uuid || effect?.id || ''}`
 }
 
 function isEffectStillEmbedded(actor, effect) {
@@ -129,83 +82,6 @@ export async function expireEffect(actor, effect, { naturalExpiry = false } = {}
     await effect.delete()
 }
 
-Hooks.on('combatTurn', async (combat, updateData, updateOptions) => {
-    // Only one active GM processes owner-turn effects across connected clients.
-    if (!isAuthoritativeGM()) return
-    // Only decrement on forward combat progression
-    if (updateOptions?.direction === -1) return
-
-    const combatant = combat.combatants.get(combat.turns[updateData.turn]._id)
-    await reduceEffectDurationForCombatant(combatant)
-    await reduceWeaponEnchantmentsForCombatant(combatant)
-    await reduceConditionSourcesForCombatant(combatant, 'turnStart')
-})
-
-/**
- * Handles the last combatant in a round. When the round ends and wraps back to
- * the first combatant, the last combatant's combatTurn may not fire separately,
- * so we process them here to ensure their effects are evaluated.
- */
-Hooks.on('combatRound', async (combat, updateData, updateOptions) => {
-    if (!isAuthoritativeGM()) return
-    if (updateOptions?.direction === -1) return
-
-    // NOTE: combat.current reflects the round that just ended, not the previous.
-    // This is expected V14 behavior — combat.current is updated before the hook fires.
-    const combatant = combat.combatants.get(combat.turns[updateData.turn]._id)
-    await reduceEffectDurationForCombatant(combatant)
-    await reduceWeaponEnchantmentsForCombatant(combatant)
-    await reduceConditionSourcesForCombatant(combatant, 'turnStart')
-})
-
-/**
- * Phase 2 for turnEnd effects: applies the deferred remaining decrement or
- * deletion that was flagged by reduceEffectDurationForCombatant in Phase 1.
- */
-export async function processPendingTurnEndEffects(combat) {
-    for (const combatant of combat.combatants) {
-        const actor = combatant.actor
-        if (!actor) continue
-
-        const turnEndEffects = ownedTimedEffects(actor).filter(
-            (e) =>
-                e.system?.ilarisTiming?.expiresOn === 'turnEnd' &&
-                (e.system?.ilarisTiming?._pendingExpiry ||
-                    e.system?.ilarisTiming?._pendingDurationChange),
-        )
-        for (const effect of turnEndEffects) {
-            if (
-                effect.flags?.ilaris?.sourceType === 'spellSphereMarker' &&
-                !isEffectStillEmbedded(actor, effect)
-            )
-                continue
-            const timing = effect.system.ilarisTiming
-            // @issue See DOUBLE_DECREMENT above — remaining was not updated in Phase 1.
-            const newRemaining = timing.remaining - 1
-
-            // Apply DOT damage at end of owner's turn (after flagging)
-            if (effect.hasDotChanges) {
-                for (const change of effect.dotChanges) {
-                    await IlarisActiveEffect.applyDotDamage(actor, change, effect)
-                }
-            }
-
-            if (newRemaining <= 0) {
-                await expireEffect(actor, effect, { naturalExpiry: true })
-                ChatMessage.create({
-                    content: `<p><strong>${effect.name}</strong> auf ${actor.name} ist ausgelaufen.</p>`,
-                })
-            } else {
-                await effect.update({
-                    'system.ilarisTiming.remaining': newRemaining,
-                    'system.ilarisTiming._pendingDurationChange': false,
-                })
-            }
-        }
-        await reduceConditionSourcesForCombatant(combatant, 'turnEnd')
-    }
-}
-
 function isForwardTurn(previous, current) {
     if (!Number.isInteger(current?.round) || current.round < 1) return false
     if (!Number.isInteger(current?.turn) || current.turn < 0) return false
@@ -214,104 +90,186 @@ function isForwardTurn(previous, current) {
     return current.turn > previous.turn
 }
 
-/** Count the new combatant's own initiative phase once before deferred effect expiry. */
-export async function processPhysicalExertionPhase(combat) {
-    if (!combat?.started || !isForwardTurn(combat.previous, combat.current)) return
+// Foundry does not await Hooks, so serialize each Combat's transitions.
+const transitionStates = new WeakMap()
 
-    const combatant = combat.turns?.[combat.current.turn]
-    if (!combatant?.actor) return
-
-    let counted = countedPhysicalExertionPhases.get(combat)
-    if (!counted) {
-        counted = new Set()
-        countedPhysicalExertionPhases.set(combat, counted)
-    }
-    const phase = `${combat.current.round}:${combatant.id}`
-    if (counted.has(phase)) return
-    counted.add(phase)
-    try {
-        await advancePhysicalExertionForPhase(combatant.actor)
-    } catch (error) {
-        counted.delete(phase)
-        throw error
-    }
-}
-
-Hooks.on('updateCombat', async (combat, changed, _options, _userId) => {
-    if (!isAuthoritativeGM()) return
-    if (!changed || !('turn' in changed)) return
-    await processPhysicalExertionPhase(combat)
-    await processPendingTurnEndEffects(combat)
-})
-
-/** Resolve each transient infinite Zone DOT window once at owner-turn end. */
-export async function applyPendingInfiniteDotTicks(combat) {
-    for (const combatant of combat.combatants) {
-        const actor = combatant.actor
-        if (!actor) continue
-        for (const effect of actor.appliedEffects) {
-            const key = infiniteDotKey(actor, effect)
-            if (!pendingInfiniteDotTicks.has(key)) continue
-            pendingInfiniteDotTicks.delete(key)
-            for (const change of effect.dotChanges || [])
-                await IlarisActiveEffect.applyDotDamage(actor, change, effect)
-        }
-    }
-}
-
-Hooks.on('updateCombat', async (combat, changed, _options, _userId) => {
-    if (!isAuthoritativeGM() || !changed || !('turn' in changed)) return
-    await applyPendingInfiniteDotTicks(combat)
-})
-
-/**
- * Phase 1: evaluates timing for a single combatant's Ilaris-timed effects.
- *
- * For turnStart: decrements remaining immediately. Deletes if <= 0.
- *
- * For turnEnd: computes newRemaining = remaining - 1 but does NOT persist it.
- *   Instead sets _pendingExpiry or _pendingDurationChange flag for Phase 2
- *   (updateCombat hook) to handle the actual update.
- */
-export async function reduceEffectDurationForCombatant(combatant) {
-    const actor = combatant?.actor
-    if (!actor) return
-
-    for (const effect of actor.appliedEffects.filter(
-        (entry) =>
-            !entry.disabled &&
-            !entry.isSuppressed &&
-            entry.system?.ilarisTiming?.durationType === 'infinite' &&
-            entry.hasDotChanges,
-    ))
-        pendingInfiniteDotTicks.add(infiniteDotKey(actor, effect))
-
-    const effects = ownedTimedEffects(actor).filter(
-        (e) =>
-            !e.disabled && !e.isSuppressed && e.system?.ilarisTiming?.durationType === 'ownerTurns',
+function combatantForHistory(combat, history) {
+    if (!history?.combatantId) return null
+    return (
+        combat.combatants?.get?.(history.combatantId) ||
+        Array.from(combat.combatants || []).find((entry) => entry.id === history.combatantId)
     )
+}
 
-    for (const effect of effects) {
-        const timing = effect.system.ilarisTiming
-        const newRemaining = timing.remaining - 1
-
-        if (timing.expiresOn === 'turnStart') {
-            if (newRemaining <= 0) {
-                await expireEffect(actor, effect)
-                ChatMessage.create({
-                    content: `<p><strong>${effect.name}</strong> auf ${actor.name} ist ausgelaufen.</p>`,
-                })
-            } else {
-                await effect.update({ 'system.ilarisTiming.remaining': newRemaining })
-            }
-        } else if (timing.expiresOn === 'turnEnd') {
-            // Flag for Phase 2 — actual decrement/expiry happens in updateCombat.
-            await effect.update({
-                'system.ilarisTiming._pendingDurationChange': newRemaining > 0,
-                'system.ilarisTiming._pendingExpiry': newRemaining <= 0,
-            })
+function planOwnerPhase(combatant, phase) {
+    const actor = combatant?.actor
+    if (!actor) return []
+    const effects = ownedTimedEffects(actor)
+    const updates = new Map(),
+        deletes = new Map(),
+        actions = [],
+        cleanup = [],
+        messages = []
+    const add = (map, parent, value) => {
+        if (!map.has(parent)) map.set(parent, [])
+        map.get(parent).push(value)
+    }
+    if (phase === 'turnEnd') {
+        for (const effect of effects.filter(
+            (entry) =>
+                !entry.disabled &&
+                !entry.isSuppressed &&
+                entry.hasDotChanges &&
+                entry.system?.ilarisTiming?.durationType === 'infinite',
+        )) {
+            for (const change of effect.dotChanges || [])
+                actions.push(() => IlarisActiveEffect.applyDotDamage(actor, change, effect))
         }
     }
+    for (const effect of effects) {
+        const timing = effect.system?.ilarisTiming
+        if (
+            effect.flags?.ilaris?.sourceType === 'spellSphereMarker' &&
+            !isEffectStillEmbedded(actor, effect)
+        )
+            continue
+        if (
+            effect.disabled ||
+            effect.isSuppressed ||
+            timing?.durationType !== 'ownerTurns' ||
+            timing.expiresOn !== phase ||
+            !Number.isFinite(Number(timing.remaining))
+        )
+            continue
+        const remaining = Number(timing.remaining) - 1
+        const parent = effect.parent || actor
+        if (phase === 'turnEnd' && effect.hasDotChanges) {
+            for (const change of effect.dotChanges || [])
+                actions.push(() => IlarisActiveEffect.applyDotDamage(actor, change, effect))
+        }
+        if (remaining > 0)
+            add(updates, parent, { _id: effect.id, 'system.ilarisTiming.remaining': remaining })
+        else {
+            if (
+                effect.flags?.ilaris?.summonedTokenId ||
+                effect.flags?.ilaris?.summonedItemId ||
+                effect.flags?.ilaris?.sourceType === 'spellSphereMarker'
+            )
+                cleanup.push(() => expireEffect(actor, effect, { naturalExpiry: true }))
+            else add(deletes, parent, effect.id)
+            messages.push(() =>
+                ChatMessage.create({
+                    content:
+                        '<p><strong>' +
+                        effect.name +
+                        '</strong> auf ' +
+                        actor.name +
+                        ' ist ausgelaufen.</p>',
+                }),
+            )
+        }
+    }
+    const conditions = planConditionSourcesForCombatant(combatant, phase)
+    for (const update of conditions.updates) add(updates, actor, update)
+    for (const id of conditions.deletions) add(deletes, actor, id)
+    for (const [parent, entries] of updates)
+        actions.push(() => parent.updateEmbeddedDocuments('ActiveEffect', entries))
+    for (const [parent, ids] of deletes)
+        actions.push(() => parent.deleteEmbeddedDocuments('ActiveEffect', ids))
+    actions.push(...cleanup)
+    for (const source of conditions.completions) {
+        actions.push(() => applyConditionSourceCompletion(actor, source))
+        actions.push(() => announceConditionSourceCompletion(actor, source))
+    }
+    return [...actions, ...messages]
 }
+
+async function runTransition(combat, prior, current, state, key) {
+    let progress = state.transitions.get(key)
+    if (!progress) {
+        progress = { phases: [], index: 0 }
+        const previous = combatantForHistory(combat, prior)
+        const next = combatantForHistory(combat, current)
+        if (previous) progress.phases.push({ combatant: previous, phase: 'turnEnd' })
+        if (next) progress.phases.push({ combatant: next, phase: 'turnStart' })
+        state.transitions.set(key, progress)
+    }
+    while (progress.index < progress.phases.length) {
+        const phase = progress.phases[progress.index]
+        if (!phase.actions) {
+            phase.actions = []
+            if (phase.phase === 'turnStart') {
+                phase.actions.push(...planPhysicalExertionForPhase(phase.combatant.actor))
+                phase.actions.push(() => reduceWeaponEnchantmentsForCombatant(phase.combatant))
+            }
+            phase.actions.push(...planOwnerPhase(phase.combatant, phase.phase))
+            phase.index = 0
+        }
+        while (phase.index < phase.actions.length) {
+            await phase.actions[phase.index]()
+            phase.index++
+        }
+        progress.index++
+    }
+    progress.done = true
+}
+
+async function drainTransitions(combat, state) {
+    while (state.pending.length) {
+        const event = state.pending[0]
+        if (event.backward) {
+            if (state.lastRewind !== event.key) {
+                state.transitions.clear()
+                state.lastRewind = event.key
+            }
+        } else {
+            state.lastRewind = null
+            if (!state.transitions.get(event.key)?.done)
+                await runTransition(combat, event.prior, event.current, state, event.key)
+        }
+        state.pending.shift()
+    }
+}
+
+function scheduleTransitions(combat, state) {
+    const result = state.queue.then(() => drainTransitions(combat, state))
+    state.queue = result.catch((error) => {
+        Hooks.onError?.('Ilaris.combatTurnChange', error, {
+            msg: 'Kampfrunden-Effekte konnten nicht vollständig verarbeitet werden. Beim nächsten Zug wird erneut versucht.',
+            log: 'error',
+            notify: 'error',
+        })
+    })
+    return result
+}
+
+// A GM macro can retry the last failed transition even if combat does not advance.
+export function retryCombatTurnTransitions(combat) {
+    const state = transitionStates.get(combat)
+    if (!state || !isAuthoritativeGM()) return Promise.resolve()
+    return scheduleTransitions(combat, state)
+}
+
+Hooks.on('combatTurnChange', (combat, prior, current) => {
+    if (!isAuthoritativeGM() || !combat.started) return
+    const forward = isForwardTurn(prior, current)
+    const backward = isForwardTurn(current, prior)
+    if (!forward && !backward) return
+    let state = transitionStates.get(combat)
+    if (!state) {
+        state = { queue: Promise.resolve(), transitions: new Map(), pending: [] }
+        transitionStates.set(combat, state)
+    }
+    const key = JSON.stringify([
+        prior?.round,
+        prior?.turn,
+        prior?.combatantId,
+        current?.round,
+        current?.turn,
+        current?.combatantId,
+    ])
+    if (state.pending.at(-1)?.key !== key) state.pending.push({ key, prior, current, backward })
+    return scheduleTransitions(combat, state)
+})
 
 console.log('Ilaris | Combat turn effect timing hooks registered')

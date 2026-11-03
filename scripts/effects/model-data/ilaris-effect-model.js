@@ -21,8 +21,6 @@ export function createIlarisActiveEffectDataModel(h) {
                 expiresOn: h.string('turnStart'),
                 remaining: h.number(0),
                 originalValue: h.number(0),
-                _pendingExpiry: h.bool(false),
-                _pendingDurationChange: h.bool(false),
             })
             // `changes` intentionally remains the native Foundry channel. Contextual
             // Ilaris rules are authored separately so they can be resolved for a

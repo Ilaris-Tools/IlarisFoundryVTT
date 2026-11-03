@@ -5,6 +5,7 @@ import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     captureDiceRandomUniform,
     clickResistButton,
+    closeOpenApplications,
     createE2ESession,
     enableTargetSelectionForTest,
     foundryConfig,
@@ -238,9 +239,8 @@ test.describe('E2E-049 · elemental walls', () => {
         gm.on('console', (message) => {
             if (message.type() === 'error') diagnostics.push(`console: ${message.text()}`)
         })
+        await closeOpenApplications(gm)
         const initial = await gm.evaluate(async () => {
-            for (const application of foundry.applications?.instances?.values?.() ?? [])
-                await application.close?.({ animate: false })
             const paused = game.paused
             if (paused) await game.togglePause(false, { broadcast: true })
             return { paused, messageIds: game.messages.contents.map((message: any) => message.id) }

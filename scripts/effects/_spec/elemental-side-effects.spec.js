@@ -4,7 +4,7 @@ import {
     resolveDamageElementalCheck,
     resolveNoDamageElementalCheck,
 } from '../elemental-side-effects.js'
-import { reduceEffectDurationForCombatant } from '../combat-turn-hooks.js'
+import '../combat-turn-hooks.js'
 
 const defaults = [
     ['nachbrennen', 'KO'],
@@ -278,21 +278,44 @@ describe('target-owned elemental outcomes', () => {
         await applyElementalSideEffectOutcomes(actor, [id])
         const data = ActiveEffect.createDocuments.mock.calls[0][0][0]
         const effect = {
+            id: 'elemental-marker',
             name: data.name,
+            parent: actor,
             disabled: false,
             isSuppressed: false,
             system: data.system,
-            update: jest.fn(async (change) => {
-                effect.system.ilarisTiming.remaining = change['system.ilarisTiming.remaining']
-            }),
-            delete: jest.fn(),
+            delete: jest.fn(async () => actor.effects.delete(effect.id)),
         }
+        actor.effects = new Map([[effect.id, effect]])
         actor.appliedEffects = [effect]
+        actor.items = new Map()
+        actor.updateEmbeddedDocuments = jest.fn(async (_type, updates) => {
+            effect.system.ilarisTiming.remaining = updates[0]['system.ilarisTiming.remaining']
+            return updates
+        })
+        actor.deleteEmbeddedDocuments = jest.fn(async (_type, ids) => {
+            for (const effectId of ids) actor.effects.delete(effectId)
+            return ids
+        })
+        game.user = game.users.find((user) => user.id === 'gm')
+        const combatant = { id: 'target', _id: 'target', actor }
+        const combatants = [combatant]
+        combatants.get = () => combatant
+        const combat = { id: `elemental-${id}`, started: true, combatants, turns: combatants }
+        const change = Hooks.on.mock.calls.find(([name]) => name === 'combatTurnChange')?.[1]
+        expect(change).toBeDefined()
+        const history = (round) => ({
+            round,
+            turn: round > 0 ? 0 : null,
+            combatantId: round > 0 ? 'target' : null,
+            tokenId: null,
+        })
         for (let turn = 1; turn < duration; turn += 1) {
-            await reduceEffectDurationForCombatant({ actor })
-            expect(effect.delete).not.toHaveBeenCalled()
+            await change(combat, history(turn - 1), history(turn))
+            expect(actor.effects.has(effect.id)).toBe(true)
         }
-        await reduceEffectDurationForCombatant({ actor })
-        expect(effect.delete).toHaveBeenCalledTimes(1)
+        await change(combat, history(duration - 1), history(duration))
+        expect(actor.effects.has(effect.id)).toBe(false)
+        expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledWith('ActiveEffect', [effect.id])
     })
 })

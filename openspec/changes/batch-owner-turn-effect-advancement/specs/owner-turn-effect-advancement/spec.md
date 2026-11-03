@@ -20,6 +20,12 @@ For each forward [Combat](https://foundryvtt.com/api/v14/classes/foundry.documen
 - **WHEN** combat rewinds or reports the same transition twice
 - **THEN** no extra owner-turn decrement, damage, exhaustion, or expiry SHALL occur.
 
+#### Scenario: Forward progression resumes after a rewind
+
+- **WHEN** combat advances from A to B, rewinds from B to A, then advances from A to B again
+- **THEN** each forward progression SHALL resolve its eligible owner phases exactly once
+- **AND** the rewind SHALL resolve no owner phase.
+
 ### Requirement: Ordinary effect counters are persisted in parent-grouped batches
 
 The system SHALL collect all ordinary duration changes due for one phase before writing them. For each owning [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) or [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html), surviving [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) counters SHALL be submitted through at most one `updateEmbeddedDocuments("ActiveEffect", updates)` call for that phase; ordinary expiries MAY use a separate `deleteEmbeddedDocuments` call. The runtime SHALL NOT persist `_pendingExpiry` or `_pendingDurationChange` flags. An unchanged, disabled, suppressed, infinite, or ineligible effect SHALL NOT receive a duration write.
@@ -58,6 +64,11 @@ The transition processor SHALL apply due DOT, physical exertion, condition compl
 
 - **WHEN** Corpofesso reaches an exhaustion interval on the final eligible phase of its source effect
 - **THEN** the exhaustion consequence SHALL be applied once before that effect's natural expiry suppresses further phases.
+
+#### Scenario: Retry after a later exertion write fails
+
+- **WHEN** a Corpofesso phase persists its exhaustion consequence but fails to persist the effect's progress counter
+- **THEN** retrying that transition SHALL finish the counter update without applying a second exhaustion point.
 
 ### Requirement: Effect-heavy transition performance is evidenced without a clock-sensitive rule
 

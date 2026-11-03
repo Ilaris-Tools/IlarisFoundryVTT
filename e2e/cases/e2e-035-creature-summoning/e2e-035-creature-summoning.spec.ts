@@ -970,9 +970,6 @@ test.describe('E2E-035 · creature summoning', () => {
                         flags: { ilaris: { e2eKraehenruf: true } },
                     },
                 ])
-                await combat.startCombat()
-                await combat.nextTurn()
-                await combat.nextTurn()
                 return { npcTokenId: npcToken.id, combatId: combat.id, summonedTokenId, markerId }
             },
             {
@@ -983,22 +980,36 @@ test.describe('E2E-035 · creature summoning', () => {
         )
         createdTokenIds.push(expiry.npcTokenId)
         createdCombatIds.push(expiry.combatId)
+        await closeOpenApplications(page)
+        await page.locator('#sidebar-tabs [data-tab="combat"]').first().click()
+        const combatControls = page.locator('#sidebar .combat-controls').last()
+        const startCombat = combatControls.locator('button[data-action="startCombat"]').last()
+        await expect(startCombat).toBeVisible()
+        await startCombat.click()
+        await expect
+            .poll(() => page.evaluate((id) => game.combats?.get(id)?.round, expiry.combatId))
+            .toBe(1)
+        const nextTurn = combatControls.locator('button[data-action="nextTurn"]').last()
+        await expect(nextTurn).toBeVisible()
+        // The marker has one caster turn-end phase remaining. Completing the
+        // caster's first turn expires it and cleans up the linked token.
+        await nextTurn.click()
         await page.waitForFunction(
-            (markerId) =>
-                Boolean(
-                    game.actors?.getName('HatAlles')?.effects.get(markerId)?.system?.ilarisTiming
-                        ?._pendingExpiry,
-                ),
+            (markerId) => !game.actors?.getName('HatAlles')?.effects.get(markerId),
             expiry.markerId,
             { timeout: 20000 },
         )
-        await page.evaluate((combatId) => game.combats?.get(combatId)?.nextTurn(), expiry.combatId)
         await page.waitForFunction(
-            ({ tokenId, markerId }) => {
+            (tokenId) => {
                 const actor = game.actors?.getName('HatAlles')
-                return !canvas.scene?.tokens.get(tokenId) && !actor?.effects.get(markerId)
+                return (
+                    !canvas.scene?.tokens.get(tokenId) &&
+                    !actor?.effects.some(
+                        (effect: any) => effect.flags?.ilaris?.summonedTokenId === tokenId,
+                    )
+                )
             },
-            { tokenId: expiry.summonedTokenId, markerId: expiry.markerId },
+            expiry.summonedTokenId,
             { timeout: 20000 },
         )
         await expect

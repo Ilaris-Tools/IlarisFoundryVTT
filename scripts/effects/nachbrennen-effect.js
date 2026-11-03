@@ -57,14 +57,22 @@ export async function addPendingNachbrennen(targetActor, sourceId = foundry.util
 }
 
 /** Apply the one-shot consequence after the fourth target owner phase. */
-export async function completeNachbrennen(targetActor) {
+export async function applyNachbrennenWound(targetActor) {
     const currentWounds = Number(targetActor?.system?.gesundheit?.wunden || 0)
     await targetActor.update({ 'system.gesundheit.wunden': currentWounds + 1 })
+}
+
+export async function announceNachbrennen(targetActor) {
     await ChatMessage.create({
         content: `<p><strong>Nachbrennen</strong>: ${targetActor.name} erleidet 1 Wunde.</p>`,
         speaker: ChatMessage.getSpeaker({ actor: targetActor }),
         style: CONST.CHAT_MESSAGE_STYLES.OTHER,
     })
+}
+
+export async function completeNachbrennen(targetActor) {
+    await applyNachbrennenWound(targetActor)
+    await announceNachbrennen(targetActor)
 }
 
 /** Register the target-side roll result listener once at init. */

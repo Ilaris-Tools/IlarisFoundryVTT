@@ -14,6 +14,9 @@ const ACTOR_NAME = 'HatAlles'
 test.describe('E2E-034 · summoned items', () => {
     let createdItemIds: string[] = []
     let createdEffectIds: string[] = []
+    let createdCombatId = ''
+    let createdCombatTokenIds: string[] = []
+    let previousViewedCombatId = ''
     let stackingSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
@@ -30,6 +33,9 @@ test.describe('E2E-034 · summoned items', () => {
         const page = session!.page
         createdItemIds = []
         createdEffectIds = []
+        createdCombatId = ''
+        createdCombatTokenIds = []
+        previousViewedCombatId = ''
         stackingSetting = undefined
         await closeOpenApplications(page).catch(() => {})
         await clearChatLog(page)
@@ -42,13 +48,29 @@ test.describe('E2E-034 · summoned items', () => {
                 name: 'remove summoned documents',
                 run: () =>
                     page.evaluate(
-                        async ({ actorName, itemIds, effectIds }) => {
+                        async ({
+                            actorName,
+                            itemIds,
+                            effectIds,
+                            combatId,
+                            tokenIds,
+                            previousViewedCombatId,
+                        }) => {
                             const actor = game.actors?.getName(actorName)
                             if (!actor) throw new Error(`Missing actor ${actorName}`)
                             const presentEffects = effectIds.filter((id: string) =>
                                 actor.effects.get(id),
                             )
                             const presentItems = itemIds.filter((id: string) => actor.items.get(id))
+                            if (combatId) await game.combats?.get(combatId)?.delete()
+                            ui.combat.viewed = game.combats?.get(previousViewedCombatId) ?? null
+                            ui.combat.render(true)
+                            const scene = canvas.scene as any
+                            const presentTokens = tokenIds.filter((id: string) =>
+                                scene?.tokens.get(id),
+                            )
+                            if (presentTokens.length)
+                                await scene.deleteEmbeddedDocuments('Token', presentTokens)
                             if (presentEffects.length)
                                 await actor.deleteEmbeddedDocuments('ActiveEffect', presentEffects)
                             if (presentItems.length)
@@ -58,6 +80,9 @@ test.describe('E2E-034 · summoned items', () => {
                             actorName: ACTOR_NAME,
                             itemIds: createdItemIds,
                             effectIds: createdEffectIds,
+                            combatId: createdCombatId,
+                            tokenIds: createdCombatTokenIds,
+                            previousViewedCombatId: previousViewedCombatId,
                         },
                     ),
             },
@@ -357,12 +382,6 @@ test.describe('E2E-034 · summoned items', () => {
                     'system.ilarisTiming.remaining': 1,
                     'system.ilarisTiming.expiresOn': 'turnStart',
                 })
-                // Exercise the same reducer used by the combatTurn hook. Starting
-                // a combat refreshes unrelated legacy effects in the test world.
-                const { reduceEffectDurationForCombatant } =
-                    await import('/systems/Ilaris/scripts/effects/combat-turn-hooks.js')
-                await reduceEffectDurationForCombatant({ actor })
-
                 return {
                     createdItemIds: actor.items
                         .filter((item: any) => !itemIdsBefore.has(item.id))
@@ -378,6 +397,48 @@ test.describe('E2E-034 · summoned items', () => {
             }, ACTOR_NAME)
             createdItemIds.push(...result.createdItemIds)
             createdEffectIds.push(...result.createdEffectIds)
+
+            const combatFixture = await page.evaluate(async (actorName) => {
+                const previousViewedCombatId = ui.combat.viewed?.id ?? ''
+                const scene = canvas.scene as any
+                const actor = game.actors?.getName(actorName) as any
+                const npc = game.actors?.getName('Testlauf-Npc') as any
+                if (!scene || !actor || !npc) throw new Error('Kampfablauf-Fixture fehlt.')
+                const grid = canvas.grid.size
+                const [actorToken, npcToken] = await scene.createEmbeddedDocuments('Token', [
+                    { actorId: actor.id, actorLink: true, x: grid * 20, y: grid * 20 },
+                    { actorId: npc.id, actorLink: true, x: grid * 22, y: grid * 20 },
+                ])
+                const combat = await Combat.create({
+                    name: 'E2E beschworene Gegenstände Ablauf',
+                    scene: scene.id,
+                    combatants: [
+                        { tokenId: npcToken.id, initiative: 20 },
+                        { tokenId: actorToken.id, initiative: 10 },
+                    ],
+                })
+                ui.combat.viewed = combat
+                ui.combat.render(true)
+                return {
+                    combatId: combat.id,
+                    tokenIds: [actorToken.id, npcToken.id],
+                    previousViewedCombatId,
+                }
+            }, ACTOR_NAME)
+            createdCombatId = combatFixture.combatId
+            createdCombatTokenIds = combatFixture.tokenIds
+            previousViewedCombatId = combatFixture.previousViewedCombatId
+            await page.locator('#sidebar-tabs [data-tab="combat"]').first().click()
+            const controls = page.locator('#sidebar .combat-controls').last()
+            const startCombat = controls.locator('button[data-action="startCombat"]').last()
+            await expect(startCombat).toBeVisible()
+            await startCombat.click()
+            await expect
+                .poll(() => page.evaluate((id) => game.combats?.get(id)?.round, createdCombatId))
+                .toBe(1)
+            const nextTurn = controls.locator('button[data-action="nextTurn"]').last()
+            await expect(nextTurn).toBeVisible()
+            await nextTurn.click()
 
             await page.waitForFunction(
                 ({

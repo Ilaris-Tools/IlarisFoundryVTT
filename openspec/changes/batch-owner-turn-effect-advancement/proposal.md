@@ -20,6 +20,7 @@ This modifies pre-release behavior and removes the persisted pending-marker mech
 
 ### Modified Capabilities
 
+- `active-effects`: Replace the earlier two-phase pending-marker owner-turn timing requirement with direct, owner-scoped phase persistence.
 - `status-condition-lifecycle`: A timed condition source advances only for its own combatant, including at owner-turn end.
 
 ## Impact
@@ -36,4 +37,4 @@ This modifies pre-release behavior and removes the persisted pending-marker mech
 
 ## Proposal Self-Review
 
-Decision: **PASS_WITH_NOTES**. Scope covers owner-turn progression and the directly related condition-source bug; unrelated combat resolution is excluded. The new and modified requirements cover batching, phase ownership, special expiry, and regression evidence. API evidence is linked above, with final v14 method and hook checks required during apply. Testing impact specifies new and existing unit/E2E coverage without weakening prior assertions. Existing development-world pending fields require a backed-up Document migration and a reversible source revision; no compendium data change is proposed. UI ordering is not applicable because no layout changes are planned. The implementation should confirm the actual improvement with an isolated runtime trace before declaring the performance objective met.
+Decision: **PASS_WITH_NOTES**. Scope covers owner-turn progression and the directly related condition-source bug; unrelated combat resolution is excluded. The new and modified requirements cover batching, phase ownership, special expiry, and regression evidence. The `active-effects` delta explicitly supersedes its older two-phase pending-marker requirement, avoiding a contradictory synced spec. API evidence is linked above, with final v14 method and hook checks required during apply. Testing impact specifies new and existing unit/E2E coverage without weakening prior assertions. Existing development-world pending fields require a backed-up Document migration and a reversible source revision; no compendium data change is proposed. UI ordering is not applicable because no layout changes are planned. The implementation should confirm the actual improvement with an isolated runtime trace before declaring the performance objective met.

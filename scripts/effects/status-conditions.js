@@ -201,6 +201,44 @@ export async function reduceConditionSourcesForCombatant(combatant, expiresOn) {
     }
 }
 
+/** Snapshot condition ledger changes for a single owner phase. */
+export function planConditionSourcesForCombatant(combatant, expiresOn) {
+    const updates = [],
+        deletions = [],
+        completions = []
+    for (const effect of getEffects(combatant?.actor)) {
+        if (effect.disabled || effect.isSuppressed || !effect.system?.ilarisCondition?.statusId)
+            continue
+        const next = []
+        let changed = false
+        for (const source of getConditionSources(effect)) {
+            const timing = source.timing
+            if (timing?.durationType !== 'ownerTurns' || timing.expiresOn !== expiresOn) {
+                next.push(source)
+                continue
+            }
+            changed = true
+            const remaining = Number(timing.remaining || 0) - 1
+            if (remaining > 0) next.push({ ...source, timing: { ...timing, remaining } })
+            else if (source.type === 'nachbrennen') completions.push(source)
+        }
+        if (!changed) continue
+        if (next.length) updates.push({ _id: effect.id, 'system.ilarisCondition.sources': next })
+        else deletions.push(effect.id)
+    }
+    return { updates, deletions, completions }
+}
+
+export async function applyConditionSourceCompletion(actor) {
+    const { applyNachbrennenWound } = await import('./nachbrennen-effect.js')
+    await applyNachbrennenWound(actor)
+}
+
+export async function announceConditionSourceCompletion(actor) {
+    const { announceNachbrennen } = await import('./nachbrennen-effect.js')
+    await announceNachbrennen(actor)
+}
+
 /** Wrap Foundry's documented public toggle API once, leaving non-Ilaris statuses untouched. */
 export function registerStatusConditionLifecycle() {
     if (Actor.prototype._ilarisStatusConditionLifecycle) return

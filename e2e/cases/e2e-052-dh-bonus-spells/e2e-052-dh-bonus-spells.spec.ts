@@ -108,7 +108,6 @@ async function expiryPhaseState(
                 buff: buff
                     ? {
                           remaining: buff.system?.ilarisTiming?.remaining,
-                          pendingExpiry: buff.system?.ilarisTiming?._pendingExpiry,
                           disabled: buff.disabled,
                           isSuppressed: buff.isSuppressed,
                       }
@@ -632,6 +631,12 @@ test('DH* factor and live interval source remain editable after closing the Pre-
                 await accordion.locator('> summary').click()
             return window
         }
+        const expandPhysicalExertionAdvanced = async (card: Locator) => {
+            const advanced = card.locator('.physical-exertion-section details.authoring-advanced')
+            await expect(advanced).toHaveCount(1)
+            if ((await advanced.getAttribute('open')) === null)
+                await advanced.locator('> summary').click()
+        }
 
         const itemWindow = await openItemSheet()
         const card = itemWindow.locator('.pre-effects-list .pre-effect-card').first()
@@ -666,6 +671,7 @@ test('DH* factor and live interval source remain editable after closing the Pre-
             )
         })
         expect(stepFieldsFollowMaechtig).toBe(true)
+        await expandPhysicalExertionAdvanced(card)
         const source = card.locator('input[name$="physicalExertion.intervalSource"]')
         await expect(source).toBeVisible()
         await expect(source).toHaveValue('system.abgeleitete.dh')
@@ -687,9 +693,10 @@ test('DH* factor and live interval source remain editable after closing the Pre-
 
         await modifier.locator('input[name$=".maechtigIncrement"]').fill('1.5')
         await modifier.locator('input[name$=".maechtigIncrement"]').dispatchEvent('change')
-        await expect(source).toBeHidden()
         const refreshedAccordion = card.locator('.pre-effect-accordion')
-        await refreshedAccordion.locator('> summary').click()
+        if ((await refreshedAccordion.getAttribute('open')) === null)
+            await refreshedAccordion.locator('> summary').click()
+        await expandPhysicalExertionAdvanced(card)
         await expect(source).toBeVisible()
         await source.fill('system.attribute.MU.wert')
         await source.dispatchEvent('change')
@@ -704,9 +711,10 @@ test('DH* factor and live interval source remain editable after closing the Pre-
                 }, itemId),
             )
             .toEqual({ increment: 1.5, intervalSource: 'system.attribute.MU.wert' })
-        await expect(card.locator('.ilaris-modifier-card').first()).toBeHidden()
         const savedAccordion = card.locator('.pre-effect-accordion')
-        await savedAccordion.locator('> summary').click()
+        if ((await savedAccordion.getAttribute('open')) === null)
+            await savedAccordion.locator('> summary').click()
+        await expandPhysicalExertionAdvanced(card)
         await expect(card.locator('.ilaris-modifier-card').first()).toBeVisible()
         await expect(card.locator('input[name$="physicalExertion.intervalSource"]')).toBeVisible()
         await card.locator('select[name$=".target"]').first().scrollIntoViewIfNeeded()
@@ -718,6 +726,7 @@ test('DH* factor and live interval source remain editable after closing the Pre-
 
         const reopened = await openItemSheet()
         const reopenedCard = reopened.locator('.pre-effects-list .pre-effect-card').first()
+        await expandPhysicalExertionAdvanced(reopenedCard)
         const reopenedModifier = reopenedCard.locator('.ilaris-modifier-card').first()
         await expect(reopenedModifier.locator('select[name$=".target"]')).toHaveValue('dh')
         await expect(reopenedModifier.locator('input[name$=".maechtigIncrement"]')).toHaveValue(
