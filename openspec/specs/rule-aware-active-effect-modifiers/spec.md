@@ -7,43 +7,28 @@ resolve their context-sensitive stacking without disabling whole effects.
 
 ### Requirement: Native ActiveEffects store semantic Ilaris modifiers
 
-An Ilaris ActiveEffect SHALL store context-sensitive rule modifiers in
-`system.ilarisModifiers`, separately from Foundry's native `changes` array.
-Each modifier SHALL declare its `phase` (`prepare` or `roll`), canonical
-target, additive value, stacking policy, and optional selector. A selector
-SHALL support at least `fertigkeit`, `talent`, and `situation`; an omitted
-selector dimension SHALL match every value of that dimension. A `situation`
-selector SHALL match any tag provided in the dialog's expanded condition set. A modifier that
-needs a non-numeric magnitude comparison SHALL declare `comparisonValue`.
+An Ilaris [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) SHALL store context-sensitive rule modifiers in `system.ilarisModifiers`, separately from Foundry's native `changes` array. Each modifier SHALL declare its `phase` (`prepare` or `roll`), canonical target, additive value, and optional selector. No modifier SHALL store a local `stacking` field after the pre-release source and world migration. A selector SHALL support at least `fertigkeit`, `talent`, and `situation`; an omitted selector dimension SHALL match every value of that dimension. A `situation` selector SHALL match any tag in the dialog's expanded condition set. A modifier needing non-numeric magnitude comparison SHALL declare `comparisonValue`.
 
 #### Scenario: Core and semantic changes coexist
 
-- **WHEN** an ActiveEffect contains both a native `changes` entry and an entry
-  in `system.ilarisModifiers`
+- **WHEN** an ActiveEffect contains both a native `changes` entry and `system.ilarisModifiers`
 - **THEN** Foundry SHALL process the native change normally
-- **AND** the Ilaris resolver SHALL process only the semantic modifier without
-  duplicating either contribution
+- **AND** the Ilaris resolver SHALL process only the semantic modifier without duplicating either contribution.
 
 #### Scenario: Selector limits a bonus to one skill
 
-- **WHEN** a roll-phase modifier targets AT and selects
-  `fertigkeit: ["Klingenwaffen"]`
-- **THEN** it SHALL match an attack made with Klingenwaffen
-- **AND** it SHALL NOT match an attack made with another Fertigkeit
+- **WHEN** a roll-phase modifier targets AT and selects `fertigkeit: ["Klingenwaffen"]`
+- **THEN** it SHALL match an attack made with Klingenwaffen and SHALL NOT match another Fertigkeit.
 
 #### Scenario: Contextual advantage applies in a social duel
 
-- **WHEN** an ordinary modifier selects the talents Einschüchtern and
-  Überreden and `situation: ["sozialesDuell"]`
-- **THEN** it SHALL add to those matching probes during a social duel
-- **AND** it SHALL NOT be treated as an übernatürlicher competing modifier
+- **WHEN** an ordinary modifier selects Einschüchtern and Überreden and `situation: ["sozialesDuell"]`
+- **THEN** it SHALL add during that situation and SHALL NOT be a supernatural competitor.
 
 #### Scenario: Specific contextual tag retains its parent match
 
-- **WHEN** the dialog supplies `sozialesDuellAbwartend` with its expanded
-  `sozialesDuell` parent tag
-- **THEN** modifiers selecting either tag SHALL match according to their
-  selector
+- **WHEN** the dialog supplies `sozialesDuellAbwartend` with the expanded `sozialesDuell` parent tag
+- **THEN** selectors for either SHALL match according to their selector.
 
 ### Requirement: All Vorteile are permanently additive
 
@@ -80,90 +65,57 @@ the attribute.
 
 ### Requirement: Resolver selects competing supernatural components by context
 
-The system SHALL resolve modifiers from the active effects returned by
-[Actor#allApplicableEffects](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html#allApplicableEffects),
-using one output context and comparison group at a time. All semantic targets
-eligible for the same skill or attribute roll SHALL form one comparison group;
-TP and Waffenschaden semantic modifiers SHALL continue to use the same damage
-comparison group. It SHALL add every matching ordinary contribution. In Ilaris
-rule mode, it SHALL separately select the strongest positive component and the
-strongest negative component whose modifier uses `strongest-supernatural` and
-whose effect is classified as übernatürlich. The selection SHALL compare
-matching components from the same ActiveEffect as well as from different
-ActiveEffects, but only against components of the same sign. It SHALL determine
-strength from `comparisonValue`, or from the linear value if no explicit
-comparison value is needed. The selected and suppressed ledger SHALL describe
-the result of this single comparison.
+The system SHALL resolve modifiers from [Actor#allApplicableEffects](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html#allApplicableEffects), using one output context and comparison group at a time. Semantic targets eligible for one skill or attribute roll SHALL form one comparison group; TP and Waffenschaden SHALL share a damage group. Every matching ordinary contribution SHALL add. In Ilaris mode, the strongest positive and strongest negative matching components from supernatural effects SHALL each be selected by world policy, without reading a local stacking value. Components from the same or different ActiveEffects SHALL compete by `comparisonValue` or their linear value. The ledger SHALL identify selected and suppressed components. Foundry mode SHALL add all matching semantic modifiers.
 
 #### Scenario: Specific supernatural component wins inside one effect
 
-- **WHEN** one übernatürlicher ActiveEffect grants +1 AT generally and +2 AT
-  for Klingenwaffen
-- **THEN** its contribution for a Klingenwaffen attack SHALL be +2
-- **AND** the general +1 component SHALL be suppressed for that Klingenwaffen
-  attack
-- **AND** its contribution for another Fertigkeit SHALL be +1
+- **WHEN** a supernatural ActiveEffect grants +1 AT generally and +2 AT for Klingenwaffen
+- **THEN** the Klingenwaffen attack SHALL get +2, not +3, while another skill can get +1.
 
 #### Scenario: Stronger overlapping effect suppresses only its overlap
 
-- **WHEN** a +4 übernatürlicher AT modifier applies generally and a +8
-  übernatürlicher Klingenwaffen modifier applies to a Klingenwaffen attack
-- **THEN** the resolved AT bonus for that Klingenwaffen attack SHALL contain
-  +8 instead of +4
-- **AND** the +4 modifier SHALL remain available in non-overlapping contexts
+- **WHEN** supernatural +4 AT generally and +8 AT for Klingenwaffen match a Klingenwaffen attack
+- **THEN** +8 SHALL apply instead of +4, and +4 SHALL remain available in non-overlapping contexts.
 
 #### Scenario: Ordinary contribution survives supernatural suppression
 
-- **WHEN** a character has a +2 ordinary contribution, a +4 übernatürlicher
-  contribution, and a +8 übernatürlicher contribution for the same output
-  context
-- **THEN** the resolved bonus in Ilaris rule mode SHALL be +10
+- **WHEN** +2 ordinary, +4 supernatural, and +8 supernatural match one output
+- **THEN** Ilaris mode SHALL resolve +10.
 
 #### Scenario: Strongest positive and negative contributions both apply
 
-- **WHEN** matching supernatural modifiers provide +8, -3, and -5 for the
-  same output context
-- **THEN** the resolver SHALL select +8 as the strongest positive contribution
-- **AND** it SHALL select -5 as the strongest negative contribution
-- **AND** the resolved supernatural total SHALL be +3 before ordinary
-  contributions are added
+- **WHEN** supernatural +8, -3, and -5 match
+- **THEN** +8 and -5 SHALL apply and the supernatural total SHALL be +3 before ordinary additions.
 
 #### Scenario: Dice comparison uses expected value
 
-- **WHEN** competing values include a linear `2W6` modifier
-- **THEN** the resolver SHALL use `7` as its comparison magnitude unless an
-  explicit `comparisonValue` is configured
+- **WHEN** a competing linear `2W6` value is present
+- **THEN** its comparison magnitude SHALL be 7 unless `comparisonValue` overrides it.
 
 #### Scenario: Damage comparison ignores later maneuvers
 
-- **WHEN** a +3 TP effect and a +2 Waffenschaden effect compete and a later
-  maneuver such as Hammerschlag or Unaufhaltsam modifies ordinary weapon
-  damage
-- **THEN** the resolver SHALL select +3 from the raw effect magnitudes
-- **AND** the later maneuver SHALL NOT alter either effect's comparison value
-  or resolved contribution
+- **WHEN** +3 TP and +2 Waffenschaden compete before a later maneuver changes weapon damage
+- **THEN** +3 SHALL win from raw effect magnitudes and the maneuver SHALL NOT alter the comparison.
 
 #### Scenario: General and talent targets overlap on one supernatural roll
 
-- **WHEN** a Zähigkeit check matches a +1 supernatural `probe` modifier for
-  Selbstbeherrschung and a +10 supernatural `talent` modifier for Zähigkeit,
-  both with `strongest-supernatural`
-- **THEN** the resolved bonus SHALL be +10
-- **AND** the ledger SHALL select +10 and suppress +1 for that roll
+- **WHEN** a Zähigkeit check matches supernatural +1 `probe` for Selbstbeherrschung and +10 `talent` for Zähigkeit
+- **THEN** the result SHALL be +10 and the ledger SHALL suppress +1.
 
 #### Scenario: The ordinary component still adds on the same roll
 
-- **WHEN** the +1 general-probe component in the preceding case is ordinary
-  and the +10 talent component is supernatural
-- **THEN** the resolved bonus SHALL be +11
-- **AND** neither ordinary contribution nor its effect document SHALL be
-  suppressed
+- **WHEN** that +1 general component is ordinary and +10 talent is supernatural
+- **THEN** the result SHALL be +11 and the ordinary contribution SHALL remain selected.
 
 #### Scenario: General bonus remains on a roll without talent
 
-- **WHEN** no talent is selected for Selbstbeherrschung and only the +1
-  general-probe modifier matches
-- **THEN** the resolved bonus SHALL be +1
+- **WHEN** no talent is selected and only +1 general probe matches
+- **THEN** the result SHALL be +1.
+
+#### Scenario: Migrated supernatural effects use the world rule
+
+- **WHEN** two migrated supernatural effects overlap in Ilaris mode
+- **THEN** only the strongest component of each sign SHALL contribute.
 
 ### Requirement: Suppression is component-local and reversible
 
@@ -286,3 +238,26 @@ The editor SHALL display source ID `ordinary` as `Profan` and retain that persis
 - **WHEN** the author reviews target choices and help text
 - **THEN** the scope of each target SHALL be distinguishable without inspecting code
 - **AND** selecting either target SHALL retain its existing `probe` or `talent` identifier
+
+### Requirement: Pre-release spell and effect data are fully migrated
+
+Before release, all affected compendium source and test-world [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html), [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html), and [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) documents SHALL be migrated through source JSON and Foundry Document APIs so no semantic modifier in a spell, form, maneuver, or effect retains a local `stacking` key. The runtime SHALL not include a legacy reader or migration branch.
+
+#### Scenario: Audit after migration
+
+- **WHEN** the source packs are rebuilt and the pre-release test world is migrated
+- **THEN** source, packed Items, owned spells, and Actor/Item ActiveEffects SHALL contain zero local semantic stacking keys.
+
+### Requirement: Semantic selectors distinguish direct attributes from skills
+
+The shared resolver over [Actor#allApplicableEffects](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html#allApplicableEffects) SHALL allow an optional `selector.probeKind` restricting a modifier to direct attribute checks or Fertigkeit checks. Dialogs SHALL pass the actual roll kind. An absent selector SHALL retain existing matching behavior. This filter SHALL apply before supernatural competition in either world mode.
+
+#### Scenario: Attributo MU components do not overlap
+
+- **WHEN** one ActiveEffect has a +2 MU modifier selected for direct attribute checks and a +1 Probe modifier selected for MU-based Fertigkeit checks
+- **THEN** a direct MU check SHALL match only +2 and a matching Fertigkeit check SHALL match only +1.
+
+#### Scenario: Existing unrestricted modifier still matches
+
+- **WHEN** an existing modifier has no `probeKind` selector
+- **THEN** its matching behavior SHALL remain unchanged.

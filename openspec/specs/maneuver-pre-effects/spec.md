@@ -101,3 +101,63 @@ The system SHALL support the `deselectEquippedWeapon` maneuver pre-effect operat
 - **WHEN** Entwaffnen resolves with a selected slot after a failed KK resistance but the target has no weapon in that selected slot
 - **THEN** the system SHALL notify the user
 - **AND** it SHALL not update or delete any Item
+
+### Requirement: On-hit maneuver effects use the confirmed combat outcome
+
+After an attack and defense comparison, the system SHALL dispatch on-hit maneuver Pre-Effects according to the confirmed hit, independent of the generic attack roll's unbounded success flag. It SHALL retain the original roll total for resistance difficulty and SHALL not dispatch on-hit effects after successful defense. Target conditions use [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) embedded [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) documents.
+
+#### Scenario: Niederwerfen after failed defense
+
+- **WHEN** an attacker selects Niederwerfen, rolls a normal attack, and the target's defense fails
+- **THEN** the target receives the configured resistance prompt and, on failed resistance, Liegend
+
+#### Scenario: Defense succeeds
+
+- **WHEN** the target successfully defends the same attack
+- **THEN** no Niederwerfen resistance or Liegend effect occurs
+
+### Requirement: Binden separates current defense cost from opponent penalty
+
+On a successful Binden defense, the defender's current check SHALL retain its configured `VT -X` maneuver modifier, while the persistent [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) SHALL be created exactly once on the attacking [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html). The defender SHALL remain the effect source. The penalty SHALL remain through the attacker's next [Combat](https://foundryvtt.com/api/v14/classes/foundry.documents.Combat.html) initiative phase as already specified.
+
+#### Scenario: Defender wins with Binden
+
+- **WHEN** the defender chooses Binden with X=4 and wins the defense
+- **THEN** the current defense roll SHALL include the maneuver's -4 cost
+- **AND** the attacker SHALL receive one continuing -4 VT effect
+- **AND** the defender SHALL receive no continuing Binden effect from that exchange.
+
+#### Scenario: Defender does not win
+
+- **WHEN** the Binden defense fails against the attack
+- **THEN** no continuing Binden effect SHALL be created on either Actor.
+
+#### Scenario: The defender does not own the attacker
+
+- **WHEN** the defending player wins with Binden against an Actor they cannot update
+- **THEN** the active GM SHALL apply the same single continuing effect to the attacker using the recorded attack and defense Rolls
+- **AND** a request without matching owner-authored roll messages, a permitted maneuver, and the recorded attack target SHALL create no effect.
+
+#### Scenario: A defense request is replayed
+
+- **WHEN** two requests cite the same attack and defender, including two different defense messages sent concurrently
+- **THEN** at most one set of continuing maneuver effects SHALL be created for that attack and defender.
+
+### Requirement: Generated maneuver effects respect activation and target direction
+
+A proposed maneuver Pre-Effect on an [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) SHALL specify a supported activation and an effect target supported by the existing maneuver runtime. The generator SHALL not treat a successful defense as a confirmed hit or assign an opponent penalty to the defender.
+
+#### Scenario: Confirmed-hit maneuver
+
+- **WHEN** the rule explicitly applies an effect after a confirmed hit
+- **THEN** an accepted proposal uses `onConfirmedHit` and the existing hit-resolution path applies it to the specified target.
+
+#### Scenario: Successful-defense maneuver
+
+- **WHEN** the rule explicitly penalizes the attacker after a successful Binden-style defense
+- **THEN** an accepted proposal uses `onSuccessfulDefense`, and the existing defense-resolution path applies the penalty to the attacker only after a winning defense.
+
+#### Scenario: Trigger or target unknown
+
+- **WHEN** the rule text does not identify a supported trigger or target direction
+- **THEN** no automatic Pre-Effect is proposed and the missing decision is shown as manual.

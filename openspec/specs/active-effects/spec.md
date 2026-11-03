@@ -332,6 +332,16 @@ ActiveEffects created by persistent zone triggers SHALL retain the originating R
 - **WHEN** the originating Region is deleted or expires
 - **THEN** no new ActiveEffect or resistance prompt SHALL be created from that zone
 
+### Requirement: Foundry duration warning is visually and accessibly distinct
+
+The [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html) duration editor SHALL identify Core duration fields as outside Ilaris initiative-phase timing with warning text and an accessible icon using theme-aware styling.
+
+#### Scenario: User views the duration tab
+
+- **WHEN** a user opens an Ilaris ActiveEffect duration tab in a light or dark theme
+- **THEN** the Foundry-duration notice SHALL be visibly marked as a warning
+- **AND** its text SHALL explain that Foundry and modules can still use those fields.
+
 ## Data Model
 
 ### IlarisActiveEffectDataModel (`system.ilarisTiming`)

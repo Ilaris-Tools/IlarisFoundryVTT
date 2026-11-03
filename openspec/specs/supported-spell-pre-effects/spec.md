@@ -138,20 +138,20 @@ Falkenauge Meisterschuss SHALL arm one ranged attack of its selected person with
 
 ### Requirement: Required spell forms are validated when casting
 
-A spell dialog with a required form group SHALL allow the player to view and choose a form without emitting an error during initial render or modifier-summary preview. An attempted cast with no form selected SHALL retain the existing visible validation error and SHALL NOT apply the spell. The dialog SHALL apply the chosen form after a valid cast.
+A spell dialog with a required form group SHALL allow the player to view and choose a form without emitting an error during initial render or modifier-summary preview. Attributo SHALL declare a valid default attribute form and SHALL apply it when the dialog opens unless the player chooses another attribute. An attempted cast with no valid form in a group lacking a default SHALL retain the visible validation error and SHALL NOT apply the spell. The dialog SHALL apply the effective chosen form after a valid cast.
 
-#### Scenario: Player opens Attributo and chooses an attribute
+#### Scenario: Player opens Attributo
 
-- **WHEN** the player opens _Attributo_ with no attribute selected
-- **THEN** the dialog SHALL show the available choices without an error notification
-- **AND WHEN** the player selects one attribute and casts successfully
-- **THEN** the corresponding attribute and related-skill bonuses SHALL be applied
+- **WHEN** the player opens Attributo with no prior attribute selection
+- **THEN** the dialog SHALL show MU selected without an error notification
+- **AND WHEN** the player chooses another attribute and casts successfully
+- **THEN** the newly chosen form SHALL apply instead of MU.
 
-#### Scenario: Player tries to cast without the required form
+#### Scenario: Player tries to cast a required group without a default
 
-- **WHEN** the player attempts to cast _Attributo_ without selecting an attribute
+- **WHEN** a required form group has no valid default and the player casts without selecting a form
 - **THEN** the dialog SHALL show the required-form validation error
-- **AND** no spell effect SHALL be applied
+- **AND** no spell effect SHALL be applied.
 
 ### Requirement: Persistent-zone draft cleanup is idempotent during dialog close
 
@@ -163,3 +163,37 @@ When a successful persistent-zone cast and a near-simultaneous dialog close both
 - **THEN** the final Region SHALL remain on the Scene
 - **AND** the placement draft SHALL be deleted once
 - **AND** no missing-Region notification SHALL appear
+
+### Requirement: Attributo separates attribute and related-skill bonuses
+
+Each Attributo form on a shipped [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) SHALL grant +2 to direct probes of its chosen attribute and +1 to all Fertigkeit probes whose base attributes include it. A single roll SHALL NOT receive both contributions. The rule SHALL remain true under Ilaris and Foundry world stacking modes and under Mächtige Magie scaling.
+
+#### Scenario: MU and related skill
+
+- **WHEN** MU is selected and the target makes a direct MU probe followed by a skill probe whose base attributes include MU
+- **THEN** the direct MU probe SHALL receive +2 and the skill probe SHALL receive +1, before any Mächtige scaling.
+
+#### Scenario: Unrelated skill
+
+- **WHEN** the same effect is active and a skill probe has no MU base attribute
+- **THEN** neither Attributo modifier SHALL apply.
+
+### Requirement: Shipped resistance entries identify skills and talents correctly
+
+Every explicitly enabled avoid test on a supported spell or liturgy [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) SHALL identify a skill in `avoidTest.fertigkeit` and an associated talent in `avoidTest.talent` when the rule names a talent. Fluch des Gewürms and Krabbelnder Schrecken SHALL use Selbstbeherrschung/Willenskraft; Hexengalle and Tlalucs Odem Pestgestank SHALL use Selbstbeherrschung/Zähigkeit. Attribute-only resistance such as Aeolitus SHALL retain its configured attribute. The shared [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) resistance flow SHALL consume these values without spell-specific remapping.
+
+#### Scenario: Fluch des Gewürms resistance
+
+- **WHEN** a target receives Fluch des Gewürms's resistance request from the shipped Item
+- **THEN** the request SHALL select Selbstbeherrschung and Willenskraft
+- **AND** the appropriate success/failure branch SHALL resolve.
+
+#### Scenario: Zähigkeit resistance
+
+- **WHEN** Hexengalle or Tlalucs Odem Pestgestank requests a resistance check
+- **THEN** the check SHALL select Selbstbeherrschung and Zähigkeit.
+
+#### Scenario: Attribute-only resistance remains unchanged
+
+- **WHEN** Aeolitus requests its configured resistance
+- **THEN** the check SHALL use KK without requiring a skill or talent.

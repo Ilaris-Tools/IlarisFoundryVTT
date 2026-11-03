@@ -226,3 +226,132 @@ Provider text and Item source excerpts SHALL be rendered as text in a feature-sp
 
 - **WHEN** a model explanation contains HTML markup or a provider error includes authentication details
 - **THEN** the review SHALL show the explanation as inert text and the error SHALL omit the secret details
+
+### Requirement: Generator prompt and validator agree on optional resistance
+
+The generator SHALL omit `avoidTest` when spell rules contain no independent resistance test, and SHALL accept only enabled, valid resistance objects when one is proposed. Prompt examples SHALL pass the production validator. The generator SHALL account for configured damage-type side effects and existing ballistic metadata without fabricating unsupported writable fields. The [Foundry Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) SHALL remain unchanged after rejection.
+
+#### Scenario: Ignifaxius proposal
+
+- **WHEN** a GM generates from Ignifaxius rules with Feuer and Nachbrennen
+- **THEN** the proposal has no independent `avoidTest` and is not rejected merely because resistance is absent
+
+#### Scenario: Invalid generated object
+
+- **WHEN** the model returns `avoidTest.enabled: false`
+- **THEN** the response is rejected safely and the Item remains unchanged
+
+### Requirement: Whole-spell generation has a whole-spell entry point
+
+The generator action SHALL appear after standard supernatural Item settings and before the Automation section in the [ItemSheetV2](https://foundryvtt.com/api/v14/classes/foundry.applications.sheets.ItemSheetV2.html), with a label that identifies its whole-spell scope.
+
+#### Scenario: GM opens a spell
+
+- **WHEN** the GM views a supernatural Item sheet
+- **THEN** the generator appears before the Automation section and still opens the review preview
+
+### Requirement: Generated modifiers inherit the world stacking policy
+
+The generator SHALL describe supernatural competition as a [ClientSettings](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html) world policy and SHALL NOT request, accept, or write a per-modifier `stacking` value. No legacy proposal compatibility branch SHALL remain.
+
+#### Scenario: New supernatural modifier proposal
+
+- **WHEN** a GM generates a spell modifier in Ilaris mode
+- **THEN** its reviewed proposal SHALL omit local `stacking`
+- **AND** the resulting effect SHALL follow the world policy.
+
+### Requirement: LLM review can write validated ballistic state
+
+The generator SHALL accept an allowlisted `ballistic: {enabled: true}` proposal, show that [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) field independently in the GM review, and write it only after explicit acceptance through `Item.update`. It SHALL reject unknown keys, invalid values, stale source data, and unsupported interpretations. A recognized rule without a validated update SHALL be labeled manual.
+
+#### Scenario: Ignifaxius ballistic rule is accepted
+
+- **WHEN** the model proposes the ballistic rule from Ignifaxius and the GM selects that field
+- **THEN** `system.ballistic.enabled` SHALL be true after save and reopen
+- **AND** the review SHALL identify any separately manual consequences.
+
+#### Scenario: Existing ballistic state is preserved
+
+- **WHEN** a proposal omits `ballistic` or the GM does not select it
+- **THEN** the Item's current ballistic state SHALL remain unchanged.
+
+### Requirement: LLM review accepts supported profile-only spell forms
+
+The generator SHALL validate an aimed-strike form with a supported attack penalty and hit-zone choice even when it has no Pre-Effect. It SHALL merge an accepted form by stable ID without deleting unrelated forms and SHALL reject conflicts or unsupported profile properties.
+
+#### Scenario: Gezielter Strahl is generated
+
+- **WHEN** a spell text describes “Gezielter Strahl” with -4 and player-chosen hit zone
+- **THEN** the GM review SHALL show a structured form carrying both supported rules
+- **AND** acceptance SHALL make that form available in the cast dialog.
+
+#### Scenario: Existing form conflicts
+
+- **WHEN** an Item already has a form with the proposed ID or an incompatible same-name form
+- **THEN** the review SHALL require explicit resolution and SHALL NOT silently overwrite it.
+
+### Requirement: Generated resistance names are grounded in configured rules data
+
+The generator SHALL read configured skill and talent pack indexes and SHALL validate a proposed `avoidTest.fertigkeit` and `avoidTest.talent` against their recorded relationship before offering an [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) update. Missing, mismatched, or unavailable entries SHALL be explained in the GM review and SHALL NOT be accepted as an automatic resistance choice.
+
+#### Scenario: Wahrnehmung and Wachsamkeit
+
+- **WHEN** the source rule says `Wahrnehmung (Wachsamkeit)` and the configured catalog records Wachsamkeit as a talent of Wahrnehmung
+- **THEN** the proposal uses `fertigkeit: Wahrnehmung` and `talent: Wachsamkeit`, and the Item editor offers both valid selections.
+
+#### Scenario: Wrong or unavailable pair
+
+- **WHEN** the model returns Wachsamkeit as a skill, pairs it with another skill, or the selected catalog lacks its relationship
+- **THEN** the unsafe resistance field is rejected and the GM sees which name or relationship needs correction; the Item remains unchanged.
+
+### Requirement: Generated resistance has a meaningful separate outcome
+
+For a spell containing independent damage and an independent resistance, the generator SHALL keep damage and damage-type side effects separate from the resistance-bearing Pre-Effect. It SHALL propose `avoidTest` only with a supported effect or supported success/failure `resistanceOutcomes`. The existing [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) review SHALL retain explicit GM acceptance and SHALL name any manual remainder.
+
+#### Scenario: Damage and branch effects
+
+- **WHEN** a rule includes 4W6 Feuer, Nachbrennen, and a separate Wahrnehmung/Wachsamkeit 16 check with distinct success/failure consequences
+- **THEN** the damage uses its own instant effect, Nachbrennen is supplied once by the configured Feuer damage type, and any supported branch effect appears under the resistance-bearing effect rather than on the damage card.
+
+#### Scenario: Unsupported PA consequence
+
+- **WHEN** a branch says `-4 PA` and no explicit supported target mapping exists
+- **THEN** the generator SHALL NOT silently translate PA to VT or claim complete automation; the review identifies that branch as manual.
+
+#### Scenario: Orphan resistance
+
+- **WHEN** the model proposes a resistance test with no supported outcome
+- **THEN** the validator rejects that automatic Pre-Effect and preserves existing Item data.
+
+### Requirement: Generator selects shared authoring guidance by context
+
+The generator SHALL select a bounded subset of applicable patterns from the shared authoring source when building prompts for a spell, liturgy, or supported maneuver [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html). It SHALL still validate the model response against the current Item-type contract and require GM acceptance in the [ItemSheetV2](https://foundryvtt.com/api/v14/classes/foundry.applications.sheets.ItemSheetV2.html).
+
+#### Scenario: Spell-specific prompt
+
+- **WHEN** the source Item is a spell with fire damage and a separate resistance
+- **THEN** the prompt includes relevant damage and resistance patterns but excludes maneuver-only activation examples.
+
+#### Scenario: Guidance conflicts with validation
+
+- **WHEN** a model response follows an outdated example but violates the current validator
+- **THEN** the response is rejected and the Item remains unchanged.
+
+### Requirement: GM can review a maneuver Pre-Effect proposal
+
+The [ItemSheetV2](https://foundryvtt.com/api/v14/classes/foundry.applications.sheets.ItemSheetV2.html) for `manoever` SHALL offer a GM-only generator action before Automation when LLM settings are configured. It SHALL show source-rule assessment and old/new `system.preEffects` before an explicit selective [Item.update](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) action. Cancel, unsupported output, and stale source data SHALL leave the Item unchanged.
+
+#### Scenario: GM accepts a supported proposal
+
+- **WHEN** a GM generates a valid confirmed-hit maneuver effect and accepts it
+- **THEN** only `system.preEffects` changes and the saved effect remains visible after reopening the Item.
+
+#### Scenario: Player or cancellation
+
+- **WHEN** a player opens the maneuver Item or a GM closes a proposal
+- **THEN** the player has no generator action and closing the proposal leaves the Item unchanged.
+
+#### Scenario: Spell-only or ambiguous output
+
+- **WHEN** the model proposes a zone, ballistic field, spell modification, unknown target, or unsupported trigger for a maneuver
+- **THEN** the validator SHALL reject the unsafe update and the review SHALL identify the manual rule.

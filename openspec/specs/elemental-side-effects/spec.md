@@ -64,3 +64,27 @@ The configured side-effect id on a damage application that inflicts at least two
 - **WHEN** a valid configured ID maps to one of the six behavior kinds and its triggering rule condition is met
 - **THEN** the mapped behavior SHALL execute using the configured label and fallback check attribute
 - **AND** an unknown ID SHALL execute no side-effect behavior while remaining stored for repair
+
+### Requirement: A Pre-Effect does not duplicate its inherited elemental side effect
+
+The system SHALL distinguish side effects inherited from configured damage types from standalone side effects in the spell [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) editor. If both routes in the same Pre-Effect request the same effect ID, it SHALL perform at most one resistance check and apply at most one resulting effect. A separate standalone no-damage Pre-Effect remains supported even when another Pre-Effect deals damage of that type.
+
+#### Scenario: Stale Ignifaxius with duplicate Nachbrennen
+
+- **WHEN** an owned Ignifaxius has Feuer damage and an explicit Nachbrennen selection
+- **THEN** the UI identifies the redundant selection and a hit requests at most one Nachbrennen resistance
+
+### Requirement: Damage-derived side effects cannot be authored twice
+
+The [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) editor SHALL show a configured damage-type side effect as read-only provenance, SHALL exclude its ID from independent side-effect choices, and SHALL omit an exact redundant explicit ID on the next Item save. Independent no-damage side effects SHALL remain authorable and SHALL retain their resistance path.
+
+#### Scenario: Feuer already provides Nachbrennen
+
+- **WHEN** a damage change uses a type configured to cause Nachbrennen
+- **THEN** the editor SHALL show “Feuer → Nachbrennen” as automatic
+- **AND** it SHALL NOT offer a second independent Nachbrennen choice for that Pre-Effect.
+
+#### Scenario: Independent side effect remains possible
+
+- **WHEN** an author adds Erfrieren without a damage change
+- **THEN** the editor SHALL retain Erfrieren and its no-damage resistance configuration after save and reopen.

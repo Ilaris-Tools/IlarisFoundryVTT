@@ -22,23 +22,28 @@ Zauber, Liturgien, and Anrufungen SHALL support `system.spellModifications` and 
 
 ### Requirement: Structured forms are selected independently of maneuvers
 
-The [ApplicationV2](https://foundryvtt.com/api/v14/classes/foundry.applications.api.ApplicationV2.html) supernatural dialog SHALL render structured forms in a dedicated Zaubermodifikationen section. Ungrouped forms SHALL be independently optional; group members SHALL be mutually exclusive; a required group SHALL contain exactly one choice before casting. Choices SHALL be dialog-local and SHALL NOT update the source Item.
+The [ApplicationV2](https://foundryvtt.com/api/v14/classes/foundry.applications.api.ApplicationV2.html) supernatural dialog SHALL render structured forms in a dedicated Zaubermodifikationen section. Ungrouped forms SHALL be independently optional; group members SHALL be mutually exclusive; a required group SHALL contain exactly one choice before casting. A required group with a valid configured `defaultFormId` SHALL select that form on a fresh dialog, while a group without a configured default SHALL still require an explicit user choice. A later user selection SHALL override the default. Choices SHALL be dialog-local and SHALL NOT update the source [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html).
 
 #### Scenario: Anti-magic permits one form
 
 - **WHEN** Gegenzauber is selected in an anti-magic form group
-- **THEN** Magie unterdruecken, Zauber aufheben, and Wesenheit bannen SHALL not also be selected
+- **THEN** Magie unterdruecken, Zauber aufheben, and Wesenheit bannen SHALL not also be selected.
 
-#### Scenario: Required Attributo form blocks a cast
+#### Scenario: Configured Attributo form is preselected
 
-- **WHEN** a player attempts Attributo without its required attribute choice
-- **THEN** the dialog SHALL show a German validation message
-- **AND** it SHALL not roll or spend energy
+- **WHEN** a player opens Attributo and its required attribute group declares MU as default
+- **THEN** MU SHALL be selected before the first cast attempt
+- **AND** a later selection of KL SHALL replace MU for that dialog.
+
+#### Scenario: Required group without a default still blocks a cast
+
+- **WHEN** a player attempts a required form group with no choice and no valid default
+- **THEN** the dialog SHALL show a German validation message and SHALL not roll or spend energy.
 
 #### Scenario: Form has no maneuver identity
 
 - **WHEN** a structured form and ordinary maneuvers are selected together
-- **THEN** the form SHALL not affect maneuver count or maneuver-only bonuses
+- **THEN** the form SHALL not affect maneuver count or maneuver-only bonuses.
 
 ### Requirement: Effective cast profiles are resolved before rolling
 
@@ -159,3 +164,31 @@ The [ItemSheetV2](https://foundryvtt.com/api/v14/classes/foundry.applications.sh
 
 - **WHEN** an author inspects the form controls
 - **THEN** move/delete buttons SHALL have accessible names and `data-tooltip`, and labels SHALL use correct umlauts including `lässt`, `unverändert` and `Zonenüberschreibung löschen`
+
+### Requirement: Tlalucs forms are exclusive and legible
+
+Miasmasphaero and Miasmafaxius SHALL be in one exclusive group on the Tlalucs [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html). The cast dialog SHALL show forms in a dedicated expandable row before maneuvers with readable descriptions and effective profiles. UI and programmatic selection SHALL reject both at once.
+
+#### Scenario: Select Miasmafaxius
+
+- **WHEN** the player selects Miasmafaxius
+- **THEN** Miasmasphaero is unselected and the effective single-target profile is visible
+
+#### Scenario: Invalid dual selection
+
+- **WHEN** both IDs are supplied
+- **THEN** the resolver rejects the combination without casting
+
+### Requirement: Aimed-strike form controls its own attack and hit zone
+
+An [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) spell form SHALL be allowed to contain a validated -4 difficulty and an aimed-hit-zone choice without a Pre-Effect. In the supernatural [ApplicationV2](https://foundryvtt.com/api/v14/classes/foundry.applications.api.ApplicationV2.html), those rules SHALL apply only while the form is selected, and the chosen zone SHALL remain associated with the selected [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html)/[TokenDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.TokenDocument.html) target and be visible in the resolved cast/defense summary.
+
+#### Scenario: Selected Gezielter Strahl
+
+- **WHEN** the caster selects Gezielter Strahl and a hit zone
+- **THEN** the spell roll SHALL include -4 and the resolved attack SHALL carry that hit zone.
+
+#### Scenario: Form not selected
+
+- **WHEN** the caster leaves Gezielter Strahl unselected
+- **THEN** no aimed-strike penalty or zone override SHALL apply.
