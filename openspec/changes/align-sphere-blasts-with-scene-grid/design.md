@@ -1,73 +1,65 @@
 ## Context
 
-The existing sphere blast has three geometries: a Euclidean circle for `sphereTargets`, a transient grid-based Foundry Region, and a Euclidean preview circle. On hex grids these can disagree. The current preview change (`show-spell-sphere-blast-preview`) explicitly left detonation boundaries unchanged; this change supersedes that behavior for grid scenes while preserving its transient lifecycle and UI placement.
+Ilaris Zone profiles support circle, cone, and rectangle shapes, with instant or persistent lifecycles and triggered or passive effects. Zone dimensions may scale with purchased QS. The Zone adapter creates Foundry Region shapes with gridBased geometry; the placement preview is a transient Region, successful casts reuse its Region data, and target selection uses TokenDocument.testInsideRegion or Region membership. Wall traversal uses Foundry movement segments across a Region boundary. These are already a useful common pathway, but their visible and effective cell semantics have not been verified together on hex grids.
 
-The source profile supplies dice count and step distance in scene distance units. For a 4W6 sphere, the 0/1/2/3/4+ grid-cell mapping (4W6/3W6/2W6/1W6/0W6) applies when the configured step distance equals one scene grid cell, i.e. `profile.stepDistance === scene.grid.distance`. For other grid scales, convert the measured grid-path distance to scene distance using the documented grid measurement result and `scene.grid.distance`, then compute each falloff band as `floor(pathDistanceInSceneUnits / profile.stepDistance)`. Equivalently, one damage step spans `profile.stepDistance / scene.grid.distance` cells when that ratio is integral. The positive-damage field ends before the first distance band that reduces the dice count to zero. Verify the exact v14 path measurement units and conversion at implementation time. Gridless scenes retain the current continuous distance/falloff behavior.
+Detonatable spell spheres use a different pathway: a Euclidean center-distance target prefilter, a transient grid-based Region, distance-based dice reduction, and a separate Euclidean circle preview. This change broadens the existing sphere-only proposal into a geometry contract for **all** Ilaris Zones while retaining each Zone's authored effect and trigger rules. It supersedes the active show-spell-sphere-blast-preview requirement that left sphere detonation boundaries unchanged on grids.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Use one grid-cell distance and inclusion result for sphere damage and the blast preview on square and hex scenes.
-- Make the preview show precisely the affected cells and damage band used for each target.
-- Preserve gridless Euclidean behavior and existing sphere detonation/cleanup lifecycle.
+- Make affected area, placement preview, created Region, target/membership decisions, and movement-boundary events agree for circle, cone, and rectangle Zones on square and hex scenes.
+- Use the same grid-aware area contract for sphere blast inclusion and its distance-dependent damage bands.
+- Preserve continuous geometry on gridless scenes, existing Zone profiles, and all trigger, filter, ownership, resistance, and cleanup behavior.
 
 **Non-Goals:**
 
-- General redesign of all zone shapes, region lifecycle, or non-sphere spells.
-- Persistent preview documents, data migration, or compendium changes.
-- Changing damage dice authored by a sphere, aside from applying the already intended distance falloff consistently on gridded scenes.
+- Add damage falloff to Zones that have none, or change a Zone's configured effect.
+- Change authored shapes, dimensions, scaling, duration, or lifecycle modes.
+- Add persistent preview documents or a new placement UI.
 
 ## Decisions
 
-1. **Define one pure blast-field model, then adapt it to each scene type.** Inputs are sphere profile, scene grid interface/configuration, origin token footprint, and target token footprint. For square and hex grids, resolve the origin and target occupied cells and obtain shortest-path distance using the documented grid measurement behavior. Convert that path distance to scene distance units using the grid's configured distance per cell, then compute dice loss as `floor(pathDistanceInSceneUnits / profile.stepDistance)` and clamp remaining dice at zero. A target is included when its nearest occupied cell is within a positive-damage band. When `profile.stepDistance` equals one grid cell (`scene.grid.distance`), the specified 4W6 example produces exactly the 0/1/2/3/4+ cell bands and excludes step 4+. Other step distances scale in scene units rather than assuming every cell equals one Schritt. Before finalizing implementation, confirm `BaseGrid.measurePath` result fields and units, the conversion, and consistent coordinate construction on both orientations of hex grid. For gridless scenes, retain current Euclidean center distance and strict-radius/falloff semantics.
+1. **Treat the materialized Zone profile and Foundry Region as the normal geometry pathway.** Verify Foundry v14 gridBased circle, cone, and rectangle rasterization on square, row-hex, and column-hex scenes. The draft placement Region, committed Region, displayed area, current target containment, persistent membership, and movement crossing must describe one affected cell set. Reuse the native Region implementation where it satisfies this contract; make a focused adapter correction only where runtime evidence shows a mismatch. Do not build a parallel Ilaris target geometry for normal Zones merely to draw a preview.
 
-    **Alternative considered:** retain Euclidean target selection and only make the preview grid-shaped. Rejected because the reported mismatch would persist and the preview would not show the actual affected targets.
+2. **Define boundary and Token footprint behavior once.** On a gridded scene, a Zone's visible affected cells define its area. A Token is in the Zone when its occupied footprint meets the same boundary/occupancy rule used by current Region target and membership evaluation. Define the exact rule from Foundry v14 behavior and verify it for one-cell and multi-cell Tokens, including a cell that touches the outer boundary. Apply that same rule to instant targeting, persistent effects, and entry/re-entry. Wall traversal remains based on Foundry's processed Region movement path; its ENTER/EXIT boundary must coincide with the displayed cells, without changing teleport, MOVE-only, or deduplication semantics.
 
-2. **Use Foundry's grid geometry for the shared cell field.** Enumerate candidate cells around the blast origin, then use grid offsets/centers and `measurePath` to classify them. Draw the preview from the classified cell polygons. The transient Region used during detonation SHALL receive geometry derived from the same positive-damage cell set, or the equivalent documented grid-based shape, so region point tests and target selection agree. Avoid constructing a visually circular polygon that implies cell inclusion rules not used by damage.
+3. **Use scene distance units for Zone dimensions.** Convert normalized and QS-materialized circle radius, cone length and angle, rectangle length and width, and placement range using the scene grid's documented measurement. Keep existing caster-centered circle placement, outward-boundary cone/rectangle pivot, and free placement/range behavior. A cell representing multiple Schritt must not silently become one Schritt. On gridless scenes, retain continuous Region shape geometry.
 
-    `BaseGrid.getCircle(center, radius)` returns a grid-aware polygon with radius in grid units; it may be useful for candidate bounds or compatible Region geometry, but it is not itself a cell enumeration/distance result. Do not treat its outline as the affected-cell contract.
+4. **Bring spheres into the common area contract, with separate falloff metadata.** Derive the sphere's affected cells and transient Region from the same grid-aware area contract used by ordinary circular Zones. Calculate damage distance from the sphere origin footprint to the nearest occupied target cell using the documented grid path measure and scene units. Classify each affected cell into the sphere's positive-damage bands and draw the same cells/bands in its dedicated preview. For a 4W6 sphere whose configured damage step equals one scene grid cell, grid distances 0, 1, 2, 3, and 4+ yield 4W6, 3W6, 2W6, 1W6, and 0W6. At another scene scale, use floor(pathDistanceInSceneUnits / profile.stepDistance). The sphere and ordinary circle Region must not disagree about the outer positive-damage boundary. Preserve existing Euclidean sphere center-distance and strict-radius behavior on gridless scenes.
 
-    **Alternative considered:** change only `sphereTargets` and leave the Region/preview geometry independent. Rejected because that preserves divergent inclusion semantics.
+5. **Keep previews and lifecycle stable.** Ordinary Zones continue to use transient RegionLayer.placeRegion placement previews and existing draft/committed Region flow. Sphere sheets keep Vorschau before Detonieren and transient graphics with existing close/move/delete cleanup. All persistent Zone documents, application IDs, target filters, passive/periodic effects, resistance prompts, movement deduplication, and one-shot detonation/cleanup remain on their existing lifecycle paths.
 
-3. **Make token footprint semantics explicit and consistent.** A token is affected when any occupied grid cell belongs to a positive-damage band; use the minimum measured distance from origin footprint to target footprint to select its damage band. The origin footprint is the linked sphere token's occupied cells. This avoids center-point artifacts and applies uniformly to square/hex grids. Tests must cover a token spanning multiple cells and verify the preview highlights the cells determining its target band.
-
-4. **Keep the preview transient and reuse existing ownership/lifecycle.** Retain the sphere-sheet preview control before `Detonieren`, existing hooks/close cleanup, and current Region create/destroy flow. The preview field is recomputed from current documents and active scene; it creates no persistent documents. Existing cleanup must remain idempotent.
-
-5. **Share geometry where the current zone implementation supports it without broadening scope.** Implement the blast field in a reusable pure helper near sphere targeting/presentation code. Adapt the existing transient Region input and preview renderer to consume that helper. Do not alter unrelated region spells; isolate any shared zone utility extraction and prove no behavior changes outside spheres.
+**Alternative considered:** Update only the Ignisphaero circle preview. Rejected because it would leave sphere inclusion inconsistent and would not establish the same visible/effective geometry guarantee for other Zones.
 
 ## API Surface
 
-- [`foundry.grid.BaseGrid.measurePath`](https://foundryvtt.com/api/v14/classes/foundry.grid.BaseGrid.html): shortest/direct grid path measurement; confirm the result's step/cost fields and waypoint shape against v14 before use.
-- [`foundry.grid.BaseGrid.getCircle`](https://foundryvtt.com/api/v14/classes/foundry.grid.BaseGrid.html): candidate geometry only; radius is in grid units.
-- [`foundry.grid.HexagonalGrid.getCircle`](https://foundryvtt.com/api/v14/classes/foundry.grid.HexagonalGrid.html): hex-specific circle polygon; use grid APIs instead of Euclidean pixel assumptions.
-- [`foundry.documents.TokenDocument`](https://foundryvtt.com/api/v14/classes/foundry.documents.TokenDocument.html): current linked token position and footprint.
-- [`foundry.documents.RegionDocument`](https://foundryvtt.com/api/v14/classes/foundry.documents.RegionDocument.html): existing transient grid-based blast Region lifecycle and geometry.
-- Hooks: no new hook is proposed. Preserve the current token-movement/deletion, canvas teardown, and detonation lifecycle integrations already established by sphere preview and zone code; implementation must verify exact signatures from the referenced API docs.
-- `foundry.utils.*`: none required by this design. Use existing system helpers if the codebase already provides the needed cell iteration or geometry conversion.
-
-Community wiki API guidance was consulted. It provides general API orientation; the documented `BaseGrid` APIs are the relevant geometry helpers. A focused implementation task will check the wiki for existing helpers/patterns before adding utilities.
+- [BaseGrid.measurePath](https://foundryvtt.com/api/v14/classes/foundry.grid.BaseGrid.html): distance and placement measurement; verify options, result units, and diagonal rules.
+- [BaseGrid.getCircle](https://foundryvtt.com/api/v14/classes/foundry.grid.BaseGrid.html) and [HexagonalGrid.getCircle](https://foundryvtt.com/api/v14/classes/foundry.grid.HexagonalGrid.html): possible grid-aware candidate geometry; do not assume their outline alone defines Token membership.
+- [RegionLayer.placeRegion](https://foundryvtt.com/api/v14/classes/foundry.canvas.layers.RegionLayer.html), [RegionDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.RegionDocument.html), and [TokenDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.TokenDocument.html): existing preview, persisted area, Token containment, and movement-path abstractions. Verify exact v14 APIs and shape semantics before modifying the adapter.
+- Hooks: preserve the existing document, movement, scene, and canvas lifecycle integrations; no new Hook is proposed. Verify signatures of any touched existing Hooks against v14 documentation.
+- foundry.utils.\*: check existing helpers before introducing any geometry utility. The [community API wiki](https://foundryvtt.wiki/en/development/api) offers guidance, but the documented Foundry grid and Region APIs take precedence.
 
 ## Risks / Trade-offs
 
-- **Grid path result may express scene units rather than integer cell steps, and cells may represent more or less than one Schritt** → Verify v14 result semantics and units, convert using the scene grid distance and configured profile step distance, and add square, row-hex, and column-hex unit cases at multiple scene scales.
-- **Large or irregular token footprints may have more than one plausible distance** → Adopt minimum distance across occupied cells as the contract for both target damage and preview; assert it with multi-cell tests.
-- **Foundry Region point testing may not express a union of arbitrary cell polygons directly** → Verify Region shape support and grid-based behavior first; if necessary use the documented grid Region geometry that covers exactly the positive-damage cells. Do not accept a preview/Region mismatch.
-- **Existing damage tests expect strict Euclidean boundaries on grid scenes** → Update those expectations only where the new grid requirement intentionally changes behavior; retain regression coverage for gridless strict-radius behavior.
+- **Foundry Region shape and Token containment may differ from a hand-enumerated cell set:** Verify both with runtime fixtures first. Prefer native Region behavior and derive the preview from its actual grid geometry; do not make the preview authoritative while leaving effects on another boundary.
+- **Hex orientation, square diagonals, and scene scale change distances:** Test each orientation and multiple grid distances. Convert measured paths into scene units before sphere falloff.
+- **A thin wall may trigger from a movement segment that does not match final membership:** Compare displayed boundary with processed ENTER/EXIT segments, retain the existing path-based traversal contract, and test stop-inside and cross-through cases.
+- **Existing persisted Regions may have old shape data:** Avoid a schema change; inspect representative existing Regions and add a narrow, idempotent geometry reconciliation if their stored shapes violate the contract. Preserve Region IDs, flags, ownership, membership provenance, and effects.
+- **Some old tests encode center-based sphere behavior:** Update only intentionally changed gridded expectations; retain gridless and lifecycle regression coverage.
 
 ## Migration Plan
 
-No migration is needed. No persisted documents or compendium data are changed. Rollback restores the previous Euclidean target selection/falloff and preview geometry; the existing transient Region lifecycle remains available.
+No authored profile, compendium, or persistent schema migration is planned. Existing Region documents remain in place. Apply-phase runtime verification must confirm how their stored shapes render and contain Tokens under the revised adapter. If stored geometry differs, update it through Foundry document APIs with an idempotent reconciliation that preserves Region IDs and flags; test rollback of that update. Rollback also restores the previous geometry adapter and sphere preview/target calculations.
 
 ## Testing Strategy
 
-- Unit-test pure field generation for square, both hex orientations, integer grid-step bands, inclusion cutoff, multi-cell footprints, and gridless Euclidean fallback. Include the stated 4W6 mapping explicitly.
-- Test that target selection, damage-band selection, preview cells, and transient Region geometry all consume equivalent field results.
-- Extend E2E-051 with square and hex scenes and a gridless regression. Assert both highlighted cell bands and actual damage after detonation, including a target whose center would have disagreed with hex-grid inclusion.
-- Run the required unit/lint checks and Foundry runtime verification for the changed sphere behavior; use the lifecycle helper and dedicated E2E fixture procedures.
-- Keep E2E fixtures deterministic and clean up only test-owned documents.
+- Unit-test each shape on square and both hex orientations, materialized dimensions, multi-cell Tokens, outer-boundary cells, draft versus committed Region data, instant targets, passive membership, and wall ENTER/EXIT. Verify gridless behavior separately.
+- Unit-test sphere grid-cell inclusion and damage bands, including the conditional 4W6 one-cell step mapping and another scene scale. Prove preview, transient Region, selected targets, and damage agree.
+- Extend representative Zone E2E suites for circle, cone, and wall shapes and E2E-051 for Ignisphaero. Assert visible cells against actual targets, entry/membership, traversal, and sphere damage; use the isolated world and deterministic cleanup.
+- Run required unit/lint checks after npm install and Foundry lifecycle verification before accepting implementation. Preserve unrelated regression assertions.
 
 ## Open Questions
 
-- Implementation must confirm `measurePath`'s distance units and discrete path semantics, especially diagonal movement settings, and confirm `profile.stepDistance` and `scene.grid.distance` use compatible scene distance units. The required 4W6 mapping is fixed when the configured step distance equals one grid cell; at other scales, apply the same scene-distance falloff formula rather than assuming one cell per step.
-- Verify how Region grid-based tests represent occupied multi-cell tokens and what supported Region shapes can express an exact union of affected cells in v14.
+- Confirm the exact v14 gridBased Region cell rasterization, Token footprint containment, and movement-segment boundary on both hex orientations. If Foundry cannot expose an exact affected-cell preview for a supported shape, choose a documented Region-compatible representation rather than allowing two effective boundaries.
+- Confirm BaseGrid path result units and their conversion to scene distance for each grid type before implementing sphere damage bands.

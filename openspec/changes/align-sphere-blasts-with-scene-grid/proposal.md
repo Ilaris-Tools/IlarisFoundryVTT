@@ -1,15 +1,15 @@
 ## Why
 
-Spell sphere damage currently measures Euclidean distance between token centers, while the transient blast Region follows the scene grid. On hex scenes this can make a token visibly inside the blast receive no damage, and a token farther away receive damage. The preview also cannot reliably communicate actual targets or damage bands.
+The Ignisphaero report exposes a general Zone geometry requirement. Its blast preview is a Euclidean circle, its damage uses Token-center distance, and its transient Region uses grid-based containment. Ordinary Ilaris Zones use grid-based Foundry Regions for placement and targeting, but there is no explicit contract that preview, Region membership, movement crossings, and distance-dependent consequences agree on square and hex scenes. A visible affected cell should mean the same thing wherever a Zone is placed or resolved.
 
 ## What Changes
 
-- Use a single scene-grid-aware inclusion and distance model for spell sphere target selection, damage falloff, and blast preview on square and hex scenes.
-- Show the exact affected grid cells and their damage bands before detonation.
-- Preserve the continuous Euclidean model on gridless scenes.
-- Preserve detonation, one-shot resolution, and existing sphere/Region cleanup lifecycle; scope the behavior change to spherical spell blasts.
+- Apply one scene-grid-aware geometry and Token-occupancy contract to **every Ilaris Zone**: circles, cones, rectangles/walls, instant and persistent Zones, and detonatable spell spheres. Use it consistently for placement preview, created Region, current target selection, passive membership, and movement-based entry or traversal detection.
+- On square and hex scenes, show the exact affected cells for a Zone. Zone-specific distance bands, such as sphere damage falloff, SHALL use the same affected-cell model and appear where a dedicated damage preview exists. Zones without distance falloff SHALL show affected area without invented damage bands.
+- Preserve continuous Foundry Region geometry and existing sphere falloff on gridless scenes. Preserve authored dimensions, QS scaling, target filters, effect timing, resistance, trigger rules, ownership, and document cleanup.
+- Use the existing Foundry grid-based Region pathway as the starting point for ordinary Zones. Align the sphere's separate target, damage, and preview calculations with the shared geometry contract.
 
-This modifies existing spell sphere behavior. It does not change authored sphere data or require a migration.
+This changes the observable boundaries of gridded Zones where preview, Region, or effect targeting currently disagree. It does not change authored Zone profiles or their schema. The apply phase must check whether already placed Regions need geometry reconciliation.
 
 ## Capabilities
 
@@ -19,32 +19,32 @@ None.
 
 ### Modified Capabilities
 
-- `detonatable-spell-spheres`: Define consistent grid-aware inclusion, falloff, and preview behavior for sphere detonations.
-- `spell-sphere-blast-preview`: Change preview from an approximate radius cue to the exact affected cells and damage bands used by detonation.
+- spell-zone-lifecycle: Define the common square, hex, and gridless geometry contract for all Ilaris Zone shapes, previews, Region containment, and movement boundaries.
+- detonatable-spell-spheres: Apply that contract to sphere inclusion and distance-dependent damage.
+- spell-sphere-blast-preview: Show the exact sphere cells and damage bands used at detonation.
 
 ## Impact
 
-- Affected areas: sphere target selection and damage calculation, transient blast Region geometry, and sphere preview graphics.
-- Foundry API surface to verify: [`BaseGrid.measurePath`](https://foundryvtt.com/api/v14/classes/foundry.grid.BaseGrid.html), [`BaseGrid.getCircle`](https://foundryvtt.com/api/v14/classes/foundry.grid.BaseGrid.html), [`HexagonalGrid.getCircle`](https://foundryvtt.com/api/v14/classes/foundry.grid.HexagonalGrid.html), [`TokenDocument`](https://foundryvtt.com/api/v14/classes/foundry.documents.TokenDocument.html), and [`RegionDocument`](https://foundryvtt.com/api/v14/classes/foundry.documents.RegionDocument.html). No new hook is intended; existing detonation and transient graphics lifecycle integrations remain in place.
-- No compendium or persistent document data changes. No new dependencies.
+- Affected areas: Zone Region adapter, Zone placement preview, Region-backed targeting and membership, movement/traversal boundary processing, sphere targeting/falloff, and sphere preview. Materialized Zone profile dimensions remain the inputs.
+- Foundry API surface to verify: [BaseGrid.measurePath](https://foundryvtt.com/api/v14/classes/foundry.grid.BaseGrid.html), [BaseGrid.getCircle](https://foundryvtt.com/api/v14/classes/foundry.grid.BaseGrid.html), [HexagonalGrid.getCircle](https://foundryvtt.com/api/v14/classes/foundry.grid.HexagonalGrid.html), [RegionDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.RegionDocument.html), [TokenDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.TokenDocument.html), and [RegionLayer.placeRegion](https://foundryvtt.com/api/v14/classes/foundry.canvas.layers.RegionLayer.html). Existing movement and document Hooks remain; no new Hook is planned.
+- No compendium or persistent schema changes are planned. Existing persisted Region geometry must be checked and reconciled if it would violate the new contract. No new dependency.
 
 ## Testing Impact
 
-- New unit scenarios: square and hex grid-cell distance, grid inclusion at the outer boundary, the 4W6 bands (0/1/2/3 grid steps yield 4/3/2/1W6; 4 or more yields 0), multi-cell token handling, and agreement between preview and resolved target damage. Preserve and test the gridless Euclidean path.
-- Existing unit tests to update: sphere target selection, falloff, and preview geometry tests where present; retain coverage for the strict gridless radius boundary.
-- New E2E cases: extend E2E-051 for square and hex scenes; verify visible affected cells/bands and that damage resolution matches them. Include a gridless regression case if the fixture supports it.
-- Existing E2E cases affected: E2E-051 Ignisphaero sphere detonation and preview.
-- E2E environment: local `ilaris-e2e-world-v14363-r1`; GM session only unless existing ownership flow requires the sphere owner; create or reuse square, hex, and gridless scenes in the fixture, then remove only documents created by the test. Promote helpers to `e2e/shared/` only if the same grid setup/assertion is reused.
+- Unit tests: square and both hex orientations for circle, cone, and rectangle; placement preview versus created Region; occupied-cell and boundary behavior for small and multi-cell Tokens; Zone target and membership agreement; entry/traversal detection at the same boundary; dimension and QS-scaled distances; gridless regressions.
+- Sphere-specific unit tests: inclusion, 4W6 falloff bands when one damage step equals one scene grid cell, and exact agreement of preview, Region, selected target, and resolved damage.
+- E2E: extend E2E-051 for sphere preview/damage; exercise representative ordinary circle, cone, and wall Zones on square and hex scenes using the existing Zone suites, including E2E-038/040/047/048 as applicable. Verify an instant target, persistent membership or entry, and wall traversal at the displayed boundary. Keep gridless regression coverage.
+- Environment: the isolated ilaris-e2e-world-v14363-r1; use deterministic fixtures and remove only test-created documents. Do not use the user's active world.
 
 ## Proposal Self-Review
 
 **Decision: PASS_WITH_NOTES**
 
-- **Scope:** Align sphere target inclusion, damage steps, and preview for square and hex grids, while retaining continuous behavior on gridless scenes. Other zone shapes and zone lifecycle semantics are not broadly redesigned.
-- **Affected requirements:** Modifies `detonatable-spell-spheres` and `spell-sphere-blast-preview`; delta specs define the observable grid and preview contract. Existing sphere lifecycle and cleanup requirements remain in force.
-- **API evidence:** Foundry v14 documents `BaseGrid.measurePath(waypoints, options?)` and `BaseGrid.getCircle(center, radius)` with radius in grid units; `HexagonalGrid` overrides both path measurement and circle geometry. `TokenDocument` and `RegionDocument` remain the existing document abstractions. Implementation tasks must verify actual result semantics, cell enumeration, token occupancy, and Region integration against v14 docs/runtime. Community wiki API guidance was consulted; it offers general API orientation but no higher-level helper that replaces the grid methods.
-- **Testing impact:** Add focused unit coverage and extend E2E-051 across square and hex layouts, preserving gridless regression coverage. Runtime verification should use the dedicated fixture world and avoid concurrent use.
-- **Migration / rollback:** No migration or persistent data changes. Rollback restores the prior sphere targeting, falloff, and approximate preview calculation.
-- **UI ordering:** Within the sphere sheet, blast summary remains before controls; `Vorschau` precedes `Detonieren`. The preview displays cells and their damage bands. No unrelated UI is affected.
+- **Scope:** The geometry contract covers every Ilaris Zone shape and lifecycle, including sphere blasts. Zone consequences retain their existing rules; only distance-dependent consequences receive bands.
+- **Affected requirements:** Adds a common requirement and updates successful instant-Zone resolution under spell-zone-lifecycle; also modifies detonatable-spell-spheres and spell-sphere-blast-preview. Existing Zone timing, filters, resistance, persistence, and cleanup requirements continue to apply.
+- **API evidence:** Existing ordinary Zones create grid-based Foundry Region shapes and use TokenDocument.testInsideRegion or Region membership. Foundry v14 grid and Region APIs are linked above; tasks must verify exact cell inclusion, path, Token footprint, and movement-boundary semantics at runtime before choosing an adapter. The community wiki was checked for helpers; no higher-level replacement for these APIs was identified.
+- **Testing impact:** Extend unit and E2E coverage across all three Zone shapes, square and hex layouts, and sphere-specific damage bands. Correct only assertions whose boundary expectation intentionally changes; retain trigger and lifecycle regression coverage.
+- **Migration / rollback:** No authored-profile or schema migration is planned. Apply must test already placed Regions and, if needed, reconcile their stored geometry without changing Zone ownership or effects. Rollback must restore the previous adapter and any affected Region geometry safely.
+- **UI ordering:** Existing Zone platzieren and Region placement flow remain. A gridded placement preview must visibly match affected cells; the sphere sheet keeps Vorschau before Detonieren and shows damage bands there. No new controls are required for ordinary Zones.
 
-Note: The chosen 4W6 step mapping is an explicit change requirement. Its translation to Foundry grid path measurements, center cell origin, and token-footprint policy must be settled and verified during implementation without weakening preview/damage agreement.
+Note: Foundry's native grid-based Region behavior should be reused where it satisfies the common contract. Implementation must first verify exact geometry and Token/movement semantics; a separate Ilaris calculation must not silently redefine ordinary Zone effects.
