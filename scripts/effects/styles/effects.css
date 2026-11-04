@@ -82,6 +82,26 @@
   margin-bottom: 10px;
 }
 
+.ilaris-effect-config .ilaris-armed-combat-summary dl {
+  margin: 0.5rem 0 0;
+}
+
+.ilaris-effect-config .ilaris-armed-combat-summary dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.2rem 0;
+}
+
+.ilaris-effect-config .ilaris-armed-combat-summary dt {
+  font-weight: 600;
+}
+
+.ilaris-effect-config .ilaris-armed-combat-summary dd {
+  margin: 0;
+  text-align: right;
+}
+
 .ilaris-effect-config .foundry-duration-warning {
   display: flex;
   align-items: flex-start;

@@ -167,8 +167,51 @@
     align-items: center;
     gap: 8px;
     cursor: pointer;
-    padding: 4px 0;
+    padding: 6px 4px;
     font-size: 13px;
+    list-style: none;
+    border-radius: 3px;
+}
+
+.pre-effect-summary::-webkit-details-marker {
+    display: none;
+}
+
+.pre-effect-summary:hover,
+.pre-effect-summary:focus-visible {
+    background: color-mix(in srgb, var(--color-text-primary, currentColor) 10%, transparent);
+}
+
+.pre-effect-summary:focus-visible {
+    outline: 2px solid var(--color-border-highlight, currentColor);
+    outline-offset: 2px;
+}
+
+.pre-effect-disclosure {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.pre-effect-disclosure .fa-chevron-right {
+    transition: transform 0.15s ease;
+}
+
+.pre-effect-accordion[open] > .pre-effect-summary .fa-chevron-right {
+    transform: rotate(90deg);
+}
+
+.pre-effect-disclosure-open,
+.pre-effect-accordion[open] > .pre-effect-summary .pre-effect-disclosure-closed {
+    display: none;
+}
+
+.pre-effect-accordion[open] > .pre-effect-summary .pre-effect-disclosure-open {
+    display: inline;
 }
 
 .pre-effect-summary .delete-pre-effect,

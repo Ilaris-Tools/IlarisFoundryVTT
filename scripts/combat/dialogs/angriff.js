@@ -1,7 +1,7 @@
 import { evaluate_roll_with_crit, postRollToChat } from '../../dice/wuerfel_misc.js'
 import { signed } from '../../dice/chatutilities.js'
 import { handleModifications } from './shared-dialog-helpers.js'
-import { applyArmedAttackResolutionToDialog, CombatDialog } from './combat-dialog.js'
+import { CombatDialog } from './combat-dialog.js'
 import { formatDiceFormula } from '../../core/utilities.js'
 import {
     callIlarisHookAllWithGlobalMirror,
@@ -19,6 +19,10 @@ import {
 } from '../../effects/pre-effects/weapon-enchantments.js'
 import { applyPreEffects, toArray } from '../../effects/pre-effects/pre-effects-processor.js'
 import { dispatchBallisticDefenseOutcome } from '../ballistic-spell-resolution.js'
+import {
+    dispatchArmedDefenseOutcome,
+    registerArmedAttackResolution,
+} from '../armed-defense-resolution.js'
 
 export class AngriffDialog extends CombatDialog {
     /** @override */
@@ -380,7 +384,12 @@ export class AngriffDialog extends CombatDialog {
         )
         this.attackType = 'melee'
         rollResult.ilarisManeuverPreEffects = this._selectedManeuverPreEffects()
-        rollResult.ilarisArmedAttackContext = this.armedAttackContext
+        if (this.selectedActors?.length)
+            rollResult.ilarisArmedAttackResolution = registerArmedAttackResolution({
+                actor: this.actor,
+                context: this.armedAttackContext,
+                dialogId: this.dialogId,
+            })
         rollResult.ilarisWeaponEnchantmentContext = weaponEnchantment
         rollResult.ilarisAttackDialogId = this.dialogId
         if (!this.selectedActors?.length) {
@@ -603,10 +612,9 @@ export class AngriffDialog extends CombatDialog {
         }
 
         // Clean up the stored rolls
-        const armedContext = this.attackRoll?.ilarisArmedAttackContext
-        const confirmedHit = !defenderWins
-        const armedDamage = await resolveArmedAttack(this.attackingActor, armedContext, {
-            confirmedHit,
+        await dispatchArmedDefenseOutcome({
+            ...this.attackRoll?.ilarisArmedAttackResolution,
+            defended: defenderWins,
         })
         const outcomeRoll = defenderWins ? this.lastDefenseRoll : this.attackRoll
         await this._dispatchManeuverPreEffects(
@@ -618,15 +626,6 @@ export class AngriffDialog extends CombatDialog {
             defenderWins ? this.lastDefenseRoll.actor : this.attackingActor,
             { ...outcomeRoll, success: true },
         )
-        if (armedDamage) {
-            this.attackRoll.ilarisArmedDamageFormula = armedDamage
-            const payload = {
-                dialogId: this.attackRoll.ilarisAttackDialogId,
-                damageFormula: armedDamage,
-            }
-            applyArmedAttackResolutionToDialog(payload)
-            game.socket.emit('system.Ilaris', { type: 'armedAttackResolved', data: payload })
-        }
         this.lastDefenseRoll = null
         this.attackRoll = null
         super._updateSchipsStern()

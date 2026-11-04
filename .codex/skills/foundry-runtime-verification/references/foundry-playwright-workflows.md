@@ -30,6 +30,8 @@
 - Use `try`/`finally` for cleanup on success and ordinary failure. A killed process cannot execute `finally`, so the next run must detect or recover identifiable test-owned leftovers. Restore settings, user targets, tokens, Regions/templates, Active Effects, temporary items, and chat messages; never swallow a restoration error.
 - Identify embedded documents returned from a batch creation by a stable ID, flag, or unique name. Foundry does not guarantee that the return array matches the input order; a reversed result can look like a geometry or targeting flake.
 - Assert exact message/document deltas where appropriate rather than loose existence checks.
+- When a defender chooses an outcome, verify which client receives the click. Changes to the attacker's effects must run on an authorized attacker owner, including when attacker and defender belong to different players; a single-GM E2E path cannot prove that permission boundary.
+- In `updateToken` hooks, the TokenDocument can still expose its previous coordinates. For an open position preview, derive the new center from the hook's changed `x`/`y` and the documented TokenDocument center helper, then verify the rendered position after movement.
 - Before treating artifact removal as quiet cleanup, check the authored effect text for every stated termination cause. Give each cause a visible runtime assertion for its damage or no-damage outcome; document cleanup alone cannot prove that behavior.
 - For token-deletion cleanup, read the system-owned provenance already present in `document.flags`; do not add a flag during deletion merely to mark cleanup complete. A `Document#getFlag`/`setFlag` scope must match the manifest system id exactly, while legacy raw flag namespaces may not.
 

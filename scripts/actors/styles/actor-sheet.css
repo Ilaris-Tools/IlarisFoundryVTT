@@ -836,6 +836,92 @@
   max-width: 150px;
 }
 
+/* Spell spheres are creature Actors but have a focused action sheet. */
+.ilaris.sheet.actor.kreaturen .spell-sphere-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  color: var(--color-text-dark-primary, #2b211c);
+  border-bottom: 1px solid currentColor;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-header h1 {
+  margin: 0;
+  color: var(--color-text-dark-primary, #2b211c);
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-header p {
+  margin: 0.25rem 0 0;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-eyebrow {
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-image {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  flex: none;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-body {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  color: var(--color-text-dark-primary, #2b211c);
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-blast {
+  padding: 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-blast h2 {
+  margin: 0 0 0.6rem;
+  color: var(--color-text-dark-primary, #2b211c);
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-blast dl {
+  margin: 0;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-blast dl > div {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) 2fr;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-blast dt {
+  font-weight: 700;
+  color: var(--color-text-dark-primary, #2b211c);
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-blast dd {
+  margin: 0;
+  color: var(--color-text-dark-primary, #2b211c);
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-action button {
+  width: 100%;
+  min-height: 2.5rem;
+  font-weight: 700;
+  color: var(--color-text-light-primary, #f7f1e5);
+  background: var(--color-text-dark-primary, #2b211c);
+  border: 1px solid currentColor;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-action button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .ilaris.sheet.actor .darkgreen {
   color: darkgreen;
 }

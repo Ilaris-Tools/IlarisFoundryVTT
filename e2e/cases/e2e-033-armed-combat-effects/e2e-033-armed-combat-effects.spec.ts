@@ -17,7 +17,10 @@ import {
     closeOpenApplications,
     createE2ESession,
     enableTargetSelectionForTest,
+    foundryConfig,
+    loginAndJoinWorld,
     openActorSheet,
+    openChatSidebar,
     openMeleeAttackDialogForWeapon,
     openPreEffectsTab,
     openRangedAttackDialogForWeapon,
@@ -30,6 +33,7 @@ import {
 const ACTOR_NAME = 'HatAlles'
 const HERO_NAME = 'Testlauf-Held'
 const FALKENAUGE = 'Falkenauge Meisterschuss'
+const FALKENAUGE_TIERGEIST = 'Falkenauge Meisterschuss (Tiergeist)'
 const NEUN_STREICHE = 'Neun Streiche in einem'
 
 async function clickRollAndReadLastMessage(page: Page, summary: Locator) {
@@ -49,28 +53,63 @@ async function clickRollAndReadLastMessage(page: Page, summary: Locator) {
     })
 }
 
-async function importSpellForTest(page: Page, name: string, packId: string, itemId: string) {
-    await page.evaluate(
-        async ({ actorName, spellName, id, pack }) => {
+async function importSpellForTest(
+    page: Page,
+    name: string,
+    packId: string,
+    itemId: string,
+    allowStaleClone = false,
+) {
+    return page.evaluate(
+        async ({ actorName, spellName, id, pack, allowClone }) => {
             const actor = game.actors.getName(actorName)
             if (!actor) throw new Error(`Actor not found: ${actorName}`)
-            if (actor.items.some((item: any) => item.name === spellName)) return
             const source = await game.packs.get(pack)?.getDocument(id)
-            if (!source || source.name !== spellName)
+            if (
+                !source ||
+                source.name !== spellName ||
+                !['zauber', 'liturgie'].includes(source.type)
+            )
                 throw new Error(`${spellName} is missing from ${pack}`)
             const data = source.toObject()
+            if (!data.system?.preEffects?.length)
+                throw new Error(`${spellName} has no configured source Pre-Effect`)
+            const owned = actor.items.filter(
+                (item: any) => item.name === spellName && item.type === source.type,
+            )
+            if (owned.length > 1)
+                throw new Error(`${spellName} has ambiguous same-name owned copies`)
+            if (owned.length === 1) {
+                if (foundry.utils.equals(owned[0].system.preEffects, data.system.preEffects))
+                    return { name: spellName, staleOwned: false }
+                if (!allowClone)
+                    throw new Error(
+                        `E2E baseline mismatch: ${actorName}'s owned ${spellName} Pre-Effects differ from ${pack}. Restore or sync the baseline before running this test.`,
+                    )
+                data.name = `${spellName} [E2E source copy]`
+                if (actor.items.some((item: any) => item.name === data.name))
+                    throw new Error(`Temporary spell name is already occupied: ${data.name}`)
+            }
             delete data._id
             await actor.createEmbeddedDocuments('Item', [data])
+            return { name: data.name, staleOwned: owned.length === 1 }
         },
-        { actorName: ACTOR_NAME, spellName: name, id: itemId, pack: packId },
+        {
+            actorName: ACTOR_NAME,
+            spellName: name,
+            id: itemId,
+            pack: packId,
+            allowClone: allowStaleClone,
+        },
     )
 }
 
-async function castArmedSpell(page: Page, actorWindow: Locator, name: string, powerful: string) {
+async function castArmedSpell(page: Page, actorWindow: Locator, name: string, powerful?: string) {
     await openSpellDialog(actorWindow, name)
     const dialog = page.locator('.application.uebernatuerlich-dialog').last()
     await expect(dialog).toBeVisible()
     await expect(dialog).toContainText(name)
+    if (!powerful) return dialog
     await dialog.locator('.maneuver-header').click()
     const maneuver = dialog.locator('.maneuver-item').filter({ hasText: powerful }).first()
     await expect(maneuver).toBeVisible()
@@ -265,6 +304,104 @@ test.describe('E2E-033 · armed combat effects', () => {
         }
     })
 
+    test('defender without attacker ownership resolves a charged ranged attack on the attacker client', async ({
+        browser,
+    }) => {
+        const page = session!.page
+        const playerContext = await browser.newContext()
+        const player = await playerContext.newPage()
+        const playerDiagnostics: string[] = []
+        player.on('pageerror', (error) => playerDiagnostics.push(error.message))
+        player.on('console', (message) => {
+            if (message.type() === 'error') playerDiagnostics.push(message.text())
+        })
+        try {
+            await loginAndJoinWorld(player, {
+                ...foundryConfig,
+                username: process.env.E2E_PLAYER_USER ?? 'e2e-player',
+            })
+            const ownership = await player.evaluate(
+                ({ attacker, defender }) => ({
+                    attacker: game.actors.getName(attacker)?.isOwner,
+                    defender: game.actors.getName(defender)?.isOwner,
+                }),
+                { attacker: ACTOR_NAME, defender: HERO_NAME },
+            )
+            expect(ownership).toEqual({ attacker: false, defender: true })
+            const fixture = await prepareRangedHero(page)
+            createdHeroTokenId = fixture.tokenId
+            targetSelectionSetting = await enableTargetSelectionForTest(page)
+            await importSpellForTest(
+                page,
+                FALKENAUGE,
+                'Ilaris.zauberspruche-und-rituale',
+                '1IrKao8Dho4TTgsR',
+            )
+            const setup = await page.evaluate(
+                async ({ actorName, spellName }) => {
+                    const actor = game.actors.getName(actorName) as any
+                    const spell = actor.items.find((item: any) => item.name === spellName)
+                    const processor =
+                        await import('/systems/Ilaris/scripts/effects/pre-effects/pre-effects-processor.js')
+                    await processor.createActiveEffectFromPreEffect(
+                        actor,
+                        spell.system.preEffects[0],
+                        actor,
+                        spell,
+                        8,
+                    )
+                    const effect = actor.effects.find(
+                        (entry: any) => entry.name === spellName && entry.system.ilarisArmedCombat,
+                    )
+                    const weapon = actor.items.find((item: any) => item.type === 'fernkampfwaffe')
+                    if (!effect || !weapon)
+                        throw new Error('Charged effect or ranged weapon missing')
+                    return {
+                        effectId: effect.id,
+                        weapon: weapon.name,
+                        charges: effect.system.ilarisArmedCombat.remainingCharges,
+                    }
+                },
+                { actorName: ACTOR_NAME, spellName: FALKENAUGE },
+            )
+            expect(setup.charges).toBe(1)
+            const actorWindow = await openActorSheet(page, ACTOR_NAME)
+            await openRangedAttackDialogForWeapon(actorWindow, setup.weapon)
+            const attack = page.locator('.application.fernkampf-dialog').last()
+            await expect(attack).toBeVisible()
+            await attack.locator('button[data-action="showNearby"]').click()
+            const targets = page.locator('.target-selection-dialog').last()
+            await expect(targets).toBeVisible()
+            await targets.locator('.target-sel-row').filter({ hasText: HERO_NAME }).click()
+            await targets.locator('button.submit').click()
+            await expect(attack.locator('.selected-actors-list')).toContainText(HERO_NAME)
+            await page.evaluate(() => {
+                CONFIG.Dice.randomUniform = () => 0.5
+            })
+            await attack.locator('[data-action="angreifen"].attack-summary').click()
+            await openChatSidebar(player)
+            const noDefense = player.locator('.defend-button[data-weapon-id="no-defense"]').last()
+            await expect(noDefense).toBeVisible({ timeout: 20000 })
+            expect(
+                await page.evaluate(
+                    ({ actorName, effectId }) =>
+                        game.actors.getName(actorName)?.effects.get(effectId)?.system
+                            ?.ilarisArmedCombat?.remainingCharges,
+                    { actorName: ACTOR_NAME, effectId: setup.effectId },
+                ),
+            ).toBe(1)
+            await noDefense.click()
+            await page.waitForFunction(
+                ({ actorName, effectId }) => !game.actors.getName(actorName)?.effects.get(effectId),
+                { actorName: ACTOR_NAME, effectId: setup.effectId },
+            )
+            await expect(page.locator('.notification.error')).not.toBeVisible()
+            expect(playerDiagnostics).toEqual([])
+        } finally {
+            await playerContext.close()
+        }
+    })
+
     test('Neun Streiche stores a bounded count, consumes on a hit, and keeps snapshot damage', async () => {
         const page = session!.page
         const result = await page.evaluate(async (actorName) => {
@@ -359,112 +496,233 @@ test.describe('E2E-033 · armed combat effects', () => {
         expect(result.removed).toBe(true)
     })
 
-    test('Falkenauge visibly arms another actor for one ranged attack', async ({}, testInfo) => {
-        const page = session!.page
-        await importSpellForTest(
-            page,
-            FALKENAUGE,
-            'Ilaris.zauberspruche-und-rituale',
-            '1IrKao8Dho4TTgsR',
-        )
-        const fixture = await prepareRangedHero(page)
-        createdHeroTokenId = fixture.tokenId
+    for (const { spellName, sourceId } of [
+        { spellName: FALKENAUGE, sourceId: '1IrKao8Dho4TTgsR' },
+        { spellName: FALKENAUGE_TIERGEIST, sourceId: 'ogVvNvldgbizNg48' },
+    ])
+        test(`${spellName} visibly arms another actor for one ranged attack`, async ({}, testInfo) => {
+            const page = session!.page
+            const imported = await importSpellForTest(
+                page,
+                spellName,
+                'Ilaris.zauberspruche-und-rituale',
+                sourceId,
+                spellName === FALKENAUGE_TIERGEIST,
+            )
+            if (imported.staleOwned)
+                testInfo.annotations.push({
+                    type: 'baseline mismatch',
+                    description: `Owned ${spellName} Pre-Effects differ from the compendium; this case casts a temporary source copy.`,
+                })
+            const fixture = await prepareRangedHero(page)
+            createdHeroTokenId = fixture.tokenId
 
-        // Same weapon and die result before/after casting expose the +6 attack modifier.
-        await page.evaluate(() => {
-            CONFIG.Dice.randomUniform = () => 0.99
+            // Keep the same noncritical die for the Tiergeist target attack and
+            // its baseline. A Patzer would suppress the defense prompt.
+            const attackDie = spellName === FALKENAUGE_TIERGEIST ? 0.5 : 0.99
+            await page.evaluate((die) => {
+                CONFIG.Dice.randomUniform = () => die
+            }, attackDie)
+            let heroWindow = await openActorSheet(page, HERO_NAME)
+            await openRangedAttackDialogForWeapon(heroWindow, fixture.rangedWeapon)
+            let attackDialog = page.locator('.application.fernkampf-dialog').last()
+            await expect(attackDialog).toBeVisible()
+            const unarmed = await clickRollAndReadLastMessage(
+                page,
+                attackDialog.locator('[data-action="angreifen"].attack-summary'),
+            )
+            expect(unarmed.flavor).toContain('Fernkampf')
+            await closeOpenApplications(page)
+
+            targetSelectionSetting = await enableTargetSelectionForTest(page)
+            await page.evaluate(
+                (actorName) =>
+                    game.actors.getName(actorName)?.update({ 'system.abgeleitete.asp_stern': 100 }),
+                ACTOR_NAME,
+            )
+            const casterWindow = await openActorSheet(page, ACTOR_NAME)
+            const spellDialog = await castArmedSpell(
+                page,
+                casterWindow,
+                imported.name,
+                spellName === FALKENAUGE_TIERGEIST ? undefined : 'Mächtige Magie',
+            )
+            await spellDialog.locator('button[data-action="showNearby"]').click()
+            const targetDialog = page.locator('.target-selection-dialog').last()
+            await expect(targetDialog).toBeVisible()
+            const targetRow = targetDialog.locator('.target-sel-row').filter({ hasText: HERO_NAME })
+            await expect(targetRow).toBeVisible()
+            await targetRow.click()
+            await targetDialog.locator('button.submit').click()
+            await expect(spellDialog.locator('.selected-actors-list')).toContainText(HERO_NAME)
+
+            await page.evaluate(() => {
+                CONFIG.Dice.randomUniform = () => 0.01
+            })
+            const cast = await clickRollAndReadLastMessage(
+                page,
+                spellDialog.locator('[data-action="angreifen"].talent-summary'),
+            )
+            try {
+                await page.waitForFunction(
+                    ({ heroName, spellName }) =>
+                        game.actors
+                            .getName(heroName)
+                            ?.effects.some((effect: any) => effect.name.includes(spellName)),
+                    { heroName: HERO_NAME, spellName },
+                )
+            } catch (error) {
+                const diagnostics = await page.evaluate(
+                    ({ casterName, heroName, spellName }) => ({
+                        casterEffects: game.actors
+                            .getName(casterName)
+                            ?.effects.map((effect: any) => effect.name),
+                        targetEffects: game.actors
+                            .getName(heroName)
+                            ?.effects.map((effect: any) => effect.name),
+                        spell: game.actors
+                            .getName(casterName)
+                            ?.items.find((item: any) => item.name === spellName)?.system
+                            ?.preEffects,
+                        lastMessages: game.messages.contents.slice(-4).map((message: any) => ({
+                            flavor: message.flavor,
+                            total: message.rolls?.[0]?.total,
+                            castSuccess: message.flags?.Ilaris?.spellCast?.success,
+                            content: message.content?.slice(0, 300),
+                        })),
+                    }),
+                    { casterName: ACTOR_NAME, heroName: HERO_NAME, spellName },
+                )
+                throw new Error(
+                    `${spellName} cast did not create an armed effect: ${JSON.stringify({ cast, diagnostics })}`,
+                    { cause: error },
+                )
+            }
+            const materialized = await page.evaluate(
+                ({ heroName, spellName }) => {
+                    const effect = game.actors
+                        .getName(heroName)
+                        ?.effects.find((entry: any) => entry.name.includes(spellName)) as any
+                    return {
+                        attackBonus: effect?.system?.ilarisArmedCombat?.attackBonus,
+                        charges: effect?.system?.ilarisArmedCombat?.remainingCharges,
+                    }
+                },
+                { heroName: HERO_NAME, spellName },
+            )
+            const expectedBonus = spellName === FALKENAUGE_TIERGEIST ? 4 : 6
+            expect(materialized).toEqual({ attackBonus: expectedBonus, charges: 1 })
+            await closeOpenApplications(page)
+            let charged = await expectCharge(page, HERO_NAME, spellName, testInfo)
+            await charged.row.getByRole('button', { name: 'Effekt bearbeiten' }).click()
+            const effectSheet = page.locator('.application.ilaris-effect-config').last()
+            await expect(effectSheet).toBeVisible()
+            await effectSheet.locator('[data-tab="ilarisModifiers"]').first().click()
+            await expect(effectSheet.locator('.ilaris-armed-combat-summary')).toContainText(
+                'Fernkampf',
+            )
+            await expect(effectSheet.locator('.ilaris-armed-combat-summary')).toContainText(
+                `+${expectedBonus} AT`,
+            )
+            await expect(effectSheet.locator('.ilaris-armed-combat-summary')).toContainText(
+                'Verbleibende Ladungen',
+            )
+            await expect(effectSheet.locator('.ilaris-armed-combat-summary')).toContainText('1')
+            await effectSheet.screenshot({
+                path: testInfo.outputPath(`${spellName.replaceAll(' ', '-')}-effect.png`),
+            })
+            await effectSheet.locator('.window-header [data-action="close"]').click()
+
+            // The nonmatching melee attack leaves the charge visible.
+            await page.evaluate(() => game.settings.set('Ilaris', 'useTargetSelection', false))
+            await page.evaluate(() => {
+                CONFIG.Dice.randomUniform = () => 0.99
+            })
+            await openMeleeAttackDialogForWeapon(charged.actorWindow, fixture.meleeWeapon)
+            attackDialog = page.locator('.application.angriff-dialog').last()
+            await expect(attackDialog).toBeVisible()
+            await clickRollAndReadLastMessage(
+                page,
+                attackDialog.locator('[data-action="angreifen"].attack-summary'),
+            )
+            await attackDialog.locator('button[data-action="close"]').click()
+            await charged.actorWindow.locator('nav [data-tab="effekte"]').click()
+            await expect(charged.row.locator('.effekt-ladungen')).toHaveText('Ladungen: 1')
+
+            if (spellName === FALKENAUGE_TIERGEIST)
+                await page.evaluate(() => game.settings.set('Ilaris', 'useTargetSelection', true))
+            await page.evaluate((die) => {
+                CONFIG.Dice.randomUniform = () => die
+            }, attackDie)
+            await openRangedAttackDialogForWeapon(charged.actorWindow, fixture.rangedWeapon)
+            attackDialog = page.locator('.application.fernkampf-dialog').last()
+            await expect(attackDialog).toBeVisible()
+            let armed: { flavor: string; total: number | null }
+            if (spellName === FALKENAUGE_TIERGEIST) {
+                await attackDialog.locator('button[data-action="showNearby"]').click()
+                const targetDialog = page.locator('.target-selection-dialog').last()
+                await expect(targetDialog).toBeVisible()
+                await targetDialog
+                    .locator('.target-sel-row')
+                    .filter({ hasText: ACTOR_NAME })
+                    .click()
+                await targetDialog.locator('button.submit').click()
+                await expect(attackDialog.locator('.selected-actors-list')).toContainText(
+                    ACTOR_NAME,
+                )
+                const messageCount = await page.evaluate(() => game.messages.contents.length)
+                await attackDialog.locator('[data-action="angreifen"].attack-summary').click()
+                await page.waitForFunction(
+                    (before) =>
+                        game.messages.contents
+                            .slice(before)
+                            .some((message: any) => message.flags?.Ilaris?.defensePrompt),
+                    messageCount,
+                )
+                armed = await page.evaluate((before) => {
+                    const attack = game.messages.contents
+                        .slice(before)
+                        .find(
+                            (message: any) =>
+                                message.flavor?.includes('Fernkampf') && message.rolls?.length,
+                        )
+                    return {
+                        flavor: attack?.flavor ?? '',
+                        total: attack?.rolls?.[0]?.total ?? null,
+                    }
+                }, messageCount)
+                await openChatSidebar(page)
+                await expect(
+                    page.locator('.defend-button[data-weapon-id="no-defense"]').last(),
+                ).toBeVisible()
+                const dodge = page.locator('.defend-button.defend-akrobatik').last()
+                await expect(dodge).toBeVisible()
+                await dodge.click()
+                const dodgeDialog = page
+                    .locator('.application, .dialog')
+                    .filter({ hasText: 'Ausweichen mit' })
+                    .last()
+                await expect(dodgeDialog).toBeVisible()
+                await page.evaluate(() => {
+                    CONFIG.Dice.randomUniform = () => 0.01
+                })
+                await dodgeDialog.getByRole('button', { name: 'OK' }).click()
+            } else {
+                armed = await clickRollAndReadLastMessage(
+                    page,
+                    attackDialog.locator('[data-action="angreifen"].attack-summary'),
+                )
+            }
+            expect(armed.flavor).toContain('Fernkampf')
+            expect(Number(armed.total) - Number(unarmed.total)).toBe(expectedBonus)
+            await attackDialog.locator('button[data-action="close"]').click()
+            await charged.actorWindow.locator('nav [data-tab="effekte"]').click()
+            await expect(charged.row).toHaveCount(0)
+            await charged.actorWindow.locator('section.tab.effekte').screenshot({
+                path: testInfo.outputPath(`${spellName.replaceAll(' ', '-')}-consumed.png`),
+            })
+            await expect(page.locator('.notification.error')).not.toBeVisible()
         })
-        let heroWindow = await openActorSheet(page, HERO_NAME)
-        await openRangedAttackDialogForWeapon(heroWindow, fixture.rangedWeapon)
-        let attackDialog = page.locator('.application.fernkampf-dialog').last()
-        await expect(attackDialog).toBeVisible()
-        const unarmed = await clickRollAndReadLastMessage(
-            page,
-            attackDialog.locator('[data-action="angreifen"].attack-summary'),
-        )
-        expect(unarmed.flavor).toContain('Fernkampf')
-        await closeOpenApplications(page)
-
-        targetSelectionSetting = await enableTargetSelectionForTest(page)
-        await page.evaluate(
-            (actorName) =>
-                game.actors.getName(actorName)?.update({ 'system.abgeleitete.asp_stern': 100 }),
-            ACTOR_NAME,
-        )
-        const casterWindow = await openActorSheet(page, ACTOR_NAME)
-        const spellDialog = await castArmedSpell(page, casterWindow, FALKENAUGE, 'Mächtige Magie')
-        await spellDialog.locator('button[data-action="showNearby"]').click()
-        const targetDialog = page.locator('.target-selection-dialog').last()
-        await expect(targetDialog).toBeVisible()
-        const targetRow = targetDialog.locator('.target-sel-row').filter({ hasText: HERO_NAME })
-        await expect(targetRow).toBeVisible()
-        await targetRow.click()
-        await targetDialog.locator('button.submit').click()
-        await expect(spellDialog.locator('.selected-actors-list')).toContainText(HERO_NAME)
-
-        await page.evaluate(() => {
-            CONFIG.Dice.randomUniform = () => 0.01
-        })
-        await clickRollAndReadLastMessage(
-            page,
-            spellDialog.locator('[data-action="angreifen"].talent-summary'),
-        )
-        await page.waitForFunction(
-            ({ heroName, spellName }) =>
-                game.actors
-                    .getName(heroName)
-                    ?.effects.some((effect: any) => effect.name.includes(spellName)),
-            { heroName: HERO_NAME, spellName: FALKENAUGE },
-        )
-        const materialized = await page.evaluate(
-            ({ heroName, spellName }) => {
-                const effect = game.actors
-                    .getName(heroName)
-                    ?.effects.find((entry: any) => entry.name.includes(spellName)) as any
-                return {
-                    attackBonus: effect?.system?.ilarisArmedCombat?.attackBonus,
-                    charges: effect?.system?.ilarisArmedCombat?.remainingCharges,
-                }
-            },
-            { heroName: HERO_NAME, spellName: FALKENAUGE },
-        )
-        expect(materialized).toEqual({ attackBonus: 6, charges: 1 })
-        await closeOpenApplications(page)
-        let charged = await expectCharge(page, HERO_NAME, FALKENAUGE, testInfo)
-
-        // The nonmatching melee attack leaves the charge visible.
-        await page.evaluate(() => game.settings.set('Ilaris', 'useTargetSelection', false))
-        await page.evaluate(() => {
-            CONFIG.Dice.randomUniform = () => 0.99
-        })
-        await openMeleeAttackDialogForWeapon(charged.actorWindow, fixture.meleeWeapon)
-        attackDialog = page.locator('.application.angriff-dialog').last()
-        await expect(attackDialog).toBeVisible()
-        await clickRollAndReadLastMessage(
-            page,
-            attackDialog.locator('[data-action="angreifen"].attack-summary'),
-        )
-        await attackDialog.locator('button[data-action="close"]').click()
-        await charged.actorWindow.locator('nav [data-tab="effekte"]').click()
-        await expect(charged.row.locator('.effekt-ladungen')).toHaveText('Ladungen: 1')
-
-        await openRangedAttackDialogForWeapon(charged.actorWindow, fixture.rangedWeapon)
-        attackDialog = page.locator('.application.fernkampf-dialog').last()
-        await expect(attackDialog).toBeVisible()
-        const armed = await clickRollAndReadLastMessage(
-            page,
-            attackDialog.locator('[data-action="angreifen"].attack-summary'),
-        )
-        expect(armed.flavor).toContain('Fernkampf')
-        expect(Number(armed.total) - Number(unarmed.total)).toBe(6)
-        await attackDialog.locator('button[data-action="close"]').click()
-        await charged.actorWindow.locator('nav [data-tab="effekte"]').click()
-        await expect(charged.row).toHaveCount(0)
-        await charged.actorWindow
-            .locator('section.tab.effekte')
-            .screenshot({ path: testInfo.outputPath('Falkenauge-Meisterschuss-consumed.png') })
-        await expect(page.locator('.notification.error')).not.toBeVisible()
-    })
 
     test('Neun Streiche visibly consumes its charged attack with manual hits', async ({}, testInfo) => {
         const page = session!.page
@@ -582,7 +840,11 @@ test.describe('E2E-033 · armed combat effects', () => {
         await openPreEffectsTab(itemWindow)
 
         const card = itemWindow.locator('.pre-effect-card').first()
-        await card.locator('.pre-effect-accordion > summary').click()
+        const disclosure = card.locator('.pre-effect-accordion > summary')
+        await expect(disclosure).toContainText('Öffnen')
+        await expect(card.locator('.pre-effect-disclosure-closed')).toBeVisible()
+        await disclosure.click()
+        await expect(card.locator('.pre-effect-disclosure-open')).toBeVisible()
         const armedSection = card.locator('.armed-combat-section')
         await expect(armedSection).toBeVisible()
         await expect(armedSection).toContainText('Nächster passender Angriff')

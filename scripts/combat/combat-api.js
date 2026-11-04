@@ -7,6 +7,7 @@ import {
 } from '../settings/configure-game-settings.model.js'
 import { callIlarisHookWithGlobalMirror } from './hooks/global_combat_hooks.js'
 import { dispatchBallisticDefenseOutcome } from './ballistic-spell-resolution.js'
+import { dispatchArmedDefenseOutcome } from './armed-defense-resolution.js'
 
 /**
  * Opens a combat dialog for the given actor and item.
@@ -277,6 +278,10 @@ export async function handleAkrobatikDefense(actor, rollResult, html) {
                             defended: success,
                         })
                     }
+                    await dispatchArmedDefenseOutcome({
+                        ...rollResult.ilarisArmedAttackResolution,
+                        defended: success,
+                    })
                 },
             },
             {
@@ -317,9 +322,14 @@ export async function openDefenseForTarget(
     htmlDOM,
     attackMessageId = '',
 ) {
-    if (weaponId === 'no-defense' && rollResult.ilarisBallisticSpell) {
-        await dispatchBallisticDefenseOutcome({
-            ...rollResult.ilarisBallisticSpell,
+    if (weaponId === 'no-defense' && attackType === 'ranged') {
+        if (rollResult.ilarisBallisticSpell)
+            await dispatchBallisticDefenseOutcome({
+                ...rollResult.ilarisBallisticSpell,
+                defended: false,
+            })
+        await dispatchArmedDefenseOutcome({
+            ...rollResult.ilarisArmedAttackResolution,
             defended: false,
         })
         return null

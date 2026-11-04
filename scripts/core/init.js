@@ -603,6 +603,12 @@ function setupIlarisSocket() {
                 await resolveBallisticDefenseOutcome(data.data)
                 break
             }
+            case 'resolveArmedAttackDefense': {
+                const { resolveArmedDefenseOutcome } =
+                    await import('../combat/armed-defense-resolution.js')
+                await resolveArmedDefenseOutcome(data.data)
+                break
+            }
             case 'dispatchZoneTraversal': {
                 const { dispatchPersistentZoneTraversalFromRequest } =
                     await import('../combat/zones/zone-lifecycle.js')

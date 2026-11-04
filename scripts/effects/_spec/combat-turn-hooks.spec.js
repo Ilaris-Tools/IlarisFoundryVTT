@@ -1148,7 +1148,7 @@ describe('Corpofesso completed Encounter phases', () => {
         return { combat, combatant, actor, effect }
     }
 
-    it('counts only a beginning participating owner phase in a started Encounter', async () => {
+    it('counts only a completed participating owner phase in a started Encounter', async () => {
         const { combat, actor, effect } = encounter()
         const change = turnChangeHook()
         await change(
@@ -1157,14 +1157,16 @@ describe('Corpofesso completed Encounter phases', () => {
             turnHistory(1, 0, 'target-combatant'),
         )
         await change(combat, turnHistory(0, null, null), turnHistory(0, null, null))
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(0)
+
+        await change(combat, turnHistory(0, null, null), turnHistory(1, 0, 'target-combatant'))
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(0)
+        expect(effect.update).not.toHaveBeenCalled()
         await change(
             combat,
             turnHistory(1, 0, 'target-combatant'),
             turnHistory(1, 1, 'other-combatant'),
         )
-        expect(effect.system.ilarisPhysicalExertion.progress).toBe(0)
-
-        await change(combat, turnHistory(0, null, null), turnHistory(1, 0, 'target-combatant'))
         expect(effect.system.ilarisPhysicalExertion.progress).toBe(1)
         expect(actor.system.gesundheit.erschoepfung).toBe(0)
     })
@@ -1174,6 +1176,7 @@ describe('Corpofesso completed Encounter phases', () => {
         const change = turnChangeHook()
 
         await change(combat, turnHistory(0, null, null), turnHistory(1, 0, 'target-combatant'))
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(0)
         await change(
             combat,
             turnHistory(1, 0, 'target-combatant'),
@@ -1186,6 +1189,12 @@ describe('Corpofesso completed Encounter phases', () => {
             turnHistory(1, 1, 'other-combatant'),
             turnHistory(2, 0, 'target-combatant'),
         )
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(1)
+        await change(
+            combat,
+            turnHistory(2, 0, 'target-combatant'),
+            turnHistory(2, 1, 'other-combatant'),
+        )
         expect(effect.system.ilarisPhysicalExertion.progress).toBe(0)
         expect(actor.system.gesundheit.erschoepfung).toBe(1)
     })
@@ -1193,8 +1202,8 @@ describe('Corpofesso completed Encounter phases', () => {
     it('skips duplicate and rewind but counts a forward owner phase repeated after rewind', async () => {
         const { combat, actor, effect } = encounter({ interval: 3 })
         const change = turnChangeHook()
-        const before = turnHistory(1, 1, 'other-combatant')
-        const after = turnHistory(2, 0, 'target-combatant')
+        const before = turnHistory(2, 0, 'target-combatant')
+        const after = turnHistory(2, 1, 'other-combatant')
 
         combat.current = after
         await change(combat, before, after)
@@ -1224,22 +1233,38 @@ describe('Corpofesso completed Encounter phases', () => {
         const change = turnChangeHook()
         const initial = turnHistory(0, null, null)
         const first = turnHistory(1, 0, 'target-combatant')
+        const second = turnHistory(1, 1, 'other-combatant')
 
         actor.system.abgeleitete.dh = 4
         await change(combat, initial, first)
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(1)
+        await change(combat, first, second)
         expect(effect.system.ilarisPhysicalExertion.progress).toBe(2)
         expect(actor.system.gesundheit.erschoepfung).toBe(0)
 
-        await change(combat, initial, first)
-        await change(combat, turnHistory(1, 1, 'other-combatant'), first)
+        await change(combat, first, second)
+        await change(combat, second, first)
         expect(effect.system.ilarisPhysicalExertion.progress).toBe(2)
 
         actor.system.abgeleitete.dh = 2
-        await change(
-            combat,
-            turnHistory(1, 1, 'other-combatant'),
-            turnHistory(2, 0, 'target-combatant'),
-        )
+        await change(combat, first, second)
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(0)
+        expect(actor.system.gesundheit.erschoepfung).toBe(1)
+    })
+
+    it('a live threshold change is read at the next completed owner phase', async () => {
+        const { combat, actor, effect } = encounter({
+            intervalSource: 'system.abgeleitete.dh',
+            progress: 1,
+        })
+        const change = turnChangeHook()
+        const target = turnHistory(1, 0, 'target-combatant')
+        const other = turnHistory(1, 1, 'other-combatant')
+        actor.system.abgeleitete.dh = 4
+        await change(combat, turnHistory(0, null, null), target)
+        expect(effect.system.ilarisPhysicalExertion.progress).toBe(1)
+        actor.system.abgeleitete.dh = 2
+        await change(combat, target, other)
         expect(effect.system.ilarisPhysicalExertion.progress).toBe(0)
         expect(actor.system.gesundheit.erschoepfung).toBe(1)
     })
@@ -1278,8 +1303,8 @@ describe('Corpofesso completed Encounter phases', () => {
         effect.update.mockRejectedValueOnce(new Error('progress write failed'))
         global.ChatMessage = { create: jest.fn().mockResolvedValue(undefined) }
         const change = turnChangeHook()
-        const prior = turnHistory(0, null, null)
-        const current = turnHistory(1, 0, 'target-combatant')
+        const prior = turnHistory(1, 0, 'target-combatant')
+        const current = turnHistory(1, 1, 'other-combatant')
 
         await expect(change(combat, prior, current)).rejects.toThrow('progress write failed')
         expect(actor.system.gesundheit.erschoepfung).toBe(1)
@@ -1302,11 +1327,19 @@ describe('Corpofesso completed Encounter phases', () => {
         ])
         global.game = { user: users.get('gm-two'), users }
 
-        await change(combat, turnHistory(0, null, null), turnHistory(1, 0, 'target-combatant'))
+        await change(
+            combat,
+            turnHistory(1, 0, 'target-combatant'),
+            turnHistory(1, 1, 'other-combatant'),
+        )
         expect(effect.system.ilarisPhysicalExertion.progress).toBe(0)
 
         game.user = users.get('gm-one')
-        await change(combat, turnHistory(0, null, null), turnHistory(1, 0, 'target-combatant'))
+        await change(
+            combat,
+            turnHistory(1, 0, 'target-combatant'),
+            turnHistory(1, 1, 'other-combatant'),
+        )
         expect(effect.system.ilarisPhysicalExertion.progress).toBe(1)
     })
 })

@@ -182,11 +182,48 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
         const sphereSheet = await openActorSheet(gm, 'Ignisphaero – Kugel')
         const button = sphereSheet.locator('[data-action="detonateSphere"]')
         await expect(button).toBeVisible()
-        const headerBox = await sphereSheet.locator('.kreatur-header').boundingBox()
+        await expect(sphereSheet.locator('.spell-sphere-blast')).toContainText('4W6 · FEUER')
+        await expect(sphereSheet.locator('.spell-sphere-blast')).toContainText('Radius')
+        await expect(sphereSheet.locator('.status.statblockreihe')).toHaveCount(0)
+        await expect(sphereSheet.locator('.kreatur-header')).toHaveCount(0)
+        await expect(button).toHaveAttribute('data-tooltip', /Radius 4 Schritt/)
+        const headerBox = await sphereSheet.locator('.spell-sphere-header').boundingBox()
+        const blastBox = await sphereSheet.locator('.spell-sphere-blast').boundingBox()
         const actionBox = await sphereSheet.locator('.spell-sphere-action').boundingBox()
-        const statusBox = await sphereSheet.locator('.status.statblockreihe').first().boundingBox()
-        expect(headerBox?.y).toBeLessThan(actionBox!.y)
-        expect(actionBox?.y).toBeLessThan(statusBox!.y)
+        expect(headerBox?.y).toBeLessThan(blastBox!.y)
+        expect(blastBox?.y).toBeLessThan(actionBox!.y)
+        const centerLabel = sphereSheet.locator('.spell-sphere-blast dd').nth(4)
+        const originalCenter = await centerLabel.textContent()
+        const movement = await gm.evaluate(async ({ sphereTokenId }) => {
+            const token = canvas.scene?.tokens?.get(sphereTokenId) as any
+            const x = token.x
+            const movedX = x - canvas.grid.size * 2
+            if (movedX < canvas.dimensions.sceneRect.x)
+                throw new Error('Kugel kann für den Bogen-Test nicht nach links bewegt werden.')
+            await token.update({ x: movedX })
+            return { originalX: x, movedX }
+        }, fixture)
+        await expect
+            .poll(() =>
+                gm.evaluate((id) => (canvas.scene as any).tokens.get(id)?.x, fixture.sphereTokenId),
+            )
+            .toBe(movement.movedX)
+        await expect.poll(() => centerLabel.textContent()).not.toBe(originalCenter)
+        const movedCenter = await centerLabel.textContent()
+        await expect.poll(() => button.getAttribute('data-tooltip')).toContain(movedCenter)
+        await gm.evaluate(
+            async ({ sphereTokenId, x }) => {
+                const token = canvas.scene?.tokens?.get(sphereTokenId) as any
+                await token.update({ x })
+            },
+            { ...fixture, x: movement.originalX },
+        )
+        await expect
+            .poll(() =>
+                gm.evaluate((id) => (canvas.scene as any).tokens.get(id)?.x, fixture.sphereTokenId),
+            )
+            .toBe(movement.originalX)
+        await expect(centerLabel).toHaveText(originalCenter || '')
         await gm.screenshot({ path: 'test-results/e2e-051-ignisphaero-action.png' })
         await button.click()
         await expect

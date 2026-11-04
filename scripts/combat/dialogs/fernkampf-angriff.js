@@ -12,6 +12,7 @@ import {
     getArmedAttackContext,
     resolveArmedAttack,
 } from '../../effects/pre-effects/armed-combat-effects.js'
+import { registerArmedAttackResolution } from '../armed-defense-resolution.js'
 import {
     getWeaponDamageType,
     getWeaponEnchantmentCombatContext,
@@ -301,7 +302,13 @@ export class FernkampfAngriffDialog extends CombatDialog {
         )
 
         this.attackType = 'ranged'
-        rollResult.ilarisArmedAttackContext = this.armedAttackContext
+        if (rollResult.success && this.selectedActors?.length)
+            rollResult.ilarisArmedAttackResolution = registerArmedAttackResolution({
+                actor: this.actor,
+                context: this.armedAttackContext,
+                dialogId: this.dialogId,
+            })
+        rollResult.ilarisAttackDialogId = this.dialogId
         rollResult.ilarisWeaponEnchantmentContext = weaponEnchantment
         if (!rollResult.success || !this.selectedActors?.length) {
             this.armedDamageFormula = await resolveArmedAttack(

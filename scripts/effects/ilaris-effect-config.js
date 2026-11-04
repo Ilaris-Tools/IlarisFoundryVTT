@@ -110,6 +110,7 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
             turnEnd: 'Rundenende',
             turnStart: 'Rundenbeginn',
         }
+        context.armedCombatSummary = this._getArmedCombatSummary()
         this.#prepareIlarisModifierContext(context)
         return context
     }
@@ -262,6 +263,34 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
                 durationType === 'ownerTurns' ? formatIlarisDuration(originalValue) : '',
             humanReadableRemaining:
                 durationType === 'ownerTurns' ? formatIlarisDuration(remaining) : '',
+        }
+    }
+
+    _getArmedCombatSummary() {
+        const armed = this.document.system?.ilarisArmedCombat
+        if (!armed) return null
+        const bonus = Number(armed.attackBonus)
+        const charges = Number(armed.remainingCharges)
+        const units = Number(armed.damage?.units)
+        return {
+            trigger:
+                armed.trigger === 'nextSuccessfulAttack'
+                    ? 'Nächster passender Angriff'
+                    : String(armed.trigger || 'Unbekannt'),
+            scope:
+                {
+                    melee: 'Nahkampf',
+                    ranged: 'Fernkampf',
+                    any: 'Nah- und Fernkampf',
+                }[armed.scope] || 'Unbekannt',
+            attackBonus: Number.isFinite(bonus)
+                ? `${bonus >= 0 ? '+' : ''}${bonus} AT`
+                : 'Unbekannt',
+            remainingCharges: Number.isFinite(charges) ? Math.max(0, charges) : 0,
+            damage:
+                Number.isFinite(units) && units > 0 && armed.damage?.perInput
+                    ? `${units}${armed.damage.perInput}`
+                    : '',
         }
     }
 

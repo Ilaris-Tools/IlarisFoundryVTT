@@ -198,8 +198,9 @@ async function runTransition(combat, prior, current, state, key) {
         const phase = progress.phases[progress.index]
         if (!phase.actions) {
             phase.actions = []
-            if (phase.phase === 'turnStart') {
+            if (phase.phase === 'turnEnd')
                 phase.actions.push(...planPhysicalExertionForPhase(phase.combatant.actor))
+            if (phase.phase === 'turnStart') {
                 phase.actions.push(() => reduceWeaponEnchantmentsForCombatant(phase.combatant))
             }
             phase.actions.push(...planOwnerPhase(phase.combatant, phase.phase))

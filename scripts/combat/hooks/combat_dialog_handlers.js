@@ -332,7 +332,7 @@ async function handlePostAngriff(rollResult, dialog) {
                 </button>`
         }
 
-        if (targetRollResult.ilarisBallisticSpell) {
+        if (attackType === 'ranged') {
             buttonsHtml += `
                 <button class="defend-button" data-actor-id="${targetActor.id}"
                     data-weapon-id="no-defense" data-distance="${target.distance}"

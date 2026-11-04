@@ -1,7 +1,7 @@
 /**
  * E2E-047 · Corpofesso Gliederschmerz
- * @spec openspec/changes/redesign-corpofesso-periodic-exhaustion/specs/physical-exertion-effects/spec.md
- * @scenario Encounter owner phases, including phases without rolls
+ * @spec openspec/changes/review-armed-effects-spheres-and-phase-timing/specs/physical-exertion-effects/spec.md
+ * @scenario Completed Encounter owner phases, including phases without rolls
  */
 
 import { expect, test } from '@playwright/test'
@@ -324,14 +324,14 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
             .poll(() => effectState(page, appliedId))
             .toMatchObject({
                 exhaustion: exhaustionBefore,
-                progress: 1,
+                progress: 0,
             })
 
         await rollPhysicalSkill(page)
         await rollPhysicalSkill(page)
         expect(await effectState(page, appliedId)).toMatchObject({
             exhaustion: exhaustionBefore,
-            progress: 1,
+            progress: 0,
         })
 
         await closeOpenApplications(page)
@@ -342,7 +342,15 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
         await expect
             .poll(() => page.evaluate((id) => game.combats?.get(id)?.turn, combatId))
             .toBe(1)
-        expect(await effectState(page, appliedId)).toMatchObject({ progress: 1 })
+        await expect.poll(() => effectState(page, appliedId)).toMatchObject({ progress: 1 })
+        await nextTurn.click()
+        await expect
+            .poll(() => page.evaluate((id) => game.combats?.get(id)?.turn, combatId))
+            .toBe(0)
+        expect(await effectState(page, appliedId)).toMatchObject({
+            exhaustion: exhaustionBefore,
+            progress: 1,
+        })
         await nextTurn.click()
         await expect
             .poll(() => effectState(page, appliedId))
@@ -359,14 +367,14 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
 
         await closeOpenApplications(page)
         await page.locator('#sidebar-tabs [data-tab="combat"]').first().click()
-        // Put the target between turns so its next entering phase is still
-        // eligible for exertion before its final turn-end duration expiry.
+        // Entering the target's next turn does not advance exertion.
         await nextTurn.click()
         await expect
             .poll(() => page.evaluate((id) => game.combats?.get(id)?.turn, combatId))
-            .toBe(1)
-        // Edge fixture: the target's next owner-turn start is its final active
-        // exertion phase, followed by natural expiry at that turn's end.
+            .toBe(0)
+        expect(await effectState(page, appliedId)).toMatchObject({ progress: 0 })
+        // Edge fixture: the target's next owner-turn end is its final active
+        // exertion phase and also its natural expiry boundary.
         await page.evaluate(
             async ({ actorName, id }) => {
                 const effect = game.actors?.getName(actorName)?.effects.get(id)
@@ -380,21 +388,6 @@ test.describe('E2E-047 · Corpofesso Gliederschmerz', () => {
         )
         await closeOpenApplications(page)
         await page.locator('#sidebar-tabs [data-tab="combat"]').first().click()
-        await nextTurn.click()
-        await expect
-            .poll(() =>
-                page.evaluate(
-                    ({ actorName, id }) => {
-                        const actor = game.actors?.getName(actorName) as any
-                        return {
-                            exhaustion: actor?.system.gesundheit?.erschoepfung,
-                            effectExists: Boolean(actor?.effects.get(id)),
-                        }
-                    },
-                    { actorName: TARGET_NAME, id: appliedId },
-                ),
-            )
-            .toEqual({ exhaustion: exhaustionBefore + 2, effectExists: true })
         await nextTurn.click()
         await expect
             .poll(() =>

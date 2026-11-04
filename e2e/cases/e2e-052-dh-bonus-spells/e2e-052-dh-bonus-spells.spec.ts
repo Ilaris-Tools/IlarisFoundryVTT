@@ -2,8 +2,8 @@
  * E2E-052 · DH* bonus spells
  * @spec openspec/changes/add-dh-bonus-spell-effects/specs/spell-pre-effect-data/spec.md
  * @scenario one selected Lied listener receives a timed DH* bonus without a zone
- * @spec openspec/changes/add-dh-bonus-spell-effects/specs/physical-exertion-effects/spec.md
- * @scenario Corpofesso uses current DH* while preserving counted Encounter phases
+ * @spec openspec/changes/review-armed-effects-spheres-and-phase-timing/specs/physical-exertion-effects/spec.md
+ * @scenario Corpofesso uses current DH* at completed owner phases while preserving counted phases
  */
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -316,7 +316,7 @@ test('packed DH* spells cast on one listener and change Corpofesso’s live Enco
             .toMatchObject({
                 dh: packed.initialDh,
                 exhaustion: packed.exhaustion,
-                progress: packed.initialDh - 1,
+                progress: packed.initialDh - 2,
             })
 
         await closeOpenApplications(page)
@@ -396,7 +396,7 @@ test('packed DH* spells cast on one listener and change Corpofesso’s live Enco
             .toMatchObject({
                 dh: packed.initialDh * 2,
                 exhaustion: packed.exhaustion,
-                progress: packed.initialDh - 1,
+                progress: packed.initialDh - 2,
                 liedActive: true,
             })
         const sceneAfterCast = await page.evaluate(() => ({
@@ -424,12 +424,12 @@ test('packed DH* spells cast on one listener and change Corpofesso’s live Enco
             .toMatchObject({
                 dh: packed.initialDh * 2,
                 exhaustion: packed.exhaustion,
-                progress: packed.initialDh,
+                progress: packed.initialDh - 1,
                 liedActive: true,
             })
 
-        // Two remaining phases keep Lied active through the next target owner phase.
-        // It expires at that target turn's end, when the caster's turn begins.
+        // Two remaining completed owner phases keep Lied active through the
+        // next target turn; it expires at the following target turn's end.
         await page.evaluate(
             async ({ actorName, effectId }) => {
                 const effect = game.actors?.getName(actorName)?.effects.get(effectId)
@@ -448,8 +448,18 @@ test('packed DH* spells cast on one listener and change Corpofesso’s live Enco
             .toMatchObject({
                 dh: packed.initialDh * 2,
                 exhaustion: packed.exhaustion,
-                progress: packed.initialDh + 1,
+                progress: packed.initialDh,
                 liedActive: true,
+            })
+        await nextTurn.click()
+        expiryTrace.push(await expiryPhaseState(page, combatId, corpofessoId, liedId))
+        await expect
+            .poll(() => targetState(page, corpofessoId, liedId))
+            .toMatchObject({
+                dh: packed.initialDh,
+                exhaustion: packed.exhaustion,
+                progress: packed.initialDh + 1,
+                liedActive: false,
             })
         await nextTurn.click()
         expiryTrace.push(await expiryPhaseState(page, combatId, corpofessoId, liedId))

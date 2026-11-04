@@ -1,5 +1,32 @@
 {{log 'kreatur-sheet' this}}
 <section class="{{cssClass}} kreatur-sheet">
+    {{#if spellSphere}}
+    <header class="spell-sphere-header">
+        <img class="spell-sphere-image" src="{{actor.img}}" alt="" />
+        <div>
+            <p class="spell-sphere-eyebrow">Zauberkugel</p>
+            <h1>{{actor.name}}</h1>
+            <p>{{#if spellSphere.spent}}Bereits detoniert{{else}}Bereit zur Detonation{{/if}}</p>
+        </div>
+    </header>
+    <div class="spell-sphere-body">
+        <section class="spell-sphere-blast" aria-label="Explosion">
+            <h2>Explosion</h2>
+            <dl>
+                <div><dt>Schaden</dt><dd>{{spellSphere.diceCount}}W6 · {{spellSphere.damageType}}</dd></div>
+                <div><dt>Radius</dt><dd>{{spellSphere.radius}} Schritt</dd></div>
+                <div><dt>Entfernungsabfall</dt><dd>Je {{spellSphere.stepDistance}} Schritt entfällt der niedrigste Würfel.</dd></div>
+                <div><dt>Szene</dt><dd>{{spellSphere.sceneName}}</dd></div>
+                <div><dt>Mittelpunkt</dt><dd class="spell-sphere-center">{{spellSphere.centerLabel}}</dd></div>
+            </dl>
+            <p class="hint">Die Kugel explodiert an der aktuellen Position ihres Tokens.</p>
+        </section>
+        <div class="spell-sphere-action">
+            <button type="button" data-action="detonateSphere" data-tooltip="{{spellSphere.detonateTooltip}}" title="{{spellSphere.detonateTooltip}}" {{#unless spellSphere.canDetonate}}disabled{{/unless}}><i class="fas fa-burst" aria-hidden="true"></i> Detonieren</button>
+            {{#if spellSphere.disabledReason}}<p class="hint">{{spellSphere.disabledReason}}</p>{{/if}}
+        </div>
+    </div>
+    {{else}}
     <header class="kreatur-header">
         <div class="kreatur-header-layout">
             <div class="header-fields">
@@ -12,11 +39,6 @@
     <div></div>
 
     <div class="sheet-body">
-        {{#if actor.flags.ilaris.spellSphere}}
-        <div class="spell-sphere-action">
-            <button type="button" data-action="detonateSphere" {{#if actor.flags.ilaris.spellSphere.spent}}disabled{{/if}}>Detonieren</button>
-        </div>
-        {{/if}}
         <div class="status statblockreihe">
             <div class="flexrow">
                 <div class="flexcol">
@@ -399,4 +421,5 @@
             </button>
         </div>
     </div>
+    {{/if}}
 </section>

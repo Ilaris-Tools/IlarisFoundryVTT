@@ -5,7 +5,7 @@
     <legend>Pre-Effekt</legend>
     <div class="authoring-card-actions"><button type="button" class="{{#if isFormPreEffect}}delete-spell-modification-pre-effect{{else}}delete-pre-effect{{/if}} authoring-icon-button" data-action="deleteAuthoringEntry" data-path="{{#if isFormPreEffect}}system.spellModifications.{{formIndex}}.preEffects{{else}}system.preEffects{{/if}}" data-entry-index="{{preEffectIndex}}" aria-label="Pre-Effekt löschen" data-tooltip="Pre-Effekt löschen"><i class="fas fa-trash" aria-hidden="true"></i></button></div>
     <details data-sync="{{pathPrefix}}" class="pre-effect-accordion" {{#if preEffect.changes.length}}open{{else if preEffect.itemTarget.enabled}}open{{else if preEffect.avoidTest.enabled}}open{{else if preEffect.condition.enabled}}open{{/if}}>
-        <summary class="pre-effect-summary"><strong class="authoring-card-title">{{preEffect.title}}</strong><span class="authoring-summary-chips">{{#each preEffect.summaryChips}}<span class="authoring-summary-chip">{{this}}</span>{{/each}}</span></summary>
+        <summary class="pre-effect-summary" aria-label="{{preEffect.title}} öffnen oder schließen"><span class="pre-effect-disclosure" aria-hidden="true"><i class="fas fa-chevron-right"></i><span class="pre-effect-disclosure-closed">Öffnen</span><span class="pre-effect-disclosure-open">Schließen</span></span><strong class="authoring-card-title">{{preEffect.title}}</strong><span class="authoring-summary-chips">{{#each preEffect.summaryChips}}<span class="authoring-summary-chip">{{this}}</span>{{/each}}</span></summary>
         <div class="pre-effect-card-body">
 <fieldset class="authoring-group trigger-duration-group"><legend>Auslöser und Dauer</legend>
             {{#if capabilities.allowActivationTrigger}}
