@@ -925,6 +925,7 @@ describe('applyOperator', () => {
 // ---------------------------------------------------------------
 
 import * as elementalSideEffects from '../../effects/elemental-side-effects.js'
+import * as concentrationLifecycle from '../../effects/concentration-lifecycle.js'
 import { requestDamageElementalCheck } from '../../effects/elemental-side-effects.js'
 import {
     _applyDamageDirectly,
@@ -1120,6 +1121,9 @@ describe('_applyDamageDirectly — Healing', () => {
         })
 
         jest.spyOn(elementalSideEffects, 'requestDamageElementalCheck').mockResolvedValue(undefined)
+        jest.spyOn(concentrationLifecycle, 'requestConcentrationDisturbance')
+            .mockResolvedValue(null)
+            .mockClear()
     })
 
     function createTargetActor({
@@ -1289,6 +1293,61 @@ describe('_applyDamageDirectly — Healing', () => {
         await _applyDamageDirectly(targetActor, 6, 'PROFAN', false, {})
 
         expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 1 })
+    })
+
+    it.each([false, true])(
+        'does not request a concentration disturbance when damage inflicts no wound in %s LEP mode',
+        async (lepSystem) => {
+            global.game.settings.get.mockImplementation((_namespace, key) => {
+                if (key === 'lepSystem') return lepSystem
+                if (key === 'damageTypes') return defaultDamageTypes
+                return undefined
+            })
+            targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+            await _applyDamageDirectly(targetActor, 5, 'PROFAN', false, {})
+
+            expect(concentrationLifecycle.requestConcentrationDisturbance).not.toHaveBeenCalled()
+        },
+    )
+
+    it.each([false, true])(
+        'requests one concentration disturbance with one wound in %s LEP mode',
+        async (lepSystem) => {
+            global.game.settings.get.mockImplementation((_namespace, key) => {
+                if (key === 'lepSystem') return lepSystem
+                if (key === 'damageTypes') return defaultDamageTypes
+                return undefined
+            })
+            targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+            await _applyDamageDirectly(targetActor, 9, 'PROFAN', false, {})
+
+            expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledTimes(1)
+            expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledWith(
+                targetActor,
+                1,
+            )
+        },
+    )
+
+    it('keeps separate qualifying damage applications independently eligible for a check', async () => {
+        targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+        await _applyDamageDirectly(targetActor, 6, 'PROFAN', false, {})
+        await _applyDamageDirectly(targetActor, 6, 'PROFAN', false, {})
+
+        expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledTimes(2)
+        expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenNthCalledWith(
+            1,
+            targetActor,
+            1,
+        )
+        expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenNthCalledWith(
+            2,
+            targetActor,
+            1,
+        )
     })
 
     it('uses prepared WS* so temporary RS protection changes the ordinary damage threshold', async () => {

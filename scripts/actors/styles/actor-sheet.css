@@ -909,7 +909,7 @@
 }
 
 .ilaris.sheet.actor.kreaturen .spell-sphere-action button {
-  width: 100%;
+  flex: 1;
   min-height: 2.5rem;
   font-weight: 700;
   color: var(--color-text-light-primary, #f7f1e5);
@@ -917,9 +917,19 @@
   border: 1px solid currentColor;
 }
 
+.ilaris.sheet.actor.kreaturen .spell-sphere-action {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .ilaris.sheet.actor.kreaturen .spell-sphere-action button:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-action button[aria-pressed="true"] {
+  color: var(--color-text-dark-primary, #2b211c);
+  background: color-mix(in srgb, #ff6b35 35%, var(--color-background, #fff));
 }
 
 .ilaris.sheet.actor .darkgreen {

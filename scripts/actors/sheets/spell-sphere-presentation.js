@@ -1,7 +1,17 @@
+import { buildSpellSpherePreviewGeometry } from './spell-sphere-preview.js'
+
 const germanNumber = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 })
 
 /** Project a sphere's current Token position and persisted blast profile for its sheet. */
-export function buildSpellSpherePresentation({ state, scene, token, isOwner, position }) {
+export function buildSpellSpherePresentation({
+    state,
+    scene,
+    token,
+    isOwner,
+    position,
+    activeSceneId,
+    canvasReady = false,
+}) {
     if (!state) return null
     const diceCount = Number(state.diceCount)
     const stepDistance = Number(state.profile?.stepDistance)
@@ -28,6 +38,21 @@ export function buildSpellSpherePresentation({ state, scene, token, isOwner, pos
           : !isOwner
             ? 'Nur die Besitzerin oder der Besitzer kann detonieren.'
             : ''
+    const previewGeometry = buildSpellSpherePreviewGeometry({ state, scene, token, position })
+    const canPreview =
+        Boolean(canvasReady) &&
+        activeSceneId === state.sceneId &&
+        Boolean(token) &&
+        Boolean(previewGeometry)
+    const previewDisabledReason = !canvasReady
+        ? 'Die Szene ist nicht auf der aktiven Leinwand verfügbar.'
+        : activeSceneId !== state.sceneId
+          ? 'Öffne die zugehörige Szene, um die Vorschau anzuzeigen.'
+          : !token
+            ? 'Der verknüpfte Token fehlt.'
+            : !previewGeometry
+              ? 'Die Szene oder der Explosionsradius ist ungültig.'
+              : ''
 
     return {
         spent: Boolean(state.spent),
@@ -38,6 +63,8 @@ export function buildSpellSpherePresentation({ state, scene, token, isOwner, pos
         sceneName,
         centerLabel,
         canDetonate: !disabledReason,
+        canPreview,
+        previewDisabledReason,
         disabledReason,
         detonateTooltip:
             disabledReason ||

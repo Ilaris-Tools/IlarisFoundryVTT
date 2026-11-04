@@ -35,6 +35,8 @@ const HERO_NAME = 'Testlauf-Held'
 const FALKENAUGE = 'Falkenauge Meisterschuss'
 const FALKENAUGE_TIERGEIST = 'Falkenauge Meisterschuss (Tiergeist)'
 const NEUN_STREICHE = 'Neun Streiche in einem'
+const ORDINARY_EFFECT_FIXTURE_MARKER = 'e2e-033-ordinary-effect-summary'
+const ORDINARY_EFFECT_FIXTURE_NAME = 'E2E-033 gewöhnlicher ActiveEffect'
 
 async function clickRollAndReadLastMessage(page: Page, summary: Locator) {
     await expect(summary).toBeVisible()
@@ -51,6 +53,12 @@ async function clickRollAndReadLastMessage(page: Page, summary: Locator) {
             total: message?.rolls?.[0]?.total ?? null,
         }
     })
+}
+
+function rangedPreviewModifier(heading: string) {
+    const match = heading.match(/1W20([+-]\d+)$/)
+    if (!match) throw new Error(`Unexpected ranged preview heading: ${heading}`)
+    return Number(match[1])
 }
 
 async function importSpellForTest(
@@ -199,8 +207,20 @@ test.describe('E2E-033 · armed combat effects', () => {
     })
 
     test.beforeEach(async () => {
-        await assertE2EBaseline(session!.page)
         const page = session!.page
+        await page.evaluate(async (fixtureMarker) => {
+            const actor = game.actors?.getName('Testlauf-Held')
+            if (!actor) throw new Error('Testlauf-Held wurde nicht gefunden.')
+            const staleIds = actor.effects
+                .filter(
+                    (effect: any) =>
+                        effect.flags?.[game.system.id]?.e2eFixture === fixtureMarker,
+                )
+                .map((effect: any) => effect.id)
+            if (staleIds.length)
+                await actor.deleteEmbeddedDocuments('ActiveEffect', staleIds)
+        }, ORDINARY_EFFECT_FIXTURE_MARKER)
+        await assertE2EBaseline(page)
         await closeOpenApplications(page).catch(() => {})
         await captureDiceRandomUniform(page)
         actorSnapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
@@ -527,6 +547,15 @@ test.describe('E2E-033 · armed combat effects', () => {
             await openRangedAttackDialogForWeapon(heroWindow, fixture.rangedWeapon)
             let attackDialog = page.locator('.application.fernkampf-dialog').last()
             await expect(attackDialog).toBeVisible()
+            const unarmedSummary = attackDialog.locator(
+                '[data-action="angreifen"].attack-summary',
+            )
+            const unarmedPreviewHeading = await unarmedSummary
+                .locator('.summary-heading')
+                .innerText()
+            const unarmedBasisFK = Number(
+                await unarmedSummary.locator('.modifier-item.base-value > span').innerText(),
+            )
             const unarmed = await clickRollAndReadLastMessage(
                 page,
                 attackDialog.locator('[data-action="angreifen"].attack-summary'),
@@ -657,7 +686,32 @@ test.describe('E2E-033 · armed combat effects', () => {
             await openRangedAttackDialogForWeapon(charged.actorWindow, fixture.rangedWeapon)
             attackDialog = page.locator('.application.fernkampf-dialog').last()
             await expect(attackDialog).toBeVisible()
-            let armed: { flavor: string; total: number | null }
+            if (spellName === FALKENAUGE_TIERGEIST) {
+                const attackSummary = attackDialog.locator(
+                    '[data-action="angreifen"].attack-summary',
+                )
+                await expect(attackSummary.locator('.modifier-list')).toContainText('Basis FK:')
+                const armedBasisFK = Number(
+                    await attackSummary.locator('.modifier-item.base-value > span').innerText(),
+                )
+                expect(armedBasisFK).toBe(unarmedBasisFK)
+                await expect(attackSummary.locator('.modifier-list')).toContainText(
+                    'Bewaffneter Kampfeffekt: +4',
+                )
+                await expect(attackSummary.locator('.modifier-list')).toContainText(
+                    'Addierte Modifikatoren: +4',
+                )
+                const armedPreviewHeading = await attackSummary
+                    .locator('.summary-heading')
+                    .innerText()
+                expect(rangedPreviewModifier(armedPreviewHeading)).toBe(
+                    rangedPreviewModifier(unarmedPreviewHeading) + 4,
+                )
+                await attackSummary.screenshot({
+                    path: testInfo.outputPath('Falkenauge-Tiergeist-ranged-preview.png'),
+                })
+            }
+            let armed: { flavor: string; formula: string; total: number | null }
             if (spellName === FALKENAUGE_TIERGEIST) {
                 await attackDialog.locator('button[data-action="showNearby"]').click()
                 const targetDialog = page.locator('.target-selection-dialog').last()
@@ -688,6 +742,7 @@ test.describe('E2E-033 · armed combat effects', () => {
                         )
                     return {
                         flavor: attack?.flavor ?? '',
+                        formula: attack?.rolls?.[0]?.formula ?? '',
                         total: attack?.rolls?.[0]?.total ?? null,
                     }
                 }, messageCount)
@@ -714,6 +769,8 @@ test.describe('E2E-033 · armed combat effects', () => {
                 )
             }
             expect(armed.flavor).toContain('Fernkampf')
+            if (spellName === FALKENAUGE_TIERGEIST)
+                expect(armed.formula.replace(/\s/g, '')).toContain('+4')
             expect(Number(armed.total) - Number(unarmed.total)).toBe(expectedBonus)
             await attackDialog.locator('button[data-action="close"]').click()
             await charged.actorWindow.locator('nav [data-tab="effekte"]').click()
@@ -841,8 +898,15 @@ test.describe('E2E-033 · armed combat effects', () => {
 
         const card = itemWindow.locator('.pre-effect-card').first()
         const disclosure = card.locator('.pre-effect-accordion > summary')
+        const summaryOrder = await disclosure.evaluate((summary) =>
+            Array.from(summary.children).map((child) => child.className),
+        )
+        expect(summaryOrder.indexOf('authoring-card-title')).toBeLessThan(
+            summaryOrder.indexOf('pre-effect-disclosure'),
+        )
         await expect(disclosure).toContainText('Öffnen')
         await expect(card.locator('.pre-effect-disclosure-closed')).toBeVisible()
+        await card.screenshot({ path: testInfo.outputPath('pre-effect-disclosure.png') })
         await disclosure.click()
         await expect(card.locator('.pre-effect-disclosure-open')).toBeVisible()
         const armedSection = card.locator('.armed-combat-section')
@@ -869,5 +933,50 @@ test.describe('E2E-033 · armed combat effects', () => {
             { actorName: ACTOR_NAME, spellName: FALKENAUGE },
         )
         expect(trigger).toBe('nextSuccessfulAttack')
+
+        await closeOpenApplications(page)
+        const ordinaryEffect = await page.evaluate(
+            async ({ actorName, effectName, fixtureMarker }) => {
+                const actor = game.actors?.getName(actorName)
+                if (!actor) throw new Error(`${actorName} wurde nicht gefunden.`)
+                const [effect] = await actor.createEmbeddedDocuments('ActiveEffect', [
+                    {
+                        name: effectName,
+                        img: 'icons/svg/aura.svg',
+                        changes: [],
+                        flags: {
+                            [game.system.id]: { e2eFixture: fixtureMarker },
+                        },
+                    },
+                ])
+                return {
+                    id: effect.id,
+                    armedCombat: effect.system?.ilarisArmedCombat ?? null,
+                }
+            },
+            {
+                actorName: HERO_NAME,
+                effectName: ORDINARY_EFFECT_FIXTURE_NAME,
+                fixtureMarker: ORDINARY_EFFECT_FIXTURE_MARKER,
+            },
+        )
+        expect(ordinaryEffect.armedCombat).toEqual({})
+
+        const effectActorWindow = await openActorSheet(page, HERO_NAME)
+        await effectActorWindow.locator('nav [data-tab="effekte"]').click()
+        const ordinaryEffectRow = effectActorWindow.locator(
+            `section.tab.effekte tr[data-itemid="${ordinaryEffect.id}"]`,
+        )
+        await expect(ordinaryEffectRow).toBeVisible()
+        await ordinaryEffectRow.locator('[data-action="itemEdit"]').click()
+        const ordinaryEffectSheet = page.locator('.application.ilaris-effect-config').last()
+        await expect(ordinaryEffectSheet).toBeVisible()
+        await ordinaryEffectSheet.locator('[data-tab="ilarisModifiers"]').first().click()
+        await expect(
+            ordinaryEffectSheet.locator('.ilaris-armed-combat-summary'),
+        ).toHaveCount(0)
+        await ordinaryEffectSheet.screenshot({
+            path: testInfo.outputPath('ordinary-effect-summary.png'),
+        })
     })
 })

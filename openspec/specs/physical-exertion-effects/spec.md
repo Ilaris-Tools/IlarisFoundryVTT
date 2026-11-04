@@ -33,16 +33,16 @@ A pre-effect MAY specify `physicalExertion.intervalSource` as a dot path beginni
 
 ### Requirement: Corpofesso tracks encounter initiative phases independently
 
-The system SHALL use a started [Combat](https://foundryvtt.com/api/v14/classes/foundry.documents.Combat.html) Encounter and each participating [Combatant](https://foundryvtt.com/api/v14/classes/foundry.documents.Combatant.html)'s beginning owner turn as the clock for Corpofesso. It SHALL advance each active matching [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html)'s existing `ilarisPhysicalExertion.progress` exactly once per eligible forward phase when that effect has a valid interval. Corpofesso SHALL configure `system.abgeleitete.dh` as its fixed live interval source and SHALL award the owning [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) one direct Erschöpfung when its current positive DH\*-derived interval matures. Existing effects without a source path SHALL continue using their stored finite positive interval. Progress SHALL be independent for concurrent effects and SHALL survive changes in the value at the configured path. The system SHALL NOT use roll completion, ordinary DOT changes, or Token movement as an additional Corpofesso clock.
+The system SHALL use a started [Combat](https://foundryvtt.com/api/v14/classes/foundry.documents.Combat.html) Encounter and each participating [Combatant](https://foundryvtt.com/api/v14/classes/foundry.documents.Combatant.html)'s completed owner turn as the clock for Corpofesso. It SHALL advance each active matching [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html)'s existing `ilarisPhysicalExertion.progress` exactly once per eligible forward phase when that effect has a valid interval. Corpofesso SHALL configure `system.abgeleitete.dh` as its fixed live interval source and SHALL award the owning [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) one direct Erschöpfung when its current positive DH\*-derived interval matures. Existing effects without a source path SHALL continue using their stored finite positive interval. Progress SHALL be independent for concurrent effects and SHALL survive changes in the value at the configured path. The system SHALL NOT use roll completion, ordinary DOT changes, or Token movement as an additional Corpofesso clock.
 
 #### Scenario: Combat phase without a roll counts
 
-- **WHEN** an affected Combatant in a started Encounter begins an owner initiative phase and takes no action or makes no roll
+- **WHEN** an affected Combatant in a started Encounter completes an owner initiative phase and takes no action or makes no roll
 - **THEN** each active Corpofesso effect on that Combatant's Actor with a valid interval SHALL advance its own progress by exactly one
 
 #### Scenario: DH\* interval awards direct exhaustion
 
-- **WHEN** a Corpofesso effect begins an eligible owner phase and its preserved progress plus one reaches or exceeds the Actor's current valid DH\*-derived interval
+- **WHEN** a Corpofesso effect completes an eligible owner phase and its preserved progress plus one reaches or exceeds the Actor's current valid DH\*-derived interval
 - **THEN** its progress SHALL reset to zero and its Actor SHALL gain exactly one Erschöpfung through direct health update
 - **AND** WS, WS\*, armor, damage type, and LEP conversion SHALL NOT change that point count
 
@@ -60,7 +60,7 @@ The system SHALL use a started [Combat](https://foundryvtt.com/api/v14/classes/f
 
 #### Scenario: Encounter must be running and contain the target
 
-- **WHEN** there is no Encounter, an Encounter has not started or has ended, or the affected Actor has no participating Combatant whose owner phase begins
+- **WHEN** there is no Encounter, an Encounter has not started or has ended, or the affected Actor has no participating Combatant whose owner phase completes
 - **THEN** Corpofesso SHALL NOT automatically advance its initiative-phase progress
 - **AND** the Actor's rolls outside a started Encounter SHALL NOT substitute for a phase
 
@@ -86,3 +86,8 @@ The system SHALL use a started [Combat](https://foundryvtt.com/api/v14/classes/f
 - **WHEN** an Actor with ordinary ActiveEffects or DOT changes completes an eligible owner phase
 - **THEN** those effects SHALL NOT gain Corpofesso progress or direct Erschöpfung from this rule
 - **AND** ordinary typed DOT outcomes SHALL retain their existing owner-turn processing
+
+#### Scenario: Entering the turn does not yet count
+
+- **WHEN** a Combatant's owner turn begins but does not end
+- **THEN** Corpofesso progress and Erschöpfung SHALL remain unchanged until that turn ends

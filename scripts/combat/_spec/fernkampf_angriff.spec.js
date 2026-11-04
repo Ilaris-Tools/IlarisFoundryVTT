@@ -210,4 +210,32 @@ describe('FernkampfAngriffDialog summary context', () => {
             expect.arrayContaining([expect.objectContaining({ label: 'Ilaris: Fernsegen' })]),
         )
     })
+
+    it('shows the matching armed attack bonus separately and includes it in the preview total', () => {
+        const dialog = createDialog()
+        dialog.actor.appliedEffects = [
+            {
+                id: 'falkenauge-tiergeist',
+                system: {
+                    ilarisArmedCombat: {
+                        trigger: 'nextSuccessfulAttack',
+                        scope: 'ranged',
+                        attackBonus: 4,
+                        remainingCharges: 1,
+                    },
+                },
+            },
+        ]
+
+        const summary = dialog.getAttackSummaryContext(28, 0, 0, '1d20')
+
+        expect(summary.heading).toBe('🏹 Fernkampf: 1W20+32')
+        expect(summary.rows).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ label: 'Basis FK', value: '28' }),
+                expect.objectContaining({ label: 'Bewaffneter Kampfeffekt', value: '+4' }),
+            ]),
+        )
+        expect(summary.totalRow.text).toBe('Addierte Modifikatoren: +4')
+    })
 })

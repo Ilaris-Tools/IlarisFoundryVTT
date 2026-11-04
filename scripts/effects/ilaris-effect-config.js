@@ -14,6 +14,7 @@ import {
     isMainAttributeTarget,
     targetFromMainAttributePath,
 } from './utils/ilaris-modifier-constants.js'
+import { hasMeaningfulArmedCombat } from './armed-combat-summary.js'
 
 function toArray(value) {
     if (Array.isArray(value)) return value
@@ -268,7 +269,7 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
 
     _getArmedCombatSummary() {
         const armed = this.document.system?.ilarisArmedCombat
-        if (!armed) return null
+        if (!hasMeaningfulArmedCombat(armed)) return null
         const bonus = Number(armed.attackBonus)
         const charges = Number(armed.remainingCharges)
         const units = Number(armed.damage?.units)

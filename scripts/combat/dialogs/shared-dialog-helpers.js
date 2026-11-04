@@ -688,8 +688,8 @@ export async function _applyDamageDirectly(
             speaker,
         })
     }
-    if (healthKey === 'wunden' && woundsToAdd > 0)
-        await requestConcentrationDisturbance(targetActor, woundsToAdd)
+    if (healthKey === 'wunden' && inflictedWounds > 0)
+        await requestConcentrationDisturbance(targetActor, inflictedWounds)
 }
 
 /**

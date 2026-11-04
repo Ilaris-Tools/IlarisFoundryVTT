@@ -12,6 +12,7 @@
 - Make the player action visible: actor/item sheet → action dialog → target/option selection → action/roll → rendered result. Assert control visibility before activation.
 - Use `page.evaluate` only for narrowly-scoped fixtures, inspection, or teardown. It may not cast, roll, place, submit, or otherwise replace the user action under test.
 - Use predicate-based waits (`expect(...).toBeVisible`, `waitForFunction`, `waitForSelector`), not fixed waits. Retain the established AppV2 click fallback only when normal clicking demonstrably fails.
+- When dialogs may already be open, capture baseline dialog IDs and identify newly opened dialogs by their actual window heading and ID. Avoid `hasText` on the whole form: hidden talent options can create false positives.
 - Capture browser `console` warnings/errors and `pageerror`; fail or explicitly explain each unexpected diagnostic.
 
 ## Visual UI acceptance
@@ -30,6 +31,8 @@
 - Use `try`/`finally` for cleanup on success and ordinary failure. A killed process cannot execute `finally`, so the next run must detect or recover identifiable test-owned leftovers. Restore settings, user targets, tokens, Regions/templates, Active Effects, temporary items, and chat messages; never swallow a restoration error.
 - Identify embedded documents returned from a batch creation by a stable ID, flag, or unique name. Foundry does not guarantee that the return array matches the input order; a reversed result can look like a geometry or targeting flake.
 - Assert exact message/document deltas where appropriate rather than loose existence checks.
+- For a roll preview, compare the visible modifier rows and total with the actual rolled formula using the same active effect fixture. A charge disappearing after the roll does not prove the preview displayed or applied its bonus.
+- For damage-triggered checks, assert the rule's threshold quantity separately from the health pool value written by the system. In LEP mode, remaining health-point damage and newly inflicted wounds can differ.
 - When a defender chooses an outcome, verify which client receives the click. Changes to the attacker's effects must run on an authorized attacker owner, including when attacker and defender belong to different players; a single-GM E2E path cannot prove that permission boundary.
 - In `updateToken` hooks, the TokenDocument can still expose its previous coordinates. For an open position preview, derive the new center from the hook's changed `x`/`y` and the documented TokenDocument center helper, then verify the rendered position after movement.
 - Before treating artifact removal as quiet cleanup, check the authored effect text for every stated termination cause. Give each cause a visible runtime assertion for its damage or no-damage outcome; document cleanup alone cannot prove that behavior.

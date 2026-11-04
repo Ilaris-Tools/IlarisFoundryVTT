@@ -4,6 +4,7 @@ import {
     isSpellSphereAuthority,
 } from '../../effects/pre-effects/spell-spheres.js'
 import { buildSpellSpherePresentation } from './spell-sphere-presentation.js'
+import { buildSpellSpherePreviewGeometry } from './spell-sphere-preview.js'
 
 export class KreaturSheet extends IlarisActorSheet {
     /** @override */
@@ -15,6 +16,7 @@ export class KreaturSheet extends IlarisActorSheet {
         actions: {
             addVorteilInfo: KreaturSheet.addVorteilInfo,
             detonateSphere: KreaturSheet.detonateSphere,
+            toggleSpherePreview: KreaturSheet.toggleSpherePreview,
         },
         dragDrop: [{ dragSelector: '[data-drag]', dropSelector: null }],
     }
@@ -30,6 +32,21 @@ export class KreaturSheet extends IlarisActorSheet {
             await this.actor.update({
                 'flags.ilaris.spellSphere.detonationRequestId': foundry.utils.randomID(),
             })
+    }
+
+    static toggleSpherePreview(event, target) {
+        const state = this.actor?.flags?.ilaris?.spellSphere
+        if (!state || !this.actor.isOwner || !this._spellSpherePreviewAvailable()) return
+        if (this._spherePreviewGraphic) this._clearSpherePreview()
+        else this._drawSpherePreview()
+        const button =
+            target?.closest?.('button') ??
+            target ??
+            this.element?.querySelector('[data-action="toggleSpherePreview"]')
+        const pressed = Boolean(this._spherePreviewGraphic)
+        button?.setAttribute('aria-pressed', String(pressed))
+        const label = button?.querySelector('[data-preview-label]')
+        if (label) label.textContent = pressed ? 'Vorschau ausblenden' : 'Vorschau anzeigen'
     }
 
     /** @override */
@@ -62,6 +79,8 @@ export class KreaturSheet extends IlarisActorSheet {
                 scene,
                 token,
                 isOwner: this.actor.isOwner,
+                activeSceneId: canvas?.scene?.id,
+                canvasReady: Boolean(canvas?.ready && canvas?.interface),
             })
         }
         return context
@@ -75,6 +94,7 @@ export class KreaturSheet extends IlarisActorSheet {
             this.setPosition({ width: 650, height: 520 })
             this._sphereSized = true
         }
+        this._updateSpherePreviewButton()
         if (this._sphereTokenHookId) return
         this._sphereTokenHookId = Hooks.on('updateToken', (token, changed) => {
             const state = this.actor.flags?.ilaris?.spellSphere
@@ -92,24 +112,139 @@ export class KreaturSheet extends IlarisActorSheet {
                 token,
                 isOwner: this.actor.isOwner,
                 position: { x: changed.x ?? token.x, y: changed.y ?? token.y },
+                activeSceneId: canvas?.scene?.id,
+                canvasReady: Boolean(canvas?.ready && canvas?.interface),
             })
             const center = this.element?.querySelector('.spell-sphere-center')
             const button = this.element?.querySelector('[data-action="detonateSphere"]')
             if (center) center.textContent = presentation.centerLabel
+            this._updateSpherePreviewButton(presentation)
+            if (this._spherePreviewGraphic)
+                this._drawSpherePreview({ x: changed.x ?? token.x, y: changed.y ?? token.y })
             if (button) {
                 button.setAttribute('data-tooltip', presentation.detonateTooltip)
                 button.title = presentation.detonateTooltip
             }
         })
+        this._sphereDeleteTokenHookId = Hooks.on(
+            'deleteToken',
+            (tokenDocument, options, userId) => {
+                const state = this.actor.flags?.ilaris?.spellSphere
+                if (
+                    tokenDocument?.id === state?.tokenId &&
+                    tokenDocument.parent?.id === state?.sceneId
+                ) {
+                    this._clearSpherePreview()
+                    this._updateSpherePreviewButton()
+                }
+            },
+        )
+        this._sphereCanvasTearDownHookId = Hooks.on('canvasTearDown', () => {
+            this._clearSpherePreview()
+            this._updateSpherePreviewButton()
+        })
+        this._sphereCanvasReadyHookId = Hooks.on('canvasReady', () => {
+            this._updateSpherePreviewButton()
+        })
     }
 
     /** @override */
     _onClose(options) {
+        this._clearSpherePreview()
         if (this._sphereTokenHookId) {
             Hooks.off('updateToken', this._sphereTokenHookId)
             this._sphereTokenHookId = null
         }
+        if (this._sphereDeleteTokenHookId) {
+            Hooks.off('deleteToken', this._sphereDeleteTokenHookId)
+            this._sphereDeleteTokenHookId = null
+        }
+        if (this._sphereCanvasTearDownHookId) {
+            Hooks.off('canvasTearDown', this._sphereCanvasTearDownHookId)
+            this._sphereCanvasTearDownHookId = null
+        }
+        if (this._sphereCanvasReadyHookId) {
+            Hooks.off('canvasReady', this._sphereCanvasReadyHookId)
+            this._sphereCanvasReadyHookId = null
+        }
         super._onClose(options)
+    }
+
+    _spellSpherePreviewAvailable() {
+        const state = this.actor?.flags?.ilaris?.spellSphere
+        const scene = state && game.scenes?.get(state.sceneId)
+        const token = scene?.tokens?.get(state.tokenId)
+        return Boolean(
+            state &&
+            canvas?.ready &&
+            canvas.scene?.id === state.sceneId &&
+            canvas.interface &&
+            buildSpellSpherePreviewGeometry({ state, scene, token }),
+        )
+    }
+
+    _drawSpherePreview(position) {
+        const state = this.actor?.flags?.ilaris?.spellSphere
+        const scene = state && game.scenes?.get(state.sceneId)
+        const token = scene?.tokens?.get(state?.tokenId)
+        const geometry = buildSpellSpherePreviewGeometry({ state, scene, token, position })
+        if (
+            !geometry ||
+            canvas?.scene?.id !== state?.sceneId ||
+            !canvas?.ready ||
+            !canvas?.interface
+        ) {
+            this._clearSpherePreview()
+            return false
+        }
+
+        const graphics = this._spherePreviewGraphic ?? new PIXI.Graphics()
+        graphics.name = 'ilaris-spell-sphere-blast-preview'
+        graphics.clear()
+        graphics.lineStyle(3, 0xff6b35, 0.95)
+        graphics.beginFill(0xff6b35, 0.14)
+        graphics.drawCircle(geometry.x, geometry.y, geometry.radius)
+        graphics.endFill()
+        graphics.eventMode = 'none'
+        graphics.interactive = false
+        if (!graphics.parent) canvas.interface.addChild(graphics)
+        this._spherePreviewGraphic = graphics
+        return true
+    }
+
+    _clearSpherePreview() {
+        const graphics = this._spherePreviewGraphic
+        if (!graphics) return
+        graphics.parent?.removeChild(graphics)
+        graphics.destroy()
+        this._spherePreviewGraphic = null
+    }
+
+    _updateSpherePreviewButton(presentation) {
+        const state = this.actor?.flags?.ilaris?.spellSphere
+        const scene = state && game.scenes?.get(state.sceneId)
+        const token = scene?.tokens?.get(state?.tokenId)
+        const data =
+            presentation ??
+            buildSpellSpherePresentation({
+                state,
+                scene,
+                token,
+                isOwner: this.actor.isOwner,
+                activeSceneId: canvas?.scene?.id,
+                canvasReady: Boolean(canvas?.ready && canvas?.interface),
+            })
+        const button = this.element?.querySelector('[data-action="toggleSpherePreview"]')
+        if (!button || !data) return
+        button.disabled = !data.canPreview
+        button.title = data.previewDisabledReason || 'Zeigt oder verbirgt die Explosionsreichweite.'
+        button.setAttribute('data-tooltip', button.title)
+        button.setAttribute('aria-pressed', String(Boolean(this._spherePreviewGraphic)))
+        const label = button.querySelector('[data-preview-label]')
+        if (label)
+            label.textContent = this._spherePreviewGraphic
+                ? 'Vorschau ausblenden'
+                : 'Vorschau anzeigen'
     }
 
     /**

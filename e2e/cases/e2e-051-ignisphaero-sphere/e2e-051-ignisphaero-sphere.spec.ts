@@ -179,9 +179,12 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
             true,
         )
 
-        const sphereSheet = await openActorSheet(gm, 'Ignisphaero – Kugel')
-        const button = sphereSheet.locator('[data-action="detonateSphere"]')
+        let sphereSheet = await openActorSheet(gm, 'Ignisphaero – Kugel')
+        let button = sphereSheet.locator('[data-action="detonateSphere"]')
+        let previewButton = sphereSheet.locator('[data-action="toggleSpherePreview"]')
         await expect(button).toBeVisible()
+        await expect(previewButton).toBeVisible()
+        await expect(previewButton).toBeEnabled()
         await expect(sphereSheet.locator('.spell-sphere-blast')).toContainText('4W6 · FEUER')
         await expect(sphereSheet.locator('.spell-sphere-blast')).toContainText('Radius')
         await expect(sphereSheet.locator('.status.statblockreihe')).toHaveCount(0)
@@ -192,6 +195,81 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
         const actionBox = await sphereSheet.locator('.spell-sphere-action').boundingBox()
         expect(headerBox?.y).toBeLessThan(blastBox!.y)
         expect(blastBox?.y).toBeLessThan(actionBox!.y)
+        const actionOrder = await sphereSheet.locator('.spell-sphere-action').evaluate((element) =>
+            Array.from(element.querySelectorAll('button')).map((entry) => entry.dataset.action),
+        )
+        expect(actionOrder.indexOf('toggleSpherePreview')).toBeLessThan(
+            actionOrder.indexOf('detonateSphere'),
+        )
+        const templateCountBeforePreview = await gm.evaluate(
+            () => (canvas.scene as any).templates.size,
+        )
+        await previewButton.click()
+        await expect(previewButton).toHaveAttribute('aria-pressed', 'true')
+        await gm.evaluate((sphereId) => game.actors?.get(sphereId)?.sheet?.render(false), fixture.sphereId)
+        await expect(previewButton).toHaveAttribute('aria-pressed', 'true')
+        const initialPreview = await gm.evaluate(({ sphereId, sphereTokenId }) => {
+            const scene = canvas.scene as any
+            const token = scene.tokens.get(sphereTokenId)
+            const graphic = canvas.interface.children.find(
+                (child: any) => child.name === 'ilaris-spell-sphere-blast-preview',
+            ) as any
+            // Graphics are authored in scene/world pixels. getBounds() applies
+            // the canvas transform and returns screen coordinates instead.
+            const bounds = graphic?.getLocalBounds()
+            const center = token?.getCenterPoint()
+            const sphere = game.actors?.get(sphereId)
+            return {
+                count: canvas.interface.children.filter(
+                    (child: any) => child.name === 'ilaris-spell-sphere-blast-preview',
+                ).length,
+                bounds: bounds && { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height },
+                center,
+                radius:
+                    Number(sphere?.flags?.ilaris?.spellSphere?.diceCount) *
+                    Number(sphere?.flags?.ilaris?.spellSphere?.profile?.stepDistance) *
+                    (canvas.scene as any).grid.size /
+                    (canvas.scene as any).grid.distance,
+                templateCount: scene.templates.size,
+            }
+        }, fixture)
+        expect(initialPreview.count).toBe(1)
+        expect(initialPreview.bounds).not.toBeNull()
+        expect(Math.abs(initialPreview.bounds!.x + initialPreview.bounds!.width / 2 - initialPreview.center.x)).toBeLessThan(2)
+        expect(Math.abs(initialPreview.bounds!.y + initialPreview.bounds!.height / 2 - initialPreview.center.y)).toBeLessThan(2)
+        expect(Math.abs(initialPreview.bounds!.width - initialPreview.radius * 2)).toBeLessThan(8)
+        expect(initialPreview.templateCount).toBe(templateCountBeforePreview)
+        await gm.screenshot({ path: 'test-results/e2e-051-ignisphaero-preview.png' })
+        await previewButton.click()
+        await expect(previewButton).toHaveAttribute('aria-pressed', 'false')
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    () =>
+                        canvas.interface.children.filter(
+                            (child: any) => child.name === 'ilaris-spell-sphere-blast-preview',
+                        ).length,
+                ),
+            )
+            .toBe(0)
+        await previewButton.click()
+        await expect(previewButton).toHaveAttribute('aria-pressed', 'true')
+        await sphereSheet.locator('.window-header [data-action="close"]').click()
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    () =>
+                        canvas.interface.children.filter(
+                            (child: any) => child.name === 'ilaris-spell-sphere-blast-preview',
+                        ).length,
+                ),
+            )
+            .toBe(0)
+        sphereSheet = await openActorSheet(gm, 'Ignisphaero – Kugel')
+        button = sphereSheet.locator('[data-action="detonateSphere"]')
+        previewButton = sphereSheet.locator('[data-action="toggleSpherePreview"]')
+        await previewButton.click()
+        await expect(previewButton).toHaveAttribute('aria-pressed', 'true')
         const centerLabel = sphereSheet.locator('.spell-sphere-blast dd').nth(4)
         const originalCenter = await centerLabel.textContent()
         const movement = await gm.evaluate(async ({ sphereTokenId }) => {
@@ -209,6 +287,22 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
             )
             .toBe(movement.movedX)
         await expect.poll(() => centerLabel.textContent()).not.toBe(originalCenter)
+        await expect
+            .poll(() =>
+                gm.evaluate(({ sphereTokenId }) => {
+                    const scene = canvas.scene as any
+                    const token = scene.tokens.get(sphereTokenId)
+                    const graphic = canvas.interface.children.find(
+                        (child: any) => child.name === 'ilaris-spell-sphere-blast-preview',
+                    ) as any
+                    const bounds = graphic?.getLocalBounds()
+                    const center = token?.getCenterPoint()
+                    return bounds && center
+                        ? Math.abs(bounds.x + bounds.width / 2 - center.x)
+                        : null
+                }, fixture),
+            )
+            .toBeLessThan(2)
         const movedCenter = await centerLabel.textContent()
         await expect.poll(() => button.getAttribute('data-tooltip')).toContain(movedCenter)
         await gm.evaluate(
@@ -229,6 +323,16 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
         await expect
             .poll(() => gm.evaluate((id) => Boolean(game.actors?.get(id)), fixture.sphereId))
             .toBe(false)
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    () =>
+                        canvas.interface.children.filter(
+                            (child: any) => child.name === 'ilaris-spell-sphere-blast-preview',
+                        ).length,
+                ),
+            )
+            .toBe(0)
         const outcome = await gm.evaluate(({ targets, sphereTokenId }) => {
             const scene = canvas.scene as any
             return {
@@ -1114,6 +1218,21 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
             (id) => Number((game.actors?.get(id) as any)?.system?.abgeleitete?.ws),
             fixture.casterId,
         )
+        expect(woundThreshold).toBeGreaterThan(0)
+        const casterWoundsBefore = await gm.evaluate(
+            (id) => Number((game.actors?.get(id) as any)?.system?.gesundheit?.wunden),
+            fixture.casterId,
+        )
+        const visibleDisturbanceDialogs = gm.locator(
+            '.application.ilaris.fertigkeit-dialog:visible',
+        ).filter({
+            has: gm.locator('.window-header .window-title', {
+                hasText: /^Widerstandsprobe: Selbstbeherrschung \(gegen Konzentration\)/,
+            }),
+        })
+        const disturbanceDialogIdsBefore = await visibleDisturbanceDialogs.evaluateAll(
+            (dialogs) => dialogs.map((dialog) => dialog.id),
+        )
         await gm.evaluate(
             async ({ casterId, damage }) => {
                 const caster = game.actors?.get(casterId) as any
@@ -1121,11 +1240,48 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
                     await import('/systems/Ilaris/scripts/combat/dialogs/shared-dialog-helpers.js')
                 await _applyDamageDirectly(caster, damage, 'PROFAN', true, {})
             },
-            { casterId: fixture.casterId, damage: woundThreshold * 2 + 1 },
+            { casterId: fixture.casterId, damage: woundThreshold },
         )
-        const disturbanceDialog = gm.locator('.application.ilaris.fertigkeit-dialog').last()
+        await expect
+            .poll(() =>
+                visibleDisturbanceDialogs.evaluateAll((dialogs) =>
+                    dialogs.map((dialog) => dialog.id),
+                ),
+            )
+            .toEqual(disturbanceDialogIdsBefore)
+        await gm.evaluate(
+            async ({ casterId, damage }) => {
+                const caster = game.actors?.get(casterId) as any
+                const { _applyDamageDirectly } =
+                    await import('/systems/Ilaris/scripts/combat/dialogs/shared-dialog-helpers.js')
+                await _applyDamageDirectly(caster, damage, 'PROFAN', true, {})
+            },
+            { casterId: fixture.casterId, damage: woundThreshold + 1 },
+        )
+        await expect(visibleDisturbanceDialogs).toHaveCount(
+            disturbanceDialogIdsBefore.length + 1,
+        )
+        const disturbanceDialogIdsAfter = await visibleDisturbanceDialogs.evaluateAll((dialogs) =>
+            dialogs.map((dialog) => dialog.id),
+        )
+        const newDisturbanceDialogIds = disturbanceDialogIdsAfter.filter(
+            (id) => !disturbanceDialogIdsBefore.includes(id),
+        )
+        expect(disturbanceDialogIdsAfter).toHaveLength(disturbanceDialogIdsBefore.length + 1)
+        expect(newDisturbanceDialogIds).toHaveLength(1)
+        const disturbanceDialog = gm.locator(`[id="${newDisturbanceDialogIds[0]}"]`)
         await expect(disturbanceDialog).toBeVisible()
-        await expect(disturbanceDialog).toContainText('Willenskraft')
+        await expect(disturbanceDialog.locator('.window-header .window-title')).toHaveText(
+            /^Widerstandsprobe: Selbstbeherrschung \(gegen Konzentration\)/,
+        )
+        await expect
+            .poll(() =>
+                gm.evaluate(
+                    (id) => Number((game.actors?.get(id) as any)?.system?.gesundheit?.wunden),
+                    fixture.casterId,
+                ),
+            )
+            .toBe(casterWoundsBefore + 1)
         await disturbanceDialog.locator('input[id^="modifikator-"]').fill('-100')
         await gm.evaluate(() => {
             ;(CONFIG.Dice as any).randomUniform = () => 0.01

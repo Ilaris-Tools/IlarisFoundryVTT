@@ -136,12 +136,15 @@ export class FernkampfAngriffDialog extends CombatDialog {
         const weaponEnchantment = getWeaponEnchantmentCombatContext(this.item, {
             banishmentAgainstSummoned: this.banishmentAgainstSummoned,
         })
+        const armedAttackContext = getArmedAttackContext(this.actor, 'ranged', this.item.id)
+        const armedAttackBonus = getArmedAttackBonus(armedAttackContext)
         const maneuverMod = this.mod_at || 0
         const totalMod =
             maneuverMod +
             statusMods +
             nahkampfMods +
             ilaris.value +
+            armedAttackBonus +
             weaponEnchantment.banishmentBonus
         const finalFK = baseFK + totalMod
         const formattedDice = formatDiceFormula(diceFormula)
@@ -165,6 +168,9 @@ export class FernkampfAngriffDialog extends CombatDialog {
                 weaponEnchantment.banishmentBonus,
                 'Bannschwert: Bannung beschworener Wesenheit',
             ),
+            armedAttackContext.effects.length
+                ? this._buildSignedModifierData(armedAttackBonus, 'Bewaffneter Kampfeffekt')
+                : null,
             ...this.getIlarisModifierRows(ilaris),
         ].filter((row) => row)
 

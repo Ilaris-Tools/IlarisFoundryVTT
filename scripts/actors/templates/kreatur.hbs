@@ -22,6 +22,7 @@
             <p class="hint">Die Kugel explodiert an der aktuellen Position ihres Tokens.</p>
         </section>
         <div class="spell-sphere-action">
+            <button type="button" data-action="toggleSpherePreview" aria-pressed="false" data-tooltip="{{spellSphere.previewDisabledReason}}" title="{{spellSphere.previewDisabledReason}}" {{#unless spellSphere.canPreview}}disabled{{/unless}}><i class="fas fa-eye" aria-hidden="true"></i> <span data-preview-label>Vorschau anzeigen</span></button>
             <button type="button" data-action="detonateSphere" data-tooltip="{{spellSphere.detonateTooltip}}" title="{{spellSphere.detonateTooltip}}" {{#unless spellSphere.canDetonate}}disabled{{/unless}}><i class="fas fa-burst" aria-hidden="true"></i> Detonieren</button>
             {{#if spellSphere.disabledReason}}<p class="hint">{{spellSphere.disabledReason}}</p>{{/if}}
         </div>
