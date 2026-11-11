@@ -128,6 +128,15 @@ export const registerIlarisGameSettings = () => {
             default: '',
         },
         {
+            settingsName: IlarisGameSettingNames.defaultConcentrationCheck,
+            name: 'Konzentrationsprobe',
+            hint: 'Standard ist Selbstbeherrschung (Willenskraft). Wenn die gewählte Probe nicht verfügbar ist, fragt das System die Spielleitung nach dem Probenwert.',
+            config: false,
+            type: String,
+            scope: 'world',
+            default: '',
+        },
+        {
             // Register LEP system setting
             settingsName: IlarisGameSettingNames.lepSystem,
             name: 'LEP-System verwenden',

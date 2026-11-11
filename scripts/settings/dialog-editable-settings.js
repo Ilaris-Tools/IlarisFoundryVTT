@@ -24,6 +24,7 @@ const worldGeneralKeys = [
     'restrictEnergyCostSetting',
     'hexTokenShapes',
     'defaultRangedDodgeTalent',
+    'defaultConcentrationCheck',
     'lepSystem',
     'supernaturalEffectStacking',
 ]
@@ -55,7 +56,11 @@ export const DIALOG_EDITABLE_SETTINGS = Object.freeze([
         name: IlarisGameSettingNames[key],
         group: 'general',
         key,
-        kind: ['defaultRangedDodgeTalent', 'supernaturalEffectStacking'].includes(key)
+        kind: [
+            'defaultRangedDodgeTalent',
+            'defaultConcentrationCheck',
+            'supernaturalEffectStacking',
+        ].includes(key)
             ? 'value'
             : 'checkbox',
         gmOnly: true,

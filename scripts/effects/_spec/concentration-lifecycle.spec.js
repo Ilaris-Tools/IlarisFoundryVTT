@@ -618,6 +618,185 @@ describe('concentration lifecycle', () => {
         )
     })
 
+    it.each([
+        ['fertigkeit', false],
+        ['talent', true],
+        ['talent', false],
+    ])('resolves configured %s with owned=%s', async (type, owned) => {
+        const skill = {
+            name: 'Athletik',
+            system: { pw: 11, pwt: 15, talente: owned ? [{ name: 'Klettern' }] : [] },
+        }
+        const caster = actor({
+            uuid: 'Actor.caster',
+            profan: { fertigkeiten: [skill] },
+            effects: [concentratedArtifact('effect', 'Actor.caster', 'application')],
+        })
+        const selected = 'Compendium.ilaris.skills.example'
+        global.game = {
+            actors: collection([caster]),
+            scenes: collection([]),
+            settings: { get: jest.fn().mockReturnValue(selected) },
+        }
+        global.fromUuid = jest
+            .fn()
+            .mockResolvedValue(
+                type === 'talent'
+                    ? { type, name: 'Klettern', system: { fertigkeit: 'Athletik' } }
+                    : { type, name: 'Athletik', system: {} },
+            )
+        skillsApi.openSkillDialog.mockResolvedValue({})
+
+        await requestConcentrationDisturbance(caster, 1)
+
+        expect(skillsApi.openSkillDialog).toHaveBeenCalledWith(
+            caster,
+            expect.objectContaining({
+                fertigkeitName: 'Athletik',
+                pw: 11,
+                success_val: 20,
+                initialTalent: type === 'talent' ? 'Klettern' : '',
+                talentOptions: type === 'talent' ? [{ name: 'Klettern', owned }] : [],
+                ...(type === 'fertigkeit' ? { initialTalentKey: '-2' } : {}),
+            }),
+        )
+    })
+
+    it.each([
+        ['deleted reference', null, [{ name: 'Athletik', system: { pw: 11 } }]],
+        ['missing parent', { type: 'talent', name: 'Klettern', system: {} }, []],
+        ['missing skill', { type: 'fertigkeit', name: 'Athletik' }, []],
+        [
+            'ambiguous skill',
+            { type: 'fertigkeit', name: 'Athletik' },
+            [
+                { name: 'Athletik', system: { pw: 11 } },
+                { name: 'Athletik', system: { pw: 12 } },
+            ],
+        ],
+    ])('uses the GM fallback for %s', async (_reason, document, skills) => {
+        const caster = actor({
+            uuid: 'Actor.caster',
+            profan: { fertigkeiten: skills },
+            effects: [concentratedArtifact('effect', 'Actor.caster', 'application')],
+        })
+        const gm = { id: 'gm', isGM: true, active: true }
+        global.game = {
+            actors: collection([caster]),
+            scenes: collection([]),
+            user: gm,
+            settings: { get: jest.fn().mockReturnValue('Compendium.ilaris.skills.example') },
+        }
+        global.fromUuid = jest.fn().mockResolvedValue(document)
+        foundry.applications = {
+            handlebars: { renderTemplate: jest.fn().mockResolvedValue('form') },
+            api: { DialogV2: { input: jest.fn().mockResolvedValue({ pw: 7 }) } },
+        }
+        skillsApi.openSkillDialog.mockResolvedValue({})
+
+        await requestConcentrationDisturbance(caster, 0)
+
+        const checkName =
+            document?.name || 'Nicht verfügbare Auswahl (Compendium.ilaris.skills.example)'
+        expect(foundry.applications.handlebars.renderTemplate).toHaveBeenCalledWith(
+            expect.any(String),
+            expect.objectContaining({ checkName }),
+        )
+        expect(skillsApi.openSkillDialog).toHaveBeenCalledWith(
+            caster,
+            expect.objectContaining({
+                probeType: 'simple',
+                fertigkeitName: checkName,
+                pw: 7,
+                success_val: 16,
+            }),
+        )
+    })
+
+    it('retains the selection attached to a forwarded disturbance after settings change', async () => {
+        const caster = actor({
+            uuid: 'Actor.caster',
+            profan: { fertigkeiten: [{ name: 'Athletik', system: { pw: 11 } }] },
+        })
+        const chosen = 'Compendium.ilaris.skills.chosen'
+        global.game = {
+            actors: collection([caster]),
+            scenes: collection([]),
+            settings: { get: jest.fn().mockReturnValue('') },
+        }
+        global.fromUuid = jest.fn().mockResolvedValue({ type: 'fertigkeit', name: 'Athletik' })
+        const dialog = {}
+        skillsApi.openSkillDialog.mockResolvedValue(dialog)
+
+        await requestConcentrationDisturbance(caster, 1, ['application'], chosen)
+
+        expect(global.fromUuid).toHaveBeenCalledWith(chosen)
+        expect(dialog._concentrationDisturbanceContext).toEqual(
+            expect.objectContaining({
+                selection: chosen,
+                checkName: 'Athletik',
+                applicationIds: ['application'],
+                difficulty: 20,
+            }),
+        )
+    })
+
+    it('retains a forwarded unavailable check even if its reference later resolves', async () => {
+        const caster = actor({ uuid: 'Actor.caster', profan: { fertigkeiten: [] } })
+        const chosen = 'Compendium.ilaris.skills.chosen'
+        global.game = { actors: collection([caster]), scenes: collection([]), user: { isGM: true } }
+        global.fromUuid = jest.fn().mockResolvedValue({ type: 'fertigkeit', name: 'Changed' })
+        foundry.applications = {
+            handlebars: { renderTemplate: jest.fn().mockResolvedValue('form') },
+            api: { DialogV2: { input: jest.fn().mockResolvedValue({ pw: 8 }) } },
+        }
+        skillsApi.openSkillDialog.mockResolvedValue({})
+
+        await requestConcentrationDisturbance(caster, 0, ['application'], chosen, 'Athletik')
+
+        expect(global.fromUuid).not.toHaveBeenCalled()
+        expect(skillsApi.openSkillDialog).toHaveBeenCalledWith(
+            caster,
+            expect.objectContaining({
+                probeType: 'simple',
+                fertigkeitName: 'Athletik',
+                pw: 8,
+            }),
+        )
+    })
+
+    it('identifies distinct missing references in warnings and GM requests', async () => {
+        const player = { id: 'player', isGM: false, active: true }
+        const gm = { id: 'gm', isGM: true, active: true }
+        const caster = actor({
+            uuid: 'Actor.caster',
+            profan: { fertigkeiten: [] },
+            update: jest.fn().mockResolvedValue(),
+            testUserPermission: jest.fn().mockReturnValue(true),
+        })
+        const first = 'Compendium.ilaris.skills.first'
+        const second = 'Compendium.ilaris.skills.second'
+        global.game = {
+            actors: collection([caster]),
+            scenes: collection([]),
+            user: player,
+            users: collection([player, gm]),
+            settings: { get: jest.fn().mockReturnValueOnce(first).mockReturnValueOnce(second) },
+        }
+        global.fromUuid = jest.fn().mockResolvedValue(null)
+        foundry.utils.randomID.mockReturnValueOnce('first').mockReturnValueOnce('second')
+
+        await requestConcentrationDisturbance(caster, 0, ['application'])
+        await requestConcentrationDisturbance(caster, 0, ['application'])
+
+        for (const [index, uuid] of [first, second].entries()) {
+            const request = Object.values(caster.update.mock.calls[index][0])[0]
+            expect(request.selection).toBe(uuid)
+            expect(request.unavailableCheckName).toContain(uuid)
+            expect(ui.notifications.warn.mock.calls[index][0]).toContain(uuid)
+        }
+    })
+
     it('asks the GM for a missing Willenskraft value and preserves the disturbance context', async () => {
         const caster = actor({
             id: 'caster',
@@ -708,12 +887,16 @@ describe('concentration lifecycle', () => {
             'flags.ilaris.concentrationDisturbanceRequests.eventA': {
                 wounds: 0,
                 applicationIds: ['application'],
+                selection: '',
+                unavailableCheckName: 'Willenskraft',
             },
         })
         expect(caster.update).toHaveBeenCalledWith({
             'flags.ilaris.concentrationDisturbanceRequests.eventB': {
                 wounds: 2,
                 applicationIds: ['application'],
+                selection: '',
+                unavailableCheckName: 'Willenskraft',
             },
         })
         gm.active = false

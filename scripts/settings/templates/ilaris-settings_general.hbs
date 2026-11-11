@@ -60,6 +60,16 @@
         </div>
         <div class="setting-row">
             <div class="setting-label-block">
+                <label class="setting-label" for="setting-concentration-check">Konzentrationsprobe</label>
+                <span class="setting-scope"><i class="fas fa-globe"></i> Welt</span>
+                <p class="setting-hint">Standard ist Selbstbeherrschung (Willenskraft). Falls die gewählte Fertigkeit oder das Talent für den Charakter nicht verfügbar ist, fragt das System die Spielleitung nach dem Probenwert.</p>
+            </div>
+            <select id="setting-concentration-check" name="general.defaultConcentrationCheck" aria-label="Fertigkeit oder Talent für Konzentrationsproben">
+                {{selectOptions defaultConcentrationCheckOptions selected=settings.defaultConcentrationCheck localize=false}}
+            </select>
+        </div>
+        <div class="setting-row">
+            <div class="setting-label-block">
                 <label class="setting-label" for="setting-lep-system">LEP-System verwenden</label>
                 <span class="setting-scope"><i class="fas fa-globe"></i> Welt</span>
                 <p class="setting-hint">Ersetzt das Wundensystem durch ein direktes Lebenspunkte (LEP) System.</p>

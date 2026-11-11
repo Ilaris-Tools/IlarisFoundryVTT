@@ -109,6 +109,7 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
         this.settingsDraft ??= createSettingsDraft(game.settings, game.user.isGM)
         context.compendienPacks = this._generateAllPacksContext()
         context.defaultRangedDodgeOptions = await this._getDefaultRangedDodgeOptions()
+        context.defaultConcentrationCheckOptions = await this._getDefaultConcentrationCheckOptions()
         context.settings = Object.fromEntries(
             editableSettingsForUser(game.user.isGM).map(({ name, key }) => [
                 key,
@@ -197,6 +198,81 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
             options.push({ value, label })
         }
 
+        return options
+    }
+
+    async _getDefaultConcentrationCheckOptions() {
+        const options = [{ value: '', label: 'Standard: Willenskraft' }]
+        const getSelectedPackIds = (settingName) => {
+            const rawValue =
+                this.settingsDraft?.[settingName] ??
+                game.settings.get(ConfigureGameSettingsCategories.Ilaris, settingName) ??
+                '[]'
+            if (Array.isArray(rawValue))
+                return rawValue.filter((value) => typeof value === 'string')
+            if (typeof rawValue !== 'string') return []
+            try {
+                const parsed = JSON.parse(rawValue)
+                return Array.isArray(parsed)
+                    ? parsed.filter((value) => typeof value === 'string')
+                    : []
+            } catch (error) {
+                console.warn(
+                    `Could not parse configured compendium packs for ${settingName}`,
+                    error,
+                )
+                return []
+            }
+        }
+        const selectedFertigkeitenPacks = getSelectedPackIds(
+            IlarisGameSettingNames.fertigkeitenPacks,
+        )
+        const selectedTalentePacks = getSelectedPackIds(IlarisGameSettingNames.talentePacks)
+        const entries = []
+        for (const [packIds, supportedTypes, kind] of [
+            [selectedFertigkeitenPacks, ['fertigkeit'], 'Fertigkeit'],
+            [selectedTalentePacks, ['talent'], 'Talent'],
+        ]) {
+            for (const packId of packIds) {
+                const pack = game.packs.get(packId)
+                if (!pack || pack.metadata.type !== 'Item') continue
+                try {
+                    const index = pack.index?.size ? pack.index : await pack.getIndex()
+                    for (const entry of index) {
+                        if (!supportedTypes.includes(entry.type)) continue
+                        entries.push({
+                            value: `Compendium.${pack.collection}.${entry._id}`,
+                            label: `${kind}: ${entry.name}`,
+                            packLabel: pack.metadata.label || pack.collection,
+                        })
+                    }
+                } catch (error) {
+                    console.warn(`Could not read pack index for ${pack.collection}`, error)
+                }
+            }
+        }
+        const selected =
+            this.settingsDraft?.[IlarisGameSettingNames.defaultConcentrationCheck] ??
+            game.settings.get(
+                ConfigureGameSettingsCategories.Ilaris,
+                IlarisGameSettingNames.defaultConcentrationCheck,
+            ) ??
+            ''
+        if (selected && !entries.some((entry) => entry.value === selected)) {
+            entries.push({ value: selected, label: `Nicht verfügbar: ${selected}` })
+        }
+        const labelCounts = new Map()
+        for (const entry of entries) {
+            labelCounts.set(entry.label, (labelCounts.get(entry.label) ?? 0) + 1)
+        }
+        options.push(
+            ...entries
+                .map(({ value, label, packLabel }) => ({
+                    value,
+                    label: labelCounts.get(label) > 1 ? `${label} (${packLabel})` : label,
+                }))
+                .sort((a, b) => a.label.localeCompare(b.label, 'de')),
+        )
         return options
     }
 

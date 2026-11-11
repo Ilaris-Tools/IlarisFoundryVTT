@@ -546,21 +546,21 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             if (talentChoice === -3 || talentChoice === -2) {
                 // ohne Talent - use pw
                 effectivePW =
-                    this.actor.profan.fertigkeiten[this.fertigkeitKey]?.system.pw || this.pw
+                    this.actor.profan.fertigkeiten[this.fertigkeitKey]?.system.pw ?? this.pw
                 // Show warning if talents are available but none selected
                 noTalentSelected = hasTalents && talentChoice === -3
             } else if (talentChoice === -1 && this.hasOwnedTalents) {
                 // mit Talent - use pwt
                 effectivePW =
-                    this.actor.profan.fertigkeiten[this.fertigkeitKey]?.system.pwt || this.pw
+                    this.actor.profan.fertigkeiten[this.fertigkeitKey]?.system.pwt ?? this.pw
                 label = `${this.fertigkeitName} (Talent)`
                 usesTalent = true
                 usesPWT = true
             } else if (talentChoice >= 0 && this.talentOptions[talentChoice]) {
                 const selected = this.talentOptions[talentChoice]
                 effectivePW = selected.owned
-                    ? this.actor.profan.fertigkeiten[this.fertigkeitKey]?.system.pwt || this.pw
-                    : this.actor.profan.fertigkeiten[this.fertigkeitKey]?.system.pw || this.pw
+                    ? (this.actor.profan.fertigkeiten[this.fertigkeitKey]?.system.pwt ?? this.pw)
+                    : (this.actor.profan.fertigkeiten[this.fertigkeitKey]?.system.pw ?? this.pw)
                 label = `${this.fertigkeitName} (${selected.name})`
                 usesTalent = true
                 usesPWT = selected.owned

@@ -24,6 +24,7 @@ export const IlarisGameSettingNames = {
     showDiceRollInChat: 'showDiceRollInChat',
     hexTokenShapes: 'hexTokenShapes',
     defaultRangedDodgeTalent: 'defaultRangedDodgeTalent',
+    defaultConcentrationCheck: 'defaultConcentrationCheck',
     expandWeaponDamageMultipliers: 'expandWeaponDamageMultipliers',
     lastSeenBreakingChangesVersion: 'lastSeenBreakingChangesVersion',
     lepSystem: 'lepSystem',

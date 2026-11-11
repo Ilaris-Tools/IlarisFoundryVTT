@@ -1,4 +1,8 @@
 import { openSkillDialog } from '../skills/skills-api.js'
+import {
+    buildFertigkeitProbeDialogOptions,
+    getOwnedSkillTalents,
+} from '../dice/skill-dialog-options.js'
 import { getConditionSources, removeConditionSource } from './status-conditions.js'
 import { detonateSpellSphere, isSpellSphereAuthority } from './pre-effects/spell-spheres.js'
 
@@ -202,6 +206,8 @@ export async function requestConcentrationDisturbance(
     caster,
     newlyInflictedWounds,
     applicationIds = null,
+    selectionOverride = undefined,
+    unavailableCheckName = '',
 ) {
     const wounds = Math.max(0, Math.floor(Number(newlyInflictedWounds) || 0))
     if (!caster?.uuid) return null
@@ -210,18 +216,78 @@ export async function requestConcentrationDisturbance(
     if (!applicationIds.length) return null
 
     const skills = caster.profan?.fertigkeiten || caster.system?.profan?.fertigkeiten || []
-    const fertigkeitKey = skills.findIndex((skill) =>
-        (skill?.system?.talente || []).some((talent) => talent?.name === 'Willenskraft'),
-    )
-    const legacySkillKey = skills.findIndex((skill) => skill?.name === 'Willenskraft')
-    const resolvedSkillKey = fertigkeitKey >= 0 ? fertigkeitKey : legacySkillKey
+    const selection =
+        selectionOverride ?? game.settings?.get?.('Ilaris', 'defaultConcentrationCheck') ?? ''
+    let checkName = 'Willenskraft'
+    let resolvedSkillKey = -1
+    let initialTalent = ''
+    let configuredTalentOwned = false
+    if (unavailableCheckName) {
+        checkName = unavailableCheckName
+    } else if (selection) {
+        let document
+        try {
+            if (typeof selection === 'string' && selection.startsWith('Compendium.'))
+                document = await fromUuid(selection)
+        } catch (_error) {
+            // Unavailable compendium entries use the manual fallback.
+        }
+        checkName = document?.name || `Nicht verfügbare Auswahl (${selection})`
+        if (document?.name && ['fertigkeit', 'talent'].includes(document.type)) {
+            const skillName =
+                document.type === 'talent' ? document.system?.fertigkeit : document.name
+            if (typeof skillName === 'string' && skillName.trim()) {
+                const matches = skills.flatMap((skill, index) =>
+                    skill?.name === skillName ? [index] : [],
+                )
+                if (
+                    matches.length === 1 &&
+                    skills[matches[0]]?.system &&
+                    Number.isFinite(skills[matches[0]].system.pw)
+                ) {
+                    resolvedSkillKey = matches[0]
+                    if (document.type === 'talent') {
+                        const prepared = (skills[resolvedSkillKey].system?.talente || []).filter(
+                            (talent) => talent.name === document.name,
+                        )
+                        const embedded = entries(caster.items).filter(
+                            (item) =>
+                                item.type === 'talent' &&
+                                item.name === document.name &&
+                                item.system?.fertigkeit === skillName,
+                        )
+                        if (prepared.length > 1 || embedded.length > 1) resolvedSkillKey = -1
+                        else {
+                            initialTalent = document.name
+                            configuredTalentOwned = getOwnedSkillTalents(
+                                caster,
+                                skills[resolvedSkillKey],
+                            ).some((talent) => talent.name === document.name)
+                            if (
+                                configuredTalentOwned &&
+                                !Number.isFinite(skills[resolvedSkillKey].system.pwt)
+                            )
+                                resolvedSkillKey = -1
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        const talentKey = skills.findIndex((skill) =>
+            (skill?.system?.talente || []).some((talent) => talent?.name === 'Willenskraft'),
+        )
+        const legacyKey = skills.findIndex((skill) => skill?.name === 'Willenskraft')
+        resolvedSkillKey = talentKey >= 0 ? talentKey : legacyKey
+        if (talentKey >= 0) initialTalent = 'Willenskraft'
+    }
     const skill = skills[resolvedSkillKey]
     if (!skill) {
         if (!game.user?.isGM) {
             const activeGM = entries(game.users).find((user) => user.active && user.isGM)
             if (!activeGM) {
                 ui.notifications.warn(
-                    'Willenskraft fehlt. Ohne aktive Spielleitung wurde die Konzentrationsprobe nicht gewürfelt; sie muss manuell abgewickelt werden.',
+                    `${checkName} ist nicht verfügbar. Ohne aktive Spielleitung wurde die Konzentrationsprobe nicht gewürfelt; sie muss manuell abgewickelt werden.`,
                 )
                 return null
             }
@@ -242,6 +308,8 @@ export async function requestConcentrationDisturbance(
                     [`flags.ilaris.concentrationDisturbanceRequests.${requestId}`]: {
                         wounds,
                         applicationIds,
+                        selection,
+                        unavailableCheckName: checkName,
                     },
                 })
             } catch (error) {
@@ -252,13 +320,13 @@ export async function requestConcentrationDisturbance(
                 return null
             }
             ui.notifications.warn(
-                'Willenskraft fehlt. Die Spielleitung wurde um einen Probenwert gebeten.',
+                `${checkName} ist nicht verfügbar. Die Spielleitung wurde um einen Probenwert gebeten.`,
             )
             return null
         }
         const content = await foundry.applications.handlebars.renderTemplate(
             'systems/Ilaris/scripts/effects/templates/concentration-fallback.hbs',
-            { actorName: caster.name || 'Der Akteur' },
+            { actorName: caster.name || 'Der Akteur', checkName },
         )
         const result = await foundry.applications.api.DialogV2.input({
             window: { title: 'Konzentrationsprobe: Probenwert' },
@@ -275,7 +343,7 @@ export async function requestConcentrationDisturbance(
         const difficulty = 16 + 4 * wounds
         const dialog = await openSkillDialog(caster, {
             probeType: 'simple',
-            fertigkeitName: 'Willenskraft',
+            fertigkeitName: checkName,
             pw: Number(result.pw),
             success_val: difficulty,
             resistAgainst: 'Konzentration',
@@ -285,37 +353,33 @@ export async function requestConcentrationDisturbance(
             casterUuid: caster.uuid,
             applicationIds,
             difficulty,
+            ...(selection ? { selection, checkName } : {}),
         }
         return dialog
     }
 
     const difficulty = 16 + 4 * wounds
+    const options = buildFertigkeitProbeDialogOptions(resolvedSkillKey, skill)
+    const talents = (skill.system?.talente || []).map((talent) => ({
+        name: talent.name,
+        owned: true,
+    }))
+    if (selection && initialTalent && !talents.some((talent) => talent.name === initialTalent))
+        talents.push({ name: initialTalent, owned: configuredTalentOwned })
     const dialog = await openSkillDialog(caster, {
-        probeType: 'fertigkeit',
-        fertigkeitKey: resolvedSkillKey,
-        fertigkeitName: skill.name || 'Willenskraft',
-        pw: skill.system?.pw || 0,
-        talentList: Object.fromEntries(
-            (skill.system?.talente || []).map((talent, index) => [index, talent.name]),
-        ),
-        initialTalent: (skill.system?.talente || []).some(
-            (talent) => talent?.name === 'Willenskraft',
-        )
-            ? 'Willenskraft'
-            : '',
+        ...options,
+        talentOptions: talents,
+        initialTalent,
+        ...(selection && !initialTalent ? { initialTalentKey: '-2' } : {}),
         success_val: difficulty,
         resistAgainst: 'Konzentration',
-        attributeTargets: [
-            skill.system?.attribut_0 || 'MU',
-            skill.system?.attribut_1 || 'KL',
-            skill.system?.attribut_2 || 'IN',
-        ],
     })
     if (!dialog) return null
     dialog._concentrationDisturbanceContext = {
         casterUuid: caster.uuid,
         applicationIds,
         difficulty,
+        ...(selection ? { selection, checkName } : {}),
     }
     return dialog
 }
@@ -389,7 +453,15 @@ export function registerConcentrationLifecycle() {
                 const relevantIds = request.applicationIds.filter((id) => activeIds.includes(id))
                 await actor.update({ [`${prefix}.-=${requestId}`]: null })
                 if (relevantIds.length)
-                    await requestConcentrationDisturbance(actor, request.wounds, relevantIds)
+                    await requestConcentrationDisturbance(
+                        actor,
+                        request.wounds,
+                        relevantIds,
+                        typeof request.selection === 'string' ? request.selection : undefined,
+                        typeof request.unavailableCheckName === 'string'
+                            ? request.unavailableCheckName
+                            : '',
+                    )
             }),
         )
     })

@@ -1882,7 +1882,9 @@ for (const mode of ['normal', 'success', 'failure', 'cancel', 'multiple'] as con
                     })
                     .last()
                 await expect(fallbackDialog).toBeVisible()
-                await expect(fallbackDialog).toContainText('keine Willenskraft')
+                await expect(fallbackDialog).toContainText(
+                    'Willenskraft ist für Testlauf-Held nicht verfügbar. Gib den Probenwert für die Konzentrationsprobe ein.',
+                )
                 if (mode === 'multiple') {
                     const firstId = await fallbackDialog.getAttribute('id')
                     if (!firstId) throw new Error('Fallback dialog has no ID')

@@ -460,6 +460,28 @@ describe('FertigkeitDialog hooks', () => {
         )
     })
 
+    it.each([
+        ['owned named talent', '0', true, 10, 0],
+        ['general talent', '-1', true, 10, 0],
+        ['unowned named talent', '0', false, 0, 14],
+        ['skill without talent', '-2', true, 0, 14],
+    ])('keeps a zero value for %s', (_label, talentValue, owned, pw, pwt) => {
+        actor.profan.fertigkeiten = [{ system: { pw, pwt } }]
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitKey: 0,
+            fertigkeitName: 'Selbstbeherrschung',
+            pw: 10,
+            talentOptions: [{ name: 'Zähigkeit', owned }],
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            includeTalentField: true,
+            talentValue,
+        })
+
+        expect(dialog._calculateModifiers().effectivePW).toBe(0)
+    })
+
     it('does not allow the generic PWT choice without an owned talent', async () => {
         actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
         const dialog = new FertigkeitDialog(actor, {
