@@ -90,6 +90,70 @@ describe('armed combat effects', () => {
         expect(getArmedAttackContext(actor, 'melee').effects).toEqual([])
     })
 
+    it('uses the same source classification as ordinary Ilaris modifier resolution', () => {
+        const actor = {
+            appliedEffects: [
+                {
+                    id: 'vorteil-parent',
+                    parent: { type: 'vorteil' },
+                    system: {
+                        ilarisSource: 'uebernatuerlich',
+                        ilarisArmedCombat: { scope: 'melee', remainingCharges: 1, attackBonus: 1 },
+                    },
+                },
+                {
+                    id: 'vorteil-flag',
+                    flags: { ilaris: { sourceType: 'vorteil' } },
+                    system: {
+                        ilarisSource: 'uebernatuerlich',
+                        ilarisArmedCombat: { scope: 'melee', remainingCharges: 1, attackBonus: 1 },
+                    },
+                },
+                {
+                    id: 'system-ordinary',
+                    system: {
+                        ilarisSource: 'ordinary',
+                        ilarisArmedCombat: { scope: 'melee', remainingCharges: 1, attackBonus: 1 },
+                    },
+                },
+                {
+                    id: 'flags-supernatural',
+                    flags: { ilaris: { sourceType: 'uebernatuerlich' } },
+                    system: {
+                        ilarisArmedCombat: { scope: 'melee', remainingCharges: 1, attackBonus: 1 },
+                    },
+                },
+                {
+                    id: 'system-supernatural',
+                    system: {
+                        ilarisSource: 'uebernatuerlich',
+                        ilarisArmedCombat: { scope: 'melee', remainingCharges: 1, attackBonus: 1 },
+                    },
+                },
+                {
+                    id: 'unclassified',
+                    system: {
+                        ilarisArmedCombat: { scope: 'melee', remainingCharges: 1, attackBonus: 1 },
+                    },
+                },
+            ],
+        }
+
+        expect(
+            getArmedAttackContext(actor, 'melee').effects.map(({ effectId, source }) => [
+                effectId,
+                source,
+            ]),
+        ).toEqual([
+            ['vorteil-parent', 'ordinary'],
+            ['vorteil-flag', 'ordinary'],
+            ['system-ordinary', 'ordinary'],
+            ['flags-supernatural', 'uebernatuerlich'],
+            ['system-supernatural', 'uebernatuerlich'],
+            ['unclassified', 'ordinary'],
+        ])
+    })
+
     it('turns the authored Ilaris W6 damage into a Foundry-rollable dice term', () => {
         const context = {
             effects: [{ damage: { units: 5, perInput: 'W6' } }],

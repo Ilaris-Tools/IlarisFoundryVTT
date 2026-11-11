@@ -5,6 +5,7 @@ import {
     resolveArmedDefenseOutcome,
 } from '../armed-defense-resolution.js'
 import { openDefenseForTarget } from '../combat-api.js'
+import { CombatDialog } from '../dialogs/combat-dialog.js'
 
 describe('charged attacks resolved by a target-owned defense', () => {
     function setupAttack(resolutionId = 'armed-attack-1') {
@@ -26,7 +27,11 @@ describe('charged attacks resolved by a target-owned defense', () => {
             deleteEmbeddedDocuments: jest.fn().mockResolvedValue([]),
             updateEmbeddedDocuments: jest.fn().mockResolvedValue([]),
         }
-        const dialog = { armedDamageFormula: '', updateModifierDisplay: jest.fn() }
+        const dialog = {
+            armedDamageFormula: '',
+            armedAttackResolutionId: resolutionId,
+            updateModifierDisplay: jest.fn(),
+        }
         global.window = { _ilarisCombatDialogs: new Map([['attack-dialog', dialog]]) }
         game.socket = { emit: jest.fn() }
         game.user = { id: 'attacker-user' }
@@ -62,7 +67,15 @@ describe('charged attacks resolved by a target-owned defense', () => {
         )
         expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledTimes(1)
         expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledWith('ActiveEffect', ['falkenauge'])
-        expect(dialog.updateModifierDisplay).not.toHaveBeenCalled()
+        expect(dialog.updateModifierDisplay).toHaveBeenCalledTimes(1)
+        expect(game.socket.emit).toHaveBeenCalledWith('system.Ilaris', {
+            type: 'armedAttackResolved',
+            data: {
+                dialogId: 'attack-dialog',
+                resolutionId: descriptor.resolutionId,
+                damageFormula: '',
+            },
+        })
     })
 
     it('retains hit damage on failed Akrobatik and rejects a forged resolution ID', async () => {
@@ -85,8 +98,71 @@ describe('charged attacks resolved by a target-owned defense', () => {
         expect(dialog.updateModifierDisplay).toHaveBeenCalledTimes(1)
         expect(game.socket.emit).toHaveBeenCalledWith('system.Ilaris', {
             type: 'armedAttackResolved',
-            data: { dialogId: 'attack-dialog', damageFormula: '2d6' },
+            data: {
+                dialogId: 'attack-dialog',
+                resolutionId: descriptor.resolutionId,
+                damageFormula: '2d6',
+            },
         })
+    })
+
+    it('does not carry hit damage into a later defended attack', async () => {
+        const { actor, dialog, descriptor } = setupAttack('armed-attack-with-damage')
+
+        await expect(resolveArmedDefenseOutcome({ ...descriptor, defended: false })).resolves.toBe(
+            true,
+        )
+        expect(dialog.armedDamageFormula).toBe('2d6')
+
+        const nextEffect = {
+            id: 'falkenauge-next',
+            system: {
+                ilarisArmedCombat: {
+                    trigger: 'nextSuccessfulAttack',
+                    scope: 'ranged',
+                    remainingCharges: 1,
+                    attackBonus: 1,
+                },
+            },
+        }
+        actor.effects.set(nextEffect.id, nextEffect)
+        actor.appliedEffects = [nextEffect]
+        const nextResolutionId = CombatDialog.prototype.startArmedAttackResolution.call(dialog)
+        const nextDescriptor = registerArmedAttackResolution({
+            resolutionId: nextResolutionId,
+            initiatorUserId: 'attacker-user',
+            actor,
+            context: getArmedAttackContext(actor, 'ranged'),
+            dialogId: 'attack-dialog',
+        })
+        expect(dialog.armedDamageFormula).toBe('')
+
+        await expect(
+            resolveArmedDefenseOutcome({ ...nextDescriptor, defended: true }),
+        ).resolves.toBe(true)
+
+        expect(dialog.armedDamageFormula).toBe('')
+        expect(dialog.updateModifierDisplay).toHaveBeenCalledTimes(2)
+        expect(game.socket.emit).toHaveBeenLastCalledWith('system.Ilaris', {
+            type: 'armedAttackResolved',
+            data: {
+                dialogId: 'attack-dialog',
+                resolutionId: nextDescriptor.resolutionId,
+                damageFormula: '',
+            },
+        })
+    })
+
+    it('consumes an older attack while ignoring its late damage for the current attack', async () => {
+        const { actor, dialog, descriptor } = setupAttack('older-attack')
+        CombatDialog.prototype.startArmedAttackResolution.call(dialog)
+
+        await expect(resolveArmedDefenseOutcome({ ...descriptor, defended: false })).resolves.toBe(
+            true,
+        )
+
+        expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledWith('ActiveEffect', ['falkenauge'])
+        expect(dialog.armedDamageFormula).toBe('')
     })
 
     it('routes explicit ranged no-defense through the owner-bound outcome', async () => {

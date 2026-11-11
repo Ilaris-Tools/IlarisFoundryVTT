@@ -4,7 +4,11 @@ import {
     getActorMagicResistance,
     resolveMagicResistanceTarget,
 } from '../magic-resistance.js'
-import { resolveDamageExecutorUserId } from '../dialogs/shared-dialog-helpers.js'
+import {
+    resolveDamageExecutorUserId,
+    resolveTargetActorForDamage,
+    routeDamageToOwner,
+} from '../dialogs/shared-dialog-helpers.js'
 
 describe('target Magieresistenz challenge', () => {
     test('accepts exactly one Actor target and snapshots its derived MR', () => {
@@ -86,5 +90,97 @@ describe('target Magieresistenz challenge', () => {
         expect(resolveDamageExecutorUserId(actor)).toBe(owner.id)
         actor.testUserPermission = () => false
         expect(resolveDamageExecutorUserId(actor)).toBe(gm.id)
+    })
+
+    test('routes two distinct hits to the synthetic token owner with side-effect settings intact', async () => {
+        global.CONST = { DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 } }
+        const attacker = { id: 'attacker', active: true, isGM: false }
+        const owner = { id: 'owner', active: true, isGM: false }
+        const actor = {
+            id: 'base',
+            name: 'Target',
+            testUserPermission: (user) => user.id === owner.id,
+        }
+        const token = { actor, document: { actorLink: false } }
+        global.canvas = { tokens: { get: () => token } }
+        global.game = {
+            users: [attacker, owner],
+            user: attacker,
+            actors: new Map(),
+            socket: { emit: jest.fn() },
+        }
+        global.ui = { notifications: { info: jest.fn(), error: jest.fn() } }
+        global.foundry = {
+            utils: { randomID: jest.fn().mockReturnValueOnce('hit1').mockReturnValueOnce('hit2') },
+        }
+        const target = { actorId: 'base', tokenId: 'token', actorLink: false, sceneId: null }
+        await routeDamageToOwner(
+            target,
+            3,
+            'FEUER',
+            false,
+            {},
+            { suppressElementalSideEffect: true },
+        )
+        await routeDamageToOwner(
+            target,
+            3,
+            'FEUER',
+            false,
+            {},
+            { suppressElementalSideEffect: true },
+        )
+        expect(game.socket.emit).toHaveBeenCalledTimes(2)
+        expect(game.socket.emit).toHaveBeenNthCalledWith(
+            1,
+            'system.Ilaris',
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    eventId: 'hit1',
+                    executorUserId: 'owner',
+                    target,
+                    damage: 3,
+                    suppressElementalSideEffect: true,
+                }),
+            }),
+        )
+        expect(game.socket.emit).toHaveBeenNthCalledWith(
+            2,
+            'system.Ilaris',
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    eventId: 'hit2',
+                    executorUserId: 'owner',
+                    target,
+                    damage: 3,
+                    suppressElementalSideEffect: true,
+                }),
+            }),
+        )
+    })
+
+    test('resolves an unlinked token from its scene rather than the currently viewed scene or base actor', () => {
+        const synthetic = { id: 'base', name: 'Synthetic' }
+        const base = { id: 'base', name: 'Base' }
+        global.canvas = { scene: { id: 'other' }, tokens: { get: jest.fn() } }
+        global.game = {
+            actors: new Map([['base', base]]),
+            scenes: new Map([
+                [
+                    'source',
+                    {
+                        tokens: new Map([
+                            ['token', { id: 'token', actorLink: false, actor: synthetic }],
+                        ]),
+                    },
+                ],
+            ]),
+        }
+        const target = { actorId: 'base', tokenId: 'token', sceneId: 'source', actorLink: false }
+        expect(resolveTargetActorForDamage(target).targetActor).toBe(synthetic)
+        expect(
+            resolveTargetActorForDamage({ ...target, tokenId: 'missing' }).targetActor,
+        ).toBeNull()
+        expect(canvas.tokens.get).not.toHaveBeenCalled()
     })
 })

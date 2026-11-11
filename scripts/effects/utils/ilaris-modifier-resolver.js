@@ -39,7 +39,7 @@ function effectIsVorteil(effect) {
     return effect?.parent?.type === 'vorteil' || effect?.flags?.ilaris?.sourceType === 'vorteil'
 }
 
-function effectSource(effect) {
+export function getIlarisModifierSource(effect) {
     if (effectIsVorteil(effect)) return IlarisModifierSource.Ordinary
     const source = effect?.system?.ilarisSource || effect?.flags?.ilaris?.sourceType
     return source === IlarisModifierSource.Supernatural
@@ -161,7 +161,7 @@ export function resolveIlarisModifiers(context) {
 
     for (const effect of getEffects(context.actor)) {
         if (effect?.disabled || effect?.isSuppressed) continue
-        const source = effectSource(effect)
+        const source = getIlarisModifierSource(effect)
         for (const [index, modifier] of toArray(effect?.system?.ilarisModifiers).entries()) {
             if (modifier?.operation === IlarisModifierOperation.Multiply) continue
             if (!modifierMatchesContext(modifier, context)) continue
@@ -183,6 +183,41 @@ export function resolveIlarisModifiers(context) {
                     index,
                     reason: error.message,
                 })
+            }
+        }
+    }
+
+    // Armed effects are snapshotted at attack start and deliberately enter as
+    // transient AT components. They have already passed scope/item/charge
+    // matching, so do not re-read their source documents here.
+    const armedContext = context.armedAttackContext
+    if (
+        context.phase === IlarisModifierPhase.Roll &&
+        normalizeIlarisModifierTarget(context.target) === 'at' &&
+        armedContext &&
+        context.attackType &&
+        armedContext?.attackType === context.attackType
+    ) {
+        for (const [index, armed] of toArray(armedContext.effects).entries()) {
+            try {
+                const modifier = {
+                    phase: IlarisModifierPhase.Roll,
+                    target: 'at',
+                    value: String(armed.attackBonus ?? 0),
+                }
+                const parsed = parseIlarisModifierValue(modifier.value)
+                matching.push({
+                    effect: armed,
+                    modifier,
+                    index,
+                    source: armed.source || IlarisModifierSource.Supernatural,
+                    sourceName: armed.sourceName || 'Bewaffneter Kampfeffekt',
+                    parsed,
+                    comparisonMagnitude: Math.abs(parsed.expectedValue),
+                    armed: true,
+                })
+            } catch (error) {
+                invalid.push({ effect: armed, modifier: null, index, reason: error.message })
             }
         }
     }
@@ -268,7 +303,7 @@ export function resolveIlarisMultipliers(context) {
 
     for (const effect of getEffects(context.actor)) {
         if (effect?.disabled || effect?.isSuppressed) continue
-        const source = effectSource(effect)
+        const source = getIlarisModifierSource(effect)
         for (const [index, modifier] of toArray(effect?.system?.ilarisModifiers).entries()) {
             if (modifier?.operation !== IlarisModifierOperation.Multiply) continue
             if (!modifierMatchesContext(modifier, context)) continue

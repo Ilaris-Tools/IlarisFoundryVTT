@@ -6,14 +6,61 @@ import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
     captureDiceRandomUniform,
+    clearChatLog,
     closeOpenApplications,
     createE2ESession,
+    enableTargetSelectionForTest,
     foundryConfig,
     loginAndJoinWorld,
     openActorSheet,
+    openChatSidebar,
+    openMeleeAttackDialogForWeapon,
     restoreActorFromDefaultSnapshot,
     restoreDiceRandomUniform,
+    restoreFoundrySetting,
 } from '../../shared/fixtures/foundry'
+
+async function clickSummaryWithFallback(page: import('@playwright/test').Page, selector: string) {
+    const summary = page.locator(selector).last()
+    await expect(summary).toBeVisible({ timeout: 10000 })
+    const clickedNormally = await summary
+        .click({ timeout: 2500 })
+        .then(() => true)
+        .catch(() => false)
+    if (clickedNormally) return
+
+    await summary.evaluate((element) => {
+        element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
+}
+
+async function setCombatDialogMinimized(
+    page: import('@playwright/test').Page,
+    dialogId: string,
+    minimized: boolean,
+) {
+    await page.evaluate(
+        async ({ id, minimized: shouldMinimize }) => {
+            const app = Array.from((window as any)._ilarisCombatDialogs?.values() ?? []).find(
+                (candidate: any) => candidate.element?.id === id,
+            ) as any
+            if (!app) throw new Error(`Kampfdialog ${id} wurde nicht gefunden.`)
+            if (shouldMinimize) await app.minimize()
+            else await app.maximize()
+        },
+        { id: dialogId, minimized },
+    )
+    await expect
+        .poll(() =>
+            page.evaluate((id) => {
+                const app = Array.from((window as any)._ilarisCombatDialogs?.values() ?? []).find(
+                    (candidate: any) => candidate.element?.id === id,
+                ) as any
+                return Boolean(app?.minimized)
+            }, dialogId),
+        )
+        .toBe(minimized)
+}
 
 test('Ignisphaero detonates by owner action, concentration loss, and duration expiry', async ({
     browser,
@@ -195,9 +242,11 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
         const actionBox = await sphereSheet.locator('.spell-sphere-action').boundingBox()
         expect(headerBox?.y).toBeLessThan(blastBox!.y)
         expect(blastBox?.y).toBeLessThan(actionBox!.y)
-        const actionOrder = await sphereSheet.locator('.spell-sphere-action').evaluate((element) =>
-            Array.from(element.querySelectorAll('button')).map((entry) => entry.dataset.action),
-        )
+        const actionOrder = await sphereSheet
+            .locator('.spell-sphere-action')
+            .evaluate((element) =>
+                Array.from(element.querySelectorAll('button')).map((entry) => entry.dataset.action),
+            )
         expect(actionOrder.indexOf('toggleSpherePreview')).toBeLessThan(
             actionOrder.indexOf('detonateSphere'),
         )
@@ -206,7 +255,10 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
         )
         await previewButton.click()
         await expect(previewButton).toHaveAttribute('aria-pressed', 'true')
-        await gm.evaluate((sphereId) => game.actors?.get(sphereId)?.sheet?.render(false), fixture.sphereId)
+        await gm.evaluate(
+            (sphereId) => game.actors?.get(sphereId)?.sheet?.render(false),
+            fixture.sphereId,
+        )
         await expect(previewButton).toHaveAttribute('aria-pressed', 'true')
         const initialPreview = await gm.evaluate(({ sphereId, sphereTokenId }) => {
             const scene = canvas.scene as any
@@ -223,21 +275,55 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
                 count: canvas.interface.children.filter(
                     (child: any) => child.name === 'ilaris-spell-sphere-blast-preview',
                 ).length,
-                bounds: bounds && { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height },
+                bounds: bounds && {
+                    x: bounds.x,
+                    y: bounds.y,
+                    width: bounds.width,
+                    height: bounds.height,
+                },
+                gridless: scene.grid.isGridless,
+                labels:
+                    graphic?.children.map((child: any) => ({
+                        text: child.text,
+                        x: child.position.x,
+                        y: child.position.y,
+                    })) || [],
                 center,
                 radius:
-                    Number(sphere?.flags?.ilaris?.spellSphere?.diceCount) *
-                    Number(sphere?.flags?.ilaris?.spellSphere?.profile?.stepDistance) *
-                    (canvas.scene as any).grid.size /
+                    (Number(sphere?.flags?.ilaris?.spellSphere?.diceCount) *
+                        Number(sphere?.flags?.ilaris?.spellSphere?.profile?.stepDistance) *
+                        (canvas.scene as any).grid.size) /
                     (canvas.scene as any).grid.distance,
                 templateCount: scene.templates.size,
             }
         }, fixture)
         expect(initialPreview.count).toBe(1)
         expect(initialPreview.bounds).not.toBeNull()
-        expect(Math.abs(initialPreview.bounds!.x + initialPreview.bounds!.width / 2 - initialPreview.center.x)).toBeLessThan(2)
-        expect(Math.abs(initialPreview.bounds!.y + initialPreview.bounds!.height / 2 - initialPreview.center.y)).toBeLessThan(2)
-        expect(Math.abs(initialPreview.bounds!.width - initialPreview.radius * 2)).toBeLessThan(8)
+        if (initialPreview.gridless) {
+            expect(
+                Math.abs(
+                    initialPreview.bounds!.x +
+                        initialPreview.bounds!.width / 2 -
+                        initialPreview.center.x,
+                ),
+            ).toBeLessThan(2)
+            expect(
+                Math.abs(
+                    initialPreview.bounds!.y +
+                        initialPreview.bounds!.height / 2 -
+                        initialPreview.center.y,
+                ),
+            ).toBeLessThan(2)
+            expect(Math.abs(initialPreview.bounds!.width - initialPreview.radius * 2)).toBeLessThan(
+                8,
+            )
+        } else {
+            expect(initialPreview.labels.length).toBeGreaterThan(0)
+            expect(initialPreview.labels.map((entry: any) => entry.text)).toContain('4W6')
+            expect(initialPreview.labels.every((entry: any) => /^[1-4]W6$/.test(entry.text))).toBe(
+                true,
+            )
+        }
         expect(initialPreview.templateCount).toBe(templateCountBeforePreview)
         await gm.screenshot({ path: 'test-results/e2e-051-ignisphaero-preview.png' })
         await previewButton.click()
@@ -297,9 +383,16 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
                     ) as any
                     const bounds = graphic?.getLocalBounds()
                     const center = token?.getCenterPoint()
-                    return bounds && center
-                        ? Math.abs(bounds.x + bounds.width / 2 - center.x)
-                        : null
+                    if (!bounds || !center) return null
+                    if (scene.grid.isGridless)
+                        return Math.abs(bounds.x + bounds.width / 2 - center.x)
+                    const labels = graphic.children.map((child: any) => ({
+                        text: child.text,
+                        x: child.position.x,
+                        y: child.position.y,
+                    }))
+                    const centerLabel = labels.find((label: any) => label.text === '4W6')
+                    return centerLabel ? Math.abs(centerLabel.x - center.x) : null
                 }, fixture),
             )
             .toBeLessThan(2)
@@ -1223,15 +1316,15 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
             (id) => Number((game.actors?.get(id) as any)?.system?.gesundheit?.wunden),
             fixture.casterId,
         )
-        const visibleDisturbanceDialogs = gm.locator(
-            '.application.ilaris.fertigkeit-dialog:visible',
-        ).filter({
-            has: gm.locator('.window-header .window-title', {
-                hasText: /^Widerstandsprobe: Selbstbeherrschung \(gegen Konzentration\)/,
-            }),
-        })
-        const disturbanceDialogIdsBefore = await visibleDisturbanceDialogs.evaluateAll(
-            (dialogs) => dialogs.map((dialog) => dialog.id),
+        const visibleDisturbanceDialogs = gm
+            .locator('.application.ilaris.fertigkeit-dialog:visible')
+            .filter({
+                has: gm.locator('.window-header .window-title', {
+                    hasText: /^Widerstandsprobe: Selbstbeherrschung \(gegen Konzentration\)/,
+                }),
+            })
+        const disturbanceDialogIdsBefore = await visibleDisturbanceDialogs.evaluateAll((dialogs) =>
+            dialogs.map((dialog) => dialog.id),
         )
         await gm.evaluate(
             async ({ casterId, damage }) => {
@@ -1240,7 +1333,7 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
                     await import('/systems/Ilaris/scripts/combat/dialogs/shared-dialog-helpers.js')
                 await _applyDamageDirectly(caster, damage, 'PROFAN', true, {})
             },
-            { casterId: fixture.casterId, damage: woundThreshold },
+            { casterId: fixture.casterId, damage: 0 },
         )
         await expect
             .poll(() =>
@@ -1256,20 +1349,32 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
                     await import('/systems/Ilaris/scripts/combat/dialogs/shared-dialog-helpers.js')
                 await _applyDamageDirectly(caster, damage, 'PROFAN', true, {})
             },
-            { casterId: fixture.casterId, damage: woundThreshold + 1 },
+            { casterId: fixture.casterId, damage: woundThreshold },
         )
-        await expect(visibleDisturbanceDialogs).toHaveCount(
-            disturbanceDialogIdsBefore.length + 1,
+        await expect(visibleDisturbanceDialogs).toHaveCount(disturbanceDialogIdsBefore.length + 1)
+        // A second independently delivered positive hit must request its own
+        // check even while the first disturbance dialog is still open.
+        await gm.evaluate(
+            async ({ casterId, damage }) => {
+                const caster = game.actors?.get(casterId) as any
+                const { _applyDamageDirectly } =
+                    await import('/systems/Ilaris/scripts/combat/dialogs/shared-dialog-helpers.js')
+                await _applyDamageDirectly(caster, damage, 'PROFAN', true, {})
+            },
+            { casterId: fixture.casterId, damage: 1 },
         )
+        await expect(visibleDisturbanceDialogs).toHaveCount(disturbanceDialogIdsBefore.length + 2)
         const disturbanceDialogIdsAfter = await visibleDisturbanceDialogs.evaluateAll((dialogs) =>
             dialogs.map((dialog) => dialog.id),
         )
         const newDisturbanceDialogIds = disturbanceDialogIdsAfter.filter(
             (id) => !disturbanceDialogIdsBefore.includes(id),
         )
-        expect(disturbanceDialogIdsAfter).toHaveLength(disturbanceDialogIdsBefore.length + 1)
-        expect(newDisturbanceDialogIds).toHaveLength(1)
-        const disturbanceDialog = gm.locator(`[id="${newDisturbanceDialogIds[0]}"]`)
+        expect(disturbanceDialogIdsAfter).toHaveLength(disturbanceDialogIdsBefore.length + 2)
+        expect(newDisturbanceDialogIds).toHaveLength(2)
+        // The second request is the topmost window; both independent
+        // requests have already been asserted above.
+        const disturbanceDialog = gm.locator(`[id="${newDisturbanceDialogIds[1]}"]`)
         await expect(disturbanceDialog).toBeVisible()
         await expect(disturbanceDialog.locator('.window-header .window-title')).toHaveText(
             /^Widerstandsprobe: Selbstbeherrschung \(gegen Konzentration\)/,
@@ -1281,7 +1386,7 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
                     fixture.casterId,
                 ),
             )
-            .toBe(casterWoundsBefore + 1)
+            .toBe(casterWoundsBefore)
         await disturbanceDialog.locator('input[id^="modifikator-"]').fill('-100')
         await gm.evaluate(() => {
             ;(CONFIG.Dice as any).randomUniform = () => 0.01
@@ -1396,3 +1501,626 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
         ])
     }
 })
+
+for (const mode of ['normal', 'success', 'failure', 'cancel', 'multiple'] as const) {
+    test(`visible melee damage below WS* concentration check: ${mode}`, async ({ browser }) => {
+        test.setTimeout(120000)
+        const session = await createE2ESession(browser)
+        const page = session.page
+        const diagnostics: string[] = []
+        let diagnosticStage = 'login and fixture setup'
+        page.on('pageerror', (error) =>
+            diagnostics.push(`pageerror: ${error.stack || error.message}`),
+        )
+        page.on('console', (message) => {
+            if (['warning', 'error'].includes(message.type()))
+                diagnostics.push(`${diagnosticStage}: console ${message.type()}: ${message.text()}`)
+        })
+
+        let attackerSnapshot: ActorDefaultSnapshot | null = null
+        let defenderSnapshot: ActorDefaultSnapshot | null = null
+        let targetSelectionSetting: Awaited<
+            ReturnType<typeof enableTargetSelectionForTest>
+        > | null = null
+        let concentrationEffectId: string | null = null
+        let targetTokenId: string | null = null
+        try {
+            await loginAndJoinWorld(page, foundryConfig)
+            diagnosticStage = 'baseline and snapshots'
+            await assertE2EBaseline(page)
+            await clearChatLog(page)
+            attackerSnapshot = await captureActorDefaultSnapshot(page, 'HatAlles')
+            defenderSnapshot = await captureActorDefaultSnapshot(page, 'Testlauf-Held')
+            await captureDiceRandomUniform(page)
+            targetSelectionSetting = await enableTargetSelectionForTest(page)
+
+            diagnosticStage = 'fixture creation'
+            const fixture = await page.evaluate(async (fallback) => {
+                const scene = canvas.scene as any
+                const attacker = game.actors?.getName('HatAlles') as any
+                const defender = game.actors?.getName('Testlauf-Held') as any
+                const attackerToken = attacker?.getActiveTokens?.()[0] as any
+                const weapon =
+                    attacker?.items.find(
+                        (item: any) =>
+                            item.type === 'nahkampfwaffe' &&
+                            (item.system?.schadenstyp ?? '').toUpperCase() !== 'STUMPF',
+                    ) ?? attacker?.items.find((item: any) => item.type === 'nahkampfwaffe')
+                const threshold = Number(
+                    defender?.type === 'kreatur'
+                        ? (defender.system?.kampfwerte?.ws_stern ?? defender.system?.kampfwerte?.ws)
+                        : defender?.system?.abgeleitete?.ws_stern,
+                )
+                if (
+                    !scene ||
+                    !attacker ||
+                    !attackerToken ||
+                    !defender ||
+                    !weapon ||
+                    !(threshold > 1)
+                )
+                    throw new Error(
+                        'Sichtbarer Konzentrations-Schadenstest benötigt Szene, Akteure, Waffe und WS* > 1.',
+                    )
+
+                // The canonical test-world actor has a legacy placeholder weapon
+                // property named "Test". Remove that invalid source entry from its
+                // melee weapons before preparing the damage fixture; the actor
+                // snapshot restores the original Items during teardown.
+                const weaponUpdates = attacker.items
+                    .filter((item: any) => item.type === 'nahkampfwaffe')
+                    .flatMap((item: any) => {
+                        const eigenschaften = Array.isArray(item.system?.eigenschaften)
+                            ? item.system.eigenschaften
+                            : Object.values(item.system?.eigenschaften || {})
+                        const filtered = eigenschaften.filter(
+                            (eigenschaft: any) =>
+                                (typeof eigenschaft === 'string'
+                                    ? eigenschaft
+                                    : eigenschaft?.key) !== 'Test',
+                        )
+                        const changes: any = {}
+                        if (filtered.length !== eigenschaften.length)
+                            changes['system.eigenschaften'] = filtered
+                        if (item.id === weapon.id) changes['system.tp'] = '1'
+                        return Object.keys(changes).length ? [{ _id: item.id, ...changes }] : []
+                    })
+                if (weaponUpdates.length)
+                    await attacker.updateEmbeddedDocuments('Item', weaponUpdates)
+                const expectedDamage =
+                    Number(weapon.system?.tp) + Number(weapon.system?.computed?.schadenBonus ?? 0)
+                const grid = canvas.grid.size
+                const [targetToken] = await scene.createEmbeddedDocuments('Token', [
+                    {
+                        name: 'E2E Konzentrationsziel linked',
+                        actorId: defender.id,
+                        actorLink: true,
+                        x: attackerToken.document.x + grid * 2,
+                        y: attackerToken.document.y,
+                        width: 1,
+                        height: 1,
+                    },
+                ])
+                await canvas.ready
+                const linkedTargetActor = targetToken.actor as any
+                if (!targetToken.actorLink || linkedTargetActor?.uuid !== defender.uuid)
+                    throw new Error('E2E-Zieltoken ist nicht mit dem World-Actor verknüpft.')
+
+                // Match E2E-048's Willenskraft setup. The derived profan skill list
+                // requires both the parent Fertigkeit and its Willenskraft talent;
+                // add only missing source Items so the actor snapshot can restore
+                // the original embedded Item set in teardown.
+                const skillPack = game.packs?.get('Ilaris.fertigkeiten-und-talente') as any
+                const skillDocuments = (await skillPack?.getDocuments()) as any[] | undefined
+                const willenskraftSource = skillDocuments?.find(
+                    (item: any) => item.type === 'talent' && item.name === 'Willenskraft',
+                )
+                const skillName = willenskraftSource?.system?.fertigkeit
+                const skillSource = skillDocuments?.find(
+                    (item: any) => item.type === 'fertigkeit' && item.name === skillName,
+                )
+                if (!willenskraftSource || !skillName || !skillSource)
+                    throw new Error(
+                        'Kompendium benötigt Selbstbeherrschung mit Talent Willenskraft.',
+                    )
+                const missingSkillItems = [] as any[]
+                if (
+                    !linkedTargetActor.items.some(
+                        (item: any) => item.type === 'fertigkeit' && item.name === skillName,
+                    )
+                ) {
+                    const source = skillSource.toObject()
+                    delete source._id
+                    missingSkillItems.push(source)
+                }
+                if (
+                    !linkedTargetActor.items.some(
+                        (item: any) =>
+                            item.type === 'talent' &&
+                            item.name === 'Willenskraft' &&
+                            item.system?.fertigkeit === skillName,
+                    )
+                ) {
+                    const source = willenskraftSource.toObject()
+                    delete source._id
+                    missingSkillItems.push(source)
+                }
+                if (fallback) {
+                    const ids = linkedTargetActor.items
+                        .filter(
+                            (item: any) => item.type === 'talent' && item.name === 'Willenskraft',
+                        )
+                        .map((item: any) => item.id)
+                    if (ids.length) await linkedTargetActor.deleteEmbeddedDocuments('Item', ids)
+                } else if (missingSkillItems.length)
+                    await linkedTargetActor.createEmbeddedDocuments('Item', missingSkillItems)
+
+                const applicationId = foundry.utils.randomID(16)
+                const [effect] = await linkedTargetActor.createEmbeddedDocuments('ActiveEffect', [
+                    {
+                        name: 'E2E sichtbare Konzentration',
+                        icon: 'icons/magic/control/silhouette-hold-change-blue.webp',
+                        disabled: false,
+                        flags: {
+                            ilaris: {
+                                concentration: {
+                                    casterUuid: linkedTargetActor.uuid,
+                                    applicationId,
+                                },
+                            },
+                        },
+                    },
+                ])
+                return {
+                    weaponName: weapon.name,
+                    defenderId: linkedTargetActor.id,
+                    targetTokenId: targetToken.id,
+                    targetActorUuid: linkedTargetActor.uuid,
+                    damageFormula: weapon.getTp(),
+                    expectedDamage,
+                    threshold,
+                    woundsBefore: Number(linkedTargetActor.system?.gesundheit?.wunden ?? 0),
+                    effectId: effect.id,
+                    tokenId: targetToken.id,
+                }
+            }, mode !== 'normal')
+            concentrationEffectId = fixture.effectId
+            targetTokenId = fixture.tokenId
+            expect(fixture.threshold).toBeGreaterThan(1)
+            diagnosticStage = 'visible attack and damage'
+            expect(fixture.expectedDamage).toBeGreaterThan(0)
+            expect(fixture.expectedDamage).toBeLessThanOrEqual(fixture.threshold)
+
+            const actorSheet = await openActorSheet(page, 'HatAlles')
+            await openMeleeAttackDialogForWeapon(actorSheet, fixture.weaponName)
+            const attackDialog = page.locator('.application.angriff-dialog').last()
+            await expect(attackDialog).toBeVisible()
+            await actorSheet.locator('.window-header button[data-action="close"]').click()
+            await expect(actorSheet).toBeHidden()
+            const attackDialogId = await attackDialog.getAttribute('id')
+            expect(attackDialogId).toBeTruthy()
+            await attackDialog.locator('[data-action="showNearby"]').first().click()
+            const targetDialog = page
+                .locator('.target-selection-dialog, .window-app.target-sel, .dialog.target-sel')
+                .last()
+            await expect(targetDialog).toBeVisible({ timeout: 10000 })
+            const targetRow = targetDialog
+                .locator('.target-sel-row')
+                .filter({ hasText: 'E2E Konzentrationsziel linked' })
+                .first()
+            await expect(targetRow).toBeVisible()
+            await targetRow.click()
+            await expect(targetRow).toHaveClass(/selected/)
+            await targetDialog.locator('button.submit').click()
+            await expect(targetDialog).toBeHidden()
+            const targetResolution = await page.evaluate(
+                async ({ dialogId, targetTokenId }) => {
+                    const dialog = Array.from(
+                        (window as any)._ilarisCombatDialogs?.values() ?? [],
+                    ).find((candidate: any) => candidate.element?.id === dialogId) as any
+                    const target = dialog?.selectedActors?.find(
+                        (entry: any) => entry.tokenId === targetTokenId,
+                    )
+                    const { resolveTargetActorForDamage } =
+                        await import('/systems/Ilaris/scripts/combat/dialogs/shared-dialog-helpers.js')
+                    const resolved = resolveTargetActorForDamage(target)
+                    return {
+                        selectedTokenId: target?.tokenId,
+                        selectedActorId: target?.actorId,
+                        tokenActorLink:
+                            resolved.targetToken?.document?.actorLink ??
+                            resolved.targetToken?.actorLink ??
+                            null,
+                        resolvedActorId: resolved.targetActor?.id ?? null,
+                        resolvedActorUuid: resolved.targetActor?.uuid ?? null,
+                        effectId: resolved.targetActor?.effects?.find(
+                            (effect: any) => effect.name === 'E2E sichtbare Konzentration',
+                        )?.id,
+                        concentration: resolved.targetActor?.effects?.find(
+                            (effect: any) => effect.name === 'E2E sichtbare Konzentration',
+                        )?.flags?.ilaris?.concentration,
+                        hasWillenskraft: Boolean(
+                            (
+                                resolved.targetActor?.profan?.fertigkeiten ||
+                                resolved.targetActor?.system?.profan?.fertigkeiten ||
+                                []
+                            ).find((skill: any) =>
+                                skill?.name === 'Willenskraft'
+                                    ? true
+                                    : skill?.system?.talente?.some(
+                                          (talent: any) => talent?.name === 'Willenskraft',
+                                      ),
+                            ),
+                        ),
+                    }
+                },
+                { dialogId: attackDialogId!, targetTokenId: fixture.targetTokenId },
+            )
+            expect(targetResolution).toMatchObject({
+                selectedTokenId: fixture.targetTokenId,
+                selectedActorId: fixture.defenderId,
+                tokenActorLink: true,
+                resolvedActorId: fixture.defenderId,
+                resolvedActorUuid: fixture.targetActorUuid,
+                effectId: fixture.effectId,
+                concentration: {
+                    casterUuid: fixture.targetActorUuid,
+                },
+                hasWillenskraft: mode === 'normal',
+            })
+
+            const messagesBeforeAttack = await page.evaluate(() => game.messages.contents.length)
+            await page.evaluate(() => {
+                CONFIG.Dice.randomUniform = () => 0.01
+            })
+            const messagesBeforeDefense = await page.evaluate(() => game.messages.contents.length)
+            await clickSummaryWithFallback(
+                page,
+                '.application.angriff-dialog .modifier-summary.attack-summary.clickable-summary[data-action="angreifen"]',
+            )
+            await page.waitForFunction(
+                ({ baseline, defenderId }) =>
+                    game.messages.contents
+                        .slice(baseline)
+                        .some(
+                            (message: any) =>
+                                message.flags?.Ilaris?.defensePrompt &&
+                                message.flags?.Ilaris?.targetActorId === defenderId,
+                        ),
+                { baseline: messagesBeforeAttack, defenderId: fixture.defenderId },
+                { timeout: 20000 },
+            )
+            const defenseMessageId = await page.evaluate(
+                ({ baseline, defenderId }) => {
+                    const message = game.messages.contents
+                        .slice(baseline)
+                        .find(
+                            (entry: any) =>
+                                entry.flags?.Ilaris?.defensePrompt &&
+                                entry.flags?.Ilaris?.targetActorId === defenderId,
+                        ) as any
+                    return message?.id ?? null
+                },
+                { baseline: messagesBeforeAttack, defenderId: fixture.defenderId },
+            )
+            expect(defenseMessageId).toBeTruthy()
+            // The documented AppV2 minimize method collapses the overlapping attack
+            // window while the visible defense control is used. Restore it after
+            // the defense roll so damage is still applied through its visible UI.
+            await setCombatDialogMinimized(page, attackDialogId!, true)
+            await page.evaluate(() => {
+                CONFIG.Dice.randomUniform = () => 0.99
+            })
+            const defensePrompt = page
+                .locator(
+                    `.chat-message[data-message-id="${defenseMessageId}"] .defend-button[data-attack-type="melee"]`,
+                )
+                .first()
+            await expect(defensePrompt).toBeVisible()
+            await defensePrompt.click()
+            const defenseDialog = page
+                .locator('.application.angriff-dialog')
+                .filter({ hasText: 'Verteidigung gegen HatAlles' })
+                .last()
+            await expect(defenseDialog).toBeVisible({ timeout: 15000 })
+            await clickSummaryWithFallback(
+                page,
+                '.application.angriff-dialog .modifier-summary.defense-summary.clickable-summary[data-action="verteidigen"]',
+            )
+            await openChatSidebar(page)
+            await expect(
+                page.locator('#chat .chat-message').filter({ hasText: 'Kampfergebnis' }).last(),
+            ).toBeVisible({ timeout: 20000 })
+            const resolutionContent = await page.evaluate((baseline) => {
+                const resolution = game.messages.contents
+                    .slice(baseline)
+                    .reverse()
+                    .find((message: any) =>
+                        String(message.content ?? '').includes('attack-resolution'),
+                    )
+                return String(resolution?.content ?? '')
+            }, messagesBeforeDefense)
+            expect(resolutionContent).toContain('Kampfergebnis')
+            expect(resolutionContent).toContain('durchbricht die Verteidigung')
+            await setCombatDialogMinimized(page, attackDialogId!, false)
+
+            const dialogs = page.locator('.application.ilaris.fertigkeit-dialog:visible').filter({
+                has: page.locator('.window-header .window-title', {
+                    hasText:
+                        mode === 'normal'
+                            ? /^Widerstandsprobe: Selbstbeherrschung \(gegen Konzentration\)/
+                            : /^Widerstandsprobe: Willenskraft \(gegen Konzentration\)/,
+                }),
+            })
+            const dialogIdsBeforeDamage = await dialogs.evaluateAll((elements) =>
+                elements.map((element) => element.id),
+            )
+            const damageSummary = page
+                .locator(
+                    '.application.angriff-dialog .modifier-summary.damage-summary.clickable-summary[data-action="schaden"]',
+                )
+                .last()
+            await expect(damageSummary).toBeVisible()
+            const messagesBeforeDamage = await page.evaluate(() => game.messages.contents.length)
+            await clickSummaryWithFallback(
+                page,
+                '.application.angriff-dialog .modifier-summary.damage-summary.clickable-summary[data-action="schaden"]',
+            )
+            await page.waitForFunction(
+                (baseline) =>
+                    game.messages.contents
+                        .slice(baseline)
+                        .some((message: any) => String(message.flavor ?? '').includes('Schaden (')),
+                messagesBeforeDamage,
+                { timeout: 20000 },
+            )
+            if (mode !== 'normal') {
+                const fallbackDialog = page
+                    .locator('.application')
+                    .filter({
+                        has: page.locator('input[name="pw"]'),
+                    })
+                    .last()
+                await expect(fallbackDialog).toBeVisible()
+                await expect(fallbackDialog).toContainText('keine Willenskraft')
+                if (mode === 'multiple') {
+                    const firstId = await fallbackDialog.getAttribute('id')
+                    if (!firstId) throw new Error('Fallback dialog has no ID')
+                    await page.evaluate(async (id) => {
+                        const app = foundry.applications.instances.get(id) as any
+                        if (!app) throw new Error('Fallback application missing')
+                        await app.minimize()
+                    }, firstId)
+                    await clickSummaryWithFallback(
+                        page,
+                        '.application.angriff-dialog .modifier-summary.damage-summary.clickable-summary[data-action="schaden"]',
+                    )
+                    const fallbacks = page
+                        .locator('.application')
+                        .filter({ has: page.locator('input[name="pw"]') })
+                    await expect(fallbacks).toHaveCount(2)
+                    const second = fallbacks.last()
+                    await expect(second).toBeVisible()
+                    expect(
+                        await page.evaluate(
+                            ({ defenderId, effectId }) =>
+                                Boolean(game.actors.get(defenderId)?.effects.get(effectId)),
+                            { defenderId: fixture.defenderId, effectId: fixture.effectId },
+                        ),
+                    ).toBe(true)
+                    await second.locator('.window-header button[data-action="close"]').click()
+                    await page.evaluate(async (id) => {
+                        await (foundry.applications.instances.get(id) as any)?.maximize()
+                    }, firstId)
+                    await page
+                        .locator(`[id="${firstId}"] .window-header button[data-action="close"]`)
+                        .click()
+                    await expect(fallbacks).toHaveCount(0)
+                    await expect(dialogs).toHaveCount(dialogIdsBeforeDamage.length)
+                    expect(
+                        await page.evaluate(
+                            ({ defenderId, effectId }) =>
+                                Boolean(game.actors.get(defenderId)?.effects.get(effectId)),
+                            { defenderId: fixture.defenderId, effectId: fixture.effectId },
+                        ),
+                    ).toBe(true)
+                    expect(diagnostics.map((entry) => entry.trim())).toEqual([
+                        'visible attack and damage: console warning: Die Konzentrationsprobe wurde nicht gewürfelt und muss manuell abgewickelt werden.',
+                        'visible attack and damage: console warning: Die Konzentrationsprobe wurde nicht gewürfelt und muss manuell abgewickelt werden.',
+                    ])
+                    return
+                }
+                if (mode === 'cancel') {
+                    await fallbackDialog
+                        .locator('.window-header button[data-action="close"]')
+                        .click()
+                    await expect(fallbackDialog).toBeHidden()
+                    await expect(
+                        page.locator('#notifications .notification.warning'),
+                    ).toContainText(
+                        'Die Konzentrationsprobe wurde nicht gewürfelt und muss manuell abgewickelt werden.',
+                    )
+                    await expect(dialogs).toHaveCount(dialogIdsBeforeDamage.length)
+                    expect(
+                        await page.evaluate(
+                            ({ defenderId, effectId }) =>
+                                Boolean(game.actors.get(defenderId)?.effects.get(effectId)),
+                            { defenderId: fixture.defenderId, effectId: fixture.effectId },
+                        ),
+                    ).toBe(true)
+                    expect(diagnostics.map((entry) => entry.trim())).toEqual([
+                        'visible attack and damage: console warning: Die Konzentrationsprobe wurde nicht gewürfelt und muss manuell abgewickelt werden.',
+                    ])
+                    return
+                }
+                if (mode === 'success')
+                    await fallbackDialog.screenshot({
+                        path: 'openspec/changes/trigger-concentration-check-on-any-damage/evidence/gm-pw-input.png',
+                    })
+                await fallbackDialog
+                    .locator('input[name="pw"]')
+                    .fill(mode === 'success' ? '100' : '-100')
+                await fallbackDialog.getByRole('button', { name: 'Probe öffnen' }).click()
+            }
+            await expect(dialogs)
+                .toHaveCount(dialogIdsBeforeDamage.length + 1, { timeout: 15000 })
+                .catch(async (error) => {
+                    const detail = await page.evaluate(
+                        ({ dialogId, defenderId, baseline }) => {
+                            const dialog = Array.from(
+                                (window as any)._ilarisCombatDialogs?.values() ?? [],
+                            ).find((candidate: any) => candidate.element?.id === dialogId) as any
+                            const defender = game.actors?.get(defenderId) as any
+                            return {
+                                selectedActors: dialog?.selectedActors,
+                                damageType: dialog?.damageType,
+                                effects: defender?.effects?.map((effect: any) => ({
+                                    id: effect.id,
+                                    concentration: effect.flags?.ilaris?.concentration,
+                                })),
+                                messages: game.messages.contents
+                                    .slice(baseline)
+                                    .map((message: any) => ({
+                                        flavor: message.flavor,
+                                        total: message.rolls?.[0]?.total,
+                                        content: message.content,
+                                    })),
+                            }
+                        },
+                        {
+                            dialogId: attackDialogId,
+                            defenderId: fixture.defenderId,
+                            baseline: messagesBeforeDamage,
+                        },
+                    )
+                    console.error('E2E visible damage diagnostics:', JSON.stringify(detail))
+                    throw error
+                })
+            const disturbanceDialog = dialogs.last()
+            await expect(disturbanceDialog).toBeVisible()
+            await expect(disturbanceDialog.locator('.window-header .window-title')).toHaveText(
+                mode === 'normal'
+                    ? /^Widerstandsprobe: Selbstbeherrschung \(gegen Konzentration\)/
+                    : /^Widerstandsprobe: Willenskraft \(gegen Konzentration\)/,
+            )
+            await expect(disturbanceDialog.locator('.modifier-item.difficulty')).toContainText('16')
+            if (mode === 'success')
+                await disturbanceDialog.screenshot({
+                    path: 'openspec/changes/trigger-concentration-check-on-any-damage/evidence/gm-check.png',
+                })
+
+            const damageOutcome = await page.evaluate(
+                ({ baseline, defenderId }) => {
+                    const message = game.messages.contents
+                        .slice(baseline)
+                        .reverse()
+                        .find((entry: any) =>
+                            String(entry.flavor ?? '').includes('Schaden ('),
+                        ) as any
+                    const defender = game.actors?.get(defenderId) as any
+                    return {
+                        total: Number(message?.rolls?.[0]?.total),
+                        formula: String(message?.rolls?.[0]?.formula ?? ''),
+                        wounds: Number(defender?.system?.gesundheit?.wunden ?? 0),
+                    }
+                },
+                { baseline: messagesBeforeDamage, defenderId: fixture.defenderId },
+            )
+            expect(damageOutcome.formula.replace(/\s/g, '')).toBe(
+                fixture.damageFormula.replace(/\s/g, ''),
+            )
+            expect(damageOutcome.total).toBe(fixture.expectedDamage)
+            expect(damageOutcome.total).toBeGreaterThan(0)
+            expect(damageOutcome.total).toBeLessThanOrEqual(fixture.threshold)
+            expect(damageOutcome.wounds).toBe(fixture.woundsBefore)
+            if (mode !== 'normal') {
+                const messagesBeforeCheck = await page.evaluate(() => game.messages.contents.length)
+                await page.evaluate(() => {
+                    CONFIG.Dice.randomUniform = () => 0.99
+                })
+                await disturbanceDialog.locator('[data-action="previewClick"]').click()
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            (baseline) =>
+                                game.messages.contents
+                                    .slice(baseline)
+                                    .some((message: any) => message.rolls?.length),
+                            messagesBeforeCheck,
+                        ),
+                    )
+                    .toBe(true)
+                const total = await page.evaluate(
+                    (baseline) =>
+                        game.messages.contents
+                            .slice(baseline)
+                            .find((message: any) => message.rolls?.length)?.rolls[0].total,
+                    messagesBeforeCheck,
+                )
+                if (mode === 'success') expect(total).toBeGreaterThanOrEqual(16)
+                else expect(total).toBeLessThan(16)
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            ({ defenderId, effectId }) =>
+                                Boolean(game.actors.get(defenderId)?.effects.get(effectId)),
+                            { defenderId: fixture.defenderId, effectId: fixture.effectId },
+                        ),
+                    )
+                    .toBe(mode === 'success')
+            }
+            expect(diagnostics).toEqual([])
+        } finally {
+            await runE2ECleanups([
+                {
+                    name: 'concentration fixture effect',
+                    run: () =>
+                        concentrationEffectId
+                            ? page.evaluate(async (id) => {
+                                  const actor = game.actors?.getName('Testlauf-Held') as any
+                                  if (actor?.effects.get(id))
+                                      await actor.deleteEmbeddedDocuments('ActiveEffect', [id])
+                              }, concentrationEffectId)
+                            : Promise.resolve(),
+                },
+                {
+                    name: 'linked concentration target token',
+                    run: () =>
+                        targetTokenId
+                            ? page.evaluate(async (id) => {
+                                  const scene = canvas.scene as any
+                                  if (scene?.tokens.get(id))
+                                      await scene.deleteEmbeddedDocuments('Token', [id])
+                              }, targetTokenId)
+                            : Promise.resolve(),
+                },
+                {
+                    name: 'defender snapshot',
+                    run: () =>
+                        defenderSnapshot
+                            ? restoreActorFromDefaultSnapshot(page, defenderSnapshot)
+                            : Promise.resolve(),
+                },
+                {
+                    name: 'attacker snapshot',
+                    run: () =>
+                        attackerSnapshot
+                            ? restoreActorFromDefaultSnapshot(page, attackerSnapshot)
+                            : Promise.resolve(),
+                },
+                {
+                    name: 'target selection setting',
+                    run: () =>
+                        targetSelectionSetting
+                            ? restoreFoundrySetting(page, targetSelectionSetting)
+                            : Promise.resolve(),
+                },
+                { name: 'dice source', run: () => restoreDiceRandomUniform(page) },
+                { name: 'open applications', run: () => closeOpenApplications(page) },
+                { name: 'chat log', run: () => clearChatLog(page) },
+                { name: 'canonical E2E baseline', run: () => assertE2EBaseline(page) },
+                { name: 'GM session', run: () => session.close() },
+            ])
+        }
+    })
+}

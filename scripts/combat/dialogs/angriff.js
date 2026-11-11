@@ -8,7 +8,6 @@ import {
     callIlarisHookWithGlobalMirror,
 } from '../hooks/global_combat_hooks.js'
 import {
-    getArmedAttackBonus,
     getArmedAttackContext,
     getArmedDamageFormula,
     resolveArmedAttack,
@@ -25,6 +24,9 @@ import {
 } from '../armed-defense-resolution.js'
 
 export class AngriffDialog extends CombatDialog {
+    getIlarisAttackType() {
+        return 'melee'
+    }
     /** @override */
     static DEFAULT_OPTIONS = {
         ...super.DEFAULT_OPTIONS,
@@ -351,14 +353,14 @@ export class AngriffDialog extends CombatDialog {
 
     async _angreifenKlick() {
         if (callIlarisHookWithGlobalMirror('Ilaris.preAngriff', this) === false) return
+        this.startArmedAttackResolution()
         let diceFormula = this.getDiceFormula()
         await this.manoeverAuswaehlen()
         await this.updateManoeverMods()
         this.updateStatusMods()
         super.eigenschaftenText()
-        const ilaris = this.getIlarisModifierResult('at')
         this.armedAttackContext = getArmedAttackContext(this.actor, 'melee', this.item.id)
-        const armedAttackBonus = getArmedAttackBonus(this.armedAttackContext)
+        const ilaris = this.getIlarisModifierResult('at', this.armedAttackContext)
         const weaponEnchantment = getWeaponEnchantmentCombatContext(this.item, {
             banishmentAgainstSummoned: this.banishmentAgainstSummoned,
         })
@@ -371,7 +373,7 @@ export class AngriffDialog extends CombatDialog {
             ${signed(this.at_abzuege_mod)} \
             ${signed(this.item.actor.system.modifikatoren.nahkampfmod)} \
             ${signed(this.mod_at)} \
-            ${signed(ilaris.value)} ${signed(armedAttackBonus)} ${signed(weaponEnchantment.banishmentBonus)}`
+            ${signed(ilaris.value)} ${signed(weaponEnchantment.banishmentBonus)}`
 
         // Use the new evaluation function
         const rollResult = await evaluate_roll_with_crit(
@@ -386,6 +388,7 @@ export class AngriffDialog extends CombatDialog {
         rollResult.ilarisManeuverPreEffects = this._selectedManeuverPreEffects()
         if (this.selectedActors?.length)
             rollResult.ilarisArmedAttackResolution = registerArmedAttackResolution({
+                resolutionId: this.armedAttackResolutionId,
                 actor: this.actor,
                 context: this.armedAttackContext,
                 dialogId: this.dialogId,

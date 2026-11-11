@@ -1296,7 +1296,7 @@ describe('_applyDamageDirectly — Healing', () => {
     })
 
     it.each([false, true])(
-        'does not request a concentration disturbance when damage inflicts no wound in %s LEP mode',
+        'requests a concentration disturbance for positive subthreshold damage in %s LEP mode',
         async (lepSystem) => {
             global.game.settings.get.mockImplementation((_namespace, key) => {
                 if (key === 'lepSystem') return lepSystem
@@ -1307,9 +1307,34 @@ describe('_applyDamageDirectly — Healing', () => {
 
             await _applyDamageDirectly(targetActor, 5, 'PROFAN', false, {})
 
-            expect(concentrationLifecycle.requestConcentrationDisturbance).not.toHaveBeenCalled()
+            expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledTimes(1)
+            expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledWith(
+                targetActor,
+                0,
+            )
         },
     )
+
+    it('does not request a concentration disturbance for zero damage or healing', async () => {
+        targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+        // Zero is the damage amount after any upstream mitigation/zero-damage effects.
+        await _applyDamageDirectly(targetActor, 0, 'PROFAN', false, {})
+        await _applyDamageDirectly(targetActor, 5, 'HEALING_WOUND', false, {})
+
+        expect(concentrationLifecycle.requestConcentrationDisturbance).not.toHaveBeenCalled()
+    })
+
+    it('requests a concentration disturbance for subthreshold positive damage targeting Erschöpfung', async () => {
+        targetActor = createTargetActor({ erschoepfung: 0, ws: 5, wsStern: 5 })
+
+        await _applyDamageDirectly(targetActor, 5, 'STUMPF', false, {})
+
+        expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledWith(
+            targetActor,
+            0,
+        )
+    })
 
     it.each([false, true])(
         'requests one concentration disturbance with one wound in %s LEP mode',
@@ -1327,6 +1352,26 @@ describe('_applyDamageDirectly — Healing', () => {
             expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledWith(
                 targetActor,
                 1,
+            )
+        },
+    )
+
+    it.each([false, true])(
+        'passes the pre-LEP two-wound modifier in %s LEP mode',
+        async (lepSystem) => {
+            global.game.settings.get.mockImplementation((_namespace, key) => {
+                if (key === 'lepSystem') return lepSystem
+                if (key === 'damageTypes') return defaultDamageTypes
+                return undefined
+            })
+            targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+            await _applyDamageDirectly(targetActor, 11, 'PROFAN', false, {})
+
+            expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledTimes(1)
+            expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledWith(
+                targetActor,
+                2,
             )
         },
     )

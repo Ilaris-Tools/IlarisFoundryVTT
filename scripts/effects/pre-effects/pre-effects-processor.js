@@ -429,7 +429,13 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
                     castMessageId: context.castMessageId || '',
                 })
             } else if (appliedPreEffect.instant) {
-                await applyInstantPreEffect(targetActor, appliedPreEffect, maechtigeQs, speaker)
+                await applyInstantPreEffect(
+                    targetActor,
+                    appliedPreEffect,
+                    maechtigeQs,
+                    speaker,
+                    target,
+                )
             } else {
                 await createActiveEffectFromPreEffect(
                     targetActor,
@@ -484,7 +490,17 @@ async function sendResistPromptForEffect(
         target: {
             actorId: target?.actorId || targetActor.id,
             tokenId: target?.tokenId || '',
-            actorLink: target?.actorLink ?? true,
+            actorLink: target?.actorLink ?? !targetActor.isToken,
+            ...(target?.sceneId ||
+            targetActor.token?.parent?.id ||
+            (target?.tokenId && globalThis.canvas?.scene?.id)
+                ? {
+                      sceneId:
+                          target?.sceneId ||
+                          targetActor.token?.parent?.id ||
+                          globalThis.canvas.scene.id,
+                  }
+                : {}),
         },
         preEffectIndex,
         applicationId,
@@ -500,8 +516,15 @@ async function sendResistPromptForEffect(
 }
 
 /** Apply an instant pre-effect (direct damage). */
-export async function applyInstantPreEffect(targetActor, preEffect, maechtigeQs, speaker) {
-    const { _applyDamageDirectly } = await import('../../combat/dialogs/shared-dialog-helpers.js')
+export async function applyInstantPreEffect(
+    targetActor,
+    preEffect,
+    maechtigeQs,
+    speaker,
+    target = null,
+) {
+    const { _applyDamageDirectly, routeDamageToOwner } =
+        await import('../../combat/dialogs/shared-dialog-helpers.js')
 
     for (const change of toArray(preEffect.changes)) {
         const value = materializePreEffectValue(change, maechtigeQs)
@@ -514,13 +537,21 @@ export async function applyInstantPreEffect(targetActor, preEffect, maechtigeQs,
             console.warn('Ilaris | Failed to evaluate instant pre-effect formula:', value, error)
             resolvedValue = parseInt(value) || 0
         }
-        await _applyDamageDirectly(
-            targetActor,
+        const options = { suppressElementalSideEffect: change.suppressElementalSideEffect === true }
+        const needsRouting = targetActor.canUserModify?.(game.user, 'update') === false
+        const damageTarget = target || {
+            actorId: targetActor.id,
+            tokenId: targetActor.token?.id || null,
+            actorLink: !targetActor.isToken,
+            sceneId: targetActor.token?.parent?.id || null,
+        }
+        await (needsRouting ? routeDamageToOwner : _applyDamageDirectly)(
+            needsRouting ? damageTarget : targetActor,
             resolvedValue,
             change.damageType || 'PROFAN',
             false,
             speaker,
-            { suppressElementalSideEffect: change.suppressElementalSideEffect === true },
+            options,
         )
     }
 }

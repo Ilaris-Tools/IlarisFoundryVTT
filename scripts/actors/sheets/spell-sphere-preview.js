@@ -1,4 +1,7 @@
-/** Return a spell sphere blast circle in scene pixel coordinates, or null when it cannot be drawn. */
+import { createZoneRegionData } from '../../combat/zones/zone-region-adapter.js'
+import { buildSphereGridCells } from '../../combat/zones/sphere-grid.js'
+
+/** Return a spell sphere blast geometry, or null when it cannot be drawn. */
 export function buildSpellSpherePreviewGeometry({ state, scene, token, position } = {}) {
     const diceCount = Number(state?.diceCount)
     const stepDistance = Number(state?.profile?.stepDistance)
@@ -22,5 +25,23 @@ export function buildSpellSpherePreviewGeometry({ state, scene, token, position 
 
     const center = token.getCenterPoint(position)
     if (!Number.isFinite(center?.x) || !Number.isFinite(center?.y)) return null
-    return { x: center.x, y: center.y, radius }
+    if (scene.grid.isGridless !== false) return { x: center.x, y: center.y, radius }
+    if (!globalThis.CONFIG?.Region?.documentClass) return null
+    const region = new CONFIG.Region.documentClass(
+        createZoneRegionData({ shape: 'circle', distance: diceCount * stepDistance }, center, {
+            grid: scene.grid,
+        }),
+        { parent: scene },
+    )
+    const cells = buildSphereGridCells({
+        grid: scene.grid,
+        token,
+        region,
+        center,
+        radius: diceCount * stepDistance,
+        diceCount,
+        stepDistance,
+        position,
+    })
+    return cells ? { x: center.x, y: center.y, radius, cells } : null
 }

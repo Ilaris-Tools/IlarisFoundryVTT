@@ -2,11 +2,48 @@
 
 ### Requirement: Concentrated applications end atomically on agreed interruption
 
-`requiresConcentration` applications SHALL end when their caster starts another spell, makes another skill roll, or fails the documented damage disturbance check. Each positive damage event delivered to the system damage application after attack armor mitigation SHALL request exactly one Willenskraft check at difficulty 16, even when it calculates zero wounds or causes no health-pool update. Damage fully absorbed before entering the system damage application, zero damage, and healing SHALL NOT request a check. Wound count SHALL affect difficulty only: add +4 for each wound calculated from that event using the applicable WS or WS\* and armor-bypass rules, before LEP conversion. This applies to damage targeting Wunden or Erschöpfung. One damage event SHALL produce no more than one disturbance request; distinct damage events SHALL be evaluated independently. Damage itself SHALL NOT end concentration. On failure, the existing sphere detonation and exact-application cleanup SHALL occur; success SHALL preserve concentration. Persistent updates continue to use the documented [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) document API.
+`requiresConcentration` applications SHALL end when their caster starts another spell, makes another skill roll, or fails the documented damage disturbance check. Each positive incoming damage roll delivered to the system damage application SHALL request exactly one Willenskraft check at difficulty 16, even when WS\* prevents a wound or the event causes no health-pool update. WS/WS\* and armor-bypass rules SHALL determine wound count and therefore difficulty only: add +4 for each wound calculated before LEP conversion. This applies to damage targeting Wunden or Erschöpfung. Zero damage and healing SHALL NOT request a check. One damage event SHALL produce no more than one disturbance request; distinct damage events SHALL be evaluated independently. Damage itself SHALL NOT end concentration. On failure, the existing sphere detonation and exact-application cleanup SHALL occur; success SHALL preserve concentration. Persistent updates continue to use the documented [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) document API.
+
+#### Scenario: Missing Willenskraft requires a GM-provided value
+
+- **GIVEN** a concentrating actor lacks Willenskraft and a GM is active
+- **WHEN** positive damage triggers a disturbance
+- **THEN** the active GM is asked for a Probenwert and can roll the normal disturbance check at the wound-derived difficulty
+- **AND** success and failure use the existing concentration resolution
+- **AND** separate damage events produce separate requests
+
+#### Scenario: Unowned target receives instant spell damage
+
+- **GIVEN** a spell or resistance outcome inflicts positive instant damage on a target the acting client cannot update
+- **WHEN** the damage is applied
+- **THEN** each hit is routed to an authorized target owner or GM, preserving an unlinked target token and the damage's elemental-side-effect setting
+- **AND** concentration is checked under the same rules as other damage
+
+#### Scenario: Unlinked target is on another scene
+
+- **GIVEN** a routed hit targets an unlinked Token on a scene other than the executor's current scene
+- **WHEN** the executor resolves the target
+- **THEN** it uses the Token Actor from the specified scene
+- **AND** if the Token is missing it does not apply damage to the world Actor instead
+
+#### Scenario: Legacy resistance card references an off-scene Token
+
+- **GIVEN** a resistance card contains a Token ID and Actor UUID but no scene ID
+- **WHEN** the Token is not on the current canvas
+- **THEN** an unlinked Actor UUID is accepted only if its Token ID matches the card
+- **AND** an explicitly linked world Actor UUID is accepted only if its Actor ID matches the card
+- **AND** a mismatched or missing unlinked Token never falls back to a world Actor ID
+
+#### Scenario: Fallback cannot be completed
+
+- **GIVEN** the actor lacks Willenskraft
+- **WHEN** no GM is active or the GM closes the value input
+- **THEN** the system reports that the check was not rolled and requires manual handling
+- **AND** does not treat it as a success or failure
 
 #### Scenario: Positive subthreshold damage disturbs concentration
 
-- **WHEN** a concentrating Actor receives positive damage through the system damage application after armor mitigation and the event calculates zero wounds
+- **WHEN** a concentrating Actor receives a positive incoming damage roll and WS\* prevents it from causing a wound
 - **THEN** exactly one Willenskraft check SHALL be requested at difficulty 16, even if no health-pool update occurs
 
 #### Scenario: Damage check difficulty uses wounds calculated before LEP conversion
@@ -25,9 +62,9 @@
 - **WHEN** a concentrating Actor receives positive non-healing damage through the system damage application and its configured behavior targets Erschöpfung
 - **THEN** exactly one Willenskraft check SHALL be requested using the wound count calculated for that event
 
-#### Scenario: Zero, healing, and fully armor-absorbed damage do not disturb concentration
+#### Scenario: Zero damage and healing do not disturb concentration
 
-- **WHEN** the damage application receives zero damage or a healing operation is applied, or an attack is fully absorbed before positive damage is delivered to the system damage application
+- **WHEN** the damage application receives a zero damage roll or a healing operation is applied
 - **THEN** no Willenskraft check SHALL be requested
 
 #### Scenario: Separate positive damage events remain independent

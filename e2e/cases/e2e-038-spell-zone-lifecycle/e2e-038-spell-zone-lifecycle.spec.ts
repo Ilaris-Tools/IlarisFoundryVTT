@@ -1211,15 +1211,23 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
             await expect(
                 combatControls.locator('button[data-action="nextTurn"]').last(),
             ).toBeVisible()
-            const promptsBeforeTurn = await playerPage.locator('.resist-button').count()
+            // The Zone can also contain other Tokens owned by the same
+            // player. Count only prompts addressed to this fixture Token.
+            const targetTokenFragment = encodeURIComponent(
+                `"targetTokenId":"${created.targetTokenId}"`,
+            )
+            const targetPrompts = playerPage.locator(
+                `.resist-button[data-pre-effect-data*="${targetTokenFragment}"]`,
+            )
+            const promptsBeforeTurn = await targetPrompts.count()
             await combatControls.locator('button[data-action="nextTurn"]').last().click()
             await expect
-                .poll(() => playerPage.locator('.resist-button').count(), { timeout: 15000 })
+                .poll(() => targetPrompts.count(), { timeout: 15000 })
                 .toBe(promptsBeforeTurn + 1)
 
             await combatControls.locator('button[data-action="previousTurn"]').click()
             await expect
-                .poll(() => playerPage.locator('.resist-button').count(), { timeout: 5000 })
+                .poll(() => targetPrompts.count(), { timeout: 5000 })
                 .toBe(promptsBeforeTurn + 1)
 
             await combatControls.locator('button[data-action="nextTurn"]').last().click()
@@ -1232,7 +1240,7 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 { timeout: 15000 },
             )
             await expect
-                .poll(() => playerPage.locator('.resist-button').count(), { timeout: 5000 })
+                .poll(() => targetPrompts.count(), { timeout: 5000 })
                 .toBe(promptsBeforeTurn + 1)
 
             await combatControls.locator('button[data-action="nextTurn"]').last().click()
@@ -1254,8 +1262,29 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 { timeout: 15000 },
             )
             await expect
-                .poll(() => playerPage.locator('.resist-button').count(), { timeout: 15000 })
+                .poll(() => targetPrompts.count(), { timeout: 15000 })
                 .toBe(promptsBeforeTurn + 3)
+                .catch(async (error) => {
+                    const prompts = await playerPage.evaluate(() =>
+                        (game.messages?.contents ?? [])
+                            .filter((message: any) => message.flags?.ilaris?.resistPrompt)
+                            .map((message: any) => {
+                                const button = new DOMParser()
+                                    .parseFromString(message.content, 'text/html')
+                                    .querySelector('.resist-button') as HTMLElement | null
+                                const encoded = button?.dataset.preEffectData
+                                const data = encoded ? JSON.parse(decodeURIComponent(encoded)) : {}
+                                return {
+                                    id: message.id,
+                                    applicationId: data.applicationId,
+                                    targetTokenId: data.targetTokenId,
+                                    spellName: data.spellName,
+                                }
+                            }),
+                    )
+                    console.error('E2E turn/round prompt diagnostics:', JSON.stringify(prompts))
+                    throw error
+                })
             const promptTimeline: Array<Record<string, unknown>> = []
             const recordPromptState = async (stage: string) => {
                 const player = await playerPage.evaluate(() => ({
@@ -1388,7 +1417,7 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 lastRoundStartWindow: expect.stringContaining(':3:'),
             })
             await expect
-                .poll(() => playerPage.locator('.resist-button').count(), {
+                .poll(() => targetPrompts.count(), {
                     timeout: 5000,
                     message: JSON.stringify(promptTimeline),
                 })

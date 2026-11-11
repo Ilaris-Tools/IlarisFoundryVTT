@@ -31,6 +31,61 @@ function resolve(effects, context = {}) {
 }
 
 describe('resolveIlarisModifiers', () => {
+    it('resolves snapshotted armed candidates in the attack context with the ordinary ledger', () => {
+        const effects = [effect('Zauber', [{ phase: 'roll', target: 'at', value: '4' }])]
+        const armedAttackContext = {
+            attackType: 'melee',
+            effects: [
+                { effectId: 'a', sourceName: 'Klinge', source: 'uebernatuerlich', attackBonus: 2 },
+                { effectId: 'b', sourceName: 'Übung', source: 'ordinary', attackBonus: 1 },
+            ],
+        }
+        const result = resolve(effects, { attackType: 'melee', armedAttackContext })
+        expect(result.value).toBe(5)
+        expect(result.suppressed.map((entry) => entry.sourceName)).toEqual(['Klinge'])
+        expect(result.ledger.find((entry) => entry.sourceName === 'Klinge').status).toBe(
+            'suppressed',
+        )
+        expect(
+            resolve(effects, { attackType: 'melee', armedAttackContext, stackingMode: 'foundry' })
+                .value,
+        ).toBe(7)
+        expect(resolve(effects, { attackType: 'ranged', armedAttackContext }).value).toBe(4)
+    })
+
+    it.each([
+        ['ilaris', -3, ['Malus'], ['Fluch']],
+        ['foundry', -5, ['Fluch', 'Malus'], []],
+    ])(
+        'combines negative armed candidates in %s stacking mode',
+        (stackingMode, total, applied, suppressed) => {
+            const effects = [effect('Fluch', [{ phase: 'roll', target: 'at', value: '-2' }])]
+            const armedAttackContext = {
+                attackType: 'ranged',
+                effects: [
+                    {
+                        effectId: 'a',
+                        sourceName: 'Malus',
+                        source: 'uebernatuerlich',
+                        attackBonus: -3,
+                    },
+                ],
+            }
+            const result = resolve(effects, {
+                attackType: 'ranged',
+                armedAttackContext,
+                stackingMode,
+            })
+            expect(result.value).toBe(total)
+            expect(
+                result.ledger
+                    .filter((entry) => entry.status === 'applied')
+                    .map((entry) => entry.sourceName)
+                    .sort(),
+            ).toEqual(applied.sort())
+            expect(result.suppressed.map((entry) => entry.sourceName)).toEqual(suppressed)
+        },
+    )
     it('uses the world rule for supernatural modifiers without a local stacking field', () => {
         const effects = [
             effect('Schwächer', [{ phase: 'roll', target: 'at', value: '2' }]),

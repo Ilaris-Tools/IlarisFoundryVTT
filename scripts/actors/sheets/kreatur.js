@@ -201,10 +201,28 @@ export class KreaturSheet extends IlarisActorSheet {
         const graphics = this._spherePreviewGraphic ?? new PIXI.Graphics()
         graphics.name = 'ilaris-spell-sphere-blast-preview'
         graphics.clear()
-        graphics.lineStyle(3, 0xff6b35, 0.95)
-        graphics.beginFill(0xff6b35, 0.14)
-        graphics.drawCircle(geometry.x, geometry.y, geometry.radius)
-        graphics.endFill()
+        for (const child of graphics.removeChildren()) child.destroy()
+        graphics.lineStyle(2, 0xff6b35, 0.95)
+        if (geometry.cells) {
+            for (const cell of geometry.cells) {
+                graphics.beginFill(0xff6b35, 0.1 + (0.35 * cell.dice) / state.diceCount)
+                graphics.drawPolygon(cell.vertices.flatMap(({ x, y }) => [x, y]))
+                graphics.endFill()
+                const label = new PIXI.Text(`${cell.dice}W6`, {
+                    fill: 0xffffff,
+                    fontSize: 16,
+                    stroke: 0x000000,
+                    strokeThickness: 3,
+                })
+                label.anchor.set(0.5)
+                label.position.set(cell.point.x, cell.point.y)
+                graphics.addChild(label)
+            }
+        } else {
+            graphics.beginFill(0xff6b35, 0.14)
+            graphics.drawCircle(geometry.x, geometry.y, geometry.radius)
+            graphics.endFill()
+        }
         graphics.eventMode = 'none'
         graphics.interactive = false
         if (!graphics.parent) canvas.interface.addChild(graphics)
@@ -216,7 +234,7 @@ export class KreaturSheet extends IlarisActorSheet {
         const graphics = this._spherePreviewGraphic
         if (!graphics) return
         graphics.parent?.removeChild(graphics)
-        graphics.destroy()
+        graphics.destroy({ children: true })
         this._spherePreviewGraphic = null
     }
 

@@ -1178,6 +1178,16 @@ export async function reconcileZoneAdministration(scene) {
     }
 }
 
+/** Use Foundry's native cell coverage display for previously placed Ilaris Zones. */
+export async function reconcileZoneCoverage(scene) {
+    if (!activeGM() || !scene) return
+    for (const region of scene.regions || []) {
+        if (!zoneState(region) && !draftState(region)) continue
+        if (region.highlightMode === 'coverage') continue
+        await region.update({ highlightMode: 'coverage' })
+    }
+}
+
 export function registerZoneLifecycleHooks() {
     if (globalThis.window?._ilarisZoneLifecycleRegistered) return
     window._ilarisZoneLifecycleRegistered = true
@@ -1206,6 +1216,7 @@ export function registerZoneLifecycleHooks() {
         await dispatchPersistentZoneMovementResistance(token, movement)
     })
     Hooks.on('canvasReady', () => reconcilePersistentPassiveZones(canvas?.scene))
+    Hooks.on('canvasReady', () => reconcileZoneCoverage(canvas?.scene))
     Hooks.on('combatRound', (combat, updateData, updateOptions) =>
         runPersistentZoneRoundLifecycle(combat, updateData, updateOptions),
     )

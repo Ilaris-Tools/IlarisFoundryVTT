@@ -12,6 +12,7 @@ import {
     getIndependentSideEffectIds,
     toArray,
 } from '../pre-effects-processor.js'
+import * as damageHelpers from '../../../combat/dialogs/shared-dialog-helpers.js'
 
 function createTargetActor(overrides = {}) {
     return {
@@ -848,6 +849,60 @@ describe('pre-effect processor', () => {
         )
 
         expect(target.update).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 1 })
+    })
+
+    it('routes each instant hit on an unowned synthetic token to its owner, preserving side-effect suppression', async () => {
+        global.Roll = class {
+            constructor() {
+                this.total = 3
+            }
+            async evaluate() {
+                return this
+            }
+        }
+        const targetActor = createTargetActor({
+            isToken: true,
+            token: { id: 'token-id' },
+            canUserModify: () => false,
+        })
+        const target = { actorId: 'target-id', tokenId: 'token-id', actorLink: false }
+        const route = jest.spyOn(damageHelpers, 'routeDamageToOwner').mockResolvedValue()
+        try {
+            await applyInstantPreEffect(
+                targetActor,
+                {
+                    changes: [
+                        { value: '3', damageType: 'FEUER', suppressElementalSideEffect: true },
+                        { value: '3', damageType: 'PROFAN' },
+                    ],
+                },
+                0,
+                { alias: 'Caster' },
+                target,
+            )
+            expect(route).toHaveBeenCalledTimes(2)
+            expect(route).toHaveBeenNthCalledWith(
+                1,
+                target,
+                3,
+                'FEUER',
+                false,
+                { alias: 'Caster' },
+                { suppressElementalSideEffect: true },
+            )
+            expect(route).toHaveBeenNthCalledWith(
+                2,
+                target,
+                3,
+                'PROFAN',
+                false,
+                { alias: 'Caster' },
+                { suppressElementalSideEffect: false },
+            )
+            expect(targetActor.update).not.toHaveBeenCalled()
+        } finally {
+            route.mockRestore()
+        }
     })
 
     it('creates one ActiveEffect with mapped changes, origin metadata, and effective duration', async () => {
@@ -1696,7 +1751,13 @@ describe('pre-effect processor', () => {
             key === 'supernaturalEffectStacking' ? 'foundry' : undefined,
         )
         global.game.actors = { get: jest.fn(() => target) }
-        global.canvas = { tokens: { get: jest.fn(() => null) } }
+        global.canvas = {
+            tokens: {
+                get: jest.fn((id) =>
+                    id === 'token-a' ? { actor: target, document: { actorLink: true } } : null,
+                ),
+            },
+        }
         await applyPreEffects(
             { success: true },
             {

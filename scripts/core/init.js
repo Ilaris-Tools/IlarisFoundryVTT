@@ -655,7 +655,16 @@ async function handleApplyDamageRequest(data) {
  * @param {Object} data - Socket payload
  */
 async function handleApplyDamageByOwnerRequest(data) {
-    const { eventId, executorUserId, target, damage, damageType, trueDamage, speaker } = data || {}
+    const {
+        eventId,
+        executorUserId,
+        target,
+        damage,
+        damageType,
+        trueDamage,
+        speaker,
+        suppressElementalSideEffect,
+    } = data || {}
 
     if (!eventId || !executorUserId || !target) return
 
@@ -687,7 +696,9 @@ async function handleApplyDamageByOwnerRequest(data) {
         window._ilarisProcessedDamageEvents.delete(first)
     }
 
-    await _applyDamageDirectly(targetActor, damage, damageType, trueDamage, speaker)
+    await _applyDamageDirectly(targetActor, damage, damageType, trueDamage, speaker, {
+        suppressElementalSideEffect: suppressElementalSideEffect === true,
+    })
 }
 
 /**

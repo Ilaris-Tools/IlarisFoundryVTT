@@ -260,6 +260,33 @@ describe('IlarisActiveEffectConfig._getIlarisTimingData', () => {
     })
 })
 
+describe('IlarisActiveEffectConfig._getArmedCombatSummary', () => {
+    test('describes configured scope, source-item restriction, charges, and hit-only damage', () => {
+        const cfg = new IlarisActiveEffectConfig()
+        cfg.document = {
+            system: {
+                ilarisArmedCombat: {
+                    trigger: 'nextSuccessfulAttack',
+                    scope: 'ranged',
+                    sourceItemOnly: true,
+                    attackBonus: 3,
+                    remainingCharges: 2,
+                    damage: { units: 2, perInput: 'W6' },
+                },
+            },
+        }
+
+        expect(cfg._getArmedCombatSummary()).toEqual({
+            trigger: 'Nächster passender Angriff',
+            scope: 'Fernkampf',
+            sourceItemRestriction: 'Nur mit dem Gegenstand, der den Effekt ausgelöst hat',
+            attackBonus: '+3 AT',
+            remainingCharges: 2,
+            damage: '2W6 bei einem bestätigten Treffer',
+        })
+    })
+})
+
 describe('IlarisActiveEffectConfig tabs and duration submission', () => {
     test('presents distinct roll target labels and the Profan source without changing identifiers', async () => {
         const { IlarisModifierSourceLabels, IlarisModifierTargetLabels } =

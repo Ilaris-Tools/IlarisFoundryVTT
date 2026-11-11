@@ -400,6 +400,9 @@ describe('combat dialog defense prompt handlers', () => {
             testUserPermission: jest.fn().mockReturnValue(true),
         }
         game.actors.get.mockReturnValue(targetActor)
+        canvas.tokens.get.mockImplementation((id) =>
+            id === 'target-token' ? { actor: targetActor, document: { actorLink: true } } : null,
+        )
         const { registerCombatDialogHandlers } = await import('../hooks/combat_dialog_handlers.js')
         registerCombatDialogHandlers()
         const handler = Hooks.on.mock.calls.find(([name]) => name === 'Ilaris.postAngriff')[1]

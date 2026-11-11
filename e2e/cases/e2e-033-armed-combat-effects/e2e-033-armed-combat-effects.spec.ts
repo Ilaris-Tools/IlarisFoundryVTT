@@ -28,15 +28,18 @@ import {
     restoreActorFromDefaultSnapshot,
     restoreDiceRandomUniform,
     restoreFoundrySetting,
+    setFoundrySettingForTest,
 } from '../../shared/fixtures/foundry'
 
-const ACTOR_NAME = 'HatAlles'
-const HERO_NAME = 'Testlauf-Held'
+const ACTOR_NAME = 'E2E-033 Angreifer'
+const HERO_NAME = 'E2E-033 Verteidiger'
+const PLAYER_NAME = 'E2E-033 Spieler'
 const FALKENAUGE = 'Falkenauge Meisterschuss'
 const FALKENAUGE_TIERGEIST = 'Falkenauge Meisterschuss (Tiergeist)'
 const NEUN_STREICHE = 'Neun Streiche in einem'
 const ORDINARY_EFFECT_FIXTURE_MARKER = 'e2e-033-ordinary-effect-summary'
 const ORDINARY_EFFECT_FIXTURE_NAME = 'E2E-033 gewöhnlicher ActiveEffect'
+const ARMED_STACKING_EFFECT_FIXTURE_MARKER = 'e2e-033-armed-stacking-competitor'
 
 async function clickRollAndReadLastMessage(page: Page, summary: Locator) {
     await expect(summary).toBeVisible()
@@ -58,6 +61,12 @@ async function clickRollAndReadLastMessage(page: Page, summary: Locator) {
 function rangedPreviewModifier(heading: string) {
     const match = heading.match(/1W20([+-]\d+)$/)
     if (!match) throw new Error(`Unexpected ranged preview heading: ${heading}`)
+    return Number(match[1])
+}
+
+function meleePreviewModifier(heading: string) {
+    const match = heading.match(/1W20([+-]\d+)$/)
+    if (!match) throw new Error(`Unexpected melee preview heading: ${heading}`)
     return Number(match[1])
 }
 
@@ -189,8 +198,13 @@ test.describe('E2E-033 · armed combat effects', () => {
     let targetSelectionSetting:
         | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
         | undefined
+    let supernaturalStackingSetting:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
     let createdHeroTokenId: string | undefined
     let runtimeDiagnostics: string[] = []
+    let clonedActorIds: string[] = []
+    let clonedCasterTokenId = ''
     const onConsole = (message: ConsoleMessage) => {
         if (message.type() === 'warning' || message.type() === 'error')
             runtimeDiagnostics.push(`${message.type()}: ${message.text()}`)
@@ -208,21 +222,60 @@ test.describe('E2E-033 · armed combat effects', () => {
 
     test.beforeEach(async () => {
         const page = session!.page
-        await page.evaluate(async (fixtureMarker) => {
-            const actor = game.actors?.getName('Testlauf-Held')
-            if (!actor) throw new Error('Testlauf-Held wurde nicht gefunden.')
-            const staleIds = actor.effects
-                .filter(
-                    (effect: any) =>
-                        effect.flags?.[game.system.id]?.e2eFixture === fixtureMarker,
-                )
-                .map((effect: any) => effect.id)
-            if (staleIds.length)
-                await actor.deleteEmbeddedDocuments('ActiveEffect', staleIds)
-        }, ORDINARY_EFFECT_FIXTURE_MARKER)
         await assertE2EBaseline(page)
         await closeOpenApplications(page).catch(() => {})
         await captureDiceRandomUniform(page)
+        const fixture = await page.evaluate(
+            async ({ attackerName, defenderName, playerName }) => {
+                const originals = [
+                    game.actors.getName('HatAlles'),
+                    game.actors.getName('Testlauf-Held'),
+                ] as any[]
+                const existingToken = originals[0]?.getActiveTokens()[0]?.document
+                if (!originals.every(Boolean) || !existingToken)
+                    throw new Error('Baseline actors or caster token missing')
+                const names = [attackerName, defenderName]
+                const cleanup = { actorIds: [] as string[], tokenId: '', userId: '' }
+                ;(window as any).__armedCloneCleanup = cleanup
+                const player = (await User.create({
+                    name: playerName,
+                    role: CONST.USER_ROLES.PLAYER,
+                })) as any
+                cleanup.userId = player.id
+                for (let i = 0; i < originals.length; i++) {
+                    const source = originals[i].toObject()
+                    delete source._id
+                    source.name = names[i]
+                    source.ownership = i === 0 ? { default: 0 } : { default: 0, [player.id]: 3 }
+                    for (const item of source.items) {
+                        if (!['nahkampfwaffe', 'fernkampfwaffe'].includes(item.type)) continue
+                        const value = item.system?.eigenschaften
+                        const entries = Array.isArray(value) ? value : Object.values(value || {})
+                        item.system.eigenschaften = entries.filter(
+                            (entry: any) =>
+                                (typeof entry === 'string' ? entry : entry?.key) !== 'Test',
+                        )
+                    }
+                    const actor = (await Actor.create(source)) as any
+                    cleanup.actorIds.push(actor.id)
+                }
+                const [token] = await canvas.scene.createEmbeddedDocuments('Token', [
+                    {
+                        name: attackerName,
+                        actorId: cleanup.actorIds[0],
+                        actorLink: true,
+                        x: existingToken.x,
+                        y: existingToken.y,
+                        hidden: false,
+                    },
+                ])
+                cleanup.tokenId = token.id
+                return cleanup
+            },
+            { attackerName: ACTOR_NAME, defenderName: HERO_NAME, playerName: PLAYER_NAME },
+        )
+        clonedActorIds = fixture.actorIds
+        clonedCasterTokenId = fixture.tokenId
         actorSnapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
         heroSnapshot = await captureActorDefaultSnapshot(page, HERO_NAME)
         originalEffectIds = await page.evaluate(
@@ -234,6 +287,7 @@ test.describe('E2E-033 · armed combat effects', () => {
             HERO_NAME,
         )
         targetSelectionSetting = undefined
+        supernaturalStackingSetting = undefined
         createdHeroTokenId = undefined
         runtimeDiagnostics = []
         page.on('console', onConsole)
@@ -285,6 +339,13 @@ test.describe('E2E-033 · armed combat effects', () => {
                             : Promise.resolve(),
                 },
                 {
+                    name: 'supernatural stacking setting',
+                    run: () =>
+                        supernaturalStackingSetting
+                            ? restoreFoundrySetting(page, supernaturalStackingSetting)
+                            : Promise.resolve(),
+                },
+                {
                     name: 'targeted and created Tokens',
                     run: () =>
                         page.evaluate(async (createdId) => {
@@ -299,6 +360,31 @@ test.describe('E2E-033 · armed combat effects', () => {
                         }, createdHeroTokenId),
                 },
                 { name: 'chat log', run: () => clearChatLog(page) },
+                {
+                    name: 'owned cloned actors and caster token',
+                    run: () =>
+                        page.evaluate(
+                            async ({ actorIds, tokenId }) => {
+                                const data = (window as any).__armedCloneCleanup
+                                actorIds = data?.actorIds ?? actorIds
+                                tokenId = data?.tokenId ?? tokenId
+                                if (canvas.scene?.tokens.get(tokenId))
+                                    await canvas.scene.deleteEmbeddedDocuments('Token', [tokenId])
+                                const existing = actorIds.filter((id) => game.actors.get(id))
+                                if (existing.length) await Actor.deleteDocuments(existing)
+                                if (data?.userId && game.users.get(data.userId))
+                                    await game.users.get(data.userId).delete()
+                                if (
+                                    canvas.scene?.tokens.get(tokenId) ||
+                                    actorIds.some((id) => game.actors.get(id)) ||
+                                    (data?.userId && game.users.get(data.userId))
+                                )
+                                    throw new Error('E2E-033 cloned fixture remains')
+                                delete (window as any).__armedCloneCleanup
+                            },
+                            { actorIds: clonedActorIds, tokenId: clonedCasterTokenId },
+                        ),
+                },
                 { name: 'canonical E2E baseline', run: () => assertE2EBaseline(page) },
                 {
                     name: 'browser diagnostics',
@@ -307,6 +393,9 @@ test.describe('E2E-033 · armed combat effects', () => {
                             .filter((entry) => entry.startsWith('warning: '))
                             .map((entry) => entry.replace(/^warning: /, ''))
                         const classified = classifyUIRuntimeDiagnostics(warnings)
+                        const systemWarnings = classified.accepted.filter(
+                            (entry) => entry === 'Waffeneigenschaft "Test" not found - skipping',
+                        )
                         await testInfo.attach('accepted-runtime-diagnostics', {
                             body: JSON.stringify(classified.accepted, null, 2),
                             contentType: 'application/json',
@@ -314,6 +403,7 @@ test.describe('E2E-033 · armed combat effects', () => {
                         expect([
                             ...runtimeDiagnostics.filter((entry) => !entry.startsWith('warning: ')),
                             ...classified.unexpected,
+                            ...systemWarnings,
                         ]).toEqual([])
                     },
                 },
@@ -333,12 +423,13 @@ test.describe('E2E-033 · armed combat effects', () => {
         const playerDiagnostics: string[] = []
         player.on('pageerror', (error) => playerDiagnostics.push(error.message))
         player.on('console', (message) => {
-            if (message.type() === 'error') playerDiagnostics.push(message.text())
+            if (['warning', 'error'].includes(message.type()))
+                playerDiagnostics.push(message.text())
         })
         try {
             await loginAndJoinWorld(player, {
                 ...foundryConfig,
-                username: process.env.E2E_PLAYER_USER ?? 'e2e-player',
+                username: PLAYER_NAME,
             })
             const ownership = await player.evaluate(
                 ({ attacker, defender }) => ({
@@ -547,9 +638,7 @@ test.describe('E2E-033 · armed combat effects', () => {
             await openRangedAttackDialogForWeapon(heroWindow, fixture.rangedWeapon)
             let attackDialog = page.locator('.application.fernkampf-dialog').last()
             await expect(attackDialog).toBeVisible()
-            const unarmedSummary = attackDialog.locator(
-                '[data-action="angreifen"].attack-summary',
-            )
+            const unarmedSummary = attackDialog.locator('[data-action="angreifen"].attack-summary')
             const unarmedPreviewHeading = await unarmedSummary
                 .locator('.summary-heading')
                 .innerText()
@@ -696,10 +785,13 @@ test.describe('E2E-033 · armed combat effects', () => {
                 )
                 expect(armedBasisFK).toBe(unarmedBasisFK)
                 await expect(attackSummary.locator('.modifier-list')).toContainText(
-                    'Bewaffneter Kampfeffekt: +4',
+                    `Ilaris: ${spellName} [E2E source copy]: 4`,
                 )
                 await expect(attackSummary.locator('.modifier-list')).toContainText(
                     'Addierte Modifikatoren: +4',
+                )
+                await expect(attackSummary.locator('.modifier-list')).not.toContainText(
+                    'Bewaffneter Kampfeffekt',
                 )
                 const armedPreviewHeading = await attackSummary
                     .locator('.summary-heading')
@@ -780,6 +872,135 @@ test.describe('E2E-033 · armed combat effects', () => {
             })
             await expect(page.locator('.notification.error')).not.toBeVisible()
         })
+
+    test('suppressed Falkenauge still consumes its charge after the visible attack roll', async ({}, testInfo) => {
+        const page = session!.page
+        await importSpellForTest(
+            page,
+            FALKENAUGE,
+            'Ilaris.zauberspruche-und-rituale',
+            '1IrKao8Dho4TTgsR',
+        )
+        const fixture = await prepareRangedHero(page)
+        createdHeroTokenId = fixture.tokenId
+        targetSelectionSetting = await setFoundrySettingForTest(
+            page,
+            'Ilaris',
+            'useTargetSelection',
+            false,
+        )
+        supernaturalStackingSetting = await setFoundrySettingForTest(
+            page,
+            'Ilaris',
+            'supernaturalEffectStacking',
+            'ilaris',
+        )
+        await page.evaluate(() => {
+            CONFIG.Dice.randomUniform = () => 0.99
+        })
+        const heroWindow = await openActorSheet(page, HERO_NAME)
+        await openRangedAttackDialogForWeapon(heroWindow, fixture.rangedWeapon)
+        let attackDialog = page.locator('.application.fernkampf-dialog').last()
+        await expect(attackDialog).toBeVisible()
+        const unarmedSummary = attackDialog.locator('[data-action="angreifen"].attack-summary')
+        const unarmedPreviewHeading = await unarmedSummary.locator('.summary-heading').innerText()
+        const unarmed = await clickRollAndReadLastMessage(page, unarmedSummary)
+        expect(unarmed.flavor).toContain('Fernkampf')
+        await closeOpenApplications(page)
+
+        const setup = await page.evaluate(
+            async ({ casterName, heroName, spellName, fixtureMarker }) => {
+                const caster = game.actors.getName(casterName)
+                const hero = game.actors.getName(heroName)
+                const spell = caster?.items.find((item: any) => item.name === spellName)
+                if (!caster || !hero || !spell)
+                    throw new Error('Falkenauge source or armed-attack actors are missing')
+                const processor =
+                    await import('/systems/Ilaris/scripts/effects/pre-effects/pre-effects-processor.js')
+                await processor.createActiveEffectFromPreEffect(
+                    hero,
+                    spell.system.preEffects[0],
+                    caster,
+                    spell,
+                    8,
+                    1,
+                )
+                const [competitor] = await hero.createEmbeddedDocuments('ActiveEffect', [
+                    {
+                        name: 'E2E-033 stärkerer übernatürlicher AT-Bonus',
+                        changes: [],
+                        system: {
+                            ilarisSource: 'uebernatuerlich',
+                            ilarisModifiers: [
+                                { phase: 'roll', target: 'at', value: '8', selector: {} },
+                            ],
+                        },
+                        flags: {
+                            ilaris: { sourceType: 'uebernatuerlich' },
+                            [game.system.id]: { e2eFixture: fixtureMarker },
+                        },
+                    },
+                ])
+                const armed = hero.effects.find(
+                    (effect: any) =>
+                        effect.name.includes(spellName) && effect.system.ilarisArmedCombat,
+                ) as any
+                if (!armed || !competitor) throw new Error('Armed competition fixtures missing')
+                return {
+                    armedId: armed.id,
+                    attackBonus: armed.system.ilarisArmedCombat.attackBonus,
+                    charges: armed.system.ilarisArmedCombat.remainingCharges,
+                }
+            },
+            {
+                casterName: ACTOR_NAME,
+                heroName: HERO_NAME,
+                spellName: FALKENAUGE,
+                fixtureMarker: ARMED_STACKING_EFFECT_FIXTURE_MARKER,
+            },
+        )
+        expect(setup).toMatchObject({ attackBonus: 6, charges: 1 })
+        const { actorWindow: chargedHeroWindow } = await expectCharge(
+            page,
+            HERO_NAME,
+            FALKENAUGE,
+            testInfo,
+        )
+        await openRangedAttackDialogForWeapon(chargedHeroWindow, fixture.rangedWeapon)
+        attackDialog = page.locator('.application.fernkampf-dialog').last()
+        await expect(attackDialog).toBeVisible()
+        const attackSummary = attackDialog.locator('[data-action="angreifen"].attack-summary')
+        const modifierList = attackSummary.locator('.modifier-list')
+        await expect(modifierList).toContainText(
+            'Ilaris: E2E-033 stärkerer übernatürlicher AT-Bonus: 8',
+        )
+        await expect(modifierList).toContainText('Addierte Modifikatoren: +8')
+        await expect(modifierList).not.toContainText(`Ilaris: ${FALKENAUGE}`)
+        const previewHeading = await attackSummary.locator('.summary-heading').innerText()
+        expect(rangedPreviewModifier(previewHeading)).toBe(
+            rangedPreviewModifier(unarmedPreviewHeading) + 8,
+        )
+        const suppression = attackSummary.locator('..').locator('details.ilaris-suppression-ledger')
+        await suppression.locator('summary').click()
+        await expect(suppression).toContainText(`${FALKENAUGE}: 6`)
+        await attackSummary.screenshot({
+            path: testInfo.outputPath('Falkenauge-ranged-suppressed-preview.png'),
+        })
+
+        const armed = await clickRollAndReadLastMessage(page, attackSummary)
+        expect(armed.formula.replace(/\s/g, '')).toContain('+8')
+        expect(Number(armed.total) - Number(unarmed.total)).toBe(8)
+        await page.waitForFunction(
+            ({ heroName, effectId }) => !game.actors.getName(heroName)?.effects.get(effectId),
+            { heroName: HERO_NAME, effectId: setup.armedId },
+        )
+        await attackDialog.locator('button[data-action="close"]').click()
+        await chargedHeroWindow.locator('nav [data-tab="effekte"]').click()
+        const row = chargedHeroWindow
+            .locator('section.tab.effekte tr.effekt-row')
+            .filter({ hasText: FALKENAUGE })
+        await expect(row).toHaveCount(0)
+    })
 
     test('Neun Streiche visibly consumes its charged attack with manual hits', async ({}, testInfo) => {
         const page = session!.page
@@ -870,6 +1091,139 @@ test.describe('E2E-033 · armed combat effects', () => {
         await charged.actorWindow
             .locator('section.tab.effekte')
             .screenshot({ path: testInfo.outputPath('Neun-Streiche-in-einem-consumed.png') })
+        await expect(page.locator('.notification.error')).not.toBeVisible()
+    })
+
+    test('melee preview and roll use the unified ledger when an armed bonus is suppressed', async ({}, testInfo) => {
+        const page = session!.page
+        await importSpellForTest(
+            page,
+            NEUN_STREICHE,
+            'Ilaris.liturgien-und-mirakel',
+            'G1Ei7UA4kqCYhF8r',
+        )
+        const fixture = await prepareRangedHero(page)
+        createdHeroTokenId = fixture.tokenId
+        supernaturalStackingSetting = await setFoundrySettingForTest(
+            page,
+            'Ilaris',
+            'supernaturalEffectStacking',
+            'ilaris',
+        )
+        await page.evaluate(() => {
+            CONFIG.Dice.randomUniform = () => 0.99
+        })
+        let actorWindow = await openActorSheet(page, HERO_NAME)
+        await openMeleeAttackDialogForWeapon(actorWindow, fixture.meleeWeapon)
+        let attackDialog = page.locator('.application.angriff-dialog').last()
+        await expect(attackDialog).toBeVisible()
+        const unarmedSummary = attackDialog.locator('[data-action="angreifen"].attack-summary')
+        const unarmedHeading = await unarmedSummary.locator('.summary-heading').innerText()
+        const unarmed = await clickRollAndReadLastMessage(page, unarmedSummary)
+        await closeOpenApplications(page)
+
+        const setup = await page.evaluate(
+            async ({ casterName, heroName, spellName, fixtureMarker }) => {
+                const caster = game.actors.getName(casterName)
+                const hero = game.actors.getName(heroName)
+                const spell = caster?.items.find((item: any) => item.name === spellName)
+                if (!caster || !hero || !spell) throw new Error('Melee armed fixtures are missing')
+                const processor =
+                    await import('/systems/Ilaris/scripts/effects/pre-effects/pre-effects-processor.js')
+                await processor.createActiveEffectFromPreEffect(
+                    hero,
+                    spell.system.preEffects[0],
+                    caster,
+                    spell,
+                    8,
+                    1,
+                    0,
+                    foundry.utils.randomID(),
+                    { previousHits: 5 },
+                )
+                const [competitor] = await hero.createEmbeddedDocuments('ActiveEffect', [
+                    {
+                        name: 'E2E-033 stärkerer übernatürlicher AT-Bonus (Nahkampf)',
+                        changes: [],
+                        system: {
+                            ilarisSource: 'uebernatuerlich',
+                            ilarisModifiers: [
+                                { phase: 'roll', target: 'at', value: '8', selector: {} },
+                            ],
+                        },
+                        flags: {
+                            ilaris: { sourceType: 'uebernatuerlich' },
+                            [game.system.id]: { e2eFixture: fixtureMarker },
+                        },
+                    },
+                ])
+                const armed = hero.effects.find(
+                    (effect: any) =>
+                        effect.name.includes(spellName) && effect.system.ilarisArmedCombat,
+                ) as any
+                if (!armed || !competitor)
+                    throw new Error('Melee armed competition was not created')
+                return {
+                    armedId: armed.id,
+                    attackBonus: armed.system.ilarisArmedCombat.attackBonus,
+                    charges: armed.system.ilarisArmedCombat.remainingCharges,
+                }
+            },
+            {
+                casterName: ACTOR_NAME,
+                heroName: HERO_NAME,
+                spellName: NEUN_STREICHE,
+                fixtureMarker: ARMED_STACKING_EFFECT_FIXTURE_MARKER,
+            },
+        )
+        expect(setup.attackBonus).toBe(2)
+        expect(setup.charges).toBe(1)
+
+        actorWindow = await openActorSheet(page, HERO_NAME)
+        await openMeleeAttackDialogForWeapon(actorWindow, fixture.meleeWeapon)
+        attackDialog = page.locator('.application.angriff-dialog').last()
+        await expect(attackDialog).toBeVisible()
+        const summary = attackDialog.locator('[data-action="angreifen"].attack-summary')
+        const modifierList = summary.locator('.modifier-list')
+        await expect(modifierList).toContainText(
+            'E2E-033 stärkerer übernatürlicher AT-Bonus (Nahkampf): 8',
+        )
+        await expect(modifierList).toContainText('Addierte Modifikatoren: +8')
+        await expect(modifierList).not.toContainText(NEUN_STREICHE)
+        const suppression = summary.locator('..').locator('details.ilaris-suppression-ledger')
+        await suppression.locator('summary').click()
+        await expect(suppression).toContainText(`${NEUN_STREICHE}: 2`)
+        await expect(suppression).toContainText(
+            'Ein stärkerer übernatürlicher Effekt wirkt bereits.',
+        )
+        const armedHeading = await summary.locator('.summary-heading').innerText()
+        expect(meleePreviewModifier(armedHeading)).toBe(meleePreviewModifier(unarmedHeading) + 8)
+        await summary.screenshot({
+            path: testInfo.outputPath('melee-unified-modifier-preview.png'),
+        })
+        await closeOpenApplications(page)
+
+        actorWindow = await openActorSheet(page, HERO_NAME)
+        await openMeleeAttackDialogForWeapon(actorWindow, fixture.meleeWeapon)
+        const rollDialog = page.locator('.application.angriff-dialog').last()
+        const rollSummary = rollDialog.locator('[data-action="angreifen"].attack-summary')
+        const armed = await clickRollAndReadLastMessage(page, rollSummary)
+        expect(armed.flavor).toContain('Attacke')
+        expect(armed.formula.replace(/\s/g, '')).toContain(`+8`)
+        expect(Number(armed.total) - Number(unarmed.total)).toBe(8)
+        const after = await page.evaluate(
+            ({ effectId, heroName }) => ({
+                armedEffectExists: game.actors.getName(heroName)?.effects.has(effectId),
+                competitorExists: game.actors
+                    .getName(heroName)
+                    ?.effects.some(
+                        (effect: any) =>
+                            effect.name === 'E2E-033 stärkerer übernatürlicher AT-Bonus (Nahkampf)',
+                    ),
+            }),
+            { effectId: setup.armedId, heroName: HERO_NAME },
+        )
+        expect(after).toEqual({ armedEffectExists: false, competitorExists: true })
         await expect(page.locator('.notification.error')).not.toBeVisible()
     })
 
@@ -972,9 +1326,7 @@ test.describe('E2E-033 · armed combat effects', () => {
         const ordinaryEffectSheet = page.locator('.application.ilaris-effect-config').last()
         await expect(ordinaryEffectSheet).toBeVisible()
         await ordinaryEffectSheet.locator('[data-tab="ilarisModifiers"]').first().click()
-        await expect(
-            ordinaryEffectSheet.locator('.ilaris-armed-combat-summary'),
-        ).toHaveCount(0)
+        await expect(ordinaryEffectSheet.locator('.ilaris-armed-combat-summary')).toHaveCount(0)
         await ordinaryEffectSheet.screenshot({
             path: testInfo.outputPath('ordinary-effect-summary.png'),
         })

@@ -1,0 +1,50 @@
+# Runtime Verification: align-sphere-blasts-with-scene-grid
+
+**Scope:** runtime-relevant
+
+**Status:** complete
+
+**World:** ilaris-e2e-world-v14363-r1, isolated copy
+
+**Server:** http://127.0.0.1:30000
+
+| Case  | Requirement / task                       | Status | Evidence and remaining boundary                                                                                                                                                                                                                                                                                          |
+| ----- | ---------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| RV-01 | Sphere hex falloff; task 3.1             | pass   | E2E-064 passes 2W6, 1W6 and no damage outside on both hex orientations.                                                                                                                                                                                                                                                  |
+| RV-02 | Sphere preview; task 3.1                 | pass   | E2E-064 shows labeled fields on both hex grids; E2E-051 verifies movement refresh and cleanup. Screenshots are preserved under evidence.                                                                                                                                                                                 |
+| RV-03 | Ordinary Zones; tasks 3.2–3.3            | pass   | E2E-066 visibly places circle, cone and rectangle on both hex grids and compares preview/draft coverage. E2E-038 and E2E-048 exercise square placement and wall traversal.                                                                                                                                               |
+| RV-04 | Gridless; task 3.1                       | pass   | E2E-065 verifies the visible continuous-circle preview and detonation for targets just inside and outside the strict radius, without browser diagnostics. The screenshot was inspected.                                                                                                                                  |
+| RV-05 | Existing Region reconciliation; task 4.4 | pass   | E2E-065 invokes the reconciler twice on legacy Zone, draft and foreign Regions; identity, geometry, flags and ownership are retained.                                                                                                                                                                                    |
+| RV-06 | Native movement segments; task 1.2       | pass   | E2E-039 drags a Token through a Wand aus Dornen Region on square, both hex orientations and gridless Scenes. Each run observes Foundry ENTER and EXIT segments and the visible traversal resistance control, with no unexpected browser diagnostics; owned Scenes and messages are deleted, pause and baseline restored. |
+
+## Environment and observations
+
+The lifecycle helper started the isolated E2E copy with the current Zone files. E2E-064 and E2E-065 passed with browser diagnostics and exact fixture cleanup. E2E-066 passed all six visible hex placements. On 2026-11-11, E2E-064 passed again on square and both hex orientations (3/3), and E2E-066 passed the three square placements (3/3), each with one worker. The latter compared the visible placement preview's geometry and covered cells with the resulting Region and verified cleanup and the canonical baseline. E2E-038 initially counted another owned Token's legitimate round-start prompt; a target-Token-scoped assertion retained the expected three events and passed on rerun. E2E-048 passed. The full E2E suite was not run.
+
+The sphere screenshots and representative Zone previews in evidence were inspected, including `evidence/SQUARE-distance-2-QS2-preview.png`. Field labels and coverage are visible. E2E-066 narrows the spell dialog for its screenshots, clipping the dialog's own content and partially obscuring the Zone; those images therefore do not establish normal spell-dialog layout.
+
+Additional E2E-064 and E2E-066 cases passed on real square Scenes with grid distance 2. E2E-064 compared native Zone coverage with containment and verified visible sphere preview and detonation for the 2W6 and 1W6 bands and the outside target. In E2E-066 the player selected two Mächtige-Magie QS, saw the circle preview with radius 400 pixels (8 scene units), attempted placement beyond range 4 and received the expected warning, then placed it at the range boundary; the committed Region's geometry and coverage matched the preview. Cleanup and baseline checks passed. An earlier diagnostic profile import had returned HTTP 404; a targeted follow-up found no imports in `zone-profile.js`, no corresponding server-log error, and successful HTTP 200 responses and a dynamic import after a Scene switch. The earlier 404's cause remains undetermined; the final UI case does not depend on that diagnostic import.
+
+## UI acceptance
+
+The sphere sheet retains Vorschau before Detonieren. Gridded preview displays positive damage bands; ordinary Zones display Foundry coverage. No theme-specific changes were requested.
+
+## API evidence
+
+The Foundry v14 [TokenDocument API](https://foundryvtt.com/api/v14/classes/foundry.documents.TokenDocument.html) documents `testInsideRegion`, occupied-grid offsets and movement segmentation. The [SquareGrid](https://foundryvtt.com/api/v14/classes/foundry.grid.SquareGrid.html), [HexagonalGrid](https://foundryvtt.com/api/v14/classes/foundry.grid.HexagonalGrid.html) and [RegionDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.RegionDocument.html) APIs document the respective grid and Region methods. The [utils API](https://foundryvtt.com/api/v14/modules/foundry.utils.html) and community API index were checked for existing helpers; the community page did not expose readable content to the documentation reader.
+
+### v14 API and installed-source audit (tasks 1.3, 4.1)
+
+- `canvasReady(canvas)` is the documented v14 Hook signature and fires when the Canvas is ready ([Hook API](https://foundryvtt.com/api/v14/functions/hookEvents.canvasReady.html)). The system registers this Hook for coverage reconciliation in `scripts/combat/zones/zone-lifecycle.js`; Foundry's installed v14.363 source calls `Hooks.call("canvasReady", this)` after canvas drawing in `C:\Program Files\Foundry Virtual Tabletop\resources\app\client\canvas\board.mjs`.
+- `RegionLayer#placeRegion(data, options)` is documented as returning `Promise<RegionDocument|null>`; its documented options include `create`, and the docs example uses `{create: false}` for a non-persistent placement preview ([RegionLayer API](https://foundryvtt.com/api/v14/classes/foundry.canvas.layers.RegionLayer.html#placeRegion)). Installed v14.363 source in `client/canvas/layers/regions.mjs` confirms the method signature, rejects use before `canvas.ready`, deep-clones supplied data with `foundry.utils.deepClone`, creates a preview Region document, and uses `create: false` to avoid committing it. The adapter calls the public layer method in `scripts/combat/zones/zone-region-adapter.js`.
+- `foundry.data.PolygonTree#testPoint(point, distance=0)` is part of the v14 API; the optional distance is the containment tolerance ([PolygonTree API](https://foundryvtt.com/api/classes/foundry.data.PolygonTree.html#testPoint)). The installed source in `client/data/polygon-tree.mjs` confirms the tolerance behavior and delegates circle/edge checks to `foundry.utils.pathCircleIntersects`. Core Region rendering in `client/canvas/placeables/region.mjs` independently calculates coverage by grid centers and calls `polygonTree.testPoint(center, 0.75)`; core Token containment in `client/documents/token.mjs` likewise calls the polygon tree with `0.75`. System `sphere-grid.js` mirrors the center rounding and `0.75` boundary tolerance for cell indication, with a `RegionDocument#testPoint` fallback.
+- Core Region placeable source confirms `highlightMode === "coverage"` enables grid coverage geometry and that gridless Scenes retain ordinary shape geometry. This establishes the distinction documented by the change: coverage highlighting is grid-based, while gridless remains continuous.
+- No additional `foundry.utils.*` helper is needed for placement, coverage rendering, or point-with-tolerance containment. `deepClone` is used internally by the official placement API; the installed core coverage implementation itself uses the public `PolygonTree#testPoint` method. The community developer API index ([community API guide](https://foundryvtt.wiki/en/development/api)) was consulted but returned no readable page content in the documentation reader, so it yielded no additional helper recommendation. The versioned official API and local installed v14.363 source were used as the authoritative evidence.
+
+### Diff and lifecycle review (task 4.5)
+
+The independent code review reported no concrete functional regression in the Zone changes. The persistence path is narrowly scoped to Ilaris-owned Region display reconciliation, with identity, geometry, flags, and ownership preservation exercised by RV-05; placement uses the documented Region layer API and does not replace native Region or Token containment/movement. The lifecycle cases above cover repeated reconciliation and fixture cleanup. This task is marked complete on that review and runtime evidence; the full E2E suite was not run.
+
+## Final assessment
+
+The reported open-hex damage case, both hex orientations, ordinary Zone placement and existing Region reconciliation passed. Gridless detonation and strict-radius targeting passed E2E-065. E2E-066 also compared square placement preview coverage with the resulting Region for all three shapes.

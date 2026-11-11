@@ -5,6 +5,7 @@ import { detonateSpellSphere, isSpellSphereAuthority } from './pre-effects/spell
 const FLAG_SCOPE = 'ilaris'
 const CONCENTRATION_FLAG = 'concentration'
 const interruptionInFlight = new Map()
+const disturbanceRequestsSeen = new Set()
 
 function entries(collection) {
     if (Array.isArray(collection)) return collection
@@ -194,14 +195,18 @@ export async function interruptCasterConcentration(caster) {
 }
 
 /**
- * Open the caster-owned Willenskraft disturbance check after newly suffered wounds.
+ * Open the caster-owned Willenskraft disturbance check after a positive damage event.
  * Damage itself never ends concentration; only this check's failed outcome does.
  */
-export async function requestConcentrationDisturbance(caster, newlyInflictedWounds) {
+export async function requestConcentrationDisturbance(
+    caster,
+    newlyInflictedWounds,
+    applicationIds = null,
+) {
     const wounds = Math.max(0, Math.floor(Number(newlyInflictedWounds) || 0))
-    if (!wounds || !caster?.uuid) return null
+    if (!caster?.uuid) return null
 
-    const applicationIds = matchingApplicationIds(caster.uuid)
+    applicationIds ||= matchingApplicationIds(caster.uuid)
     if (!applicationIds.length) return null
 
     const skills = caster.profan?.fertigkeiten || caster.system?.profan?.fertigkeiten || []
@@ -212,10 +217,76 @@ export async function requestConcentrationDisturbance(caster, newlyInflictedWoun
     const resolvedSkillKey = fertigkeitKey >= 0 ? fertigkeitKey : legacySkillKey
     const skill = skills[resolvedSkillKey]
     if (!skill) {
-        ui?.notifications?.warn(
-            `${caster.name || 'Der Akteur'} kann keine Konzentrationsprobe ablegen: Willenskraft fehlt.`,
+        if (!game.user?.isGM) {
+            const activeGM = entries(game.users).find((user) => user.active && user.isGM)
+            if (!activeGM) {
+                ui.notifications.warn(
+                    'Willenskraft fehlt. Ohne aktive Spielleitung wurde die Konzentrationsprobe nicht gewürfelt; sie muss manuell abgewickelt werden.',
+                )
+                return null
+            }
+            if (
+                !caster.testUserPermission?.(
+                    game.user,
+                    globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3,
+                )
+            ) {
+                ui.notifications.warn(
+                    'Die Konzentrationsprobe wurde nicht gewürfelt: Die Berechtigung für den Akteur fehlt. Bitte die Spielleitung um manuelle Abwicklung.',
+                )
+                return null
+            }
+            const requestId = foundry.utils.randomID(16)
+            try {
+                await caster.update({
+                    [`flags.ilaris.concentrationDisturbanceRequests.${requestId}`]: {
+                        wounds,
+                        applicationIds,
+                    },
+                })
+            } catch (error) {
+                console.error('Ilaris | Konzentrationsprobe konnte nicht angefordert werden', error)
+                ui.notifications.warn(
+                    'Die Konzentrationsprobe wurde nicht gewürfelt und muss manuell abgewickelt werden.',
+                )
+                return null
+            }
+            ui.notifications.warn(
+                'Willenskraft fehlt. Die Spielleitung wurde um einen Probenwert gebeten.',
+            )
+            return null
+        }
+        const content = await foundry.applications.handlebars.renderTemplate(
+            'systems/Ilaris/scripts/effects/templates/concentration-fallback.hbs',
+            { actorName: caster.name || 'Der Akteur' },
         )
-        return null
+        const result = await foundry.applications.api.DialogV2.input({
+            window: { title: 'Konzentrationsprobe: Probenwert' },
+            content,
+            ok: { label: 'Probe öffnen' },
+            rejectClose: false,
+        })
+        if (result?.pw == null || result.pw === '' || !Number.isInteger(Number(result.pw))) {
+            ui.notifications.warn(
+                'Die Konzentrationsprobe wurde nicht gewürfelt und muss manuell abgewickelt werden.',
+            )
+            return null
+        }
+        const difficulty = 16 + 4 * wounds
+        const dialog = await openSkillDialog(caster, {
+            probeType: 'simple',
+            fertigkeitName: 'Willenskraft',
+            pw: Number(result.pw),
+            success_val: difficulty,
+            resistAgainst: 'Konzentration',
+        })
+        if (!dialog) return null
+        dialog._concentrationDisturbanceContext = {
+            casterUuid: caster.uuid,
+            applicationIds,
+            difficulty,
+        }
+        return dialog
     }
 
     const difficulty = 16 + 4 * wounds
@@ -282,6 +353,45 @@ export function registerConcentrationLifecycle() {
             )
                 await actor.update({ 'flags.ilaris.concentrationInterruptionRequest': null })
         }
+    })
+    Hooks.on('updateActor', async (actor, changed, _options, userId) => {
+        if (!isSpellSphereAuthority() || !actor?.uuid) return
+        const user = game.users.get(userId)
+        if (
+            !user ||
+            (!user.isGM &&
+                actor.testUserPermission?.(
+                    user,
+                    globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3,
+                ) !== true)
+        )
+            return
+        const prefix = 'flags.ilaris.concentrationDisturbanceRequests'
+        const requests = foundry.utils.getProperty?.(changed, prefix) || changed?.[prefix] || {}
+        const flatRequests = Object.fromEntries(
+            Object.entries(changed || {})
+                .filter(([key]) => key.startsWith(`${prefix}.`))
+                .map(([key, value]) => [key.slice(prefix.length + 1), value]),
+        )
+        await Promise.all(
+            Object.entries({ ...requests, ...flatRequests }).map(async ([requestId, request]) => {
+                if (
+                    !/^[A-Za-z0-9]+$/.test(requestId) ||
+                    !Number.isInteger(request?.wounds) ||
+                    request.wounds < 0 ||
+                    !Array.isArray(request.applicationIds)
+                )
+                    return
+                const key = `${actor.uuid}:${requestId}`
+                if (disturbanceRequestsSeen.has(key)) return
+                disturbanceRequestsSeen.add(key)
+                const activeIds = matchingApplicationIds(actor.uuid)
+                const relevantIds = request.applicationIds.filter((id) => activeIds.includes(id))
+                await actor.update({ [`${prefix}.-=${requestId}`]: null })
+                if (relevantIds.length)
+                    await requestConcentrationDisturbance(actor, request.wounds, relevantIds)
+            }),
+        )
     })
     Hooks.on('Ilaris.postSkillRoll', async (dialog, payload) => {
         const disturbance = dialog?._concentrationDisturbanceContext

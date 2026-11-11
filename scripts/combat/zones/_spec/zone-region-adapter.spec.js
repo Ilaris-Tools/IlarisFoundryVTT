@@ -25,6 +25,17 @@ describe('zone Region adapter', () => {
         })
     })
 
+    test.each(['circle', 'cone', 'rectangle'])(
+        'shows the native grid coverage for the %s placement preview and committed Region',
+        (shape) => {
+            const source = createZoneRegionData(
+                { shape, distance: 4, width: 1, angle: 60 },
+                { x: 100, y: 200 },
+            )
+            expect(source.highlightMode).toBe('coverage')
+        },
+    )
+
     test('places scaled and rotated Wall geometry while retaining height only as profile metadata', () => {
         const profile = materializeZoneGeometry(
             {
@@ -48,6 +59,61 @@ describe('zone Region adapter', () => {
         expect(region.shapes[0]).not.toHaveProperty('depth')
         expect(profile.height).toBe(5)
     })
+
+    test.each([1, 2, 5])(
+        'converts QS-scaled zone dimensions to pixels at grid distance %s',
+        (distance) => {
+            const profile = materializeZoneGeometry(
+                { shape: 'rectangle', distance: 4, width: 2, scaling: { distancePerQs: 2 } },
+                2,
+            )
+            const region = createZoneRegionData(
+                profile,
+                { x: 0, y: 0 },
+                {
+                    grid: { size: 100, distance },
+                },
+            )
+            expect(region.shapes[0]).toMatchObject({
+                width: 800 / distance,
+                height: 200 / distance,
+            })
+        },
+    )
+
+    test.each([1, 2, 5])(
+        'compares placement range in scene units at grid distance %s',
+        (distance) => {
+            const grid = {
+                measurePath: jest.fn(([origin, destination]) => ({
+                    distance: (Math.abs(destination.x - origin.x) / 100) * distance,
+                })),
+            }
+            const caster = { center: { x: 0, y: 0 } }
+            const placement = { x: 300, y: 0 }
+            expect(
+                validateZonePlacement(
+                    { placement: { range: 3 * distance } },
+                    caster,
+                    placement,
+                    0,
+                    grid,
+                ),
+            ).toBe(true)
+            expect(
+                validateZonePlacement(
+                    { placement: { range: 2 * distance } },
+                    caster,
+                    placement,
+                    0,
+                    grid,
+                ),
+            ).toBe(false)
+            expect(grid.measurePath).toHaveBeenCalledWith([caster.center, placement], {
+                gridSpaces: true,
+            })
+        },
+    )
 
     test('measures free placement from the caster centre and includes maneuver range', () => {
         const grid = { measurePath: jest.fn(() => ({ distance: 10 })) }
@@ -102,5 +168,43 @@ describe('zone Region adapter', () => {
                 distance: 'Zone',
             },
         ])
+    })
+
+    test('uses native containment for unsnapped multi-cell unlinked tokens', () => {
+        const region = { parent: { id: 'scene' }, tokens: new Set() }
+        const inside = {
+            id: 'inside',
+            x: 25,
+            y: 25,
+            width: 2,
+            height: 2,
+            actorLink: false,
+            actor: { id: 'base', name: 'Inside' },
+            testInsideRegion: jest.fn(() => true),
+        }
+        const outside = {
+            id: 'outside',
+            x: 125,
+            y: 25,
+            width: 2,
+            height: 2,
+            actorLink: false,
+            actor: { id: 'base', name: 'Outside' },
+            testInsideRegion: jest.fn(() => false),
+        }
+        global.canvas.scene = { id: 'scene' }
+        global.canvas.tokens = { placeables: [{ document: inside }, { document: outside }] }
+
+        expect(resolveZoneTargets(region)).toEqual([
+            {
+                tokenId: 'inside',
+                actorId: 'base',
+                actorLink: false,
+                name: 'Inside',
+                distance: 'Zone',
+            },
+        ])
+        expect(inside.testInsideRegion).toHaveBeenCalledWith(region)
+        expect(outside.testInsideRegion).toHaveBeenCalledWith(region)
     })
 })

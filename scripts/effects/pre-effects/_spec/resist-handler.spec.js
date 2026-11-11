@@ -8,6 +8,7 @@ import {
 } from '../resist-handler.js'
 import { readFileSync } from 'node:fs'
 import * as skillsApi from '../../../skills/skills-api.js'
+import * as preEffectProcessor from '../pre-effects-processor.js'
 
 const effectCreate = jest.fn().mockResolvedValue([])
 let hookCallbacks
@@ -180,6 +181,35 @@ describe('resist result listener', () => {
 
         expect(effectCreate).toHaveBeenCalledWith(expect.any(Array), { parent: tokenActor })
         expect(global.game.actors.get).not.toHaveBeenCalled()
+    })
+
+    it('routes legacy off-scene linked instant damage by the verified world Actor identity', async () => {
+        const worldActor = { id: 'target', uuid: 'Actor.target', documentName: 'Actor', system: {} }
+        global.foundry.utils.fromUuid = jest.fn((uuid) =>
+            uuid === 'Actor.target' ? worldActor : { uuid, system: {} },
+        )
+        const apply = jest.spyOn(preEffectProcessor, 'applyInstantPreEffect').mockResolvedValue()
+        try {
+            registerResistResolutionListener()
+            const data = preEffect({
+                instant: true,
+                target: { actorId: 'target', tokenId: 'old-token', actorLink: true },
+                targetActorUuid: 'Actor.target',
+            })
+            await hookCallbacks['Ilaris.postSkillRoll'](
+                { _resistContext: { preEffectData: data } },
+                { rollResult: { success: false } },
+            )
+            expect(apply).toHaveBeenCalledWith(
+                worldActor,
+                expect.any(Object),
+                0,
+                expect.any(Object),
+                { actorId: 'target', actorLink: true },
+            )
+        } finally {
+            apply.mockRestore()
+        }
     })
 
     it('resolves a wall traversal through its narrow Zone marker lifecycle', async () => {
@@ -658,6 +688,60 @@ describe('resolveResistTargetActor', () => {
         })
 
         expect(resolved).toBe(tokenActor)
+        expect(global.game.actors.get).not.toHaveBeenCalled()
+    })
+
+    it('resolves a legacy off-scene token by UUID only when the token identity matches', async () => {
+        const tokenActor = {
+            documentName: 'Actor',
+            uuid: 'Scene.s1.Token.t1.Actor.a1',
+            token: { id: 't1', parent: { id: 's1' } },
+        }
+        global.canvas.tokens.get.mockReturnValue(null)
+        global.foundry.utils.fromUuid.mockResolvedValue(tokenActor)
+        const payload = {
+            target: { actorId: 'a1', tokenId: 't1', actorLink: false },
+            targetActorUuid: tokenActor.uuid,
+            targetActorId: 'a1',
+        }
+        expect(await resolveResistTargetActor(payload)).toBe(tokenActor)
+        expect(
+            await resolveResistTargetActor({
+                ...payload,
+                target: { ...payload.target, tokenId: 'other' },
+            }),
+        ).toBeNull()
+        expect(
+            await resolveResistTargetActor({
+                ...payload,
+                target: { ...payload.target, sceneId: 'other' },
+            }),
+        ).toBeNull()
+        global.foundry.utils.fromUuid.mockResolvedValue({ documentName: 'Actor', uuid: 'Actor.a1' })
+        expect(await resolveResistTargetActor(payload)).toBeNull()
+        expect(global.game.actors.get).not.toHaveBeenCalled()
+    })
+
+    it('accepts a linked world Actor UUID only when its Actor ID matches the card', async () => {
+        const actor = { id: 'target', uuid: 'Actor.target', documentName: 'Actor' }
+        global.foundry.utils.fromUuid.mockResolvedValue(actor)
+        const payload = {
+            target: { actorId: 'target', tokenId: 'old-token', actorLink: true },
+            targetActorUuid: 'Actor.target',
+        }
+        expect(await resolveResistTargetActor(payload)).toBe(actor)
+        expect(
+            await resolveResistTargetActor({
+                ...payload,
+                target: { ...payload.target, actorId: 'other' },
+            }),
+        ).toBeNull()
+        expect(
+            await resolveResistTargetActor({
+                ...payload,
+                target: { ...payload.target, actorLink: false },
+            }),
+        ).toBeNull()
         expect(global.game.actors.get).not.toHaveBeenCalled()
     })
 

@@ -6,7 +6,8 @@ function centerOf(token) {
     return { x: Number(document?.x || 0) + size / 2, y: Number(document?.y || 0) + size / 2 }
 }
 
-function distancePixels() {
+function distancePixels(sceneGrid) {
+    if (sceneGrid) return Number(sceneGrid.size || 0) / Number(sceneGrid.distance || 1)
     const dimensions = globalThis.canvas?.dimensions
     if (Number.isFinite(dimensions?.distancePixels)) return dimensions.distancePixels
     const grid = globalThis.canvas?.grid
@@ -70,8 +71,8 @@ export function getCasterBoundaryPoint(casterToken, direction = 0) {
     }
 }
 
-function shapeFor(profile, placement) {
-    const pixels = distancePixels()
+function shapeFor(profile, placement, sceneGrid) {
+    const pixels = distancePixels(sceneGrid)
     const x = Number(placement.x || 0)
     const y = Number(placement.y || 0)
     const rotation = Number(placement.direction || 0)
@@ -113,17 +114,18 @@ function shapeFor(profile, placement) {
 }
 
 /** Build Region source data from a normalized Ilaris zone. */
-export function createZoneRegionData(profile, placement, { flags = {} } = {}) {
+export function createZoneRegionData(profile, placement, { flags = {}, grid } = {}) {
     if (!profile || !placement) throw new TypeError('A normalized zone and placement are required.')
     return {
         name: 'Ilaris Zone',
         color: game.user.color,
-        shapes: [shapeFor(profile, placement)],
+        shapes: [shapeFor(profile, placement, grid)],
         // Ilaris zones resolve containment, but this slice deliberately does
         // not restrict token movement. v14 requires a restricted Region to
         // belong to exactly one Scene Level, so do not opt into restriction
         // until a later feature supplies that level-aware movement behaviour.
         restriction: { enabled: false },
+        highlightMode: 'coverage',
         displayMeasurements: true,
         visibility: CONST.REGION_VISIBILITY.ALWAYS,
         flags,

@@ -2,36 +2,35 @@
 
 ### Requirement: Visual spell sphere blast preview
 
-The system SHALL provide a preview toggle on spell sphere sheets that renders the exact affected grid cells and their damage bands on the active canvas for square and hexagonal scenes, using the same grid-aware inclusion and distance model as detonation. Cells outside positive-damage bands SHALL not be shown as affected. On gridless scenes, the preview SHALL show the continuous Euclidean blast area and damage falloff using the same model as gridless detonation. The preview SHALL NOT create or modify persistent Scene documents. The preview control SHALL appear before the existing detonation control and be disabled when a matching active canvas, linked Token, or required geometry is unavailable. This uses the documented [`BaseGrid`](https://foundryvtt.com/api/v14/classes/foundry.grid.BaseGrid.html), [`Canvas`](https://foundryvtt.com/api/v14/classes/foundry.canvas.Canvas.html), [`InterfaceCanvasGroup`](https://foundryvtt.com/api/v14/classes/foundry.canvas.groups.InterfaceCanvasGroup.html), [`TokenDocument`](https://foundryvtt.com/api/v14/classes/foundry.documents.TokenDocument.html), and existing [`RegionDocument`](https://foundryvtt.com/api/v14/classes/foundry.documents.RegionDocument.html) APIs.
+The sphere sheet SHALL provide a transient preview before the detonation control. On a grid the preview SHALL label each positive-damage cell covered by the native circle under Foundry’s aligned one-cell containment test. For aligned one-cell Tokens on a free grid, the displayed bands SHALL agree with target inclusion and damage. Native Region containment remains authoritative for unsnapped and unusually shaped Tokens; the preview does not promise that the whole cell lies in the Region. Gridless scenes SHALL retain a continuous Euclidean preview. Preview graphics SHALL be unavailable without matching active canvas, Token, or required geometry, follow movement and be cleaned up on close, Token deletion, or canvas teardown without modifying persistent documents.
 
-#### Scenario: Preview shows exact grid cells and bands
+#### Scenario: Hex outer damage bands
 
-- **WHEN** a user enables the preview for a sphere with a linked token on a square or hexagonal scene
-- **THEN** the preview SHALL show each cell in a positive-damage band with its damage dice band
-- **AND** the preview SHALL omit cells outside the positive-damage bands
-- **AND** the displayed bands SHALL match the bands used if the sphere detonates in that state
+- **WHEN** a four-die sphere with step distance equal to one hex cell is previewed on a free hex scene
+- **THEN** aligned cell centers at two and three grid steps show 2W6 and 1W6
+- **AND** detonation applies the same bands to aligned one-cell targets
 
 #### Scenario: Preview follows the linked token
 
-- **WHEN** the linked sphere Token changes position while the preview is enabled
-- **THEN** the preview field SHALL move to the updated token footprint and preserve the damage bands derived from the sphere profile
+- **WHEN** the sphere Token changes position
+- **THEN** the transient preview updates from its new position
 
-#### Scenario: Gridless preview retains continuous behavior
+#### Scenario: Preview cleanup
 
-- **WHEN** a user enables the preview for a sphere on a gridless scene
-- **THEN** the preview SHALL show the continuous Euclidean area and falloff used by gridless detonation
+- **WHEN** the sheet closes, the Token is deleted, or the canvas tears down
+- **THEN** its graphics are destroyed without changing persistent documents
 
 #### Scenario: Preview becomes unavailable
 
-- **WHEN** the active canvas does not show the sphere's recorded Scene, the linked Token is missing, or required grid geometry is unavailable
-- **THEN** the preview toggle SHALL be disabled and no preview graphics SHALL be displayed
+- **WHEN** the active canvas does not show the recorded Scene, the linked Token is missing, or geometry is unavailable
+- **THEN** the preview control is disabled and no preview graphics remain
 
-#### Scenario: Preview graphics are cleaned up
+#### Scenario: Gridless preview
 
-- **WHEN** the sheet closes, the linked Token is deleted, or the canvas tears down while a preview is enabled
-- **THEN** the transient graphics SHALL be removed and destroyed without creating or updating a persistent document
+- **WHEN** the preview is enabled on a gridless scene
+- **THEN** it shows the continuous Euclidean blast area
 
-#### Scenario: Preview does not alter detonation lifecycle
+#### Scenario: Detonation after preview
 
 - **WHEN** a sphere is previewed and later detonated
-- **THEN** detonation SHALL resolve once and existing sphere and Region cleanup SHALL continue
+- **THEN** detonation resolves once and existing sphere cleanup continues

@@ -10,6 +10,7 @@ import {
 } from '../hooks/global_combat_hooks.js'
 import { IlarisModifierPhase } from '../../effects/utils/ilaris-modifier-constants.js'
 import { resolveIlarisModifiers } from '../../effects/utils/ilaris-modifier-resolver.js'
+import { getArmedAttackContext } from '../../effects/pre-effects/armed-combat-effects.js'
 import { getGermanRollModes } from '../../dice/roll-mode-labels.js'
 import { resolveTargetActorForDamage } from './shared-dialog-helpers.js'
 
@@ -18,10 +19,11 @@ export { getGermanRollModes } from '../../dice/roll-mode-labels.js'
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 
 /** Apply an armed-damage snapshot to the initiating dialog on this client. */
-export function applyArmedAttackResolutionToDialog({ dialogId, damageFormula } = {}) {
+export function applyArmedAttackResolutionToDialog({ dialogId, resolutionId, damageFormula } = {}) {
     const dialog = globalThis.window?._ilarisCombatDialogs?.get(dialogId)
     if (!dialog) return false
-    dialog.armedDamageFormula = damageFormula || ''
+    if (resolutionId && dialog.armedAttackResolutionId !== resolutionId) return false
+    if (damageFormula) dialog.armedDamageFormula = damageFormula
     dialog.updateModifierDisplay?.()
     return true
 }
@@ -153,6 +155,7 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
                     tokenId: token.id,
                     actorId: token.actor?.id,
                     actorLink: token.document?.actorLink ?? true,
+                    sceneId: token.document?.parent?.id || canvas.scene?.id || null,
                     name: token.actor?.name || token.name,
                     distance: distance,
                 })
@@ -407,7 +410,12 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     /** Resolve semantic effect components for the equipped weapon context. */
-    getIlarisModifierResult(target) {
+    getIlarisModifierResult(target, armedAttackSnapshot = null) {
+        const attackType = target === 'at' ? this.getIlarisAttackType() : null
+        const armedAttackContext =
+            attackType &&
+            (armedAttackSnapshot ||
+                getArmedAttackContext(this.actor, attackType, this.item?.id || null))
         return resolveIlarisModifiers({
             actor: this.actor,
             phase: IlarisModifierPhase.Roll,
@@ -419,7 +427,20 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
                 ...(this.banishmentAgainstSummoned ? ['banishmentAgainstSummoned'] : []),
             ],
             itemId: this.item?.id || '',
+            attackType,
+            armedAttackContext,
         })
+    }
+
+    getIlarisAttackType() {
+        return null
+    }
+
+    /** Start a new attack lifecycle and invalidate stale damage responses. */
+    startArmedAttackResolution() {
+        this.armedDamageFormula = ''
+        this.armedAttackResolutionId = foundry.utils.randomID(16)
+        return this.armedAttackResolutionId
     }
 
     getIlarisFertigkeitContext() {

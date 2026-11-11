@@ -553,10 +553,10 @@ describe('concentration lifecycle', () => {
     })
 
     it.each([
-        [0, null],
+        [0, 16],
         [1, 20],
         [2, 24],
-    ])('uses Willenskraft 16 + 4 per new wound (%s)', async (wounds, difficulty) => {
+    ])('uses Willenskraft 16 + 4 per wound for damage events (%s)', async (wounds, difficulty) => {
         const caster = actor({
             id: 'caster',
             uuid: 'Actor.caster',
@@ -568,10 +568,6 @@ describe('concentration lifecycle', () => {
 
         await requestConcentrationDisturbance(caster, wounds)
 
-        if (difficulty === null) {
-            expect(skillsApi.openSkillDialog).not.toHaveBeenCalled()
-            return
-        }
         expect(skillsApi.openSkillDialog).toHaveBeenCalledWith(
             caster,
             expect.objectContaining({
@@ -620,6 +616,177 @@ describe('concentration lifecycle', () => {
                 success_val: 20,
             }),
         )
+    })
+
+    it('asks the GM for a missing Willenskraft value and preserves the disturbance context', async () => {
+        const caster = actor({
+            id: 'caster',
+            uuid: 'Actor.caster',
+            profan: { fertigkeiten: [] },
+            effects: [concentratedArtifact('effect', 'Actor.caster', 'application')],
+        })
+        const gm = { id: 'gm', isGM: true, active: true }
+        global.game = {
+            actors: collection([caster]),
+            scenes: collection([]),
+            user: gm,
+            users: collection([gm]),
+        }
+        foundry.applications = {
+            handlebars: { renderTemplate: jest.fn().mockResolvedValue('form') },
+            api: { DialogV2: { input: jest.fn().mockResolvedValue({ pw: 9 }) } },
+        }
+        const dialog = {}
+        skillsApi.openSkillDialog.mockResolvedValue(dialog)
+
+        await requestConcentrationDisturbance(caster, 2)
+
+        expect(foundry.applications.api.DialogV2.input).toHaveBeenCalledTimes(1)
+        expect(skillsApi.openSkillDialog).toHaveBeenCalledWith(
+            caster,
+            expect.objectContaining({
+                pw: 9,
+                fertigkeitName: 'Willenskraft',
+                success_val: 24,
+                resistAgainst: 'Konzentration',
+            }),
+        )
+        expect(dialog._concentrationDisturbanceContext).toEqual({
+            casterUuid: caster.uuid,
+            applicationIds: ['application'],
+            difficulty: 24,
+        })
+    })
+
+    it('does not resolve a missing-skill check when the GM cancels', async () => {
+        const caster = actor({
+            id: 'caster',
+            uuid: 'Actor.caster',
+            profan: { fertigkeiten: [] },
+            effects: [concentratedArtifact('effect', 'Actor.caster', 'application')],
+        })
+        const gm = { id: 'gm', isGM: true, active: true }
+        global.game = {
+            actors: collection([caster]),
+            scenes: collection([]),
+            user: gm,
+            users: collection([gm]),
+        }
+        foundry.applications = {
+            handlebars: { renderTemplate: jest.fn().mockResolvedValue('form') },
+            api: { DialogV2: { input: jest.fn().mockResolvedValue(null) } },
+        }
+        await requestConcentrationDisturbance(caster, 0)
+        expect(skillsApi.openSkillDialog).not.toHaveBeenCalled()
+        expect(caster.deleteEmbeddedDocuments).not.toHaveBeenCalled()
+        expect(ui.notifications.warn).toHaveBeenCalled()
+    })
+
+    it('sends independent authenticated actor updates and warns without a GM or permission', async () => {
+        const player = { id: 'player', isGM: false, active: true }
+        const gm = { id: 'gm', isGM: true, active: true }
+        const caster = actor({
+            id: 'requestCaster',
+            uuid: 'Actor.requestCaster',
+            profan: { fertigkeiten: [] },
+            effects: [concentratedArtifact('effect', 'Actor.requestCaster', 'application')],
+            update: jest.fn().mockResolvedValue(),
+            testUserPermission: jest.fn().mockReturnValue(true),
+        })
+        global.game = {
+            actors: collection([caster]),
+            scenes: collection([]),
+            user: player,
+            users: collection([player, gm]),
+        }
+        foundry.utils.randomID.mockReturnValueOnce('eventA').mockReturnValueOnce('eventB')
+        await Promise.all([
+            requestConcentrationDisturbance(caster, 0),
+            requestConcentrationDisturbance(caster, 2),
+        ])
+        expect(caster.update).toHaveBeenCalledWith({
+            'flags.ilaris.concentrationDisturbanceRequests.eventA': {
+                wounds: 0,
+                applicationIds: ['application'],
+            },
+        })
+        expect(caster.update).toHaveBeenCalledWith({
+            'flags.ilaris.concentrationDisturbanceRequests.eventB': {
+                wounds: 2,
+                applicationIds: ['application'],
+            },
+        })
+        gm.active = false
+        await requestConcentrationDisturbance(caster, 1)
+        expect(caster.update).toHaveBeenCalledTimes(2)
+        expect(ui.notifications.warn).toHaveBeenLastCalledWith(
+            expect.stringContaining('Ohne aktive Spielleitung'),
+        )
+        gm.active = true
+        caster.testUserPermission.mockReturnValue(false)
+        await requestConcentrationDisturbance(caster, 1)
+        expect(caster.update).toHaveBeenCalledTimes(2)
+        expect(ui.notifications.warn).toHaveBeenLastCalledWith(
+            expect.stringContaining('Berechtigung'),
+        )
+    })
+
+    it('rejects unauthorized requests and deduplicates authorized concurrent events', async () => {
+        const gm = { id: 'gm', isGM: true, active: true }
+        const owner = { id: 'owner', isGM: false, active: true }
+        const outsider = { id: 'outsider', isGM: false, active: true }
+        const caster = actor({
+            id: 'securedCaster',
+            uuid: 'Actor.securedCaster',
+            profan: { fertigkeiten: [] },
+            effects: [concentratedArtifact('effect', 'Actor.securedCaster', 'application')],
+            update: jest.fn().mockResolvedValue(),
+            testUserPermission: jest.fn((user) => user.id === 'owner'),
+        })
+        global.game = {
+            actors: collection([caster]),
+            scenes: collection([]),
+            user: gm,
+            users: collection([gm, owner, outsider]),
+        }
+        foundry.applications = {
+            handlebars: { renderTemplate: jest.fn().mockResolvedValue('form') },
+            api: {
+                DialogV2: {
+                    input: jest
+                        .fn()
+                        .mockResolvedValueOnce({ pw: 9 })
+                        .mockResolvedValueOnce({ pw: 12 }),
+                },
+            },
+        }
+        skillsApi.openSkillDialog.mockImplementation(async () => ({}))
+        registerConcentrationLifecycle()
+        const listener = Hooks.on.mock.calls.filter(([event]) => event === 'updateActor')[1][1]
+        const changed = (id, wounds) => ({
+            [`flags.ilaris.concentrationDisturbanceRequests.${id}`]: {
+                wounds,
+                applicationIds: ['application'],
+            },
+        })
+        await listener(caster, changed('eventA', 0), {}, outsider.id)
+        expect(caster.update).not.toHaveBeenCalled()
+        expect(foundry.applications.api.DialogV2.input).not.toHaveBeenCalled()
+        await Promise.all([
+            listener(caster, changed('eventA', 0), {}, owner.id),
+            listener(caster, changed('eventA', 0), {}, owner.id),
+            listener(caster, changed('eventB', 2), {}, owner.id),
+        ])
+        expect(foundry.applications.api.DialogV2.input).toHaveBeenCalledTimes(2)
+        expect(skillsApi.openSkillDialog).toHaveBeenCalledWith(
+            caster,
+            expect.objectContaining({ pw: 9, success_val: 16 }),
+        )
+        expect(skillsApi.openSkillDialog).toHaveBeenCalledWith(
+            caster,
+            expect.objectContaining({ pw: 12, success_val: 24 }),
+        )
+        expect(caster.update).toHaveBeenCalledTimes(2)
     })
 
     it('preserves concentration on a successful disturbance and removes it on failure', async () => {

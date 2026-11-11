@@ -36,11 +36,13 @@ export async function resolveArmedDefenseOutcome(data = {}) {
     const armedDamage = await resolveArmedAttack(pending.actor, pending.context, {
         confirmedHit: !defended,
     })
-    if (armedDamage) {
-        const payload = { dialogId: pending.dialogId, damageFormula: armedDamage }
-        applyArmedAttackResolutionToDialog(payload)
-        game.socket.emit('system.Ilaris', { type: 'armedAttackResolved', data: payload })
+    const payload = {
+        dialogId: pending.dialogId,
+        resolutionId,
+        damageFormula: armedDamage,
     }
+    applyArmedAttackResolutionToDialog(payload)
+    game.socket.emit('system.Ilaris', { type: 'armedAttackResolved', data: payload })
     return true
 }
 

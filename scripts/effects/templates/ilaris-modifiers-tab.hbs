@@ -4,12 +4,13 @@
     {{#if armedCombatSummary}}
     <fieldset class="ilaris-armed-combat-summary">
         <legend>Bewaffneter Kampfeffekt</legend>
-        <p class="hint">Dieser Bonus wird beim passenden Angriff angewendet und steht deshalb nicht in der Modifikatorenliste.</p>
+        <p class="hint">Im passenden Angriffsdialog erscheint der Bonus als Ilaris-Modifikator. Ob er den AT-Wert verändert, entscheidet der Angriffskontext mit den Ilaris-Stapelregeln. Auch wenn ein stärkerer übernatürlicher Effekt den Bonus unterdrückt, wird eine Ladung verbraucht. Diese Anzeige beschreibt nur die Konfiguration und zeigt keine Auswahl für einen konkreten Angriff.</p>
         <dl>
             <div><dt>Auslösung</dt><dd>{{armedCombatSummary.trigger}}</dd></div>
             <div><dt>Angriffsart</dt><dd>{{armedCombatSummary.scope}}</dd></div>
+            <div><dt>Gegenstand</dt><dd>{{armedCombatSummary.sourceItemRestriction}}</dd></div>
             <div><dt>AT-Bonus</dt><dd>{{armedCombatSummary.attackBonus}}</dd></div>
-            {{#if armedCombatSummary.damage}}<div><dt>Zusätzlicher Schaden</dt><dd>{{armedCombatSummary.damage}}</dd></div>{{/if}}
+            {{#if armedCombatSummary.damage}}<div><dt>Treffer-Schaden</dt><dd>{{armedCombatSummary.damage}}</dd></div>{{/if}}
             <div><dt>Verbleibende Ladungen</dt><dd>{{armedCombatSummary.remainingCharges}}</dd></div>
         </dl>
     </fieldset>

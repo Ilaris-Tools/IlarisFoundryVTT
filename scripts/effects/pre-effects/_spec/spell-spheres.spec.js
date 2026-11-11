@@ -8,6 +8,7 @@ import {
     registerSpellSphereDetonation,
     resolveRequestedCasterToken,
     sphereTargets,
+    sphereGridTargets,
 } from '../spell-spheres.js'
 import * as damageHelpers from '../../../combat/dialogs/shared-dialog-helpers.js'
 
@@ -114,6 +115,39 @@ describe('detonatable spell spheres', () => {
             ['edge', 3],
             ['center', 0],
         ])
+    })
+
+    it('uses native Region containment and nearest occupied cells for grid damage bands', () => {
+        const grid = { measurePath: ([a, b]) => ({ distance: Math.abs(a.j - b.j) * 2 }) }
+        const region = {}
+        const makeToken = (id, cells, inside = true) => ({
+            id,
+            actor: { id },
+            getOccupiedGridSpaceOffsets: () => cells.map((j) => ({ i: 0, j })),
+            testInsideRegion: jest.fn(() => inside),
+        })
+        const sphere = makeToken('sphere', [0])
+        const outer = makeToken('outer', [3])
+        const multi = makeToken('multi', [2, 3])
+        const outside = makeToken('outside', [1], false)
+        const zero = makeToken('zero', [4])
+        const targets = sphereGridTargets(
+            [sphere, outer, multi, outside, zero],
+            sphere,
+            region,
+            grid,
+            8,
+        )
+        expect(targets.map(({ token, distance }) => [token.id, distance])).toEqual([
+            ['outer', 6],
+            ['multi', 4],
+        ])
+        expect(outside.testInsideRegion).toHaveBeenCalledWith(region)
+        expect(
+            targets.map(({ distance }) =>
+                damageAtDistance([1, 2, 5, 6], distance, { stepDistance: 2 }),
+            ),
+        ).toEqual([6, 11])
     })
 
     it('rejects another player and delegates one fire hit per in-range target, then cleans up', async () => {

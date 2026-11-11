@@ -24,6 +24,7 @@ function parseOptions(args) {
         world: 'ilaris-e2e-world-v14363-r1',
         port: 30000,
         timeout: 60,
+        pid: undefined,
     }
     for (let index = 1; index < args.length; index += 1) {
         const option = args[index]
@@ -31,6 +32,7 @@ function parseOptions(args) {
         if (option === '--world') options.world = value
         if (option === '--port') options.port = Number(value)
         if (option === '--timeout') options.timeout = Number(value)
+        if (option === '--pid') options.pid = Number(value)
         if (option.startsWith('--')) index += 1
     }
     if (
@@ -43,6 +45,12 @@ function parseOptions(args) {
     }
     if (!Number.isInteger(options.timeout) || options.timeout < 1 || options.timeout > 120) {
         throw new Error('Timeout must be an integer between 1 and 120 seconds.')
+    }
+    if (options.pid !== undefined && (!Number.isSafeInteger(options.pid) || options.pid < 1)) {
+        throw new Error('PID must be a positive integer.')
+    }
+    if (options.pid !== undefined && process.platform !== 'win32') {
+        throw new Error('The explicit PID option is only supported on Windows.')
     }
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(options.world)) {
         throw new Error(
@@ -69,8 +77,70 @@ function wait(milliseconds) {
     return new Promise((resolve) => setTimeout(resolve, milliseconds))
 }
 
-function getListenerPids(port) {
+export function parseWindowsListeners(output, port) {
+    return output
+        .split(/\r?\n/)
+        .map((line) => line.trim().split(/\s+/))
+        .filter(
+            ([protocol, local, , state]) =>
+                protocol === 'TCP' &&
+                local?.endsWith(`:${port}`) &&
+                /^(LISTENING|ABHÖREN)$/i.test(state),
+        )
+        .map((columns) => Number(columns.at(-1)))
+        .filter(Boolean)
+}
+
+export function matchesExplicitFoundryPid(data, { pid, port, world }) {
+    const command = data?.process?.CommandLine || ''
+    const connections = Array.isArray(data?.connections) ? data.connections : [data?.connections]
+    return (
+        data?.process?.ProcessId === pid &&
+        /^node\.exe$/i.test(data.process.Name || '') &&
+        /(?:^|[\s"])\S[^\r\n"]*\\Foundry Virtual Tabletop\\resources\\app\\main\.js(?:"|\s|$)/i.test(
+            command,
+        ) &&
+        new RegExp(`(?:^|\\s)--port(?:=|\\s+)${port}(?=\\s|$)`, 'i').test(command) &&
+        new RegExp(`(?:^|\\s)--world(?:=|\\s+)${world}(?=\\s|$)`, 'i').test(command) &&
+        connections.some(
+            (row) =>
+                row?.OwningProcess === pid &&
+                row.LocalPort === port &&
+                row.LocalAddress === '::' &&
+                row.RemoteAddress === '::' &&
+                row.RemotePort === 0,
+        )
+    )
+}
+
+export function explicitPidPresent(data, pid) {
+    if (data?.hasProcess === false) return false
+    if (data?.hasProcess === true && data.process?.ProcessId === pid) return true
+    throw new Error(`Could not determine whether PID ${pid} is still running.`)
+}
+
+function getListenerPids(port, allowMissingExplicitPid = false, ignoreExplicitPid = false) {
     if (process.platform === 'win32') {
+        if (options.pid !== undefined && !ignoreExplicitPid) {
+            const output = commandOutput('powershell.exe', [
+                '-NoProfile',
+                '-NonInteractive',
+                '-Command',
+                `$ErrorActionPreference='Stop'; try { $p=Get-CimInstance Win32_Process -Filter 'ProcessId = ${options.pid}'; $c=@(); if ($p) { $c=@(Get-NetTCPConnection -LocalPort ${port} -ErrorAction SilentlyContinue | Select-Object LocalAddress,LocalPort,RemoteAddress,RemotePort,OwningProcess) }; @{hasProcess=($null -ne $p); process=($p | Select-Object ProcessId,Name,CommandLine); connections=$c} | ConvertTo-Json -Depth 4 -Compress } catch { exit 1 }`,
+            ])
+            let data
+            try {
+                data = JSON.parse(output)
+            } catch {
+                data = null
+            }
+            if (matchesExplicitFoundryPid(data, options)) return [options.pid]
+            if (allowMissingExplicitPid)
+                return explicitPidPresent(data, options.pid) ? [options.pid] : []
+            throw new Error(
+                `PID ${options.pid} could not be verified as the configured Foundry listener.`,
+            )
+        }
         const powershellPids = commandOutput('powershell.exe', [
             '-NoProfile',
             '-NonInteractive',
@@ -81,11 +151,7 @@ function getListenerPids(port) {
             .map(Number)
             .filter(Boolean)
         if (powershellPids.length) return powershellPids
-        return commandOutput('netstat', ['-ano', '-p', 'tcp'])
-            .split(/\r?\n/)
-            .filter((line) => line.includes(`:${port}`) && /LISTENING|ABHÖREN/i.test(line))
-            .map((line) => Number(line.trim().split(/\s+/).at(-1)))
-            .filter(Boolean)
+        return parseWindowsListeners(commandOutput('netstat', ['-ano']), port)
     }
     return commandOutput('lsof', [`-tiTCP:${port}`, '-sTCP:LISTEN'])
         .split(/\s+/)
@@ -144,7 +210,7 @@ async function stopFoundry() {
     }
     const deadline = Date.now() + 15000
     while (Date.now() < deadline) {
-        if (!getListenerPids(options.port).length) {
+        if (!getListenerPids(options.port, true).length) {
             console.log('Waiting for Foundry to finish shutting down.')
             await wait(3000)
             removeStaleFoundryLock()
@@ -156,7 +222,7 @@ async function stopFoundry() {
 }
 
 async function runPackAll() {
-    if (getListenerPids(options.port).length || (await testFoundryReady())) {
+    if (getListenerPids(options.port, false, true).length || (await testFoundryReady())) {
         throw new Error(
             `Foundry is still listening on port ${options.port}. Stop it before running pack-all.`,
         )
@@ -248,31 +314,32 @@ async function startFoundry() {
     await waitFoundryReady()
 }
 
-switch (options.action) {
-    case 'Status':
-        if (await testFoundryReady())
-            console.log(`Foundry is ready on http://127.0.0.1:${options.port}.`)
-        else {
-            console.log(`Foundry is not reachable on http://127.0.0.1:${options.port}.`)
-            process.exitCode = 1
-        }
-        break
-    case 'Stop':
-        await stopFoundry()
-        break
-    case 'Pack':
-        await runPackAll()
-        break
-    case 'Start':
-        await startFoundry()
-        break
-    case 'Restart':
-        await stopFoundry()
-        await startFoundry()
-        break
-    case 'PackAndRestart':
-        await stopFoundry()
-        await runPackAll()
-        await startFoundry()
-        break
-}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+    switch (options.action) {
+        case 'Status':
+            if (await testFoundryReady())
+                console.log(`Foundry is ready on http://127.0.0.1:${options.port}.`)
+            else {
+                console.log(`Foundry is not reachable on http://127.0.0.1:${options.port}.`)
+                process.exitCode = 1
+            }
+            break
+        case 'Stop':
+            await stopFoundry()
+            break
+        case 'Pack':
+            await runPackAll()
+            break
+        case 'Start':
+            await startFoundry()
+            break
+        case 'Restart':
+            await stopFoundry()
+            await startFoundry()
+            break
+        case 'PackAndRestart':
+            await stopFoundry()
+            await runPackAll()
+            await startFoundry()
+            break
+    }

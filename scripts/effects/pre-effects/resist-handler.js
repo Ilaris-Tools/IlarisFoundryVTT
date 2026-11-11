@@ -18,17 +18,42 @@ import { resolveTargetActorForDamage } from '../../combat/dialogs/shared-dialog-
  * @returns {Promise<Actor|null>}
  */
 export async function resolveResistTargetActor(preEffectData = {}) {
+    const target = preEffectData.target
     if (preEffectData.target) {
-        const { targetActor } = resolveTargetActorForDamage(preEffectData.target)
+        const { targetActor } = resolveTargetActorForDamage(target)
         if (targetActor) return targetActor
     }
 
     if (preEffectData.targetActorUuid) {
         const document = await foundry.utils.fromUuid(preEffectData.targetActorUuid)
-        if (document?.documentName === 'Actor') return document
+        if (document?.documentName === 'Actor') {
+            if (!target?.tokenId && target?.actorLink !== false) return document
+            if (
+                target?.actorLink === true &&
+                target.actorId &&
+                document.id === target.actorId &&
+                document.uuid === `Actor.${target.actorId}`
+            )
+                return document
+            if (
+                target?.tokenId &&
+                document.token?.id === target.tokenId &&
+                (!target.sceneId || document.token.parent?.id === target.sceneId)
+            )
+                return document
+        }
     }
 
+    if (target?.tokenId || target?.actorLink === false) return null
     return game.actors.get(preEffectData.targetActorId) || null
+}
+
+function resistanceDamageTarget(preEffectData, actor) {
+    const target = preEffectData.target
+    if (!target) return null
+    if (target.actorLink === true && !resolveTargetActorForDamage(target).targetActor)
+        return { actorId: actor.id, actorLink: true }
+    return { ...target, sceneId: target.sceneId || actor.token?.parent?.id }
 }
 
 /**
@@ -438,7 +463,13 @@ async function applyPreEffectFromResist(preEffectData) {
     if (preEffectData.instant) {
         // Instant damage — apply directly, no ActiveEffect
         const speaker = ChatMessage.getSpeaker({ actor: targetActor })
-        await applyInstantPreEffect(targetActor, preEffect, maechtigeQs, speaker)
+        await applyInstantPreEffect(
+            targetActor,
+            preEffect,
+            maechtigeQs,
+            speaker,
+            resistanceDamageTarget(preEffectData, targetActor),
+        )
         return
     }
 
@@ -534,7 +565,13 @@ async function applyDiminishedEffect(preEffectData) {
                     modifier.diminishedComparisonValue || modifier.comparisonValue || '',
             })),
         }
-        await applyInstantPreEffect(targetActor, diminishedPreEffect, maechtigeQs, speaker)
+        await applyInstantPreEffect(
+            targetActor,
+            diminishedPreEffect,
+            maechtigeQs,
+            speaker,
+            resistanceDamageTarget(preEffectData, targetActor),
+        )
         return
     }
 

@@ -1,5 +1,7 @@
 /** Utilities for declarative supernatural effects that arm a later weapon attack. */
 
+import { getIlarisModifierSource } from '../utils/ilaris-modifier-resolver.js'
+
 const ATTACK_SCOPES = new Set(['melee', 'ranged', 'any'])
 
 function asInteger(value, fallback = 0) {
@@ -67,6 +69,8 @@ export function getArmedAttackContext(actor, attackType, attackingItemId = null)
         .map((effect) => ({
             id: effect.id || effect._id,
             armed: effect.system?.ilarisArmedCombat,
+            sourceName: effect.name || effect.label,
+            source: getIlarisModifierSource(effect),
             parentItemId: effect.parent?.documentName === 'Item' ? effect.parent.id : null,
             applicationId: effect.parent?.flags?.ilaris?.applicationId,
         }))
@@ -82,14 +86,18 @@ export function getArmedAttackContext(actor, attackType, attackingItemId = null)
     return {
         attackType,
         attackingItemId,
-        effects: effectsSnapshot.map(({ id, armed, parentItemId, applicationId }) => ({
-            effectId: id,
-            attackBonus: asInteger(armed.attackBonus, 0),
-            damage: armed.damage || null,
-            parentItemId,
-            applicationId,
-            onExhaust: armed.onExhaust || '',
-        })),
+        effects: effectsSnapshot.map(
+            ({ id, armed, parentItemId, applicationId, sourceName, source }) => ({
+                effectId: id,
+                sourceName: sourceName || 'Bewaffneter Kampfeffekt',
+                source,
+                attackBonus: asInteger(armed.attackBonus, 0),
+                damage: armed.damage ? foundry.utils.deepClone(armed.damage) : null,
+                parentItemId,
+                applicationId,
+                onExhaust: armed.onExhaust || '',
+            }),
+        ),
     }
 }
 

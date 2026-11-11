@@ -8,7 +8,6 @@ import {
     callIlarisHookWithGlobalMirror,
 } from '../hooks/global_combat_hooks.js'
 import {
-    getArmedAttackBonus,
     getArmedAttackContext,
     resolveArmedAttack,
 } from '../../effects/pre-effects/armed-combat-effects.js'
@@ -19,6 +18,9 @@ import {
 } from '../../effects/pre-effects/weapon-enchantments.js'
 
 export class FernkampfAngriffDialog extends CombatDialog {
+    getIlarisAttackType() {
+        return 'ranged'
+    }
     /** @override */
     static DEFAULT_OPTIONS = {
         ...super.DEFAULT_OPTIONS,
@@ -136,15 +138,12 @@ export class FernkampfAngriffDialog extends CombatDialog {
         const weaponEnchantment = getWeaponEnchantmentCombatContext(this.item, {
             banishmentAgainstSummoned: this.banishmentAgainstSummoned,
         })
-        const armedAttackContext = getArmedAttackContext(this.actor, 'ranged', this.item.id)
-        const armedAttackBonus = getArmedAttackBonus(armedAttackContext)
         const maneuverMod = this.mod_at || 0
         const totalMod =
             maneuverMod +
             statusMods +
             nahkampfMods +
             ilaris.value +
-            armedAttackBonus +
             weaponEnchantment.banishmentBonus
         const finalFK = baseFK + totalMod
         const formattedDice = formatDiceFormula(diceFormula)
@@ -168,9 +167,6 @@ export class FernkampfAngriffDialog extends CombatDialog {
                 weaponEnchantment.banishmentBonus,
                 'Bannschwert: Bannung beschworener Wesenheit',
             ),
-            armedAttackContext.effects.length
-                ? this._buildSignedModifierData(armedAttackBonus, 'Bewaffneter Kampfeffekt')
-                : null,
             ...this.getIlarisModifierRows(ilaris),
         ].filter((row) => row)
 
@@ -276,14 +272,14 @@ export class FernkampfAngriffDialog extends CombatDialog {
 
     async _angreifenKlick() {
         if (callIlarisHookWithGlobalMirror('Ilaris.preAngriff', this) === false) return
+        this.startArmedAttackResolution()
         let diceFormula = this.getDiceFormula()
         await this.manoeverAuswaehlen()
         await this.updateManoeverMods()
         this.updateStatusMods()
         super.eigenschaftenText()
-        const ilaris = this.getIlarisModifierResult('at')
         this.armedAttackContext = getArmedAttackContext(this.actor, 'ranged', this.item.id)
-        const armedAttackBonus = getArmedAttackBonus(this.armedAttackContext)
+        const ilaris = this.getIlarisModifierResult('at', this.armedAttackContext)
         const weaponEnchantment = getWeaponEnchantmentCombatContext(this.item, {
             banishmentAgainstSummoned: this.banishmentAgainstSummoned,
         })
@@ -295,7 +291,7 @@ export class FernkampfAngriffDialog extends CombatDialog {
         let formula = `${diceFormula} ${signed(this._getFKValue())} \
             ${signed(this.at_abzuege_mod)} \
             ${signed(this.mod_at)} \
-            ${signed(ilaris.value)} ${signed(armedAttackBonus)} ${signed(weaponEnchantment.banishmentBonus)}`
+            ${signed(ilaris.value)} ${signed(weaponEnchantment.banishmentBonus)}`
 
         // Use the new evaluation function
         const rollResult = await evaluate_roll_with_crit(
@@ -310,6 +306,7 @@ export class FernkampfAngriffDialog extends CombatDialog {
         this.attackType = 'ranged'
         if (rollResult.success && this.selectedActors?.length)
             rollResult.ilarisArmedAttackResolution = registerArmedAttackResolution({
+                resolutionId: this.armedAttackResolutionId,
                 actor: this.actor,
                 context: this.armedAttackContext,
                 dialogId: this.dialogId,
@@ -325,6 +322,7 @@ export class FernkampfAngriffDialog extends CombatDialog {
                 },
             )
         }
+        this.updateModifierDisplay()
         super._updateSchipsStern()
         await this.handleTargetSelection(rollResult, 'ranged')
         callIlarisHookAllWithGlobalMirror('Ilaris.postAngriff', rollResult, this)

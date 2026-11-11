@@ -284,13 +284,16 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
                     ranged: 'Fernkampf',
                     any: 'Nah- und Fernkampf',
                 }[armed.scope] || 'Unbekannt',
+            sourceItemRestriction: armed.sourceItemOnly
+                ? 'Nur mit dem Gegenstand, der den Effekt ausgelöst hat'
+                : 'Mit jedem passenden Gegenstand',
             attackBonus: Number.isFinite(bonus)
                 ? `${bonus >= 0 ? '+' : ''}${bonus} AT`
                 : 'Unbekannt',
             remainingCharges: Number.isFinite(charges) ? Math.max(0, charges) : 0,
             damage:
                 Number.isFinite(units) && units > 0 && armed.damage?.perInput
-                    ? `${units}${armed.damage.perInput}`
+                    ? `${units}${armed.damage.perInput} bei einem bestätigten Treffer`
                     : '',
         }
     }

@@ -211,18 +211,28 @@ describe('FernkampfAngriffDialog summary context', () => {
         )
     })
 
-    it('shows the matching armed attack bonus separately and includes it in the preview total', () => {
+    it('resolves the armed bonus once through the modifier ledger and shows suppressed sources', () => {
         const dialog = createDialog()
         dialog.actor.appliedEffects = [
             {
                 id: 'falkenauge-tiergeist',
                 system: {
+                    ilarisSource: 'uebernatuerlich',
                     ilarisArmedCombat: {
                         trigger: 'nextSuccessfulAttack',
                         scope: 'ranged',
-                        attackBonus: 4,
+                        attackBonus: 2,
                         remainingCharges: 1,
                     },
+                },
+            },
+        ]
+        dialog.actor.allApplicableEffects = () => [
+            {
+                name: 'Mächtiger Segen',
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisModifiers: [{ phase: 'roll', target: 'at', value: '4' }],
                 },
             },
         ]
@@ -233,9 +243,14 @@ describe('FernkampfAngriffDialog summary context', () => {
         expect(summary.rows).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({ label: 'Basis FK', value: '28' }),
-                expect.objectContaining({ label: 'Bewaffneter Kampfeffekt', value: '+4' }),
+                expect.objectContaining({ label: 'Ilaris: Mächtiger Segen', value: '4' }),
             ]),
         )
         expect(summary.totalRow.text).toBe('Addierte Modifikatoren: +4')
+        expect(summary.suppression.entries).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ sourceName: 'Bewaffneter Kampfeffekt', value: '2' }),
+            ]),
+        )
     })
 })

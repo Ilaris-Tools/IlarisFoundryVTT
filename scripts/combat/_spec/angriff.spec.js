@@ -81,6 +81,77 @@ describe('AngriffDialog summary context', () => {
         return new AngriffDialog(actor, item, options)
     }
 
+    it('uses current effects for a future preview while preserving an explicit in-flight snapshot', () => {
+        const dialog = createDialog()
+        dialog.armedAttackContext = {
+            attackType: 'melee',
+            effects: [
+                {
+                    sourceName: 'Klingenfunke',
+                    source: 'uebernatuerlich',
+                    attackBonus: 4,
+                },
+            ],
+        }
+        dialog.actor.appliedEffects = [
+            {
+                id: 'armed-effect',
+                name: 'Klingenfunke',
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisArmedCombat: {
+                        scope: 'melee',
+                        attackBonus: 4,
+                        remainingCharges: 0,
+                    },
+                },
+            },
+        ]
+
+        expect(dialog.getIlarisModifierResult('at').value).toBe(0)
+        expect(dialog.getIlarisModifierResult('at', dialog.armedAttackContext).value).toBe(4)
+    })
+
+    it('uses the unified melee modifier ledger for the preview total and suppressed rows', () => {
+        const dialog = createDialog()
+        dialog.actor.appliedEffects = [
+            {
+                id: 'armed-snapshot',
+                name: 'Klingenfunke',
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisArmedCombat: {
+                        scope: 'melee',
+                        attackBonus: 2,
+                        remainingCharges: 1,
+                    },
+                },
+            },
+        ]
+        dialog.actor.allApplicableEffects = () => [
+            {
+                name: 'Starker Segen',
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisModifiers: [{ phase: 'roll', target: 'at', value: '4' }],
+                },
+            },
+        ]
+
+        const attack = dialog.getAttackSummaryContext(14, 0, 0, '1d20')
+
+        expect(attack.heading).toContain('1W20+18')
+        expect(attack.rows).toEqual(
+            expect.arrayContaining([expect.objectContaining({ label: 'Ilaris: Starker Segen' })]),
+        )
+        expect(attack.suppression.entries).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ sourceName: 'Klingenfunke', value: '2' }),
+            ]),
+        )
+        expect(attack.rows.filter((row) => row.label.includes('Klingenfunke'))).toHaveLength(0)
+    })
+
     it('builds attack, defense, and damage sections for the summaries template', () => {
         const dialog = createDialog()
         dialog.mod_at = -3

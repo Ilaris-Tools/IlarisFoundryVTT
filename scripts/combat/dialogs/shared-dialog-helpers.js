@@ -420,13 +420,19 @@ export async function applyDamageToTarget(
  * @returns {{ targetActor: Actor|null, targetToken: Token|null, actorLink: boolean }}
  */
 export function resolveTargetActorForDamage(target) {
-    const targetToken = target?.tokenId ? canvas?.tokens?.get(target.tokenId) : null
-    const actorLink = target?.actorLink ?? targetToken?.document?.actorLink ?? true
+    const targetToken = target?.tokenId
+        ? target.sceneId
+            ? game.scenes?.get?.(target.sceneId)?.tokens?.get?.(target.tokenId)
+            : globalThis.canvas?.tokens?.get(target.tokenId)
+        : null
+    const actorLink =
+        target?.actorLink ?? targetToken?.document?.actorLink ?? targetToken?.actorLink ?? true
 
-    const targetActor =
-        !actorLink && targetToken?.actor
-            ? targetToken.actor
-            : game.actors.get(target?.actorId || target?._id) || targetToken?.actor
+    if (target?.tokenId && !targetToken) return { targetActor: null, targetToken, actorLink }
+
+    const targetActor = !actorLink
+        ? targetToken?.actor || null
+        : game.actors.get(target?.actorId || target?._id) || targetToken?.actor
 
     return { targetActor, targetToken, actorLink }
 }
@@ -485,8 +491,9 @@ export async function routeDamageToOwner(
     damageType = 'PROFAN',
     trueDamage = false,
     speaker,
+    { suppressElementalSideEffect = false } = {},
 ) {
-    const { targetActor, actorLink } = resolveTargetActorForDamage(target)
+    const { targetActor, targetToken, actorLink } = resolveTargetActorForDamage(target)
 
     if (!targetActor) {
         ui.notifications.error('Zielakteur wurde nicht gefunden.')
@@ -512,11 +519,18 @@ export async function routeDamageToOwner(
             actorId: target?.actorId || target?._id || targetActor.id,
             tokenId: target?.tokenId || null,
             actorLink,
+            sceneId:
+                target?.sceneId ||
+                targetToken?.document?.parent?.id ||
+                targetToken?.parent?.id ||
+                (targetToken ? globalThis.canvas?.scene?.id : null) ||
+                null,
         },
         damage,
         damageType,
         trueDamage,
         speaker,
+        suppressElementalSideEffect,
     }
 
     game?.socket?.emit('system.Ilaris', {
@@ -529,7 +543,9 @@ export async function routeDamageToOwner(
             window._ilarisProcessedDamageEvents = new Set()
         }
         window._ilarisProcessedDamageEvents.add(eventId)
-        await _applyDamageDirectly(targetActor, damage, damageType, trueDamage, speaker)
+        await _applyDamageDirectly(targetActor, damage, damageType, trueDamage, speaker, {
+            suppressElementalSideEffect,
+        })
     } else {
         ui.notifications.info(`Schadensanfrage gesendet: ${targetActor.name}`)
     }
@@ -688,8 +704,7 @@ export async function _applyDamageDirectly(
             speaker,
         })
     }
-    if (healthKey === 'wunden' && inflictedWounds > 0)
-        await requestConcentrationDisturbance(targetActor, inflictedWounds)
+    if (damageAmount > 0) await requestConcentrationDisturbance(targetActor, inflictedWounds)
 }
 
 /**

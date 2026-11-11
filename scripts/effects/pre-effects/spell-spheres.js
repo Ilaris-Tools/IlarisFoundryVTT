@@ -1,6 +1,7 @@
 import { createZoneRegionData } from '../../combat/zones/zone-region-adapter.js'
 import { findSummonPlacement, findSummonerToken } from './summoned-creatures.js'
 import { submitGMSpellRequest } from '../../combat/gm-spell-requests.js'
+import { sphereGridDistance } from '../../combat/zones/sphere-grid.js'
 
 const detonationsInFlight = new Map()
 const cleanupsInFlight = new Set()
@@ -54,6 +55,21 @@ export function sphereTargets(tokens, center, pixelsPerSchritt, radius) {
                 distance: Math.hypot(point.x - center.x, point.y - center.y) / pixelsPerSchritt,
             }
         })
+        .filter(({ distance }) => distance < radius)
+}
+
+/** Resolve gridded targets using native containment and occupied-space distances. */
+export function sphereGridTargets(tokens, sphereToken, region, grid, radius) {
+    const origins = sphereToken.getOccupiedGridSpaceOffsets()
+    return entries(tokens)
+        .filter(
+            (target) =>
+                target.id !== sphereToken.id && target.actor && target.testInsideRegion(region),
+        )
+        .map((target) => ({
+            token: target,
+            distance: sphereGridDistance(grid, origins, target.getOccupiedGridSpaceOffsets()),
+        }))
         .filter(({ distance }) => distance < radius)
 }
 
@@ -303,15 +319,24 @@ async function resolveSpellSphereDetonation(sphereActorId, userId) {
         // An instant blast only needs v14 Region geometry. Persisting it would
         // schedule membership updates for a Token that is deleted immediately.
         const region = new CONFIG.Region.documentClass(
-            createZoneRegionData({ shape: 'circle', distance: radius }, center),
+            createZoneRegionData({ shape: 'circle', distance: radius }, center, {
+                grid: scene.grid,
+            }),
             { parent: scene },
         )
-        const pixelsPerSchritt = canvas.dimensions.distancePixels
-        const targets = sphereTargets(scene.tokens, center, pixelsPerSchritt, radius).filter(
-            ({ token: target, point }) =>
-                target.id !== token.id &&
-                region.testPoint({ ...point, elevation: target.elevation || 0 }),
-        )
+        const pixelsPerSchritt = scene.grid
+            ? scene.grid.size / scene.grid.distance
+            : canvas.dimensions.distancePixels
+        let targets
+        if (scene.grid?.isGridless === false) {
+            targets = sphereGridTargets(scene.tokens, token, region, scene.grid, radius)
+        } else {
+            targets = sphereTargets(scene.tokens, center, pixelsPerSchritt, radius).filter(
+                ({ token: target, point }) =>
+                    target.id !== token.id &&
+                    region.testPoint({ ...point, elevation: target.elevation || 0 }),
+            )
+        }
         const roll = await new Roll(`${state.diceCount}d6`).evaluate()
         const dice = roll.dice.flatMap((die) =>
             die.results.filter((result) => result.active).map((result) => result.result),
