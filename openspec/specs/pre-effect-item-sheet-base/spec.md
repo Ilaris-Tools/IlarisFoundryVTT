@@ -130,3 +130,13 @@ The shared [ItemSheetV2](https://foundryvtt.com/api/v14/classes/foundry.applicat
 
 - **WHEN** a Pre-Effect card containing an armed combat effect is collapsed
 - **THEN** the user SHALL see a labeled disclosure control and SHALL be able to expand it by pointer or keyboard to reach its fields
+
+### Requirement: Pre-Effect disclosure follows its title
+
+The Pre-Effect accordion summary SHALL present the effect name before its open/close disclosure control. The control SHALL remain keyboard accessible, retain its accessible labeling, and allow the title, control, and summary chips to wrap without clipping.
+
+#### Scenario: Disclosure is positioned after the Pre-Effect name
+
+- **WHEN** a Pre-Effect card is rendered in an Item sheet
+- **THEN** its title SHALL appear before the `Öffnen` or `Schließen` disclosure control
+- **AND** the control SHALL remain operable by keyboard and its state SHALL remain understandable to assistive technology

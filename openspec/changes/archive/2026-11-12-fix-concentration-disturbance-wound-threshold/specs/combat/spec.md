@@ -55,10 +55,10 @@
 - **WHEN** `_applyDamageDirectly` is called with `damage: 12` and a custom type with `behavior: {healing: true, targetsErschoepfung: true}`
 - **THEN** the system SHALL heal `system.gesundheit.erschoepfung`
 
-#### Scenario: Damage type with bypassesArmor uses WS instead of WS*
+#### Scenario: Damage type with bypassesArmor uses WS instead of WS\*
 
 - **WHEN** `_applyDamageDirectly` is called with `damage: 12` and a damage type with `behavior: {bypassesArmor: true}`
-- **THEN** the wound calculation SHALL use WS (not WS*) as the threshold, same as `trueDamage`
+- **THEN** the wound calculation SHALL use WS (not WS\*) as the threshold, same as `trueDamage`
 
 #### Scenario: Damage path clamps negative values to zero
 
@@ -73,7 +73,7 @@
 
 ### Requirement: Concentration disturbance follows inflicted wound thresholds
 
-After a damage application, `_applyDamageDirectly` SHALL request a Willenskraft concentration disturbance only when that application newly inflicts at least one wound. The trigger count SHALL be the wound count calculated from WS or WS* before LEP mode converts the application into residual LEP damage. One damage event SHALL produce no more than one disturbance request; separate damage applications SHALL each be evaluated independently.
+After a damage application, `_applyDamageDirectly` SHALL request a Willenskraft concentration disturbance only when that application newly inflicts at least one wound. The trigger count SHALL be the wound count calculated from WS or WS\* before LEP mode converts the application into residual LEP damage. One damage event SHALL produce no more than one disturbance request; separate damage applications SHALL each be evaluated independently.
 
 #### Scenario: Subthreshold damage does not disturb concentration
 

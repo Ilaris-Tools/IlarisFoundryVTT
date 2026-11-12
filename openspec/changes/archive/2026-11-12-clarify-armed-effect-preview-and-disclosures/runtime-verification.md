@@ -12,11 +12,11 @@ This change affects the ActiveEffect configuration sheet, the ranged attack dial
 
 ## Traceability
 
-| Case | Requirement scenario / task | Player-visible behavior |
-| --- | --- | --- |
-| RV-01 | `armed-combat-effects`: Armed ranged bonus is visible in preview; task 3.1 | Falkenauge Tiergeist shows +4 and the correct total before rolling; one charge is spent after resolution. |
-| RV-02 | `armed-combat-effects`: Ordinary effect hides the armed summary | An ordinary ActiveEffect does not display a Bewaffneter Kampfeffekt section. |
-| RV-03 | `pre-effect-item-sheet-base`: Disclosure is positioned after the Pre-Effect name | The title precedes Öffnen/Schließen and the row wraps without clipping. |
+| Case  | Requirement scenario / task                                                      | Player-visible behavior                                                                                   |
+| ----- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| RV-01 | `armed-combat-effects`: Armed ranged bonus is visible in preview; task 3.1       | Falkenauge Tiergeist shows +4 and the correct total before rolling; one charge is spent after resolution. |
+| RV-02 | `armed-combat-effects`: Ordinary effect hides the armed summary                  | An ordinary ActiveEffect does not display a Bewaffneter Kampfeffekt section.                              |
+| RV-03 | `pre-effect-item-sheet-base`: Disclosure is positioned after the Pre-Effect name | The title precedes Öffnen/Schließen and the row wraps without clipping.                                   |
 
 ## Preconditions and baseline
 
@@ -90,9 +90,9 @@ This change affects the ActiveEffect configuration sheet, the ranged attack dial
 
 ## Manual confirmation
 
-| Tester | Verified behavior | Result | Remaining automated or unverified boundary |
-| --- | --- | --- | --- |
-| Parent coordinator | RV-01 through RV-03 | Passed | None. |
+| Tester             | Verified behavior   | Result | Remaining automated or unverified boundary |
+| ------------------ | ------------------- | ------ | ------------------------------------------ |
+| Parent coordinator | RV-01 through RV-03 | Passed | None.                                      |
 
 ## Final assessment
 

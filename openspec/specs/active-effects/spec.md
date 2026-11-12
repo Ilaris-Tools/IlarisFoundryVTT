@@ -81,37 +81,39 @@ The system SHALL provide `IlarisActiveEffectConfig` extending [ActiveEffectConfi
 
 ### Requirement: Owner-scoped turn timing
 
-The system SHALL decrement and expire `ownerTurns` effects only on the owning combatant's turn, using a two-phase architecture (combatTurn + updateCombat hooks).
+The system SHALL decrement and expire finite `ownerTurns` effects only at the owning combatant's eligible phase of a forward Encounter transition. The prior combatant's completed turn-end phase SHALL resolve before the current combatant's entering turn-start phase. The authoritative GM SHALL process each transition once after the Combat update and SHALL NOT persist `_pendingExpiry` or `_pendingDurationChange` markers. The transition processor SHALL serialize overlapping notifications and SHALL ignore rewinds and duplicate notifications.
 
-#### Scenario: turnStart effect decremented immediately
+#### Scenario: turnStart effect advances at owner entry
 
-- **WHEN** a combatant's turn begins (`combatTurn` hook fires) and they own an effect with `expiresOn === "turnStart"` and `remaining > 1`
-- **THEN** the effect's `remaining` SHALL be decremented immediately and persisted
+- **WHEN** a combatant enters its turn with an active `turnStart` effect whose `remaining` exceeds one
+- **THEN** the effect's `remaining` SHALL decrease once and persist directly
+- **AND** effects owned by other combatants SHALL not advance.
 
-#### Scenario: turnStart effect expires immediately
+#### Scenario: turnStart effect expires at owner entry
 
-- **WHEN** a combatant's turn begins and they own an effect with `expiresOn === "turnStart"` and `remaining === 1`
-- **THEN** the effect SHALL be deleted immediately
+- **WHEN** a combatant enters its turn with an active `turnStart` effect whose `remaining` is one
+- **THEN** the effect SHALL expire at that phase after any due final-phase consequence.
 
-#### Scenario: turnEnd effect deferred
+#### Scenario: turnEnd effect advances at owner completion
 
-- **WHEN** a combatant's turn begins and they own an effect with `expiresOn === "turnEnd"`
-- **THEN** the decrement/expiry SHALL be flagged (`_pendingExpiry` / `_pendingDurationChange`) but NOT persisted until `updateCombat` fires
+- **WHEN** a combatant completes its turn with an active `turnEnd` effect whose `remaining` exceeds one
+- **THEN** the effect's `remaining` SHALL decrease once and persist directly without an intermediate pending-marker write.
 
-#### Scenario: turnEnd effect applied on combat update
+#### Scenario: turnEnd effect expires at owner completion
 
-- **WHEN** `updateCombat` fires and the turn index has changed
-- **THEN** all pending `turnEnd` decrements and expiries SHALL be applied (persisted/deleted)
+- **WHEN** a combatant completes its turn with an active `turnEnd` effect whose `remaining` is one
+- **THEN** its final due DOT and other owner-turn-end consequences SHALL resolve once before expiry
+- **AND** no other combatant's `turnEnd` effect SHALL advance.
 
-#### Scenario: Only GM processes timing
+#### Scenario: Only the authoritative GM processes timing
 
-- **WHEN** a non-GM client receives a combat hook
-- **THEN** the timing processing SHALL be skipped
+- **WHEN** a non-GM or a second active GM receives the same Combat notification
+- **THEN** that client SHALL not process Ilaris owner-turn timing.
 
-#### Scenario: Backward turn change is skipped
+#### Scenario: Rewind or duplicate transition is skipped
 
-- **WHEN** the combat turn moves backward (e.g., GM rewinds)
-- **THEN** no timing processing SHALL occur
+- **WHEN** Combat moves backward or reports a completed transition again
+- **THEN** no duration, damage, condition, or expiry consequence SHALL repeat.
 
 ### Requirement: DOT (Damage Over Time) effects
 

@@ -12,12 +12,12 @@ Damage may open a visible Willenskraft dialog and a failed roll may detonate an 
 
 ## Traceability
 
-| Case | Requirement scenario / task | Player-visible behavior |
-| --- | --- | --- |
-| RV-01 | Combat / Subthreshold damage does not disturb concentration | A subthreshold hit opens no Willenskraft dialog. |
-| RV-02 | Combat / One inflicted wound requests one disturbance check | A one-wound hit opens one dialog; a failed check detonates the sphere once. |
-| RV-03 | Combat / Distinct damage applications remain independent | Distinct qualifying hits can each produce their own check. |
-| RV-04 | Combat / same event delivery deduplication | Replaying the same owner-routed event ID does not create a second dialog or detonation. |
+| Case  | Requirement scenario / task                                 | Player-visible behavior                                                                 |
+| ----- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| RV-01 | Combat / Subthreshold damage does not disturb concentration | A subthreshold hit opens no Willenskraft dialog.                                        |
+| RV-02 | Combat / One inflicted wound requests one disturbance check | A one-wound hit opens one dialog; a failed check detonates the sphere once.             |
+| RV-03 | Combat / Distinct damage applications remain independent    | Distinct qualifying hits can each produce their own check.                              |
+| RV-04 | Combat / same event delivery deduplication                  | Replaying the same owner-routed event ID does not create a second dialog or detonation. |
 
 ## Preconditions and baseline
 
@@ -101,9 +101,9 @@ Not applicable; this change does not alter the dialog's layout or presentation.
 
 ## Manual confirmation
 
-| Tester | Verified behavior | Result | Remaining automated or unverified boundary |
-| --- | --- | --- | --- |
-| Parent agent | RV-01 and RV-02 in E2E-051 | `passed` | RV-03 and RV-04 were not browser-tested. |
+| Tester       | Verified behavior          | Result   | Remaining automated or unverified boundary |
+| ------------ | -------------------------- | -------- | ------------------------------------------ |
+| Parent agent | RV-01 and RV-02 in E2E-051 | `passed` | RV-03 and RV-04 were not browser-tested.   |
 
 ## Final assessment
 

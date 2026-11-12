@@ -1,6 +1,6 @@
 ## 1. Implementation
 
-- [x] 1.1 Verify the existing ActiveEffectConfig integration against Foundry API docs (v14) and check foundryvtt.wiki for relevant foundry.utils.* helpers; implement and unit-test meaningful armed-payload detection.
+- [x] 1.1 Verify the existing ActiveEffectConfig integration against Foundry API docs (v14) and check foundryvtt.wiki for relevant foundry.utils.\* helpers; implement and unit-test meaningful armed-payload detection.
 - [x] 1.2 Add the armed contribution to ranged preview context and its total using the same resolver as the roll; verify no duplicate roll contribution.
 - [x] 1.3 Move the Pre-Effect disclosure after its title and retain accessible labeling and wrapping.
 

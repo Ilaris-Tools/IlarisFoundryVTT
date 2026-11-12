@@ -12,11 +12,11 @@ This change adds a visible control and transient rendered graphics to the spell 
 
 ## Traceability
 
-| Case | Requirement scenario / task | Player-visible behavior |
-| --- | --- | --- |
-| RV-01 | Toggle blast preview on and off; E2E task 4.1 | The circle appears around the sphere token and disappears when toggled off. |
-| RV-02 | Preview follows the linked token; E2E task 4.1 | The active circle recenters after the linked token moves. |
-| RV-03 | Preview graphics are cleaned up; E2E task 4.1 | The circle disappears when the sphere sheet closes or token is removed. |
+| Case  | Requirement scenario / task                    | Player-visible behavior                                                     |
+| ----- | ---------------------------------------------- | --------------------------------------------------------------------------- |
+| RV-01 | Toggle blast preview on and off; E2E task 4.1  | The circle appears around the sphere token and disappears when toggled off. |
+| RV-02 | Preview follows the linked token; E2E task 4.1 | The active circle recenters after the linked token moves.                   |
+| RV-03 | Preview graphics are cleaned up; E2E task 4.1  | The circle disappears when the sphere sheet closes or token is removed.     |
 
 ## Preconditions and baseline
 
@@ -91,8 +91,8 @@ This change adds a visible control and transient rendered graphics to the spell 
 ## Manual confirmation
 
 | Tester | Verified behavior | Result | Remaining automated or unverified boundary |
-| --- | --- | --- | --- |
-| | | | |
+| ------ | ----------------- | ------ | ------------------------------------------ |
+|        |                   |        |                                            |
 
 ## Final assessment
 

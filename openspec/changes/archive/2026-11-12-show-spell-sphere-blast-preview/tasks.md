@@ -1,7 +1,7 @@
 ## 1. API and design verification
 
 - [x] 1.1 Verify Canvas, InterfaceCanvasGroup, TokenDocument, Hooks, and ApplicationV2 usage against Foundry API docs (v14); confirm PIXI.Graphics calls against the bundled runtime.
-- [x] 1.2 Check foundryvtt.wiki for relevant canvas and foundry.utils.* helpers and record whether an existing helper applies.
+- [x] 1.2 Check foundryvtt.wiki for relevant canvas and foundry.utils.\* helpers and record whether an existing helper applies.
 
 ## 2. Unit Tests
 

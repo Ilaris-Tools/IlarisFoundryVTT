@@ -290,6 +290,36 @@ The combat modifier pipeline SHALL apply the world weapon-damage roll expansion 
 - **WHEN** healing would reduce wounds below 0
 - **THEN** wounds SHALL be capped at 0
 
+### Requirement: Concentration disturbance follows positive damage
+
+Each positive non-healing damage application to a concentrating Actor SHALL request the configured concentration disturbance check exactly once, even when WS or WS\* prevents a wound. The number of newly inflicted wounds calculated before LEP conversion SHALL determine the difficulty increase of +4 per wound, not eligibility. Zero damage and healing SHALL NOT request a disturbance. Separate damage applications SHALL each be evaluated independently.
+
+#### Scenario: Subthreshold damage disturbs concentration
+
+- **WHEN** positive damage to a concentrating Actor does not exceed the applicable wound threshold, including in LEP mode
+- **THEN** one configured concentration disturbance check SHALL be requested at difficulty 16
+
+#### Scenario: Inflicted wounds increase the difficulty
+
+- **WHEN** one damage application inflicts exactly one wound on a concentrating Actor
+- **THEN** one configured concentration disturbance check SHALL be requested at difficulty 20
+
+#### Scenario: Distinct damage applications remain independent
+
+- **WHEN** two separate positive damage applications affect a concentrating Actor
+- **THEN** each application SHALL request its own concentration disturbance check
+
+### Requirement: Ranged attack preview reflects armed attack bonuses
+
+The ranged attack summary SHALL represent the same selected armed attack contribution used by the ranged attack roll. It SHALL identify the contribution by its source in the contextual modifier ledger, show suppressed contributions separately, and include each selected contribution exactly once in the computed preview total.
+
+#### Scenario: Selected Falkenauge bonus is included in ranged preview
+
+- **WHEN** an Actor with a matching Falkenauge Tiergeist +4 armed effect previews a longbow attack with Basis FK 28 and the bonus is selected by the configured stacking rules
+- **THEN** the preview SHALL retain `Basis FK 28` and identify the armed +4 contribution by source
+- **AND** the displayed total and actual attack roll SHALL include the +4 exactly once
+- **AND** resolving the attack SHALL consume one charge
+
 ### Requirement: Akrobatik defense reads the active message-mode setting
 
 The Akrobatik defense dialog SHALL initialize its roll-mode control from [`ClientSettings#get`](https://foundryvtt.com/api/classes/foundry.helpers.ClientSettings.html#get) using the supported `core.messageMode` key.
@@ -429,6 +459,29 @@ After a healing [Actor.update](https://foundryvtt.com/api/v14/classes/foundry.do
 
 - **WHEN** an exhaustion-healing type reduces Erschöpfung
 - **THEN** the message SHALL identify Erschöpfung, not generic Einschränkungen or Wunden.
+
+### Requirement: Melee and ranged AT use one armed-aware modifier result
+
+Melee and ranged attack dialogs SHALL resolve ordinary Ilaris modifiers and eligible armed attack snapshot contributions in one AT resolver result with explicit attack-type context. The displayed formula and total SHALL be derived from the same resolved value. Every selected or suppressed contribution SHALL be shown once with the source naming used by the normal modifier ledger; the total SHALL not double-count an armed contribution. A matching armed effect's charge lifecycle SHALL remain independent of whether its numeric contribution was selected.
+
+#### Scenario: Melee preview and roll agree
+
+- **WHEN** a melee attack has matching armed and ordinary AT modifiers
+- **THEN** its modifier breakdown SHALL show each applied and suppressed candidate once
+- **AND** the single displayed subtotal and roll formula SHALL agree with the unified resolver result
+
+#### Scenario: Ranged preview and roll agree
+
+- **WHEN** a ranged attack has matching armed and ordinary AT modifiers
+- **THEN** its modifier breakdown SHALL show each applied and suppressed candidate once
+- **AND** the single displayed subtotal and roll formula SHALL agree with the unified resolver result
+
+#### Scenario: Suppressed armed contribution is consumed after resolution
+
+- **WHEN** a matching armed contribution is suppressed in the attack ledger
+- **THEN** the combat flow SHALL still resolve its attack-start snapshot once after the final outcome
+- **AND** it SHALL consume one charge regardless of hit, miss, or successful defense
+- **AND** it SHALL add snapshot damage only on a confirmed hit
 
 ## Data Model
 

@@ -1,6 +1,6 @@
 ## Context
 
-`_applyDamageDirectly` computes `inflictedWounds` from WS/WS* before applying health changes. In LEP mode it then replaces `woundsToAdd` with remaining LEP damage, and currently passes that replacement value to concentration disturbance handling. This can request a Willenskraft check for a subthreshold hit. The damage route already creates an event ID and deduplicates repeated owner-routed delivery before invoking the helper.
+`_applyDamageDirectly` computes `inflictedWounds` from WS/WS\* before applying health changes. In LEP mode it then replaces `woundsToAdd` with remaining LEP damage, and currently passes that replacement value to concentration disturbance handling. This can request a Willenskraft check for a subthreshold hit. The damage route already creates an event ID and deduplicates repeated owner-routed delivery before invoking the helper.
 
 ## Goals / Non-Goals
 
@@ -33,7 +33,7 @@ Alternatives considered: calculating a second LEP-specific threshold at the requ
 
 ## Risks / Trade-offs
 
-- [Risk] A caller may interpret damage points as wounds → Mitigation: derive the count only from the helper's existing WS/WS* wound calculation, before LEP adjustment.
+- [Risk] A caller may interpret damage points as wounds → Mitigation: derive the count only from the helper's existing WS/WS\* wound calculation, before LEP adjustment.
 - [Risk] A broad deduplication change could hide valid checks on separate hits → Mitigation: retain event-ID deduplication as-is and explicitly test independent invocations.
 
 ## Migration Plan
