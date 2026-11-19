@@ -234,7 +234,7 @@ export async function handleManeuverDefenseEffectRequest(data) {
  * @param {object} rollResult - The evaluated attack roll result.
  * @param {CombatDialog} dialog  - The dialog that fired the hook.
  */
-async function handlePostAngriff(rollResult, dialog) {
+export async function dispatchAttackDefensePrompts(rollResult, dialog) {
     const useTargetSelection = game.settings.get(
         ConfigureGameSettingsCategories.Ilaris,
         IlarisAutomatisierungSettingNames.useTargetSelection,
@@ -485,6 +485,6 @@ export function registerCombatDialogHandlers() {
     if (window._ilarisCombatDialogHandlersRegistered) return
     window._ilarisCombatDialogHandlersRegistered = true
 
-    Hooks.on('Ilaris.postAngriff', handlePostAngriff)
+    Hooks.on('Ilaris.postAngriff', dispatchAttackDefensePrompts)
     Hooks.on('Ilaris.postSchaden', handlePostSchaden)
 }

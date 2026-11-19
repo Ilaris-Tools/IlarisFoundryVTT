@@ -1,10 +1,12 @@
 /** E2E-039 - Wand aus Dornen traversal through a real canvas token drag. */
 import { expect, test } from '@playwright/test'
+import { dragSceneToken } from '../../shared/fixtures/token-movement'
 import { assertE2EBaseline } from '../../shared/baseline'
 import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     clearChatLog,
     clickResistButton,
+    closeOpenApplications,
     createE2ESession,
     foundryConfig,
     loginAndJoinWorld,
@@ -40,29 +42,6 @@ async function clearWallTraversalDocuments(page: import('@playwright/test').Page
     })
 }
 
-async function dragTokenAcrossWall(
-    page: import('@playwright/test').Page,
-    tokenId: string,
-    destination: { x: number; y: number },
-) {
-    const points = await page.evaluate(
-        ({ id, target }) => {
-            const token = canvas.tokens?.get(id)
-            if (!token) throw new Error('E2E Wand-Ziel ist nicht auf dem Canvas bereit.')
-            const transform = canvas.stage.worldTransform
-            const start = transform.apply(token.center)
-            const end = transform.apply(target)
-            return { start: { x: start.x, y: start.y }, end: { x: end.x, y: end.y } }
-        },
-        { id: tokenId, target: destination },
-    )
-
-    await page.mouse.move(points.start.x, points.start.y)
-    await page.mouse.down()
-    await page.mouse.move(points.end.x, points.end.y, { steps: 12 })
-    await page.mouse.up()
-}
-
 async function resolveTraversalPrompt(page: import('@playwright/test').Page, success: boolean) {
     await clickResistButton(page)
     await expect(page.locator('.application.fertigkeit-dialog').last()).toBeVisible()
@@ -96,9 +75,8 @@ test.describe('E2E-039 · Wand aus Dornen traversal trigger', () => {
         page.on('console', (message) => {
             if (message.type() === 'error') runtimeDiagnostics.push(`console: ${message.text()}`)
         })
+        await closeOpenApplications(page)
         wasPaused = await page.evaluate(async () => {
-            for (const application of foundry.applications?.instances?.values?.() ?? [])
-                await application.close?.({ animate: false })
             const paused = game.paused
             if (paused) await game.togglePause(false)
             return paused
@@ -230,7 +208,7 @@ test.describe('E2E-039 · Wand aus Dornen traversal trigger', () => {
                 await canvas.animatePan({ x: start.x, y: start.y + canvas.grid.size * 2 })
             }, setup)
 
-            await dragTokenAcrossWall(playerPage, setup.tokenId, setup.destination)
+            await dragSceneToken(playerPage, setup.tokenId, setup.destination)
             await expect
                 .poll(() =>
                     page.evaluate(
@@ -259,6 +237,18 @@ test.describe('E2E-039 · Wand aus Dornen traversal trigger', () => {
                 )
                 .toBe(true)
 
+            await expect
+                .poll(() =>
+                    page.evaluate(() =>
+                        game.messages.contents.some(
+                            (message: any) =>
+                                message.flavor === 'Wand aus Dornen' &&
+                                message.content.includes('erleidet') &&
+                                message.content.includes('Schaden'),
+                        ),
+                    ),
+                )
+                .toBe(true)
             await resolveTraversalPrompt(playerPage, false)
             await expect
                 .poll(() =>
@@ -321,7 +311,7 @@ test.describe('E2E-039 · Wand aus Dornen traversal trigger', () => {
                     ),
                 )
                 .toBe(true)
-            await dragTokenAcrossWall(playerPage, setup.tokenId, setup.destination)
+            await dragSceneToken(playerPage, setup.tokenId, setup.destination)
             await expect.poll(() => playerPage.locator('.resist-button').count()).toBeGreaterThan(1)
             await resolveTraversalPrompt(playerPage, true)
             await expect
@@ -446,7 +436,7 @@ test.describe('E2E-039 · Wand aus Dornen traversal trigger', () => {
                 await canvas.animatePan({ x: start.x, y: start.y + canvas.grid.size * 2 })
             }, setup)
 
-            await dragTokenAcrossWall(playerPage, setup.tokenId, setup.destination)
+            await dragSceneToken(playerPage, setup.tokenId, setup.destination)
             await expect
                 .poll(() =>
                     page.evaluate(

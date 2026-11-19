@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals'
 import {
+    postBallisticOutcome,
     registerBallisticResolution,
     resolveBallisticDefenseOutcome,
 } from '../ballistic-spell-resolution.js'
@@ -27,6 +28,23 @@ describe('ballistic spell resolution', () => {
         await expect(resolveBallisticDefenseOutcome(outcome)).resolves.toBe(false)
         expect(onResolved).toHaveBeenCalledTimes(1)
         expect(onResolved).toHaveBeenCalledWith(outcome)
+    })
+
+    test('escapes spell and target names in outcome messages', async () => {
+        global.foundry.utils.escapeHTML = (value) =>
+            String(value).replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+        global.ChatMessage = { create: jest.fn().mockResolvedValue() }
+        global.CONST = { CHAT_MESSAGE_STYLES: { OTHER: 0 } }
+        await postBallisticOutcome(
+            { item: { name: '<Zauber>' }, speaker: {} },
+            { name: '<Ziel>' },
+            'trifft',
+        )
+        expect(ChatMessage.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                content: expect.stringContaining('&lt;Zauber&gt; trifft &lt;Ziel&gt;'),
+            }),
+        )
     })
 
     test("does not consume another caster client's outcome", async () => {

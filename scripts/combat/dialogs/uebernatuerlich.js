@@ -24,13 +24,20 @@ import {
     normalizeSpellModifications,
     resolveSpellModificationContext,
 } from '../../items/data/spell-modifications.js'
-import { getCasterToken, placeZonePreview } from '../zones/zone-region-adapter.js'
-import { submitGMSpellRequest } from '../gm-spell-requests.js'
+import {
+    getCasterToken,
+    getZoneRangeBonus,
+    placeZonePreview,
+    validateZonePlacement,
+} from '../zones/zone-region-adapter.js'
+import { submitGMSpellRequest, waitForGMZoneCastResult } from '../gm-spell-requests.js'
 import { materializeZoneGeometry, resolvePersistentZoneDuration } from '../zones/zone-profile.js'
 import {
     createPersistentZone,
     createZoneDraftRegion,
     deleteZoneDraftRegion,
+    getZoneDraftRegionData,
+    dispatchInitialBallisticZone,
     resolveInstantZoneTargets,
     waitForZoneDraft,
 } from '../zones/zone-lifecycle.js'
@@ -50,7 +57,7 @@ import {
 } from '../../effects/pre-effects/summoned-creatures.js'
 import { getEligibleWeaponOptions } from '../../effects/pre-effects/weapon-enchantments.js'
 import { getEligibleItemOptions } from '../../effects/pre-effects/item-target-effects.js'
-import { registerBallisticResolution } from '../ballistic-spell-resolution.js'
+import { createBallisticDefenseRoll, postBallisticOutcome } from '../ballistic-spell-resolution.js'
 import {
     createConcentrationProvenance,
     interruptCasterConcentration,
@@ -156,8 +163,13 @@ export class UebernatuerlichDialog extends CombatDialog {
         this.setupModifierDisplay()
         this.element.querySelectorAll('.spell-modification').forEach((input) => {
             input.addEventListener('change', async () => {
+                const hadPlacement = this.zonePlacement || this._zonePreviewRequest
                 await this._discardZoneDraft()
                 this._updateSpellModificationSelection()
+                if (hadPlacement)
+                    ui.notifications.info(
+                        'Die Zauberform hat sich geändert. Platziere die Zone erneut.',
+                    )
                 await this.render()
                 await this.updateModifierDisplay()
             })
@@ -566,7 +578,9 @@ export class UebernatuerlichDialog extends CombatDialog {
             }
         }
 
-        this.attackType = this._isBallisticSpell() ? 'ranged' : undefined
+        // Zone occupants become known only when the placed Region is resolved.
+        const ballisticZone = this._isBallisticSpell() && this._hasZonePlacementRequirement()
+        this.attackType = this._isBallisticSpell() && !ballisticZone ? 'ranged' : undefined
         const castMessage = await postRollToChat(rollResult, this.speaker, this.rollmode, {
             flags: {
                 Ilaris: {
@@ -574,6 +588,13 @@ export class UebernatuerlichDialog extends CombatDialog {
                         success: rollResult.success === true,
                         casterUuid: this.actor.uuid,
                         spellUuid: this.item.uuid,
+                        ...(ballisticZone
+                            ? {
+                                  crit: rollResult.crit,
+                                  fumble: rollResult.fumble,
+                                  castSkill: this.getResolvedCastSkill(),
+                              }
+                            : {}),
                     },
                 },
             },
@@ -618,6 +639,23 @@ export class UebernatuerlichDialog extends CombatDialog {
         if ((await this.manoeverAuswaehlen()) === false) return
         await this.updateManoeverMods()
         if (!(await this._requireZonePlacement())) return
+        let attackTotal
+        if (isSuccess && this._isBallisticSpell() && this._hasZonePlacementRequirement()) {
+            const input = await foundry.applications.api.DialogV2.input({
+                window: { title: 'Ballistischer Zauber' },
+                content:
+                    '<label>Ergebnis des Angriffswurfs <input type="number" step="1" name="total" required autofocus></label>',
+                ok: { label: 'Erfolg bestätigen' },
+                rejectClose: false,
+            })
+            if (
+                input?.total == null ||
+                input.total === '' ||
+                !Number.isInteger(Number(input.total))
+            )
+                return
+            attackTotal = Number(input.total)
+        }
         await interruptCasterConcentration(this.actor)
         this._concentrationProvenance = requiresConcentration(this.item)
             ? createConcentrationProvenance(this.actor)
@@ -657,6 +695,9 @@ export class UebernatuerlichDialog extends CombatDialog {
                         success: isSuccess === true,
                         casterUuid: this.actor.uuid,
                         spellUuid: this.item.uuid,
+                        ...(attackTotal !== undefined
+                            ? { attackTotal, castSkill: this.getResolvedCastSkill() }
+                            : {}),
                     },
                 },
             },
@@ -670,7 +711,12 @@ export class UebernatuerlichDialog extends CombatDialog {
         })
         this.castMessageId = castMessage?.id || ''
 
-        if (isSuccess) await this._resolveSuccessfulSpellEffects({ success: true })
+        if (isSuccess)
+            await this._resolveSuccessfulSpellEffects(
+                attackTotal === undefined
+                    ? { success: true }
+                    : { success: true, roll: { total: attackTotal } },
+            )
         else {
             this._concentrationProvenance = null
             await this._discardZoneDraft()
@@ -793,7 +839,7 @@ export class UebernatuerlichDialog extends CombatDialog {
     }
 
     _hasZoneDraft() {
-        return Boolean(this.zonePlacement?.draftId)
+        return Boolean(this.zonePlacement?.draftId && this.zonePlacement.confirmed !== false)
     }
 
     _isZonePlacementMissing() {
@@ -801,50 +847,86 @@ export class UebernatuerlichDialog extends CombatDialog {
     }
 
     async _requireZonePlacement() {
+        if (!this._hasZonePlacementRequirement()) return true
+        if (this._zoneFinalizationPromise) {
+            ui.notifications.warn('Die Spielleitung verarbeitet die Zone noch.')
+            return false
+        }
         if (
             this._hasZoneDraft() &&
             this.zonePlacement.maechtigeMagieQs !== undefined &&
             this.zonePlacement.maechtigeMagieQs !== (this.maechtigeMagieQs || 0)
         ) {
+            await this._discardZoneDraft()
+            await this.updateModifierDisplay()
             ui.notifications.warn('Die Zonengröße hat sich geändert. Platziere die Zone erneut.')
             return false
         }
-        if (this._hasZoneDraft() && !game.user.isGM) {
-            const ready = await waitForZoneDraft(canvas.scene, this.zonePlacement.draftId)
-            if (!ready) {
-                ui.notifications.warn(
-                    'Die Zonenplatzierung wurde vom Spielleiter noch nicht bestätigt.',
-                )
-                return false
+        if (this._hasZoneDraft()) {
+            const regionData = this._getZoneDraftRegionData()
+            const position = regionData?.shapes?.[0]
+            if (position) {
+                const zone = this.getEffectiveSpellModificationContext().zone
+                const casterToken = globalThis.canvas?.tokens?.get?.(this.zoneCasterTokenId)
+                if (validateZonePlacement(zone, casterToken, position, this.zoneRangeBonus))
+                    return true
             }
+            await this._discardZoneDraft()
+            await this.updateModifierDisplay()
+            ui.notifications.warn(
+                position
+                    ? 'Die Zone liegt außerhalb der zulässigen Reichweite. Platziere die Zone erneut.'
+                    : 'Die bestätigte Zonenplatzierung ist nicht mehr verfügbar.',
+            )
+            return false
         }
-        if (!this._isZonePlacementMissing()) return true
         ui.notifications.warn('Platziere zuerst die Zone.')
         return false
     }
 
+    _getZoneDraftRegionData() {
+        if (!this._hasZoneDraft()) return null
+        const scene = globalThis.canvas?.scene
+        if (this.zonePlacement.sceneId && this.zonePlacement.sceneId !== scene?.id) return null
+        return getZoneDraftRegionData(
+            scene,
+            this.zonePlacement.draftId,
+            game.user.id,
+            this.dialogId,
+        )
+    }
+
     async _placeZone() {
+        if (this._zoneFinalizationPromise) return
         if ((await this.manoeverAuswaehlen()) === false) return
         await this.updateManoeverMods()
+        const maechtigeMagieQs = this.maechtigeMagieQs || 0
+        const rangeBonus = this.zoneRangeBonus || 0
         const zone = materializeZoneGeometry(
             this.getEffectiveSpellModificationContext().zone,
-            this.maechtigeMagieQs,
+            maechtigeMagieQs,
         )
         if (!this._isZoneAutomationEnabled() || !zone) return
 
+        const hadDraft = this._hasZoneDraft()
         await this._discardZoneDraft()
+        if (hadDraft) await this.updateModifierDisplay()
 
         const casterToken = getCasterToken(this.actor)
-        if (!globalThis.canvas?.scene || !casterToken) {
+        const scene = globalThis.canvas?.scene
+        if (!scene || !casterToken) {
             ui.notifications.error(
                 'Zonenplatzierung benötigt eine aktive Szene und einen Zauberer-Token.',
             )
             return
         }
 
-        const placement = await placeZonePreview(zone, casterToken, {
-            rangeBonus: this.zoneRangeBonus,
-        })
+        const previewRequest = Symbol()
+        this._zonePreviewRequest = previewRequest
+        const placement = await placeZonePreview(zone, casterToken, { rangeBonus })
+        if (this._zonePreviewRequest !== previewRequest) return
+        this._zonePreviewRequest = null
+        if (scene !== canvas.scene) return
         if (!placement) {
             await this.updateModifierDisplay()
             return
@@ -854,10 +936,10 @@ export class UebernatuerlichDialog extends CombatDialog {
             globalThis.foundry?.utils?.randomID?.(16) ||
             globalThis.crypto?.randomUUID?.() ||
             `${Date.now()}`
-        this.zonePlacement = { ...placement, draftId, maechtigeMagieQs: this.maechtigeMagieQs || 0 }
-        this.zoneCasterTokenId = casterToken.id
+        const draftPlacement = { draftId, sceneId: scene.id, maechtigeMagieQs, confirmed: false }
+        this.zonePlacement = draftPlacement
         const draftRequest = {
-            sceneId: canvas.scene.id,
+            sceneId: scene.id,
             regionData: placement.regionData,
             draftId,
             ownerUserId: game.user.id,
@@ -865,34 +947,39 @@ export class UebernatuerlichDialog extends CombatDialog {
             spellUuid: this.item?.uuid || '',
             casterTokenId: casterToken.id,
             selectedSpellModificationIds: this.selectedSpellModificationIds || [],
-            maechtigeMagieQs: this.maechtigeMagieQs || 0,
-            rangeBonus: this.zoneRangeBonus || 0,
+            maechtigeMagieQs,
+            rangeBonus,
         }
-        if (game.user.isGM) {
-            const draft = await createZoneDraftRegion({ scene: canvas.scene, ...draftRequest })
-            if (!draft) {
-                this.zonePlacement = null
-                this.zoneCasterTokenId = ''
-                ui.notifications.error('Die Zonenplatzierung konnte nicht gespeichert werden.')
-                await this.updateModifierDisplay()
-                return
+        const isGM = game.user.isGM
+        const draft = isGM
+            ? await createZoneDraftRegion({ scene, ...draftRequest })
+            : await submitGMSpellRequest(this.actor, 'createZoneDraft', draftRequest)
+        const ready = draft && (isGM || (await waitForZoneDraft(scene, draftId)))
+        if (this.zonePlacement !== draftPlacement) {
+            if (ready) {
+                if (isGM) await deleteZoneDraftRegion({ scene, ...draftRequest })
+                else await submitGMSpellRequest(this.actor, 'deleteZoneDraft', draftRequest)
             }
-            this.zonePlacement.draftId = draft.id
-        } else {
-            await submitGMSpellRequest(this.actor, 'createZoneDraft', draftRequest)
-            if (!(await waitForZoneDraft(canvas.scene, draftId))) {
-                ui.notifications.warn(
-                    'Die Zonenplatzierung wurde vom Spielleiter noch nicht bestätigt.',
-                )
-                await this.updateModifierDisplay()
-                return
-            }
+            return
         }
+        if (!ready) {
+            await this._discardZoneDraft()
+            ui.notifications.warn(
+                'Die Zonenplatzierung konnte nicht bestätigt werden. Platziere die Zone erneut.',
+            )
+            await this.updateModifierDisplay()
+            return
+        }
+        draftPlacement.draftId = isGM ? draft.id : draftId
+        draftPlacement.confirmed = true
+        this.zoneCasterTokenId = casterToken.id
         ui.notifications.info('Zone platziert. Jetzt kann der Zauber gewirkt werden.')
         await this.updateModifierDisplay()
     }
 
     async _discardZoneDraft() {
+        this._zonePreviewRequest = null
+        if (this._zoneFinalizationPromise) await this._zoneFinalizationPromise
         if (this._zoneDraftDiscardPromise) return this._zoneDraftDiscardPromise
         const draftId = this.zonePlacement?.draftId
         if (!draftId) {
@@ -901,15 +988,20 @@ export class UebernatuerlichDialog extends CombatDialog {
             return false
         }
         const request = {
-            sceneId: canvas.scene?.id,
+            sceneId: this.zonePlacement.sceneId || canvas.scene?.id,
             draftId,
             ownerUserId: game.user.id,
             dialogId: this.dialogId,
             spellUuid: this.item?.uuid || '',
         }
         this._zoneDraftDiscardPromise = (async () => {
-            if (game.user.isGM) await deleteZoneDraftRegion({ scene: canvas.scene, ...request })
-            else await submitGMSpellRequest(this.actor, 'deleteZoneDraft', request)
+            if (game.user.isGM) {
+                const scene =
+                    canvas.scene?.id === request.sceneId
+                        ? canvas.scene
+                        : game.scenes?.get(request.sceneId)
+                await deleteZoneDraftRegion({ scene, ...request })
+            } else await submitGMSpellRequest(this.actor, 'deleteZoneDraft', request)
             this.zonePlacement = null
             this.zoneCasterTokenId = ''
             return true
@@ -934,9 +1026,14 @@ export class UebernatuerlichDialog extends CombatDialog {
             concentration,
         }
         if (this._usesBallisticTargetResolution(context)) return
-        if (!context.zone || !this._isZoneAutomationEnabled() || !this.zonePlacement) {
+        if (!context.zone || !this._isZoneAutomationEnabled()) {
             if (context.preEffects.length)
                 await applyPreEffects(rollResult, this, this.armedInputValues, preEffectContext)
+            return
+        }
+        const regionData = this._getZoneDraftRegionData()
+        if (!regionData) {
+            ui.notifications.error('Die bestätigte Zonenplatzierung ist nicht mehr verfügbar.')
             return
         }
 
@@ -951,34 +1048,70 @@ export class UebernatuerlichDialog extends CombatDialog {
             }
             const persistentContext = { ...context, zone }
             if (!game.user.isGM) {
-                await submitGMSpellRequest(
-                    this.actor,
-                    'createPersistentZone',
-                    this._serializePersistentZoneRequest(persistentContext, concentration),
+                const request = this._serializePersistentZoneRequest(
+                    persistentContext,
+                    concentration,
                 )
-                this.zonePlacement = null
-                this.zoneCasterTokenId = ''
+                this._zoneFinalizationPromise = (async () => {
+                    try {
+                        const requestId = await submitGMSpellRequest(
+                            this.actor,
+                            'createPersistentZone',
+                            request,
+                        )
+                        return await waitForGMZoneCastResult(request.castMessageId, requestId)
+                    } catch (error) {
+                        console.error('Ilaris | Die Zonenanfrage ist fehlgeschlagen.', error)
+                        return null
+                    }
+                })()
+                try {
+                    const result = await this._zoneFinalizationPromise
+                    if (result === false)
+                        ui.notifications.error(
+                            'Die Spielleitung hat die Zonenplatzierung abgelehnt.',
+                        )
+                    if (result === null)
+                        ui.notifications.warn(
+                            'Die Spielleitung hat die Zonenplatzierung nicht bestätigt.',
+                        )
+                } finally {
+                    this._zoneFinalizationPromise = null
+                    await this._discardZoneDraft()
+                    await this.updateModifierDisplay()
+                }
                 return
             }
-            await createPersistentZone({
+            const region = await createPersistentZone({
                 scene: canvas.scene,
-                regionData: this.zonePlacement.regionData,
+                regionData,
                 dialog: this,
                 zone,
                 preEffects: context.preEffects,
                 concentration,
+                ballisticRoll: context.profile.ballistic?.enabled ? rollResult : null,
             })
+            if (!region) ui.notifications.error('Die Zone konnte nicht erstellt werden.')
             await this._discardZoneDraft()
+            await this.updateModifierDisplay()
             return
         }
 
-        this.selectedActors = await resolveInstantZoneTargets(this.zonePlacement.regionData, {
+        this.selectedActors = await resolveInstantZoneTargets(regionData, {
             zone: context.zone,
             casterTokenId: this.zoneCasterTokenId,
         })
-        if (context.preEffects.length)
+        if (context.profile.ballistic?.enabled)
+            await dispatchInitialBallisticZone(
+                rollResult,
+                this,
+                this.selectedActors,
+                preEffectContext,
+            )
+        else if (context.preEffects.length)
             await applyPreEffects(rollResult, this, this.armedInputValues, preEffectContext)
         await this._discardZoneDraft()
+        await this.updateModifierDisplay()
     }
 
     _getPreEffectsForExecution(preEffects) {
@@ -1019,45 +1152,35 @@ export class UebernatuerlichDialog extends CombatDialog {
     }
 
     createBallisticTargetRoll(rollResult, target) {
-        const resolutionId = foundry.utils.randomID(16)
-        const initiatorUserId = game.user.id
         const context = this.getEffectiveSpellModificationContext()
         const preEffectContext = {
             preEffects: context.preEffects,
             spellModificationId: this.getSelectedSpellModificationId(),
             targets: [target],
-            applicationId: resolutionId,
             castMessageId: this.castMessageId,
             concentration: this._concentrationProvenance || null,
         }
-        registerBallisticResolution({
-            resolutionId,
-            initiatorUserId,
-            onResolved: async ({ defended }) => {
+        return createBallisticDefenseRoll(
+            rollResult,
+            target,
+            async ({ defended, resolutionId }) => {
                 if (defended) {
                     await this._postBallisticOutcome(target, 'wird erfolgreich abgewehrt von')
                     return
                 }
-                await this._applyBallisticPreEffects(rollResult, preEffectContext)
+                await this._applyBallisticPreEffects(rollResult, {
+                    ...preEffectContext,
+                    applicationId: resolutionId,
+                })
                 await this._postBallisticOutcome(target, 'trifft')
             },
-        })
-        return {
-            ...rollResult,
-            ilarisBallisticSpell: {
-                resolutionId,
-                initiatorUserId,
-                targetActorId: target?.actorId || target?.actor?.id || '',
-                targetTokenId: target?.tokenId || target?.token?.id || '',
-                targetName: target?.name || '',
-                hitZone: this.getEffectiveSpellModificationContext().profile.aimedHitZone?.enabled
-                    ? {
-                          value: this.aimedHitZoneSelection,
-                          label: CONFIG.ILARIS.trefferzonen[this.aimedHitZoneSelection] || '',
-                      }
-                    : null,
-            },
-        }
+            context.profile.aimedHitZone?.enabled
+                ? {
+                      value: this.aimedHitZoneSelection,
+                      label: CONFIG.ILARIS.trefferzonen[this.aimedHitZoneSelection] || '',
+                  }
+                : null,
+        )
     }
 
     async _applyBallisticPreEffects(rollResult, preEffectContext) {
@@ -1065,21 +1188,15 @@ export class UebernatuerlichDialog extends CombatDialog {
     }
 
     async _postBallisticOutcome(target, action) {
-        const targetName = target?.name || 'das Ziel'
         const hitZone = this.getEffectiveSpellModificationContext().profile.aimedHitZone?.enabled
             ? CONFIG.ILARIS.trefferzonen[this.aimedHitZoneSelection]
             : ''
-        await ChatMessage.create({
-            speaker: this.speaker,
-            content: `<p>${this.item.name} ${action} ${targetName}${hitZone ? ` (Trefferzone: ${hitZone})` : ''}.</p>`,
-            style: CONST.CHAT_MESSAGE_STYLES.OTHER,
-        })
+        await postBallisticOutcome(this, target, action, hitZone)
     }
 
     _serializePersistentZoneRequest(context, concentration = null) {
         return {
             sceneId: canvas.scene.id,
-            regionData: this.zonePlacement.regionData,
             zone: context.zone,
             preEffects: context.preEffects,
             casterActorUuid: this.actor.uuid,
@@ -1439,7 +1556,9 @@ export class UebernatuerlichDialog extends CombatDialog {
      */
     async refreshActorData() {
         // Get the updated actor from the game
-        const updatedActor = game.actors.get(this.actor.id)
+        const updatedActor = this.actor.isToken
+            ? this.actor.token?.actor
+            : game.actors.get(this.actor.id)
         if (updatedActor) {
             // Update the dialog's actor reference
             this.actor = updatedActor
@@ -1532,14 +1651,7 @@ export class UebernatuerlichDialog extends CombatDialog {
             })
         })
 
-        // Zone-capable casting maneuvers can declare an additive RANGE or
-        // ZONE_RANGE modification. Existing maneuvers remain unchanged.
-        this.zoneRangeBonus = allModifications.reduce((total, { modification }) => {
-            if (!['RANGE', 'ZONE_RANGE'].includes(modification?.type)) return total
-            const value = Number(modification.value)
-            if (!Number.isFinite(value)) return total
-            return total + (modification.operator === 'SUBTRACT' ? -value : value)
-        }, 0)
+        this.zoneRangeBonus = getZoneRangeBonus(spellModificationContext.zone, allModifications)
 
         // Process all modifications in order
         ;[

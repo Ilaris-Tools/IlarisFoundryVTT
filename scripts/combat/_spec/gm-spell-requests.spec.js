@@ -3,6 +3,7 @@ import {
     authorizeCastEvidence,
     handleGMSpellRequest,
     submitGMSpellRequest,
+    waitForGMZoneCastResult,
 } from '../gm-spell-requests.js'
 
 describe('GM spell request authorization', () => {
@@ -100,5 +101,36 @@ describe('GM spell request authorization', () => {
         message.flags.Ilaris.spellCast.spellUuid = spell.uuid
         message.flags.Ilaris.gmSpellRequestConsumed = true
         expect(authorizeCastEvidence('cast', caster, spell, owner.id)).toBeNull()
+    })
+
+    it('records rejection on the matching cast so the requesting dialog can report it', async () => {
+        game.users.find = (predicate) => Array.from(game.users.values()).find(predicate)
+        const message = {
+            id: 'cast',
+            author: owner,
+            flags: {
+                Ilaris: {
+                    spellCast: { success: true, casterUuid: caster.uuid, spellUuid: spell.uuid },
+                },
+            },
+            setFlag: jest.fn((_scope, key, value) => {
+                message.flags.Ilaris[key] = value
+            }),
+        }
+        game.messages.set(message.id, message)
+        const result = await handleGMSpellRequest(
+            caster,
+            {
+                'flags.Ilaris.gmSpellRequest': {
+                    type: 'createPersistentZone',
+                    requestId: 'request-id',
+                    data: { spellUuid: spell.uuid, castMessageId: message.id },
+                },
+            },
+            owner.id,
+        )
+        expect(result).toBeNull()
+        expect(message.flags.Ilaris.gmSpellRequestConsumed).toBeUndefined()
+        await expect(waitForGMZoneCastResult(message.id, 'request-id')).resolves.toBe(false)
     })
 })

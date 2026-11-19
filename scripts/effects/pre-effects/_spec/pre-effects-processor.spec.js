@@ -833,6 +833,33 @@ describe('pre-effect processor', () => {
         )
     })
 
+    it('identifies the escaped zone source on a damage message even when no wound is inflicted', async () => {
+        global.Roll = class {
+            constructor() {
+                this.total = 2
+            }
+            async evaluate() {
+                return this
+            }
+        }
+        global.foundry.utils.escapeHTML = (value) =>
+            String(value).replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+        await applyInstantPreEffect(
+            createTargetActor(),
+            { changes: [{ value: '2', damageType: 'PROFAN' }] },
+            0,
+            { alias: 'Caster' },
+            null,
+            { sourceName: 'Wand <Dornen>' },
+        )
+        expect(global.ChatMessage.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                flavor: expect.stringContaining('Wand &lt;Dornen&gt;'),
+                content: expect.stringContaining('keine Einschränkungen'),
+            }),
+        )
+    })
+
     it('falls back to the numeric prefix when a formula cannot be evaluated', async () => {
         global.Roll = class {
             constructor() {

@@ -1,5 +1,36 @@
 const pendingBallisticResolutions = new Map()
 
+export function createBallisticDefenseRoll(rollResult, target, onResolved, hitZone = null) {
+    const resolutionId = foundry.utils.randomID(16)
+    const initiatorUserId = game.user.id
+    registerBallisticResolution({ resolutionId, initiatorUserId, onResolved })
+    return {
+        ...rollResult,
+        ilarisBallisticSpell: {
+            resolutionId,
+            initiatorUserId,
+            targetActorId: target?.actorId || target?.actor?.id || '',
+            targetTokenId: target?.tokenId || target?.token?.id || '',
+            targetSceneId: target?.sceneId || '',
+            targetName: target?.name || '',
+            hitZone,
+        },
+    }
+}
+
+export async function postBallisticOutcome(dialog, target, action, hitZone = '') {
+    const escape = foundry.utils.escapeHTML
+    const targetName = escape(target?.name || 'das Ziel')
+    const spellName = escape(dialog.item.name)
+    const safeAction = escape(action)
+    const safeHitZone = escape(hitZone)
+    await ChatMessage.create({
+        speaker: dialog.speaker || ChatMessage.getSpeaker({ actor: dialog.actor }),
+        content: `<p>${spellName} ${safeAction} ${targetName}${safeHitZone ? ` (Trefferzone: ${safeHitZone})` : ''}.</p>`,
+        style: CONST.CHAT_MESSAGE_STYLES.OTHER,
+    })
+}
+
 /** Register one target-specific ballistic completion on the initiating client. */
 export function registerBallisticResolution({ resolutionId, initiatorUserId, onResolved } = {}) {
     if (!resolutionId || !initiatorUserId || typeof onResolved !== 'function') return false

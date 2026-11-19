@@ -73,7 +73,15 @@ export function registerDefenseButtonHook() {
                         return
                     }
 
-                    const actor = game.actors.get(actorId)
+                    const ballistic = rollResult.ilarisBallisticSpell
+                    const actor = ballistic?.targetTokenId
+                        ? (ballistic.targetSceneId
+                              ? game.scenes
+                                    .get(ballistic.targetSceneId)
+                                    ?.tokens.get(ballistic.targetTokenId)
+                              : canvas.tokens.get(ballistic.targetTokenId)
+                          )?.actor
+                        : game.actors.get(actorId)
                     const attackingActor = game.actors.get(attackerId)
                     if (!actor) {
                         ui.notifications.warn('Akteur wurde nicht gefunden.')

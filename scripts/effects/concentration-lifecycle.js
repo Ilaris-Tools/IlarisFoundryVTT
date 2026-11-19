@@ -48,14 +48,25 @@ function matchingIds(documents, casterUuid, applicationId) {
         .filter(Boolean)
 }
 
-function matchingApplicationIds(casterUuid) {
+function matchingApplicationIds(casterUuid, { excludeSpentSphereApplications = false } = {}) {
     const ids = new Set()
+    const spentSphereIds = new Set()
     const collect = (provenance) => {
         if (provenance?.casterUuid === casterUuid && provenance.applicationId)
             ids.add(provenance.applicationId)
     }
     for (const actor of allActors()) {
-        if (actor.flags?.ilaris?.spellSphere) collect(artifactProvenance(actor))
+        const sphere = actor.flags?.ilaris?.spellSphere
+        if (sphere) {
+            const provenance = artifactProvenance(actor)
+            collect(provenance)
+            if (
+                excludeSpentSphereApplications &&
+                sphere.spent &&
+                provenance?.casterUuid === casterUuid
+            )
+                spentSphereIds.add(provenance.applicationId)
+        }
         for (const effect of entries(actor?.effects)) collect(artifactProvenance(effect))
         for (const effect of entries(actor?.effects))
             for (const source of getConditionSources(effect)) collect(source?.concentration)
@@ -68,7 +79,8 @@ function matchingApplicationIds(casterUuid) {
         for (const token of entries(scene?.tokens)) collect(artifactProvenance(token))
         for (const region of entries(scene?.regions)) collect(zoneProvenance(region))
     }
-    return [...ids]
+    // The spent flag is set before blast damage. Its Token and marker stay until the blast resolves.
+    return [...ids].filter((id) => !spentSphereIds.has(id))
 }
 
 /** Create the immutable provenance shared by all artifacts of one concentrated cast. */
@@ -212,7 +224,7 @@ export async function requestConcentrationDisturbance(
     const wounds = Math.max(0, Math.floor(Number(newlyInflictedWounds) || 0))
     if (!caster?.uuid) return null
 
-    applicationIds ||= matchingApplicationIds(caster.uuid)
+    applicationIds ||= matchingApplicationIds(caster.uuid, { excludeSpentSphereApplications: true })
     if (!applicationIds.length) return null
 
     const skills = caster.profan?.fertigkeiten || caster.system?.profan?.fertigkeiten || []
@@ -449,7 +461,9 @@ export function registerConcentrationLifecycle() {
                 const key = `${actor.uuid}:${requestId}`
                 if (disturbanceRequestsSeen.has(key)) return
                 disturbanceRequestsSeen.add(key)
-                const activeIds = matchingApplicationIds(actor.uuid)
+                const activeIds = matchingApplicationIds(actor.uuid, {
+                    excludeSpentSphereApplications: true,
+                })
                 const relevantIds = request.applicationIds.filter((id) => activeIds.includes(id))
                 await actor.update({ [`${prefix}.-=${requestId}`]: null })
                 if (relevantIds.length)

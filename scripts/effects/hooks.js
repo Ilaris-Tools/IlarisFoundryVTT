@@ -14,6 +14,7 @@ import { registerNachbrennenEffect } from './nachbrennen-effect.js'
 import { registerConcentrationLifecycle } from './concentration-lifecycle.js'
 import { registerZoneLifecycleHooks } from '../combat/zones/zone-lifecycle.js'
 import { registerZoneAdministrationHooks } from '../combat/zones/zone-administration-hooks.js'
+import { registerZoneInspectionHooks } from '../combat/zones/zone-inspection.js'
 import {
     registerSummonDominationResolutionListener,
     releaseSummonedCreatureBoundResource,
@@ -45,6 +46,7 @@ Hooks.once('init', () => {
     registerConcentrationLifecycle()
     registerZoneLifecycleHooks()
     registerZoneAdministrationHooks()
+    registerZoneInspectionHooks()
     registerSummonDominationResolutionListener()
     registerSpellSphereDetonation()
 })

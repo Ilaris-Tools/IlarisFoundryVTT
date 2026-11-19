@@ -435,6 +435,7 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
                     maechtigeQs,
                     speaker,
                     target,
+                    ...(context.zoneRegionId ? [{ sourceName: item.name }] : []),
                 )
             } else {
                 await createActiveEffectFromPreEffect(
@@ -522,6 +523,7 @@ export async function applyInstantPreEffect(
     maechtigeQs,
     speaker,
     target = null,
+    { sourceName = '' } = {},
 ) {
     const { _applyDamageDirectly, routeDamageToOwner } =
         await import('../../combat/dialogs/shared-dialog-helpers.js')
@@ -538,6 +540,7 @@ export async function applyInstantPreEffect(
             resolvedValue = parseInt(value) || 0
         }
         const options = { suppressElementalSideEffect: change.suppressElementalSideEffect === true }
+        if (sourceName) options.sourceName = sourceName
         const needsRouting = targetActor.canUserModify?.(game.user, 'update') === false
         const damageTarget = target || {
             actorId: targetActor.id,

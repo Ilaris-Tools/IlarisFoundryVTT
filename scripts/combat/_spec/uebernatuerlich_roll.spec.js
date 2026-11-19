@@ -28,6 +28,8 @@ describe('UebernatuerlichDialog roll execution', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         global.foundry.utils.randomID = jest.fn(() => 'zone-request-id')
+        global.foundry.utils.escapeHTML = (value) =>
+            String(value).replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
         mockRoll = {
             evaluate: jest.fn().mockResolvedValue({ _total: 20 }),
@@ -400,6 +402,99 @@ describe('UebernatuerlichDialog roll execution', () => {
         })
     })
 
+    test.each(['instant', 'persistent'])(
+        'offers separate defenses to the geometric occupants of a %s ballistic zone before resistance',
+        async (lifecycle) => {
+            global.window = {}
+            global.CONST = {
+                DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 },
+                CHAT_MESSAGE_STYLES: { OTHER: 0 },
+            }
+            let nextId = 0
+            foundry.utils.randomID = () => String(++nextId)
+            game.user = { id: 'gm', active: true, isGM: true }
+            game.users = [game.user]
+            game.settings.get.mockReturnValue(true)
+            const makeToken = (id) => ({
+                id,
+                actorLink: false,
+                actor: { id: 'shared-actor', name: id, items: [], testUserPermission: () => true },
+                testInsideRegion: () => id !== 'outside',
+            })
+            const tokens = ['caster', 'defends', 'declines', 'outside'].map(makeToken)
+            const scene = {
+                id: 'scene',
+                createEmbeddedDocuments: async (_type, [data]) => [
+                    { ...data, id: 'persistent-zone', update: jest.fn() },
+                ],
+            }
+            global.canvas = {
+                scene,
+                tokens: { placeables: tokens, get: (id) => tokens.find((t) => t.id === id) },
+            }
+            scene.tokens = canvas.tokens
+            game.scenes = { get: () => scene }
+            CONFIG.Region = { documentClass: class {} }
+            const preEffects = [
+                { avoidTest: { enabled: true, attribut: 'KK', resistDifficulty: 16 } },
+            ]
+            const dialog = Object.create(UebernatuerlichDialog.prototype)
+            Object.assign(dialog, {
+                actor: { id: 'caster', uuid: 'Actor.caster' },
+                item: { name: 'Aeolitus', uuid: 'Actor.caster.Item.spell' },
+                castMessageId: 'cast',
+                selectedActors: [],
+                summonCreatureSelections: new Map(),
+                zonePlacement: { regionData: {} },
+                zoneCasterTokenId: 'caster',
+                _getZoneDraftRegionData: () => ({}),
+                updateModifierDisplay: jest.fn(),
+                _discardZoneDraft: jest.fn(),
+                getSelectedSpellModificationId: () => '',
+                getEffectiveSpellModificationContext: () => ({
+                    preEffects,
+                    profile: { ballistic: { enabled: true } },
+                    zone: { lifecycle, duration: { remaining: 3, originalValue: 3 } },
+                }),
+            })
+            foundry.utils.fromUuid = async (uuid) =>
+                uuid === dialog.item.uuid ? dialog.item : dialog.actor
+            const processor = await import('../../effects/pre-effects/pre-effects-processor.js')
+            const apply = jest.spyOn(processor, 'applyPreEffects').mockResolvedValue(undefined)
+            try {
+                await dialog._resolveSuccessfulSpellEffects({ success: true, roll: { total: 18 } })
+                expect(apply).not.toHaveBeenCalled()
+                const prompts = ChatMessage.create.mock.calls.map(([message]) => message)
+                expect(prompts).toHaveLength(2)
+                const outcomes = prompts.map((message) => {
+                    const encoded = message.content.match(/data-roll-result='([^']+)'/)[1]
+                    const result = JSON.parse(decodeURIComponent(encoded))
+                    expect(result.roll.total).toBe(18)
+                    return result.ilarisBallisticSpell
+                })
+                expect(outcomes.map((entry) => entry.targetTokenId)).toEqual([
+                    'defends',
+                    'declines',
+                ])
+                await resolveBallisticDefenseOutcome({ ...outcomes[0], defended: true })
+                expect(apply).not.toHaveBeenCalled()
+                const declined = { ...outcomes[1], defended: false }
+                await Promise.all([
+                    resolveBallisticDefenseOutcome(declined),
+                    resolveBallisticDefenseOutcome(declined),
+                ])
+                expect(apply).toHaveBeenCalledTimes(1)
+                expect(apply.mock.calls[0][3]).toMatchObject({
+                    preEffects,
+                    targets: [{ tokenId: 'declines', actorLink: false }],
+                    ...(lifecycle === 'persistent' ? { zoneRegionId: 'persistent-zone' } : {}),
+                })
+            } finally {
+                apply.mockRestore()
+            }
+        },
+    )
+
     test('rejects a missing required spell-form choice before mutating maneuver state', async () => {
         const item = {
             name: 'Attributo',
@@ -469,6 +564,59 @@ describe('UebernatuerlichDialog roll execution', () => {
 
         expect(dialog._hasZonePlacementRequirement()).toBe(false)
         expect(dialog._isZonePlacementMissing()).toBe(false)
+    })
+
+    test('uses the confirmed wall geometry from the Scene when the GM casts successfully', async () => {
+        const dialog = Object.create(UebernatuerlichDialog.prototype)
+        const shapes = [
+            { type: 'rectangle', x: 500, y: 600, width: 400, height: 100, rotation: 45 },
+        ]
+        const draft = {
+            id: 'draft-wall',
+            flags: {
+                Ilaris: {
+                    zoneDraft: { draftId: 'draft-wall', ownerUserId: 'gm', dialogId: 'cast' },
+                },
+            },
+            toObject: () => ({ _id: 'draft-wall', shapes, flags: { Ilaris: { zoneDraft: {} } } }),
+        }
+        const scene = {
+            regions: new Map([[draft.id, draft]]),
+            createEmbeddedDocuments: jest.fn(async () => [
+                { tokens: new Set(), update: jest.fn() },
+            ]),
+        }
+        global.canvas = { scene }
+        global.game.users = [{ id: 'gm', active: true, isGM: true }]
+        global.game.user = game.users[0]
+        global.game.settings.get.mockReturnValue(true)
+        Object.assign(dialog, {
+            actor: { uuid: 'Actor.caster' },
+            item: { uuid: 'Actor.caster.Item.wall', system: {} },
+            dialogId: 'cast',
+            zonePlacement: { draftId: draft.id, regionData: { shapes: [{ x: 100, y: 100 }] } },
+            getEffectiveSpellModificationContext: () => ({
+                profile: {},
+                zone: {
+                    lifecycle: 'persistent',
+                    duration: { source: 'fixed', remaining: 3 },
+                    trigger: { triggerOnCreate: false },
+                },
+                preEffects: [],
+            }),
+            _getPreEffectsForExecution: () => [],
+            getSelectedSpellModificationId: () => '',
+            _discardZoneDraft: jest.fn(),
+        })
+
+        await dialog._resolveSuccessfulSpellEffects({ success: true })
+
+        expect(scene.createEmbeddedDocuments).toHaveBeenCalledWith('Region', [
+            expect.objectContaining({ shapes }),
+        ])
+        const source = scene.createEmbeddedDocuments.mock.calls[0][1][0]
+        expect(source._id).toBeUndefined()
+        expect(source.flags.Ilaris.zoneDraft).toBeUndefined()
     })
 
     test('cleans up a player-owned draft through the authenticated caster update', async () => {

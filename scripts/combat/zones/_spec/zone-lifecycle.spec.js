@@ -426,6 +426,49 @@ describe('persistent zone duration', () => {
         expect(token.update).not.toHaveBeenCalled()
     })
 
+    test('requests resistance once for duplicate deliveries, but again for a new movement', async () => {
+        global.CONST = { REGION_MOVEMENT_SEGMENTS: { ENTER: 1, MOVE: 2, EXIT: 3 } }
+        global.ChatMessage.create = jest.fn().mockResolvedValue(undefined)
+        const actor = {
+            id: 'target',
+            name: 'Target',
+            isToken: true,
+            testUserPermission: () => true,
+        }
+        const token = {
+            id: 'token',
+            actor,
+            actorLink: false,
+            segmentizeRegionMovementPath: () => [{ type: 2, action: 'walk' }],
+        }
+        const zone = {
+            applicationId: 'cast',
+            spellUuid: 'Item.zone',
+            casterUuid: 'Actor.caster',
+            profile: {
+                movementResistance: { enabled: true, attribut: 'GE', resistDifficulty: 16 },
+            },
+            preEffects: [],
+        }
+        const scene = { id: 'scene', regions: [] }
+        scene.regions = [{ id: 'region', parent: scene, flags: { Ilaris: { zone } } }]
+        token.parent = scene
+        global.canvas.tokens.get = jest.fn(() => ({ actor }))
+        global.foundry.utils.fromUuid.mockImplementation((uuid) =>
+            uuid === 'Item.zone' ? { uuid, name: 'Pandämonium' } : { uuid, id: 'caster' },
+        )
+        const movement = {
+            id: 'move-1',
+            origin: { x: 0, y: 0 },
+            passed: { waypoints: [{ x: 100, y: 0, action: 'walk' }] },
+        }
+        await dispatchPersistentZoneMovementResistance(token, movement)
+        await dispatchPersistentZoneMovementResistance(token, movement)
+        expect(global.ChatMessage.create).toHaveBeenCalledTimes(1)
+        await dispatchPersistentZoneMovementResistance(token, { ...movement, id: 'move-2' })
+        expect(global.ChatMessage.create).toHaveBeenCalledTimes(2)
+    })
+
     test('skips an ineligible target for both direct traversal and movement-resistance dispatch', async () => {
         global.CONST = {
             REGION_MOVEMENT_SEGMENTS: { ENTER: 1, MOVE: 2, EXIT: 3 },
@@ -1180,7 +1223,7 @@ describe('persistent zone duration', () => {
             trigger: { triggerOnCreate: false, onEnter: true },
         }
         const dialog = {
-            item: { uuid: 'Item.wand-aus-dornen' },
+            item: { uuid: 'Item.wand-aus-dornen', name: 'Wand aus Dornen' },
             actor: { uuid: 'Actor.caster' },
             zoneCasterTokenId: 'caster-token',
             armedInputValues: { wall: 1 },
@@ -1191,7 +1234,7 @@ describe('persistent zone duration', () => {
 
         const created = await createPersistentZone({
             scene,
-            regionData: { name: 'Wand aus Dornen', shapes: [] },
+            regionData: { name: 'Ilaris Zone', shapes: [] },
             dialog,
             zone,
             preEffects: [{ name: 'Dornen' }],
@@ -1201,6 +1244,7 @@ describe('persistent zone duration', () => {
         expect(created).toBe(region)
         expect(persistedRegionData).toEqual(
             expect.objectContaining({
+                name: 'Wand aus Dornen',
                 flags: {
                     Ilaris: {
                         zone: expect.objectContaining({

@@ -120,7 +120,7 @@ describe('target Magieresistenz challenge', () => {
             'FEUER',
             false,
             {},
-            { suppressElementalSideEffect: true },
+            { suppressElementalSideEffect: true, sourceName: 'Wand aus Dornen' },
         )
         await routeDamageToOwner(
             target,
@@ -141,6 +141,7 @@ describe('target Magieresistenz challenge', () => {
                     target,
                     damage: 3,
                     suppressElementalSideEffect: true,
+                    sourceName: 'Wand aus Dornen',
                 }),
             }),
         )

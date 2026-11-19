@@ -12,9 +12,7 @@ import {
     restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
 
-test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrennen', async ({
-    browser,
-}) => {
+async function runFlameCase(browser: import('@playwright/test').Browser, belowThreshold: boolean) {
     test.setTimeout(180000)
     const session = await createE2ESession(browser)
     const gm = session.page
@@ -40,12 +38,15 @@ test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrenn
     try {
         await loginAndJoinWorld(player, { ...foundryConfig, username: 'e2e-player' })
         await captureDiceRandomUniform(player)
+        await captureDiceRandomUniform(gm)
         await openChatSidebar(gm)
         await openChatSidebar(player)
-        fixture = await gm.evaluate(async () => {
+        fixture = await gm.evaluate(async (belowThreshold) => {
             const scene = canvas.scene as any
             const caster = game.actors?.getName('HatAlles') as any
-            const targetActor = game.actors?.getName('Testlauf-Held') as any
+            const targetActor = game.actors?.getName(
+                belowThreshold ? 'HatAlles' : 'Testlauf-Held',
+            ) as any
             const playerUser = game.users?.getName('e2e-player') as any
             const spell = (
                 await game.packs?.get('Ilaris.zauberspruche-und-rituale')?.getDocuments()
@@ -60,8 +61,19 @@ test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrenn
                 activeCombatIds: [] as string[],
                 messageIds: game.messages.contents.map((message: any) => message.id),
                 paused,
+                targetOwnership: belowThreshold
+                    ? foundry.utils.deepClone(targetActor.ownership)
+                    : null,
+                targetActorId: targetActor.id,
             }
             ;(window as any).__e2eFlameCleanup = cleanup
+            if (belowThreshold)
+                await targetActor.update({
+                    ownership: {
+                        ...targetActor.ownership,
+                        [playerUser.id]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER,
+                    },
+                })
             if (paused) await game.togglePause(false)
             const grid = canvas.grid.size
             const origin = {
@@ -138,7 +150,11 @@ test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrenn
                 messageIds: cleanup.messageIds,
                 paused,
             }
-        })
+        }, belowThreshold)
+        if (belowThreshold)
+            await gm.evaluate(() => {
+                ;(CONFIG.Dice as any).randomUniform = () => 0.99
+            })
         await player.evaluate(async ({ start }) => {
             if (game.paused) await game.togglePause(false)
             await canvas.animatePan({ x: start.x + canvas.grid.size * 2, y: start.y })
@@ -205,10 +221,28 @@ test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrenn
                     return {
                         wounds: actor?.system?.gesundheit?.wunden ?? 0,
                         messages: damageMessages.length,
+                        source: damageMessages[0]?.flavor,
+                        content: damageMessages[0]?.content,
                     }
                 }, fixture!),
             )
-            .toEqual(expect.objectContaining({ messages: 1 }))
+            .toEqual(expect.objectContaining({ messages: 1, source: 'Wand aus Flammen' }))
+        if (belowThreshold) {
+            const message = await gm.evaluate(
+                ({ messageIds }) =>
+                    game.messages.contents.find(
+                        (entry: any) =>
+                            !messageIds.includes(entry.id) &&
+                            entry.flavor === 'Wand aus Flammen' &&
+                            entry.content.includes('erleidet'),
+                    )?.content,
+                fixture!,
+            )
+            expect(message).toContain('keine Einschränkungen')
+            // The regular case below verifies the resisted side effect. This
+            // variant isolates attribution when no wound is inflicted.
+            return
+        }
         await clickResistButton(player)
         const countercheck = player.locator('.application.fertigkeit-dialog').last()
         await expect(countercheck).toBeVisible()
@@ -239,6 +273,7 @@ test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrenn
     } finally {
         await runE2ECleanups([
             { name: 'restore player dice source', run: () => restoreDiceRandomUniform(player) },
+            { name: 'restore GM dice source', run: () => restoreDiceRandomUniform(gm) },
             {
                 name: 'remove wall-of-flames documents',
                 run: () =>
@@ -259,6 +294,13 @@ test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrenn
                                 await scene.deleteEmbeddedDocuments('Region', [regionId])
                             if (tokenId && scene?.tokens.get(tokenId))
                                 await scene.deleteEmbeddedDocuments('Token', [tokenId])
+                            if (cleanup.targetOwnership)
+                                await game.actors
+                                    .get(cleanup.targetActorId)
+                                    .update(
+                                        { ownership: cleanup.targetOwnership },
+                                        { diff: false, recursive: false },
+                                    )
                             const createdMessages = game.messages.contents
                                 .filter((message: any) => !messageIds.includes(message.id))
                                 .map((message: any) => message.id)
@@ -285,4 +327,14 @@ test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrenn
             { name: 'close GM session', run: () => session.close() },
         ])
     }
+}
+
+test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrennen', async ({
+    browser,
+}) => {
+    await runFlameCase(browser, false)
+})
+
+test('fire wall identifies damage that causes no wound', async ({ browser }) => {
+    await runFlameCase(browser, true)
 })

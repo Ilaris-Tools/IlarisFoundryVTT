@@ -48,6 +48,37 @@ export async function submitGMSpellRequest(caster, type, data) {
     return requestId
 }
 
+/** Wait for a delegated zone cast to be accepted or rejected by the active GM. */
+export function waitForGMZoneCastResult(castMessageId, requestId, timeoutMs = 10000) {
+    if (!castMessageId || !requestId) return Promise.resolve(null)
+    const result = (message) => {
+        const flags = message?.flags?.Ilaris
+        if (flags?.gmSpellRequestConsumed === requestId) return true
+        if (flags?.gmSpellRequestRejected === requestId) return false
+        return null
+    }
+    const current = () => result(game.messages?.get(castMessageId))
+    const previous = current()
+    if (previous !== null) return Promise.resolve(previous)
+    return new Promise((resolve) => {
+        let timer
+        const finish = (value) => {
+            clearTimeout(timer)
+            Hooks.off('updateChatMessage', onUpdate)
+            resolve(value)
+        }
+        const onUpdate = (message) => {
+            if (message.id !== castMessageId) return
+            const value = result(message)
+            if (value !== null) finish(value)
+        }
+        Hooks.on('updateChatMessage', onUpdate)
+        timer = setTimeout(() => finish(null), timeoutMs)
+        const value = current()
+        if (value !== null) finish(value)
+    })
+}
+
 export async function handleGMSpellRequest(caster, changed, userId) {
     if (!activeGM()) return null
     const request =
@@ -78,7 +109,12 @@ export async function handleGMSpellRequest(caster, changed, userId) {
                 ? await (async () => {
                       const { createPersistentZoneFromRequest } =
                           await import('./zones/zone-lifecycle.js')
-                      return createPersistentZoneFromRequest(data, { caster, spell, owner })
+                      return createPersistentZoneFromRequest(data, {
+                          caster,
+                          spell,
+                          owner,
+                          castMessage,
+                      })
                   })()
                 : await (async () => {
                       const { createSpellSphereFromRequest } =
@@ -87,6 +123,8 @@ export async function handleGMSpellRequest(caster, changed, userId) {
                   })()
         if (created)
             await castMessage.setFlag('Ilaris', 'gmSpellRequestConsumed', request.requestId)
+        else if (type === 'createPersistentZone')
+            await castMessage.setFlag('Ilaris', 'gmSpellRequestRejected', request.requestId)
         return created
     } finally {
         pendingCasts.delete(castMessage.id)

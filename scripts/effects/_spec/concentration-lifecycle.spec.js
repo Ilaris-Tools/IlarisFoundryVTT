@@ -361,6 +361,52 @@ describe('concentration lifecycle', () => {
         expect(region.delete).toHaveBeenCalledTimes(1)
     })
 
+    it.each([false, true])(
+        'damages the caster without checking the detonating sphere (another application: %s)',
+        async (hasOtherApplication) => {
+            const { caster, sphere, sphereToken, target, scene, damage, owner } =
+                spellSphereInterruptionFixture()
+            damage.mockRestore()
+            target.actor = caster
+            target.actorId = caster.id
+            caster.system.abgeleitete = { ws: 8 }
+            caster.system.gesundheit = { wunden: 0 }
+            caster.update = jest.fn(async (changes) => {
+                caster.system.gesundheit.wunden = changes['system.gesundheit.wunden']
+            })
+            if (hasOtherApplication)
+                caster.effects.set(
+                    'other-effect',
+                    concentratedArtifact('other-effect', caster.uuid, 'other-cast'),
+                )
+            game.settings = { get: jest.fn(() => false) }
+            CONST.CHAT_MESSAGE_STYLES = { OTHER: 0 }
+            ChatMessage.create = jest.fn().mockResolvedValue({})
+            const dialog = {}
+            skillsApi.openSkillDialog.mockResolvedValue(dialog)
+
+            await expect(
+                detonateSpellSphere({ sphereActorId: sphere.id, userId: owner.id }),
+            ).resolves.toBe(true)
+
+            expect(caster.system.gesundheit.wunden).toBe(1)
+            expect(scene.tokens.has(sphereToken.id)).toBe(false)
+            expect(game.actors.has(sphere.id)).toBe(false)
+            expect(caster.effects.has('sphere-marker')).toBe(false)
+            if (hasOtherApplication) {
+                expect(caster.effects.has('other-effect')).toBe(true)
+                expect(skillsApi.openSkillDialog).toHaveBeenCalledTimes(1)
+                expect(dialog._concentrationDisturbanceContext).toEqual({
+                    casterUuid: caster.uuid,
+                    applicationIds: ['other-cast'],
+                    difficulty: 20,
+                })
+            } else {
+                expect(skillsApi.openSkillDialog).not.toHaveBeenCalled()
+            }
+        },
+    )
+
     it('cleans a concentrated sphere marker when its linked Token is already missing', async () => {
         const { caster, sphere, sphereToken, region, scene, damage, concentration } =
             spellSphereInterruptionFixture()

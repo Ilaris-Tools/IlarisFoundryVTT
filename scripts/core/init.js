@@ -664,6 +664,7 @@ async function handleApplyDamageByOwnerRequest(data) {
         trueDamage,
         speaker,
         suppressElementalSideEffect,
+        sourceName,
     } = data || {}
 
     if (!eventId || !executorUserId || !target) return
@@ -698,6 +699,7 @@ async function handleApplyDamageByOwnerRequest(data) {
 
     await _applyDamageDirectly(targetActor, damage, damageType, trueDamage, speaker, {
         suppressElementalSideEffect: suppressElementalSideEffect === true,
+        ...(typeof sourceName === 'string' && sourceName ? { sourceName } : {}),
     })
 }
 

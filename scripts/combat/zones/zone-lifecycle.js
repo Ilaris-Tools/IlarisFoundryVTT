@@ -17,6 +17,8 @@ import {
 } from './zone-region-adapter.js'
 import { resolveSpellModificationContext } from '../../items/data/spell-modifications.js'
 import { isZoneTargetEligible, resolveZoneTargets } from './zone-targets.js'
+import { createBallisticDefenseRoll, postBallisticOutcome } from '../ballistic-spell-resolution.js'
+import { dispatchAttackDefensePrompts } from '../hooks/combat_dialog_handlers.js'
 import {
     createConcentrationProvenance,
     requiresConcentration,
@@ -31,6 +33,8 @@ const pendingTraversalDispatches = new Map()
 const completedTraversalDispatches = new WeakMap()
 const completedFlatExhaustionMovements = new WeakMap()
 const pendingMovementResistanceDispatches = new Map()
+const completedMovementResistanceDispatches = new WeakMap()
+const MAX_COMPLETED_MOVEMENT_RESISTANCE_DISPATCHES = 256
 
 function activeGM() {
     const gm = game.users.find((user) => user.active && user.isGM)
@@ -388,6 +392,23 @@ export function waitForZoneDraft(scene, draftId, timeoutMs = 10000) {
     })
 }
 
+/** Use the confirmed Scene geometry for both local and delegated casts. */
+export function getZoneDraftRegionData(scene, draftId, ownerUserId, dialogId) {
+    const draft = scene?.regions?.get?.(draftId)
+    const state = draftState(draft)
+    if (
+        !state ||
+        state.ownerUserId !== ownerUserId ||
+        state.dialogId !== dialogId ||
+        state.draftId !== draftId
+    )
+        return null
+    const regionData = draft.toObject()
+    delete regionData._id
+    if (regionData.flags?.[FLAG_SCOPE]) delete regionData.flags[FLAG_SCOPE][DRAFT_FLAG_KEY]
+    return regionData
+}
+
 /** Delete only the inert draft that belongs to the requesting dialog owner. */
 export async function deleteZoneDraftRegion({ scene, draftId, ownerUserId, dialogId = '' }) {
     if (!activeGM() || !scene || !draftId || !ownerUserId) return false
@@ -400,16 +421,8 @@ export async function deleteZoneDraftRegion({ scene, draftId, ownerUserId, dialo
         )
     }
     const regions = [scene.regions?.get?.(draftId), ...Array.from(scene.regions || [])]
-    const draft =
-        regions.find(matchesRequest) ||
-        regions.find((region) => {
-            const state = draftState(region)
-            return state?.ownerUserId === ownerUserId && (!dialogId || state.dialogId === dialogId)
-        }) ||
-        null
-    const state = draftState(draft)
-    if (!state || state.ownerUserId !== ownerUserId || (dialogId && state.dialogId !== dialogId))
-        return false
+    const draft = regions.find(matchesRequest)
+    if (!draft) return false
     await draft.delete()
     return true
 }
@@ -486,6 +499,40 @@ async function dispatchZoneTrigger(region, trigger, targets) {
             zoneRegionId: region.id,
         },
     )
+}
+
+/** Resolve the initial hit independently for each occupant captured at cast time. */
+export async function dispatchInitialBallisticZone(rollResult, dialog, targets, context) {
+    const source = {
+        actor: dialog.actor,
+        item: dialog.item,
+        speaker: dialog.speaker || ChatMessage.getSpeaker({ actor: dialog.actor }),
+        maneuverDurationBonus: dialog.maneuverDurationBonus || 0,
+        maechtigeMagieQs: dialog.maechtigeMagieQs || 0,
+    }
+    const castSkill = dialog.getResolvedCastSkill?.() || ''
+    const inputs = clone(dialog.armedInputValues || {})
+    await dispatchAttackDefensePrompts(rollResult, {
+        ...source,
+        attackType: 'ranged',
+        selectedActors: targets,
+        createBallisticTargetRoll: (roll, target) =>
+            createBallisticDefenseRoll(roll, target, async ({ defended, resolutionId }) => {
+                if (!defended) {
+                    await applyPreEffects(roll, source, inputs, {
+                        ...context,
+                        castSkill,
+                        targets: [target],
+                        applicationId: resolutionId,
+                    })
+                }
+                await postBallisticOutcome(
+                    source,
+                    target,
+                    defended ? 'wird erfolgreich abgewehrt von' : 'trifft',
+                )
+            }),
+    })
 }
 
 async function dispatchZoneTraversal(region, token, attempt) {
@@ -694,6 +741,7 @@ export async function dispatchPersistentZoneMovementResistance(token, movement) 
         if (zone?.initializing || !hasMovementResistance(zone)) continue
         const attempt = classifyZoneMovementResistance(region, token, movement)
         if (!attempt) continue
+        if (completedMovementResistanceDispatches.get(region)?.has(attempt.window)) continue
         const pending = pendingMovementResistanceDispatches.get(attempt.window)
         if (pending) {
             await pending
@@ -703,6 +751,11 @@ export async function dispatchPersistentZoneMovementResistance(token, movement) 
         pendingMovementResistanceDispatches.set(attempt.window, dispatch)
         try {
             await dispatch
+            const completed = completedMovementResistanceDispatches.get(region) || new Set()
+            completed.add(attempt.window)
+            if (completed.size > MAX_COMPLETED_MOVEMENT_RESISTANCE_DISPATCHES)
+                completed.delete(completed.values().next().value)
+            completedMovementResistanceDispatches.set(region, completed)
         } finally {
             if (pendingMovementResistanceDispatches.get(attempt.window) === dispatch)
                 pendingMovementResistanceDispatches.delete(attempt.window)
@@ -933,6 +986,7 @@ export async function createPersistentZone({
     zone,
     preEffects,
     concentration = null,
+    ballisticRoll = null,
 }) {
     if (!activeGM() || !scene || !regionData || !zone?.duration) return null
     const resolvedZone = resolvePersistentZoneDuration(zone, dialog?.actor)
@@ -976,6 +1030,7 @@ export async function createPersistentZone({
     const [region] = await scene.createEmbeddedDocuments('Region', [
         {
             ...regionData,
+            name: dialog.item.name || regionData.name,
             flags: {
                 ...(regionData.flags || {}),
                 [FLAG_SCOPE]: {
@@ -995,26 +1050,43 @@ export async function createPersistentZone({
     })
     if (zone.trigger?.triggerOnCreate !== false) {
         if (zone.effectMode === 'passive') await applyPassiveZoneEffects(region, occupants)
-        else await dispatchZoneTrigger(region, 'create', occupants)
+        else if (ballisticRoll) {
+            await dispatchInitialBallisticZone(
+                ballisticRoll,
+                dialog,
+                occupants.map((target) => ({
+                    ...target,
+                    sceneId: scene.id,
+                })),
+                {
+                    preEffects: state.preEffects,
+                    spellModificationId: state.spellModificationId,
+                    castMessageId: dialog.castMessageId,
+                    concentration,
+                    zoneRegionId: region.id,
+                },
+            )
+        } else await dispatchZoneTrigger(region, 'create', occupants)
     }
     return region
 }
 
 /** Execute a player-issued persistent zone request on the active GM client. */
-export async function createPersistentZoneFromRequest(request, { caster, spell, owner } = {}) {
+export async function createPersistentZoneFromRequest(
+    request,
+    { caster, spell, owner, castMessage } = {},
+) {
     if (!activeGM() || !request?.sceneId || !caster || !spell || !owner) return null
     const scene = game.scenes.get(request.sceneId)
     if (!scene) return null
     if (request.casterActorUuid !== caster.uuid || request.spellUuid !== spell.uuid) return null
-    const draft = scene.regions?.get?.(request.draftRegionId)
-    const state = draftState(draft)
-    if (
-        !state ||
-        state.ownerUserId !== owner.id ||
-        state.dialogId !== request.dialogId ||
-        state.draftId !== request.draftRegionId
+    const regionData = getZoneDraftRegionData(
+        scene,
+        request.draftRegionId,
+        owner.id,
+        request.dialogId,
     )
-        return null
+    if (!regionData) return null
     const token = scene.tokens?.get?.(request.casterTokenId)
     if (token?.actor?.uuid !== caster.uuid) return null
     const context = resolveSpellModificationContext(
@@ -1032,20 +1104,25 @@ export async function createPersistentZoneFromRequest(request, { caster, spell, 
         !foundry.utils.equals(context.preEffects, request.preEffects)
     )
         return null
-    const regionData = draft.toObject()
-    delete regionData._id
-    if (regionData.flags?.[FLAG_SCOPE]) delete regionData.flags[FLAG_SCOPE][DRAFT_FLAG_KEY]
     const concentration =
         request.concentration?.casterUuid === caster.uuid ? request.concentration : null
+    const cast = castMessage?.flags?.Ilaris?.spellCast
+    const roll = castMessage?.rolls?.[0] || { total: cast?.attackTotal }
+    if (context.profile.ballistic?.enabled && !Number.isFinite(roll.total)) return null
     const region = await createPersistentZone({
         scene,
         regionData,
         zone,
         preEffects: context.preEffects,
         concentration,
+        ballisticRoll: context.profile.ballistic?.enabled
+            ? { success: true, roll, crit: cast?.crit, fumble: cast?.fumble }
+            : null,
         dialog: {
             item: spell,
             actor: caster,
+            castMessageId: request.castMessageId,
+            getResolvedCastSkill: () => cast?.castSkill || '',
             zoneCasterTokenId: request.casterTokenId,
             armedInputValues: request.armedInputValues,
             maneuverDurationBonus: request.maneuverDurationBonus,

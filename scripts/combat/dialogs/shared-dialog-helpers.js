@@ -491,7 +491,7 @@ export async function routeDamageToOwner(
     damageType = 'PROFAN',
     trueDamage = false,
     speaker,
-    { suppressElementalSideEffect = false } = {},
+    { suppressElementalSideEffect = false, sourceName = '' } = {},
 ) {
     const { targetActor, targetToken, actorLink } = resolveTargetActorForDamage(target)
 
@@ -531,6 +531,7 @@ export async function routeDamageToOwner(
         trueDamage,
         speaker,
         suppressElementalSideEffect,
+        ...(sourceName ? { sourceName } : {}),
     }
 
     game?.socket?.emit('system.Ilaris', {
@@ -545,6 +546,7 @@ export async function routeDamageToOwner(
         window._ilarisProcessedDamageEvents.add(eventId)
         await _applyDamageDirectly(targetActor, damage, damageType, trueDamage, speaker, {
             suppressElementalSideEffect,
+            ...(sourceName ? { sourceName } : {}),
         })
     } else {
         ui.notifications.info(`Schadensanfrage gesendet: ${targetActor.name}`)
@@ -562,8 +564,9 @@ export async function _applyDamageDirectly(
     damageType,
     trueDamage,
     speaker,
-    { suppressElementalSideEffect = false } = {},
+    { suppressElementalSideEffect = false, sourceName = '' } = {},
 ) {
+    const sourceFlavor = sourceName ? { flavor: foundry.utils.escapeHTML(String(sourceName)) } : {}
     const resolvedDamageType = resolveDamageType(damageType)
     const behavior = resolvedDamageType.behavior
     const healthKey = behavior.targetsErschoepfung ? 'erschoepfung' : 'wunden'
@@ -663,6 +666,7 @@ export async function _applyDamageDirectly(
                     damageTypeLabel
                 })`,
                 speaker: speaker,
+                ...sourceFlavor,
                 style: CONST.CHAT_MESSAGE_STYLES.OTHER,
             })
         }
@@ -683,6 +687,7 @@ export async function _applyDamageDirectly(
                     woundsToAdd > 1 ? 'en' : ''
                 }! (${damageTypeLabel} Schaden: ${damage})`,
                 speaker: speaker,
+                ...sourceFlavor,
                 style: CONST.CHAT_MESSAGE_STYLES.OTHER,
             })
         } else {
@@ -690,6 +695,7 @@ export async function _applyDamageDirectly(
             await ChatMessage.create({
                 content: `${targetActor.name} erleidet keine Einschränkungen - der Schaden (${damage}) war nicht hoch genug.`,
                 speaker: speaker,
+                ...sourceFlavor,
                 style: CONST.CHAT_MESSAGE_STYLES.OTHER,
             })
         }

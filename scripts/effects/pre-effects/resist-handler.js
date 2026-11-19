@@ -469,6 +469,9 @@ async function applyPreEffectFromResist(preEffectData) {
             maechtigeQs,
             speaker,
             resistanceDamageTarget(preEffectData, targetActor),
+            ...(preEffectData.zoneRegionId && spellItem?.name
+                ? [{ sourceName: spellItem.name }]
+                : []),
         )
         return
     }
@@ -571,6 +574,9 @@ async function applyDiminishedEffect(preEffectData) {
             maechtigeQs,
             speaker,
             resistanceDamageTarget(preEffectData, targetActor),
+            ...(preEffectData.zoneRegionId && spellItem?.name
+                ? [{ sourceName: spellItem.name }]
+                : []),
         )
         return
     }

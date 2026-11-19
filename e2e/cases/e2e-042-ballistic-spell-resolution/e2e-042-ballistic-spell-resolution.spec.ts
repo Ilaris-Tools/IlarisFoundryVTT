@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { assertE2EBaseline } from '../../shared/baseline'
+import { assertE2EBaseline, E2E_BASELINE } from '../../shared/baseline'
 import { runE2ECleanups } from '../../shared/isolation.js'
+import { classifyUIRuntimeDiagnostics } from '../../shared/ui-diagnostics'
 import { serializeDefaultDamageTypes } from '../../../scripts/settings/damage-types.js'
 import { serializeDefaultSideEffectDefinitions } from '../../../scripts/settings/side-effect-definitions.js'
 import {
@@ -11,6 +12,8 @@ import {
     closeOpenApplications,
     createE2ESession,
     enableTargetSelectionForTest,
+    foundryConfig,
+    loginAndJoinWorld,
     openActorSheet,
     openPreEffectsTab,
     openChatSidebar,
@@ -38,7 +41,7 @@ async function removeBallisticFixtures(page: import('@playwright/test').Page) {
     })
 }
 
-async function createTarget(page: import('@playwright/test').Page) {
+async function createTarget(page: import('@playwright/test').Page, select = true) {
     const targetTokenId = await page.evaluate(
         async ({ casterName, targetName }) => {
             const caster = game.actors.getName(casterName) as any
@@ -113,9 +116,10 @@ async function createTarget(page: import('@playwright/test').Page) {
         if (create.length) await tokenActor.createEmbeddedDocuments('Item', create)
     }, targetTokenId)
 
-    await page.evaluate((tokenId) => {
-        canvas.tokens?.get(tokenId)?.setTarget(true, { releaseOthers: true })
-    }, targetTokenId)
+    if (select)
+        await page.evaluate((tokenId) => {
+            canvas.tokens?.get(tokenId)?.setTarget(true, { releaseOthers: true })
+        }, targetTokenId)
     return { targetTokenId }
 }
 
@@ -125,6 +129,8 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
     let damageTypesSetting: Awaited<ReturnType<typeof setFoundrySettingForTest>> | undefined
     let sideEffectsSetting: Awaited<ReturnType<typeof setFoundrySettingForTest>> | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
+    let defenderContext: import('@playwright/test').BrowserContext | undefined
+    let defenderPage: import('@playwright/test').Page | undefined
 
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
@@ -134,9 +140,19 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
         await session?.close()
     })
 
-    test.beforeEach(async () => {
+    test.beforeEach(async ({ browser }, testInfo) => {
         await assertE2EBaseline(session!.page)
         const page = session!.page
+        defenderContext = undefined
+        defenderPage = undefined
+        if (testInfo.title.startsWith('Aeolitus ')) {
+            defenderContext = await browser.newContext()
+            defenderPage = await defenderContext.newPage()
+            await loginAndJoinWorld(defenderPage, {
+                ...foundryConfig,
+                username: E2E_BASELINE.users.player,
+            })
+        }
         casterSnapshot = undefined
         targetSelectionSetting = undefined
         damageTypesSetting = undefined
@@ -214,6 +230,7 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
             },
             { name: 'clear chat', run: () => clearChatLog(page) },
             { name: 'verify published baseline', run: () => assertE2EBaseline(page) },
+            { name: 'close defender client', run: () => defenderContext?.close() },
         ])
     })
 
@@ -360,6 +377,167 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
             )
             .toBe(woundBefore)
     })
+
+    for (const form of ['Basis', 'Langer Atem']) {
+        test(`Aeolitus ${form} resolves geometric occupants' defenses before their KK checks`, async () => {
+            const page = session!.page
+            const defender = defenderPage!
+            const diagnostics: string[] = []
+            const onConsole = (message: import('@playwright/test').ConsoleMessage) => {
+                if (['warning', 'error'].includes(message.type())) diagnostics.push(message.text())
+            }
+            const onError = (error: Error) => diagnostics.push(error.message)
+            const spellName = 'E2E Windstoß'
+            let spellUuid = ''
+            let draftId = ''
+            try {
+                await openChatSidebar(defender)
+                for (const client of [page, defender]) {
+                    client.on('console', onConsole)
+                    client.on('pageerror', onError)
+                }
+                spellUuid = await page.evaluate(
+                    async ({ casterName, packId, spellName }) => {
+                        const caster = game.actors.getName(casterName) as any
+                        await caster.update({ 'system.abgeleitete.asp_stern': 20 })
+                        const pack = game.packs.get(packId) as any
+                        const source = (await pack.getDocuments()).find(
+                            (item: any) => item.name === 'Aeolitus Windgebraus',
+                        )
+                        const data = source.toObject()
+                        delete data._id
+                        const [item] = await caster.createEmbeddedDocuments('Item', [
+                            { ...data, name: spellName },
+                        ])
+                        return item.uuid
+                    },
+                    { casterName: CASTER_NAME, packId: SPELL_PACK, spellName },
+                )
+                const tokenIds: string[] = []
+                for (let i = 0; i < 3; i++)
+                    tokenIds.push((await createTarget(page, false)).targetTokenId)
+                const actorSheet = await openActorSheet(page, CASTER_NAME)
+                await openSpellDialog(actorSheet, spellName)
+                const dialog = page.locator('.application.uebernatuerlich-dialog').last()
+                await actorSheet.getByRole('button', { name: 'Close Window' }).click()
+                if (form === 'Langer Atem')
+                    await dialog.locator('.spell-modification[value="langer-atem"]').check()
+                await dialog.getByRole('button', { name: /Zone platzieren/ }).click()
+                await page.waitForFunction(() =>
+                    Boolean((canvas.regions as any)?._placementContext),
+                )
+                await page.mouse.move(120, 400)
+                await page.mouse.click(120, 400)
+                await expect(dialog).toContainText('Zone platziert')
+                // Put the three synthetic actors onto a covered cell of the player-placed cone.
+                draftId = await page.evaluate(async (ids) => {
+                    const draft = Array.from(canvas.scene.regions).find(
+                        (r: any) => r.flags.Ilaris?.zoneDraft?.ownerUserId === game.user.id,
+                    ) as any
+                    const shape = draft.shapes[0]
+                    const angle = (shape.rotation * Math.PI) / 180
+                    const x = Math.round(
+                        shape.x + Math.cos(angle) * shape.radius * 0.6 - canvas.grid.size / 2,
+                    )
+                    const y = Math.round(
+                        shape.y + Math.sin(angle) * shape.radius * 0.6 - canvas.grid.size / 2,
+                    )
+                    await canvas.scene.updateEmbeddedDocuments(
+                        'Token',
+                        ids.map((_id) => ({ _id, x, y })),
+                    )
+                    if (
+                        !ids.every((id) => canvas.scene.tokens.get(id).testInsideRegion(draft)) ||
+                        game.user.targets.size
+                    )
+                        throw new Error(
+                            'Die drei unmarkierten Testziele müssen im platzierten Kegel stehen.',
+                        )
+                    CONFIG.Dice.randomUniform = () => 0.01
+                    return draft.id
+                }, tokenIds)
+                await dialog.locator('[data-action="angreifen"]').click({ force: true })
+                const prompt = (id: string, weapon: string) =>
+                    defender.locator(
+                        `.defend-button[data-weapon-id="${weapon}"][data-roll-result*="${id}"]`,
+                    )
+                const countercheck = (id: string) =>
+                    defender.locator(`.resist-button[data-pre-effect-data*="${id}"]`)
+                for (const id of tokenIds) {
+                    await expect(prompt(id, 'no-defense')).toBeVisible()
+                    await expect(countercheck(id)).toHaveCount(0)
+                }
+                for (const [index, modifier] of ['100', '-100'].entries()) {
+                    await prompt(tokenIds[index], 'akrobatik').click()
+                    const dodge = defender
+                        .locator('.application, .dialog')
+                        .filter({ hasText: 'Ausweichen mit Akrobatik' })
+                        .last()
+                    await expect(dodge).toBeVisible()
+                    await dodge.locator('input[id^="modifikator-"]').fill(modifier)
+                    await dodge.getByRole('button', { name: 'OK' }).click()
+                    await expect(
+                        defender
+                            .locator('.chat-message')
+                            .filter({
+                                hasText:
+                                    index === 0
+                                        ? 'Erfolgreich ausgewichen!'
+                                        : 'Ausweichen fehlgeschlagen',
+                            })
+                            .last(),
+                    ).toBeVisible()
+                }
+                await prompt(tokenIds[2], 'no-defense').click()
+                for (const id of tokenIds.slice(1)) {
+                    await expect(countercheck(id)).toHaveCount(1)
+                    const data = JSON.parse(
+                        decodeURIComponent(
+                            (await countercheck(id).getAttribute('data-pre-effect-data'))!,
+                        ),
+                    )
+                    expect(data.target.tokenId).toBe(id)
+                    expect(data.avoidTest).toMatchObject({ attribut: 'KK', resistDifficulty: 16 })
+                }
+                await expect(countercheck(tokenIds[0])).toHaveCount(0)
+                await expect(
+                    defender
+                        .locator('.chat-message')
+                        .filter({ hasText: 'E2E Windstoß wird erfolgreich abgewehrt' })
+                        .last(),
+                ).toBeVisible()
+                await defender.screenshot({
+                    path: `test-results/e2e-042-aeolitus-${form === 'Basis' ? 'basis' : 'langer-atem'}.png`,
+                })
+                expect(classifyUIRuntimeDiagnostics(diagnostics).unexpected).toEqual([])
+            } finally {
+                for (const client of [page, defender]) {
+                    client.off('console', onConsole)
+                    client.off('pageerror', onError)
+                }
+                await runE2ECleanups([
+                    {
+                        name: 'remove the cast Regions',
+                        run: () =>
+                            page.evaluate(
+                                async ({ spellUuid, draftId }) => {
+                                    const ids = Array.from(canvas.scene.regions)
+                                        .filter(
+                                            (r: any) =>
+                                                r.id === draftId ||
+                                                r.flags?.Ilaris?.zone?.spellUuid === spellUuid,
+                                        )
+                                        .map((r: any) => r.id)
+                                    if (ids.length)
+                                        await canvas.scene.deleteEmbeddedDocuments('Region', ids)
+                                },
+                                { spellUuid, draftId },
+                            ),
+                    },
+                ])
+            }
+        })
+    }
 
     test('selected Gezielter Strahl applies -4 and carries the chosen zone through target defense', async () => {
         const page = session!.page
