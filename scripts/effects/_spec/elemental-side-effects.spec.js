@@ -5,6 +5,7 @@ import {
     resolveNoDamageElementalCheck,
 } from '../elemental-side-effects.js'
 import '../combat-turn-hooks.js'
+import { readFileSync } from 'node:fs'
 
 const defaults = [
     ['nachbrennen', 'KO'],
@@ -149,6 +150,16 @@ describe('target-owned elemental outcomes', () => {
 
     beforeEach(() => {
         global.foundry = {
+            applications: {
+                handlebars: {
+                    renderTemplate: jest.fn((path, data) =>
+                        readFileSync(path.replace('systems/Ilaris/', ''), 'utf8').replace(
+                            /{{(\w+)}}/g,
+                            (_match, key) => String(data[key] ?? ''),
+                        ),
+                    ),
+                },
+            },
             utils: {
                 randomID: jest.fn(() => 'elemental-source'),
                 deepClone: (value) => JSON.parse(JSON.stringify(value)),
@@ -229,6 +240,20 @@ describe('target-owned elemental outcomes', () => {
         expect(ActiveEffect.createDocuments).toHaveBeenCalledWith(
             [expect.objectContaining({ statuses: ['Position4'] })],
             { parent: actor },
+        )
+    })
+
+    it('distinguishes a vetoed condition from a handled manual displacement', async () => {
+        ActiveEffect.createDocuments.mockResolvedValueOnce([])
+        const result = await applyElementalSideEffectOutcomes(actor, [
+            'niederschmettern',
+            'zurueckstossen',
+        ])
+        expect(result).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ id: 'niederschmettern', status: 'unconfirmed' }),
+                expect.objectContaining({ id: 'zurueckstossen', status: 'manual' }),
+            ]),
         )
     })
 

@@ -6,6 +6,7 @@ import {
 } from '../../items/model-data/shared.js'
 import { startOpposedEscape } from '../../effects/opposed-escape.js'
 import { removeConditionSource } from '../../effects/status-conditions.js'
+import { endSummonedItemEffect } from '../../effects/combat-turn-hooks.js'
 import { SUPERNATURAL_TYPES } from '../../items/supernatural-field-policy.js'
 import { buildSupernaturalSyncUpdate, selectCompendiumSource } from './supernatural-item-sync.js'
 
@@ -539,6 +540,13 @@ export class IlarisActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         try {
             if (itemClass === 'effect') {
                 const effect = this.actor.appliedEffects.find((entry) => entry.id === itemID)
+                if (
+                    effect?.parent === this.actor &&
+                    effect.flags?.ilaris?.sourceType === 'summonItemMarker'
+                ) {
+                    await endSummonedItemEffect(this.actor, effect)
+                    return
+                }
                 const nachbrennenSource = effect?.system?.ilarisCondition?.sources?.find(
                     (source) => source.type === 'nachbrennen',
                 )
@@ -554,7 +562,7 @@ export class IlarisActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
             }
         } catch (err) {
             console.error('ILARIS | Error deleting item:', err)
-            ui.notifications.error('Fehler beim Löschen des Items.')
+            ui.notifications.error(err.message || 'Fehler beim Löschen des Items.')
         }
     }
 

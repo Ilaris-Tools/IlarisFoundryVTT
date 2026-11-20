@@ -5,6 +5,7 @@ import {
 } from '../../dice/skill-dialog-options.js'
 import { toArray } from './pre-effects-processor.js'
 import { resolveTargetActorForDamage } from '../../combat/dialogs/shared-dialog-helpers.js'
+import { indexSideEffectDefinitions } from '../../settings/side-effect-definitions.js'
 
 /**
  * Resolve the Actor that receives a resistance prompt or result.
@@ -306,6 +307,35 @@ async function resolveMissingCreatureResistance(actor, preEffectData, button) {
  * Register the postSkillRoll listener that processes resist test results.
  */
 export function registerResistResolutionListener() {
+    if (globalThis.CONFIG?.queries) {
+        CONFIG.queries['Ilaris.resolveResistance'] = async (request, { user }) => {
+            if (!game.user?.isGM || typeof request?.success !== 'boolean')
+                throw new Error('Ungültige Widerstandsentscheidung.')
+            const prompt = game.messages?.contents?.find(
+                (message) =>
+                    message.flags?.ilaris?.resistPrompt &&
+                    message.flags.ilaris.eventId === request.eventId,
+            )
+            const encoded = prompt?.content?.match(/data-pre-effect-data="([^"]+)"/)?.[1]
+            if (!encoded) throw new Error('Die Widerstandsaufforderung ist nicht mehr verfügbar.')
+            const data = JSON.parse(decodeURIComponent(encoded))
+            if (data.eventId !== request.eventId)
+                throw new Error('Ungültige Widerstandsaufforderung.')
+            const actor = await resolveResistTargetActor(data)
+            if (
+                !actor ||
+                (!user.isGM &&
+                    !actor.testUserPermission(user, CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER))
+            )
+                throw new Error('Keine Berechtigung für diese Widerstandsentscheidung.')
+            await processResistResult(
+                null,
+                { rollResult: { success: request.success } },
+                data,
+                true,
+            )
+        }
+    }
     if (!window._ilarisResistResolutionRegistered) {
         window._ilarisResistResolutionRegistered = true
         Hooks.on('Ilaris.postSkillRoll', async (dialog, payload) => {
@@ -328,8 +358,100 @@ export function registerResistResolutionListener() {
 /**
  * Process a resist test result: apply or skip the pre-effect.
  */
-async function processResistResult(dialog, payload, preEffectData) {
+const processedResistEvents = new Map()
+
+async function processResistResult(dialog, payload, preEffectData, authorizedWriter = false) {
+    const success = payload?.rollResult?.success
+    if (typeof success !== 'boolean') return
+    const eventId = preEffectData?.eventId
+    const activeGM = game.users?.activeGM
+    if (eventId && activeGM && activeGM.id !== game.user?.id && !authorizedWriter) {
+        return activeGM.query('Ilaris.resolveResistance', { eventId, success })
+    }
+    if (
+        eventId &&
+        game.messages?.contents?.some(
+            (message) =>
+                message.flags?.ilaris?.resistResult && message.flags.ilaris.eventId === eventId,
+        )
+    )
+        return
+    if (eventId && processedResistEvents.has(eventId)) return processedResistEvents.get(eventId)
+    let applicationStarted = false
+    const processing = (async () => {
+        const actor = await resolveResistTargetActor(preEffectData)
+        if (!actor) throw new Error('Der Zielakteur für die Widerstandsprobe ist nicht verfügbar.')
+        applicationStarted = true
+        const sideResults = await applyResistResult(dialog, payload, preEffectData)
+        const executor = resolveResistExecutorUserId(actor)
+        const recipients = [
+            ...new Set(
+                [
+                    executor,
+                    ...game.users.filter((user) => user.active && user.isGM).map((user) => user.id),
+                ].filter(Boolean),
+            ),
+        ]
+        if (!recipients.length) return
+        let description = describeResistanceOutcomes(preEffectData, { result: true })[
+            success ? 'success' : 'failure'
+        ]
+        if (!success && Array.isArray(sideResults) && sideResults.length) {
+            const base = describeResistanceOutcomes(
+                {
+                    ...preEffectData,
+                    elementalSideEffectIds: [],
+                },
+                { result: true },
+            ).failure
+            const definitions = indexSideEffectDefinitions()
+            const sideDescriptions = sideResults.map(({ id, status }) => {
+                const label = definitions[id]?.label || 'Unbekannter Nebeneffekt'
+                if (status === 'manual') return `${label} (Spielleitung: Token manuell bewegen)`
+                return `${label} (${status === 'applied' ? 'angewendet' : 'Wirkung nicht bestätigt'})`
+            })
+            const unknown = toArray(preEffectData.elementalSideEffectIds).some(
+                (id) => !definitions[id],
+            )
+            description = [
+                base === 'Wirkung prüfen' ? '' : base,
+                ...sideDescriptions,
+                unknown ? 'unbekannter Nebeneffekt (Wirkung prüfen)' : '',
+            ]
+                .filter(Boolean)
+                .join('; ')
+        }
+        const content = await foundry.applications.handlebars.renderTemplate(
+            'systems/Ilaris/scripts/effects/pre-effects/templates/resistance-result.hbs',
+            { outcome: success ? 'gelungen' : 'misslungen', description },
+        )
+        await ChatMessage.create({
+            content,
+            speaker: ChatMessage.getSpeaker({ actor }),
+            whisper: recipients,
+            flags: { ilaris: { resistResult: true, eventId: eventId || '' } },
+        })
+    })()
+    if (eventId) {
+        processedResistEvents.set(eventId, processing)
+        if (processedResistEvents.size > 1000)
+            processedResistEvents.delete(processedResistEvents.keys().next().value)
+    }
+    try {
+        await processing
+    } catch (error) {
+        if (eventId && !applicationStarted) processedResistEvents.delete(eventId)
+        if (applicationStarted)
+            ui?.notifications?.error(
+                'Die Widerstandsfolge wurde möglicherweise teilweise verarbeitet. Bitte Ergebnis und Wirkungen manuell prüfen, bevor erneut ausgelöst wird.',
+            )
+        throw error
+    }
+}
+
+async function applyResistResult(dialog, payload, preEffectData) {
     const resistSuccess = payload?.rollResult?.success
+    let sideResults = []
 
     if (preEffectData?.traversal) {
         const targetActor = await resolveResistTargetActor(preEffectData)
@@ -358,7 +480,7 @@ async function processResistResult(dialog, payload, preEffectData) {
             const targetActor = await resolveResistTargetActor(preEffectData)
             const { applyElementalSideEffectOutcomes } =
                 await import('../elemental-side-effects.js')
-            await applyElementalSideEffectOutcomes(
+            sideResults = await applyElementalSideEffectOutcomes(
                 targetActor,
                 preEffectData.elementalSideEffectIds,
                 {
@@ -366,7 +488,7 @@ async function processResistResult(dialog, payload, preEffectData) {
                 },
             )
         }
-        if (preEffectData.elementalSource === 'damage') return
+        if (preEffectData.elementalSource === 'damage') return sideResults
     }
 
     if (resistSuccess && hasResistanceOutcome(preEffectData, 'success')) {
@@ -385,6 +507,7 @@ async function processResistResult(dialog, payload, preEffectData) {
         // Resist failed — apply full effect
         await applyPreEffectFromResist(preEffectData)
     }
+    return sideResults
 }
 
 const RESISTANCE_OUTCOME_FIELDS = [
@@ -395,22 +518,24 @@ const RESISTANCE_OUTCOME_FIELDS = [
     'tableManagedDisplacement',
 ]
 
-function hasResistanceOutcome(preEffectData, outcome) {
+function hasResistanceOutcome(preEffectData, outcome, { notify = true } = {}) {
     const selected = preEffectData?.resistanceOutcomes?.[outcome]
     if (selected?.enabled !== true) return false
     if (selected.marker?.enabled && (!selected.marker.id || !selected.marker.label)) {
-        ui?.notifications?.warn(
-            'Ein Hinweis-Effekt für eine Widerstandsprobe benötigt Marker-ID und Anzeige.',
-        )
+        if (notify)
+            ui?.notifications?.warn(
+                'Ein Hinweis-Effekt für eine Widerstandsprobe benötigt Marker-ID und Anzeige.',
+            )
         return false
     }
     if (
         selected.tableManagedDisplacement?.enabled === true &&
         (selected.marker?.enabled !== true || !selected.marker.id || !selected.marker.label)
     ) {
-        ui?.notifications?.warn(
-            'Zurückstoßen (Spielleitung) benötigt einen aktivierten Hinweis-Effekt mit Marker-ID und Anzeige.',
-        )
+        if (notify)
+            ui?.notifications?.warn(
+                'Zurückstoßen (Spielleitung) benötigt einen aktivierten Hinweis-Effekt mit Marker-ID und Anzeige.',
+            )
         return false
     }
     return true
@@ -623,10 +748,61 @@ async function applyDiminishedEffect(preEffectData) {
  * @param {string} spellName
  * @param {object} speaker
  */
+export function describeResistanceOutcomes(preEffect = {}, { result = false } = {}) {
+    const definitions = indexSideEffectDefinitions()
+    const describeBranch = (outcome) => {
+        const selected = preEffect.resistanceOutcomes?.[outcome]
+        const explicit = hasResistanceOutcome(preEffect, outcome, { notify: false })
+        const payload = explicit ? selected : preEffect
+        if (outcome === 'success' && !explicit) {
+            return preEffect.avoidTest?.diminishedOnly ? 'abgeschwächte Wirkung' : 'keine Wirkung'
+        }
+        const parts = []
+        if (payload.marker?.enabled)
+            parts.push(
+                payload.marker.label
+                    ? `${payload.marker.label}${result ? ' (Wirkung prüfen)' : ''}`
+                    : 'Hinweis-Effekt (Wirkung prüfen)',
+            )
+        if (payload.condition?.enabled) {
+            const id = payload.condition.statusId
+            const status = globalThis.CONFIG?.statusEffects?.find?.((entry) => entry.id === id)
+            parts.push(
+                status?.name
+                    ? `${status.name}${result ? ' (Wirkung prüfen)' : ''}`
+                    : 'Zustand (Wirkung prüfen)',
+            )
+        }
+        if (toArray(payload.changes).length) parts.push('konfigurierte Änderung (Wirkung prüfen)')
+        if (toArray(payload.ilarisModifiers).length)
+            parts.push('konfigurierter Modifikator (Wirkung prüfen)')
+        if (payload.tableManagedDisplacement?.enabled)
+            parts.push('Zurückstoßen (Spielleitung: Token manuell bewegen)')
+        if (outcome === 'failure') {
+            for (const id of new Set(toArray(preEffect.elementalSideEffectIds))) {
+                const definition = definitions[id]
+                if (!definition) {
+                    parts.push('unbekannter Nebeneffekt (Wirkung prüfen)')
+                    continue
+                }
+                parts.push(
+                    definition.behaviorKind === 'zurueckstossen'
+                        ? `${definition.label} (Spielleitung: Token manuell bewegen)`
+                        : definition.label,
+                )
+            }
+            if (preEffect.traversal || preEffect.zoneMovementResistance)
+                parts.push('Bewegungsfolge (Spielleitung: Wirkung prüfen)')
+        }
+        return [...new Set(parts)].join('; ') || 'Wirkung prüfen'
+    }
+    return { success: describeBranch('success'), failure: describeBranch('failure') }
+}
+
 export async function sendResistPrompt(targetActor, preEffect, spellName, speaker) {
     const avoidTest = preEffect.avoidTest || {}
     const testName = avoidTest.fertigkeit || avoidTest.attribut || 'Widerstand'
-    const isDiminished = avoidTest.diminishedOnly
+    const descriptions = describeResistanceOutcomes(preEffect)
     const eventId = foundry.utils.randomID(16)
 
     // Serialize preEffect data for the button
@@ -640,18 +816,10 @@ export async function sendResistPrompt(targetActor, preEffect, spellName, speake
         }),
     )
 
-    const content = `
-        <div class="ilaris-resist-prompt">
-            <p><strong>${spellName}</strong> — Widerstandsprobe (${testName})</p>
-            ${isDiminished ? '<p><em>Bei Erfolg: abgeschwächte Wirkung</em></p>' : '<p><em>Bei Erfolg: keine Wirkung</em></p>'}
-            <button class="resist-button"
-                data-actor-id="${targetActor.id}"
-                data-pre-effect-data="${serialized}">
-                <i class="fas fa-shield-alt"></i>
-                Widerstand leisten (${testName})
-            </button>
-        </div>
-    `
+    const content = await foundry.applications.handlebars.renderTemplate(
+        'systems/Ilaris/scripts/effects/pre-effects/templates/resistance-prompt.hbs',
+        { spellName, testName, ...descriptions, actorId: targetActor.id, serialized },
+    )
 
     // Route to the target's owner client
     await routeResistPromptToOwner(targetActor, content, eventId, speaker)

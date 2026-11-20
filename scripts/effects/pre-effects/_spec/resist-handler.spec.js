@@ -29,6 +29,20 @@ function preEffect(overrides = {}) {
 }
 
 beforeEach(() => {
+    global.foundry.applications ??= {}
+    global.foundry.applications.handlebars ??= { renderTemplate: jest.fn() }
+    global.foundry.applications.handlebars.renderTemplate.mockImplementation((path, data) => {
+        if (!path.includes('/pre-effects/templates/resistance-'))
+            return '<div>Default Template</div>'
+        const template = readFileSync(path.replace('systems/Ilaris/', ''), 'utf8')
+        return template.replace(/{{(\w+)}}/g, (_match, key) =>
+            String(data[key] ?? '').replace(
+                /[&<>"']/g,
+                (char) =>
+                    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char],
+            ),
+        )
+    })
     hookCallbacks = {}
     global.window = {}
     global.Hooks.on = jest.fn((event, callback) => {
@@ -60,6 +74,250 @@ beforeEach(() => {
 })
 
 describe('resist result listener', () => {
+    it('marks a generic marker outcome for review when effect creation is not confirmed', async () => {
+        const actor = { id: 'target', name: 'Ziel', system: {}, testUserPermission: () => true }
+        game.actors.get.mockReturnValue(actor)
+        game.users = [{ id: 'gm', active: true, isGM: true }]
+        effectCreate.mockResolvedValueOnce([])
+        const data = preEffect({
+            changes: [],
+            eventId: 'unconfirmed-marker-unique',
+            resistanceOutcomes: {
+                success: {
+                    enabled: true,
+                    changes: [],
+                    ilarisModifiers: [],
+                    marker: { enabled: true, id: 'safe', label: 'Standhaft' },
+                },
+            },
+        })
+        registerResistResolutionListener()
+        await hookCallbacks['Ilaris.postSkillRoll'](
+            { _resistContext: { preEffectData: data } },
+            { rollResult: { success: true } },
+        )
+        const result = ChatMessage.create.mock.calls.find(
+            ([message]) => message.flags?.ilaris?.resistResult,
+        )?.[0]
+        expect(result.content).toContain('Standhaft')
+        expect(result.content).toContain('Wirkung prüfen')
+    })
+    it('does not apply an outcome twice if posting its result fails after the mutation', async () => {
+        const target = {
+            id: 'target',
+            name: 'Ziel',
+            system: { gesundheit: { erschoepfung: 0 } },
+            update: jest.fn().mockResolvedValue({}),
+            testUserPermission: () => true,
+        }
+        game.actors.get.mockReturnValue(target)
+        game.users = [{ id: 'gm', active: true, isGM: true }]
+        global.ui = { notifications: { error: jest.fn(), warn: jest.fn() } }
+        ChatMessage.create.mockRejectedValueOnce(new Error('chat veto'))
+        const data = preEffect({
+            changes: [],
+            elementalSideEffectIds: ['erfrieren'],
+            eventId: 'chat-failure-unique',
+        })
+        registerResistResolutionListener()
+        await hookCallbacks['Ilaris.postSkillRoll'](
+            { _resistContext: { preEffectData: data } },
+            { rollResult: { success: false } },
+        )
+        await hookCallbacks['Ilaris.postSkillRoll'](
+            { _resistContext: { preEffectData: data } },
+            { rollResult: { success: false } },
+        )
+        expect(target.update).toHaveBeenCalledTimes(1)
+        expect(ui.notifications.error).toHaveBeenCalledWith(
+            expect.stringMatching(/manuell|prüfen/i),
+        )
+    })
+    it('reports independent partial failure and does not repeat a successful side effect', async () => {
+        const target = {
+            id: 'target',
+            name: 'Ziel',
+            system: { gesundheit: { erschoepfung: 0 } },
+            update: jest.fn().mockResolvedValue({}),
+            testUserPermission: () => true,
+        }
+        game.actors.get.mockReturnValue(target)
+        game.users = [{ id: 'gm', active: true, isGM: true }]
+        effectCreate.mockRejectedValueOnce(new Error('marker veto'))
+        const data = preEffect({
+            changes: [],
+            elementalSideEffectIds: ['erfrieren', 'fesseln'],
+            eventId: 'partial-unique',
+        })
+        registerResistResolutionListener()
+        await hookCallbacks['Ilaris.postSkillRoll'](
+            { _resistContext: { preEffectData: data } },
+            { rollResult: { success: false } },
+        )
+        await hookCallbacks['Ilaris.postSkillRoll'](
+            { _resistContext: { preEffectData: data } },
+            { rollResult: { success: false } },
+        )
+        expect(target.update).toHaveBeenCalledTimes(1)
+        const results = ChatMessage.create.mock.calls.filter(
+            ([message]) => message.flags?.ilaris?.resistResult,
+        )
+        expect(results).toHaveLength(1)
+        expect(results[0][0].content).toContain('Erfrieren (angewendet)')
+        expect(results[0][0].content).toContain('Fesseln (Wirkung nicht bestätigt)')
+    })
+    it('delegates a player result to the active GM without applying it locally', async () => {
+        const target = { id: 'target', name: 'Ziel', system: {}, testUserPermission: () => true }
+        game.actors.get.mockReturnValue(target)
+        game.user = { id: 'owner', isGM: false }
+        const gm = {
+            id: 'gm',
+            active: true,
+            isGM: true,
+            query: jest.fn().mockResolvedValue(undefined),
+        }
+        game.users = [gm]
+        game.users.activeGM = gm
+        registerResistResolutionListener()
+        await hookCallbacks['Ilaris.postSkillRoll'](
+            { _resistContext: { preEffectData: preEffect({ eventId: 'gm-routed-event' }) } },
+            { rollResult: { success: false } },
+        )
+        expect(gm.query).toHaveBeenCalledWith('Ilaris.resolveResistance', {
+            eventId: 'gm-routed-event',
+            success: false,
+        })
+        expect(effectCreate).not.toHaveBeenCalled()
+    })
+    it('accepts only an authorized request against the stored prompt and deduplicates on the GM', async () => {
+        const target = {
+            id: 'target',
+            name: 'Ziel',
+            system: { gesundheit: { erschoepfung: 0 } },
+            update: jest.fn().mockResolvedValue({}),
+            testUserPermission: (user) => user.id === 'owner',
+        }
+        game.actors.get.mockReturnValue(target)
+        game.user = { id: 'gm', isGM: true }
+        game.users = [
+            { id: 'owner', active: true, isGM: false },
+            { id: 'gm', active: true, isGM: true },
+        ]
+        const data = preEffect({
+            changes: [],
+            elementalSideEffectIds: ['erfrieren'],
+            eventId: 'gm-arbitrated',
+        })
+        game.messages = {
+            contents: [
+                {
+                    flags: { ilaris: { resistPrompt: true, eventId: data.eventId } },
+                    content: `<button data-pre-effect-data="${encodeURIComponent(JSON.stringify(data))}">`,
+                },
+            ],
+        }
+        global.CONFIG = { queries: {} }
+        registerResistResolutionListener()
+        const resolve = CONFIG.queries['Ilaris.resolveResistance']
+        await expect(
+            resolve(
+                { eventId: data.eventId, success: false },
+                { user: { id: 'intruder', isGM: false } },
+            ),
+        ).rejects.toThrow(/Berechtigung/)
+        await Promise.all([
+            resolve(
+                { eventId: data.eventId, success: false },
+                { user: { id: 'owner', isGM: false } },
+            ),
+            resolve(
+                { eventId: data.eventId, success: false },
+                { user: { id: 'owner', isGM: false } },
+            ),
+        ])
+        expect(target.update).toHaveBeenCalledTimes(1)
+        expect(
+            ChatMessage.create.mock.calls.filter(
+                ([message]) => message.flags?.ilaris?.resistResult,
+            ),
+        ).toHaveLength(1)
+    })
+    it('reports the actual failed resistance once and routes it to owner and GMs', async () => {
+        const target = {
+            id: 'target',
+            name: 'Ziel',
+            system: { gesundheit: { erschoepfung: 0 } },
+            update: jest.fn().mockResolvedValue({}),
+            testUserPermission: () => true,
+        }
+        game.actors.get.mockReturnValue(target)
+        game.users = [
+            { id: 'player', active: true, isGM: false },
+            { id: 'gm', active: true, isGM: true },
+        ]
+        const payload = preEffect({
+            changes: [],
+            elementalSideEffectIds: ['erfrieren'],
+            eventId: 'unique-result-1',
+        })
+        registerResistResolutionListener()
+        await hookCallbacks['Ilaris.postSkillRoll'](
+            { _resistContext: { preEffectData: payload } },
+            { rollResult: { success: false } },
+        )
+        await hookCallbacks['Ilaris.postSkillRoll'](
+            { _resistContext: { preEffectData: payload } },
+            { rollResult: { success: false } },
+        )
+        const results = ChatMessage.create.mock.calls.filter(
+            ([message]) => message.flags?.ilaris?.resistResult,
+        )
+        expect(results).toHaveLength(1)
+        expect(results[0][0].whisper).toEqual(['player', 'gm'])
+        expect(results[0][0].content).toContain('Widerstand misslungen')
+        expect(results[0][0].content).toContain('Erfrieren')
+        expect(target.update).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not report a cancelled resistance or claim a failed application succeeded', async () => {
+        const target = {
+            id: 'target',
+            name: 'Ziel',
+            system: { gesundheit: { erschoepfung: 0 } },
+            update: jest.fn().mockRejectedValue(new Error('veto')),
+            testUserPermission: () => true,
+        }
+        game.actors.get.mockReturnValue(target)
+        game.users = [{ id: 'gm', active: true, isGM: true }]
+        registerResistResolutionListener()
+        await hookCallbacks['Ilaris.postSkillRoll'](
+            {
+                _resistContext: {
+                    preEffectData: preEffect({
+                        changes: [],
+                        elementalSideEffectIds: ['erfrieren'],
+                        eventId: 'unique-result-2',
+                    }),
+                },
+            },
+            { rollResult: { success: false } },
+        )
+        expect(
+            ChatMessage.create.mock.calls.some(
+                ([message]) =>
+                    message.flags?.ilaris?.resistResult && /angewendet/.test(message.content),
+            ),
+        ).toBe(false)
+        await hookCallbacks['Ilaris.postSkillRoll'](
+            { _resistContext: { preEffectData: preEffect({ eventId: 'unique-result-3' }) } },
+            { rollResult: {} },
+        )
+        expect(
+            ChatMessage.create.mock.calls.some(
+                ([message]) => message.flags?.ilaris?.eventId === 'unique-result-3',
+            ),
+        ).toBe(false)
+    })
     it('applies explicit no-damage elemental outcomes once after one failed check', async () => {
         const actor = {
             id: 'target',
@@ -769,6 +1027,100 @@ describe('resolveResistTargetActor', () => {
 })
 
 describe('sendResistPrompt', () => {
+    it('shows configured failure side effects and manual movement in the routed prompt', async () => {
+        const target = { id: 'target', testUserPermission: () => true }
+        game.users = [{ id: 'gm', active: true, isGM: true }]
+        await sendResistPrompt(
+            target,
+            {
+                avoidTest: { attribut: 'KK' },
+                elementalSideEffectIds: ['niederschmettern', 'zurueckstossen'],
+            },
+            'Aeolitus',
+            {},
+        )
+        const message = ChatMessage.create.mock.calls[0][0]
+        expect(message.whisper).toEqual(['gm'])
+        expect(message.content).toContain('Bei Erfolg: keine Wirkung')
+        expect(message.content).toContain('Bei Misserfolg:')
+        expect(message.content).toContain('Niederschmettern')
+        expect(message.content).toContain('Zurückstoßen')
+        expect(message.content).toContain('Spielleitung')
+        expect(message.content.indexOf('Bei Misserfolg:')).toBeLessThan(
+            message.content.indexOf('class="resist-button"'),
+        )
+    })
+
+    it('uses escaped configured labels and does not claim an explicit success has no effect', async () => {
+        game.users = [{ id: 'gm', active: true, isGM: true }]
+        game.settings = {
+            get: () =>
+                JSON.stringify([
+                    {
+                        id: 'custom',
+                        label: '<Flamme>',
+                        attribute: 'KO',
+                        behaviorKind: 'nachbrennen',
+                    },
+                ]),
+        }
+        await sendResistPrompt(
+            { id: 'target', testUserPermission: () => true },
+            {
+                avoidTest: { attribut: 'KO', diminishedOnly: true },
+                elementalSideEffectIds: ['custom'],
+                resistanceOutcomes: {
+                    success: {
+                        enabled: true,
+                        marker: { enabled: true, id: 'safe', label: 'Standhaft' },
+                    },
+                },
+            },
+            '<Zauber>',
+            {},
+        )
+        const content = ChatMessage.create.mock.calls[0][0].content
+        expect(content).toContain('&lt;Flamme&gt;')
+        expect(content).toContain('&lt;Zauber&gt;')
+        expect(content).toContain('Standhaft')
+        expect(content).not.toContain('Bei Erfolg: keine Wirkung')
+    })
+
+    it('does not claim an unknown configured side effect has no outcome', async () => {
+        game.users = [{ id: 'gm', active: true, isGM: true }]
+        await sendResistPrompt(
+            { id: 'target', testUserPermission: () => true },
+            {
+                avoidTest: { attribut: 'KO' },
+                elementalSideEffectIds: ['unknown_effect'],
+            },
+            'Unbekannt',
+            {},
+        )
+        expect(ChatMessage.create.mock.calls[0][0].content).toContain('Wirkung prüfen')
+    })
+
+    it('describes the inherited branch when an explicit outcome is invalid', async () => {
+        game.users = [{ id: 'gm', active: true, isGM: true }]
+        await sendResistPrompt(
+            { id: 'target', testUserPermission: () => true },
+            {
+                changes: [{ key: 'system.health', value: '2' }],
+                avoidTest: { attribut: 'KO' },
+                resistanceOutcomes: {
+                    failure: {
+                        enabled: true,
+                        marker: { enabled: true, id: '', label: 'Ungültig' },
+                    },
+                },
+            },
+            'Zauber',
+            {},
+        )
+        const content = ChatMessage.create.mock.calls[0][0].content
+        expect(content).toContain('konfigurierte Änderung')
+        expect(content).not.toContain('Ungültig</em>')
+    })
     it('serializes the Actor UUID beside the structured target payload', async () => {
         const targetActor = {
             id: 'target',

@@ -12,7 +12,11 @@ import {
     restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
 
-async function runFlameCase(browser: import('@playwright/test').Browser, belowThreshold: boolean) {
+async function runFlameCase(
+    browser: import('@playwright/test').Browser,
+    belowThreshold: boolean,
+    succeeds = false,
+) {
     test.setTimeout(180000)
     const session = await createE2ESession(browser)
     const gm = session.page
@@ -192,6 +196,15 @@ async function runFlameCase(browser: import('@playwright/test').Browser, belowTh
             .toBe(true)
         const prompt = player.locator('.chat-message .resist-button').last()
         await expect(prompt).toBeVisible({ timeout: 20000 })
+        const promptCard = prompt.locator('..')
+        await expect(promptCard.locator('.ilaris-resist-success')).toContainText('keine Wirkung')
+        await expect(promptCard.locator('.ilaris-resist-failure')).toContainText('Nachbrennen')
+        await expect(promptCard.locator('.ilaris-resist-failure')).toBeVisible()
+        await promptCard.screenshot({
+            path: test
+                .info()
+                .outputPath(`flame-resistance-${succeeds ? 'success' : 'failure'}.png`),
+        })
         const data = JSON.parse(
             decodeURIComponent((await prompt.getAttribute('data-pre-effect-data')) || '{}'),
         )
@@ -241,15 +254,37 @@ async function runFlameCase(browser: import('@playwright/test').Browser, belowTh
             expect(message).toContain('keine Einschränkungen')
             // The regular case below verifies the resisted side effect. This
             // variant isolates attribution when no wound is inflicted.
+            expect(diagnostics).toEqual([])
             return
         }
         await clickResistButton(player)
         const countercheck = player.locator('.application.fertigkeit-dialog').last()
         await expect(countercheck).toBeVisible()
-        await player.evaluate(() => {
-            ;(CONFIG.Dice as any).randomUniform = () => 0.99
-        })
+        await player.evaluate((shouldSucceed) => {
+            ;(CONFIG.Dice as any).randomUniform = () => (shouldSucceed ? 0.01 : 0.99)
+        }, succeeds)
+        if (succeeds) {
+            const modifier = countercheck.locator('input[id^="modifikator-"]')
+            await modifier.fill('100')
+            await modifier.dispatchEvent('change')
+        }
         await countercheck.locator('[data-action="previewClick"]').click()
+        const result = player.locator('.chat-message .ilaris-resist-result').last()
+        await expect(result).toContainText(succeeds ? 'gelungen' : 'misslungen')
+        if (succeeds) {
+            await expect(result).not.toContainText('Nachbrennen')
+            expect(
+                await gm.evaluate((tokenId) => {
+                    const actor = canvas.tokens?.get(tokenId)?.actor as any
+                    return Array.from(actor?.effects ?? []).some((effect: any) =>
+                        effect.statuses?.has?.('Nachbrennen'),
+                    )
+                }, fixture!.tokenId),
+            ).toBe(false)
+            expect(diagnostics).toEqual([])
+            return
+        }
+        await expect(result).toContainText('Nachbrennen')
         await expect
             .poll(() =>
                 gm.evaluate((tokenId) => {
@@ -337,4 +372,8 @@ test('a rotated scaled wall damages once and asks the target for KO-12 Nachbrenn
 
 test('fire wall identifies damage that causes no wound', async ({ browser }) => {
     await runFlameCase(browser, true)
+})
+
+test('successful KO resistance avoids Nachbrennen and reports success', async ({ browser }) => {
+    await runFlameCase(browser, false, true)
 })

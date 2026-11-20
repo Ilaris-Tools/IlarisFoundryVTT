@@ -491,6 +491,9 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
                 await prompt(tokenIds[2], 'no-defense').click()
                 for (const id of tokenIds.slice(1)) {
                     await expect(countercheck(id)).toHaveCount(1)
+                    await expect(
+                        countercheck(id).locator('..').locator('.ilaris-resist-failure'),
+                    ).toContainText('Niederschmettern')
                     const data = JSON.parse(
                         decodeURIComponent(
                             (await countercheck(id).getAttribute('data-pre-effect-data'))!,

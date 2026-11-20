@@ -469,6 +469,22 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                 )
                 const prompt = page.locator('.chat-message .resist-button').last()
                 await expect(prompt).toBeVisible()
+                const promptCard = prompt.locator('..')
+                await expect(promptCard.locator('.ilaris-resist-failure')).toContainText(
+                    'Niederschmettern',
+                )
+                if (index === 0) {
+                    await expect(promptCard.locator('.ilaris-resist-failure')).not.toContainText(
+                        'Zurückstoßen',
+                    )
+                } else {
+                    await expect(promptCard.locator('.ilaris-resist-failure')).toContainText(
+                        'Zurückstoßen',
+                    )
+                    await expect(promptCard.locator('.ilaris-resist-failure')).toContainText(
+                        'manuell',
+                    )
+                }
                 const serialized = JSON.parse(
                     decodeURIComponent((await prompt.getAttribute('data-pre-effect-data')) || '{}'),
                 )
@@ -486,6 +502,9 @@ test.describe('E2E-038 · Spell zone lifecycle', () => {
                     ;(CONFIG.Dice as any).randomUniform = () => 0.99
                 })
                 await countercheck.locator('[data-action="previewClick"]').click()
+                const outcome = page.locator('.chat-message .ilaris-resist-result').last()
+                await expect(outcome).toContainText('misslungen')
+                await expect(outcome).toContainText('Niederschmettern')
                 await expect
                     .poll(() =>
                         page.evaluate(

@@ -38,7 +38,124 @@ function ownedTimedEffects(actor) {
     })
 }
 
+// Manual deletion and phase expiry can overlap on the same client. Share the
+// in-flight operation; Foundry remains authoritative across clients.
+const summonEndings = new WeakMap()
+const SUMMON_END_QUERY = 'Ilaris.endSummonedItem'
+
+function summonEndingWriter(actor) {
+    return (
+        game.users?.activeGM ||
+        game.users?.getDesignatedUser?.(
+            (user) => user.active && actor.testUserPermission(user, 'OWNER'),
+        )
+    )
+}
+
+export function registerSummonedItemEnding() {
+    CONFIG.queries[SUMMON_END_QUERY] = async ({ actorUuid, effectId, applicationId }, { user }) => {
+        const actor = await fromUuid(actorUuid)
+        if (
+            actor?.documentName !== 'Actor' ||
+            actor.inCompendium ||
+            !actor.testUserPermission(user, 'OWNER')
+        )
+            throw new Error('Für diese Beschwörung fehlt die Besitzberechtigung.')
+        if (summonEndingWriter(actor)?.id !== game.user.id)
+            throw new Error('Die zuständige Spielleitung hat gewechselt. Bitte erneut versuchen.')
+        const effect = actor.effects.get(effectId)
+        if (!effect) return true
+        if (
+            effect.flags?.ilaris?.sourceType !== 'summonItemMarker' ||
+            effect.flags.ilaris.applicationId !== applicationId
+        )
+            throw new Error('Der Beschwörungseffekt hat sich geändert. Bitte erneut prüfen.')
+        await endSummonedItemEffect(actor, effect, { authoritative: true })
+        return true
+    }
+}
+
+export async function endSummonedItemEffect(actor, effect, { authoritative = false } = {}) {
+    if (effect.parent !== actor || effect.flags?.ilaris?.sourceType !== 'summonItemMarker')
+        throw new Error('Der Beschwörungseffekt gehört nicht zu diesem Akteur.')
+    if (actor.isOwner === false)
+        throw new Error('Dir fehlt die Berechtigung, diese Beschwörung zu beenden.')
+    if (!authoritative && game.users) {
+        const writer = summonEndingWriter(actor)
+        if (!writer)
+            throw new Error(
+                'Zum Beenden der Beschwörung muss die Spielleitung oder ein Besitzer angemeldet sein.',
+            )
+        if (writer.id !== game.user?.id)
+            return writer.query(SUMMON_END_QUERY, {
+                actorUuid: actor.uuid,
+                effectId: effect.id,
+                applicationId: effect.flags.ilaris.applicationId,
+            })
+    }
+    let pending = summonEndings.get(actor)
+    if (!pending) summonEndings.set(actor, (pending = new Map()))
+    if (pending.has(effect.id)) return pending.get(effect.id)
+    const operation = (async () => {
+        if (!isEffectStillEmbedded(actor, effect)) return
+        const source = effect.flags.ilaris
+        if (!source.summonedItemId)
+            throw new Error('Der Beschwörungseffekt enthält keine Gegenstandszuordnung.')
+        const item =
+            actor.items?.get?.(source.summonedItemId) ||
+            actor.items?.find?.((entry) => entry.id === source.summonedItemId)
+        if (item) {
+            const provenance = item.flags?.ilaris
+            if (
+                !source.applicationId ||
+                !source.sourceItemUuid ||
+                !source.spellUuid ||
+                provenance?.summon !== true ||
+                provenance.applicationId !== source.applicationId ||
+                provenance.sourceItemUuid !== source.sourceItemUuid ||
+                provenance.spellUuid !== source.spellUuid ||
+                (effect.origin && provenance.casterUuid !== effect.origin) ||
+                (source.preEffectIndex != null &&
+                    provenance.preEffectIndex !== source.preEffectIndex)
+            )
+                throw new Error(
+                    'Der Gegenstand stimmt nicht mit dem Beschwörungseffekt überein. Bitte die Spielleitung prüfen lassen.',
+                )
+            try {
+                await actor.deleteEmbeddedDocuments('Item', [item.id])
+            } catch (error) {
+                // A charge or concentration cleanup can remove this exact Item
+                // concurrently, outside the sheet/expiry serialization.
+                if (
+                    actor.items?.get?.(item.id) ||
+                    actor.items?.find?.((entry) => entry.id === item.id)
+                )
+                    throw error
+            }
+            if (actor.items?.get?.(item.id) || actor.items?.find?.((entry) => entry.id === item.id))
+                throw new Error(
+                    'Der beschworene Gegenstand konnte nicht entfernt werden. Der Effekt bleibt erhalten.',
+                )
+        }
+        // Another supported ending may already have removed the marker.
+        if (!isEffectStillEmbedded(actor, effect)) return
+        await effect.delete()
+        if (isEffectStillEmbedded(actor, effect))
+            throw new Error(
+                'Der Beschwörungseffekt konnte nicht entfernt werden. Bitte erneut versuchen.',
+            )
+    })()
+    pending.set(effect.id, operation)
+    try {
+        return await operation
+    } finally {
+        pending.delete(effect.id)
+    }
+}
+
 export async function expireEffect(actor, effect, { naturalExpiry = false } = {}) {
+    if (effect.flags?.ilaris?.sourceType === 'summonItemMarker')
+        return endSummonedItemEffect(actor, effect)
     const summonedTokenId = effect.flags?.ilaris?.summonedTokenId
     if (summonedTokenId) {
         const scene = await fromUuid(effect.flags?.ilaris?.summonedSceneUuid)

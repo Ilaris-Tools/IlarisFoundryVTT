@@ -4,6 +4,7 @@
  */
 
 import './combat-turn-hooks.js'
+import { registerSummonedItemEnding } from './combat-turn-hooks.js'
 import { registerItemBindingLifecycle } from './pre-effects/item-target-effects.js'
 import {
     registerResistHandler,
@@ -39,6 +40,7 @@ Hooks.on('deleteToken', async (tokenDocument) => {
 })
 
 Hooks.once('init', () => {
+    registerSummonedItemEnding()
     registerItemBindingLifecycle()
     registerResistHandler()
     registerResistResolutionListener()

@@ -97,6 +97,23 @@ global.foundry = {
         handlebars: {
             loadTemplates: jest.fn().mockResolvedValue(undefined),
             renderTemplate: jest.fn().mockImplementation((path, data) => {
+                if (path.includes('/pre-effects/templates/resistance-')) {
+                    const { readFileSync } = require('node:fs')
+                    const template = readFileSync(path.replace('systems/Ilaris/', ''), 'utf8')
+                    return template.replace(/{{(\w+)}}/g, (_match, key) =>
+                        String(data?.[key] ?? '').replace(
+                            /[&<>"']/g,
+                            (char) =>
+                                ({
+                                    '&': '&amp;',
+                                    '<': '&lt;',
+                                    '>': '&gt;',
+                                    '"': '&quot;',
+                                    "'": '&#39;',
+                                })[char],
+                        ),
+                    )
+                }
                 // Return a simple HTML string based on the template data
                 if (data?.crit) return '<h3>Kritischer Erfolg</h3>'
                 if (data?.fumble) return '<h3>Patzer</h3>'

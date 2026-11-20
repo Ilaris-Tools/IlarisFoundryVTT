@@ -128,46 +128,59 @@ async function notifyTableManagedPush(actor) {
 
 /** Resolve the failed target check into each selected, stable rule outcome. */
 export async function applyElementalSideEffectOutcomes(targetActor, effectIds, context = {}) {
-    if (!targetActor) return
+    if (!targetActor) return []
     const ids = supportedIds(effectIds)
     const sourceId = context.sourceId || foundry.utils.randomID(16)
+    const results = []
     for (const id of ids) {
-        switch (indexSideEffectDefinitions()[id].behaviorKind) {
-            case 'nachbrennen':
-                await addPendingNachbrennen(targetActor, `${sourceId}:${id}`)
-                break
-            case 'erfrieren': {
-                const current = Number(targetActor.system?.gesundheit?.erschoepfung || 0)
-                await targetActor.update({ 'system.gesundheit.erschoepfung': current + 1 })
-                break
+        let document
+        let status = 'unconfirmed'
+        try {
+            switch (indexSideEffectDefinitions()[id].behaviorKind) {
+                case 'nachbrennen':
+                    document = await addPendingNachbrennen(targetActor, `${sourceId}:${id}`)
+                    break
+                case 'erfrieren': {
+                    const current = Number(targetActor.system?.gesundheit?.erschoepfung || 0)
+                    document = await targetActor.update({
+                        'system.gesundheit.erschoepfung': current + 1,
+                    })
+                    break
+                }
+                case 'ertraenken':
+                    document = await createTimedMarker(targetActor, {
+                        markerId: 'handlungsunfaehig',
+                        label: 'Handlungsunfähig',
+                        remaining: 2,
+                        sourceId: `${sourceId}:${id}`,
+                    })
+                    break
+                case 'fesseln':
+                    document = await createTimedMarker(targetActor, {
+                        markerId: 'gefesselt',
+                        label: 'Gefesselt (Bewegung)',
+                        remaining: 4,
+                        sourceId: `${sourceId}:${id}`,
+                    })
+                    break
+                case 'niederschmettern':
+                    document = await addConditionSource(targetActor, 'Position4', {
+                        id: `${sourceId}:${id}`,
+                        type: 'elementalSideEffect',
+                    })
+                    break
+                case 'zurueckstossen':
+                    await notifyTableManagedPush(targetActor)
+                    status = 'manual'
+                    break
+                default:
+                    break
             }
-            case 'ertraenken':
-                await createTimedMarker(targetActor, {
-                    markerId: 'handlungsunfaehig',
-                    label: 'Handlungsunfähig',
-                    remaining: 2,
-                    sourceId: `${sourceId}:${id}`,
-                })
-                break
-            case 'fesseln':
-                await createTimedMarker(targetActor, {
-                    markerId: 'gefesselt',
-                    label: 'Gefesselt (Bewegung)',
-                    remaining: 4,
-                    sourceId: `${sourceId}:${id}`,
-                })
-                break
-            case 'niederschmettern':
-                await addConditionSource(targetActor, 'Position4', {
-                    id: `${sourceId}:${id}`,
-                    type: 'elementalSideEffect',
-                })
-                break
-            case 'zurueckstossen':
-                await notifyTableManagedPush(targetActor)
-                break
-            default:
-                break
+        } catch (error) {
+            console.error('Ilaris | Failed to apply side effect:', id, error)
         }
+        if (document) status = 'applied'
+        results.push({ id, status })
     }
+    return results
 }

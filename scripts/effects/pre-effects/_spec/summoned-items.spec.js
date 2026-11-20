@@ -81,6 +81,7 @@ describe('summoned items', () => {
             const marker = {
                 ...data,
                 id,
+                parent,
                 delete: () => parent.deleteEmbeddedDocuments('ActiveEffect', [id]),
             }
             parent.effects?.push(marker)
