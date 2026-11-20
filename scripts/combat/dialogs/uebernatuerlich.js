@@ -497,6 +497,9 @@ export class UebernatuerlichDialog extends CombatDialog {
             zonePlacementEnabled,
             zonePlacementReady: this._hasZoneDraft(),
             magicResistance: this._getMagicResistanceTemplateContext(),
+            hasCreatureSummon: this.getEffectiveSpellModificationContext().preEffects.some(
+                (preEffect) => preEffect?.summonCreature?.enabled,
+            ),
             summonCreatureSelectors,
             weaponEnchantmentSelectors,
             itemTargetSelectors,
@@ -1350,6 +1353,7 @@ export class UebernatuerlichDialog extends CombatDialog {
             multiplier: Number(verbotenePfortenValue) || 4,
             activated: verbotenePfortenValue !== undefined && verbotenePfortenValue !== '0',
         }
+        if (!this._validateItemBindingEnergy(notifyErrors)) return false
 
         const energyOverride = this.element.querySelector(
             'input[name="item.system.manoever.energyOverride"]',
@@ -1377,6 +1381,35 @@ export class UebernatuerlichDialog extends CombatDialog {
             Number(this.element.querySelector(`#modifikator-${this.dialogId}`)?.value) || 0 // Modifikator
         await super.manoeverAuswaehlen()
         return true
+    }
+
+    _validateItemBindingEnergy(notifyErrors = true) {
+        const bindings = this.getEffectiveSpellModificationContext()
+            .preEffects.map((effect) => effect?.itemTarget)
+            .filter((target) => target?.enabled && target.boundResourceCost?.enabled)
+        if (!bindings.length) return true
+        let message = ''
+        if (this.actor.type !== 'held') {
+            message =
+                'Gebundene Energie wird nur für Helden automatisch unterstützt. Bitte manuell behandeln.'
+        } else if (this.blutmagie?.value > 0 || this.verbotene_pforten?.activated) {
+            message =
+                'Verzauberungen mit gebundener Energie und Blutmagie oder Verbotenen Pforten müssen manuell behandelt werden.'
+        } else if (
+            bindings.some(
+                ({ boundResourceCost: cost }) =>
+                    Number(
+                        this.actor.system.abgeleitete[
+                            cost.resource === 'gkap' ? 'kap_stern' : 'asp_stern'
+                        ],
+                    ) < Number(cost.amount),
+            )
+        ) {
+            message =
+                'Für die gebundene Energie reichen die eigenen aktuellen AsP oder KaP nicht aus.'
+        }
+        if (message && notifyErrors) ui.notifications.error(message)
+        return !message
     }
 
     _getArmedInputs() {
@@ -1440,6 +1473,11 @@ export class UebernatuerlichDialog extends CombatDialog {
                 index,
                 options,
                 selectedItemId,
+                boundResourceLabel:
+                    profile.boundResourceCost?.enabled &&
+                    Number(profile.boundResourceCost.amount) > 0
+                        ? `${profile.boundResourceCost.amount} ${profile.boundResourceCost.resource === 'gkap' ? 'gKaP' : 'gAsP'}`
+                        : null,
                 heading: profile.types?.every((type) =>
                     ['nahkampfwaffe', 'fernkampfwaffe'].includes(type),
                 )

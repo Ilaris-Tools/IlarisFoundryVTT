@@ -15,6 +15,7 @@
     <div class="item-effect-entry" data-tooltip="{{tooltip}}" aria-label="{{sourceLabel}}: {{tooltip}}">
         <strong>{{sourceLabel}}</strong>
         <span>{{lifecycleLabel}}</span>
+        {{#if boundResourceLabel}}<span>Gebunden: {{boundResourceLabel}}</span>{{/if}}
         {{#if @root.hasOwner}}
         <button type="button" data-action="releaseItemEffect" data-application-id="{{applicationId}}">Bindung lösen</button>
         {{/if}}

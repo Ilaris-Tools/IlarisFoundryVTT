@@ -935,6 +935,7 @@ export class PreEffectItemSheet extends IlarisItemSheet {
             enabled: true,
             types: ['nahkampfwaffe'],
             lifecycle: { type: 'ownerTurns' },
+            boundResourceCost: { enabled: false, resource: 'gasp', amount: 0 },
             changes: [this._defaultItemChange()],
             ilarisModifiers: [],
         }

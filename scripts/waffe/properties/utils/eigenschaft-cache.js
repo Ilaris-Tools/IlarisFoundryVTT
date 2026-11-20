@@ -203,6 +203,10 @@ export class EigenschaftCache {
         return globalCache.get(name) || null
     }
 
+    getForProperty(property) {
+        return this.get(this._extractKey(property))
+    }
+
     /**
      * Check if an eigenschaft is in the cache
      * @param {string} name - Name of the eigenschaft

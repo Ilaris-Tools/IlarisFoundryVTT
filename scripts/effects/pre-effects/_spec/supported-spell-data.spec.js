@@ -46,6 +46,36 @@ function readCreature(filename) {
     return JSON.parse(readFileSync(join(creatureSourceDirectory, filename), 'utf8'))
 }
 
+test('the in-game quick reference explains first creature import, reuse and Item permissions', () => {
+    const journalPath = join(
+        process.cwd(),
+        'comp_packs',
+        'kurzuebersichten',
+        '_source',
+        'Zauber_Liturgien_Pre_Effects_Quick_Reference_preeffect001.json',
+    )
+    const journal = JSON.parse(readFileSync(journalPath, 'utf8'))
+    const page = journal.pages.find((entry) => entry.name === 'Kreaturen beschwören')
+    expect(page.text.content).toMatch(/<h3>Foundry-Berechtigungen<\/h3>/)
+    expect(page.text.content).toMatch(/TOKEN_CREATE.*Fehlt.*ACTOR_CREATE.*vorhanden.*nur das Token/)
+    expect(page.text.content).toMatch(/online.*Beschwörung.*eigenen Foundry-Client/)
+    expect(page.text.content).toMatch(/Waffen und Gegenstände.*Akteur.*bearbeiten/)
+})
+
+test('persistent weapon enchantments declare their bound portion without changing their listed cost', () => {
+    for (const [source, amount, resource, listed] of [
+        [readSpell('Bannschwert_YjKGD5RL5gfkTgy5.json'), 4, 'gasp', '16 AsP, davon 4 gAsP'],
+        [readSpell('Brazoraghs_Hieb_ap7DIMYTNnDQ04Rh.json'), 4, 'gasp', '16 AsP, davon 4 gAsP'],
+        [readLiturgy('Waffenweihe_cwneDxOPjSQh5Ul1.json'), 2, 'gkap', '8 KaP, davon 2 gKaP'],
+    ]) {
+        expect(source.system.kosten).toBe(listed)
+        expect(source.system.preEffects[0].itemTarget).toMatchObject({
+            lifecycle: { type: 'persistent' },
+            boundResourceCost: { enabled: true, resource, amount },
+        })
+    }
+})
+
 function expectDamageChange(preEffect, { value, damageType, maechtigBonus = '' }) {
     expect(preEffect).toMatchObject({ instant: true, baseDuration: 0 })
     expect(preEffect.changes).toEqual([

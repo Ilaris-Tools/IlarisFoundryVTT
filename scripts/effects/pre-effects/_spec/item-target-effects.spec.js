@@ -5,6 +5,7 @@ import {
     materializeItemChanges,
     prepareItemTargetEffects,
     releaseItemEffect,
+    registerItemBindingLifecycle,
 } from '../item-target-effects.js'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -17,23 +18,29 @@ function readCompendiumItem(pack, filename) {
 
 function makeItem(type = 'ruestung', system = { rs: 1, haerte: 3, gewicht: 4 }) {
     const source = structuredClone(system)
+    let nextId = 0
     const item = {
         id: 'owned-item',
+        uuid: 'Actor.target.Item.owned-item',
+        documentName: 'Item',
+        testUserPermission: () => true,
         name: 'Kettenhemd',
         type,
         system: structuredClone(source),
         effects: [],
         toObject: () => ({ system: structuredClone(source) }),
         createEmbeddedDocuments: jest.fn(async (_type, data) => {
-            data.forEach((entry, index) => {
-                item.effects.push({
-                    ...entry,
-                    id: `effect-${item.effects.length + index}`,
-                    parent: item,
-                    constructor: { applyChange: applyChange },
-                })
-            })
-            return item.effects
+            const created = data.map((entry) => ({
+                ...entry,
+                id: entry._id || `effect-${++nextId}`,
+                toObject() {
+                    return { ...structuredClone(entry), _id: this.id }
+                },
+                parent: item,
+                constructor: { applyChange: applyChange },
+            }))
+            item.effects.push(...created)
+            return created
         }),
         deleteEmbeddedDocuments: jest.fn(async (_type, ids) => {
             item.effects = item.effects.filter((effect) => !ids.includes(effect.id))
@@ -54,15 +61,207 @@ function applyChange(item, change) {
             typeof item.system[field] === 'number' ? Number(change.value) : change.value
 }
 
-const source = { id: 'caster', uuid: 'Actor.caster' }
+let source
 const spell = { uuid: 'Item.spell', name: 'Prüfzauber' }
 
 beforeEach(() => {
+    foundry.data = { operators: { ForcedDeletion: class {} } }
+    foundry.utils.Semaphore = class {
+        last = Promise.resolve()
+        add(fn) {
+            const result = this.last.then(fn)
+            this.last = result.catch(() => {})
+            return result
+        }
+    }
+    global.ui = { notifications: { error: jest.fn() } }
+    source = {
+        id: 'caster',
+        uuid: 'Actor.caster',
+        documentName: 'Actor',
+        type: 'held',
+        name: 'Alrik',
+        testUserPermission: () => true,
+        flags: {},
+        system: { abgeleitete: { gasp: 1, gkap: 1, asp: 20, kap: 20, asp_stern: 7, kap_stern: 5 } },
+        update: jest.fn(async (changes) => {
+            for (const [path, value] of Object.entries(changes)) {
+                if (value instanceof foundry.data.operators.ForcedDeletion) {
+                    const parts = path.split('.')
+                    const key = parts.pop()
+                    delete foundry.utils.getProperty(source, parts.join('.'))[key]
+                } else if (path !== '_id') foundry.utils.setProperty(source, path, value)
+            }
+            return source
+        }),
+    }
+    game.user = { id: 'gm', isGM: true }
+    game.users = { activeGM: game.user }
+    global.fromUuidSync = (uuid) => (uuid === source.uuid ? source : null)
+    global.fromUuid = async (uuid) => global.fromUuidSync(uuid)
+    foundry.documents = {
+        modifyBatch: jest.fn(async (operations) => {
+            const results = []
+            for (const op of operations) {
+                if (op.action === 'update') results.push([await source.update(op.updates[0])])
+                if (op.action === 'delete')
+                    results.push(await op.parent.deleteEmbeddedDocuments(op.documentName, op.ids))
+                if (op.action === 'create')
+                    results.push(await op.parent.createEmbeddedDocuments(op.documentName, op.data))
+            }
+            return results
+        }),
+    }
     game.settings.get = jest.fn(() => 'ilaris')
     globalThis.CONST = { ACTIVE_EFFECT_CHANGE_TYPES: { add: 20, multiply: 10, override: 50 } }
 })
 
 describe('Item-target Pre-Effects', () => {
+    function boundApplication(item, applicationId, resource = 'gasp', amount = 4) {
+        const targetActor = item.parent || {
+            id: 'target',
+            uuid: 'Actor.target',
+            documentName: 'Actor',
+            items: new Map([[item.id, item]]),
+        }
+        item.parent = targetActor
+        return createItemTargetEffects({
+            targetActor,
+            caster: source,
+            spellItem: spell,
+            applicationId,
+            itemTarget: {
+                enabled: true,
+                selectedItemId: item.id,
+                types: [item.type],
+                lifecycle: { type: 'persistent' },
+                changes: [{ key: 'system.rs', type: 'add', value: '1' }],
+                ilarisModifiers: [{ target: 'at', value: '2' }],
+                boundResourceCost: { enabled: true, resource, amount },
+            },
+        })
+    }
+
+    it.each([
+        ['gasp', 4],
+        ['gkap', 2],
+    ])('reserves %s once per group, preserving current energy', async (resource, amount) => {
+        const item = makeItem()
+        const before = { ...source.system.abgeleitete }
+        await Promise.all([
+            boundApplication(item, 'first', resource, amount),
+            boundApplication(item, 'second', resource, amount),
+        ])
+        await boundApplication(item, 'first', resource, amount)
+        expect(item.effects).toHaveLength(4)
+        expect(source.system.abgeleitete).toEqual({ ...before, [resource]: 1 + 2 * amount })
+        expect(getItemEffectApplications(item)[0].boundResourceLabel).toContain('Alrik')
+        await Promise.all([releaseItemEffect(item, 'first'), releaseItemEffect(item, 'first')])
+        expect(item.effects).toHaveLength(2)
+        expect(source.system.abgeleitete).toEqual({ ...before, [resource]: 1 + amount })
+    })
+
+    it('preserves the earlier group when a recast fails and releases it on successful replacement', async () => {
+        game.settings.get = () => 'foundry'
+        const item = makeItem()
+        await boundApplication(item, 'first')
+        item.createEmbeddedDocuments.mockRejectedValueOnce(new Error('Erstellung fehlgeschlagen'))
+        await expect(boundApplication(item, 'second', 'gkap', 2)).rejects.toThrow()
+        expect(source.system.abgeleitete).toMatchObject({ gasp: 5, gkap: 1 })
+        expect(item.effects.map((effect) => effect.flags.ilaris.applicationId)).toEqual([
+            'first',
+            'first',
+        ])
+        await boundApplication(item, 'second', 'gkap', 2)
+        expect(source.system.abgeleitete).toMatchObject({ gasp: 1, gkap: 3 })
+        expect(item.effects.map((effect) => effect.flags.ilaris.applicationId)).toEqual([
+            'second',
+            'second',
+        ])
+    })
+
+    it('retains the previous reservation on a cancelled deletion and rolls back a rejected debit', async () => {
+        const item = makeItem()
+        await boundApplication(item, 'first')
+        item.deleteEmbeddedDocuments.mockResolvedValueOnce([])
+        await expect(releaseItemEffect(item, 'first')).rejects.toThrow(/abgebrochen/)
+        expect(item.effects).toHaveLength(2)
+        expect(source.system.abgeleitete.gasp).toBe(5)
+        source.update.mockRejectedValueOnce(new Error('Buchung fehlgeschlagen'))
+        await expect(boundApplication(item, 'second')).rejects.toThrow(/Buchung/)
+        expect(item.effects.map((effect) => effect.flags.ilaris.applicationId)).toEqual([
+            'first',
+            'first',
+        ])
+        expect(source.system.abgeleitete.gasp).toBe(5)
+    })
+
+    it('checks the authenticated sender before allowing an Item owner to release another caster’s group', async () => {
+        const item = makeItem()
+        await boundApplication(item, 'first')
+        global.CONFIG ||= {}
+        CONFIG.queries ||= {}
+        registerItemBindingLifecycle()
+        const query = CONFIG.queries['Ilaris.itemEnchantmentBinding']
+        global.fromUuid = async (uuid) => (uuid === item.uuid ? item : null)
+        const owner = { id: 'target-owner' }
+        const stranger = { id: 'observer' }
+        item.testUserPermission = (user) => user === owner || user === game.user
+        source.testUserPermission = (user) => user === game.user
+        const request = {
+            action: 'release',
+            itemUuid: item.uuid,
+            applicationId: 'first',
+            user: owner,
+        }
+        await expect(query(request, { user: stranger })).rejects.toThrow(/Besitz/)
+        expect(source.system.abgeleitete.gasp).toBe(5)
+        await query(request, { user: owner })
+        expect(item.effects).toHaveLength(0)
+        expect(source.system.abgeleitete.gasp).toBe(1)
+    })
+
+    it('rejects insufficient capacity, unsupported casters and missing permission before application', async () => {
+        const item = makeItem()
+        source.system.abgeleitete.asp = 3
+        await expect(boundApplication(item, 'one')).rejects.toThrow(/genügend|Kapazität/)
+        source.system.abgeleitete.asp = 20
+        source.type = 'kreatur'
+        await expect(boundApplication(item, 'two')).rejects.toThrow(/Held/)
+        source.type = 'held'
+        source.testUserPermission = () => false
+        await expect(boundApplication(item, 'three')).rejects.toThrow(/Berechtigung|Besitz/)
+        expect(item.effects).toHaveLength(0)
+        expect(source.system.abgeleitete.gasp).toBe(1)
+    })
+
+    it('keeps provenance on failed release and returns capacity after the final direct deletion', async () => {
+        const item = makeItem()
+        await boundApplication(item, 'one')
+        const resolve = global.fromUuidSync
+        global.fromUuidSync = () => null
+        await expect(releaseItemEffect(item, 'one')).rejects.toThrow(/Zaubernd|Urheber/)
+        expect(item.effects).toHaveLength(2)
+        global.fromUuidSync = resolve
+        const callbacks = {}
+        const on = jest.spyOn(Hooks, 'on').mockImplementation((event, fn) => {
+            callbacks[event] = fn
+        })
+        global.CONFIG ||= {}
+        CONFIG.queries ||= {}
+        registerItemBindingLifecycle()
+        try {
+            const first = item.effects.shift()
+            await callbacks.deleteActiveEffect(first, {}, game.user.id)
+            expect(source.system.abgeleitete.gasp).toBe(5)
+            const last = item.effects.shift()
+            await callbacks.deleteActiveEffect(last, {}, game.user.id)
+            await callbacks.deleteActiveEffect(last, {}, game.user.id)
+            expect(source.system.abgeleitete.gasp).toBe(1)
+        } finally {
+            on.mockRestore()
+        }
+    })
     it('applies Waffenweihe only to the selected owned weapon as geweiht damage', async () => {
         const liturgy = readCompendiumItem(
             'liturgien-und-mirakel',

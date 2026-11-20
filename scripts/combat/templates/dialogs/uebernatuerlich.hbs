@@ -62,6 +62,7 @@
                     {{/each}}
                 </select>
             </div>
+            {{#if boundResourceLabel}}<p>Gebundene Energie: {{boundResourceLabel}} (in den Kosten enthalten)</p>{{/if}}
             {{#unless options.length}}<p class="notification warning">Kein eigener passender Gegenstand verfügbar.</p>{{/unless}}
         </div>
         {{/each}}
@@ -79,6 +80,15 @@
             {{#unless options.length}}<p class="notification warning">Keine eigene Nahkampf- oder Fernkampfwaffe verfügbar.</p>{{/unless}}
         </div>
         {{/each}}
+        {{#if hasCreatureSummon}}
+        <p class="description summon-creature-permissions">
+            Für die Kreaturenbeschwörung brauchst du die Berechtigung zum Erstellen von Tokens.
+            Fehlt der Kreatur noch ein Basisakteur in der Welt, brauchst du auch die Berechtigung zum Erstellen von Akteuren.
+            Die Spielleitung kann diese Rechte in Foundry freigeben. Die Beschwörung läuft über deinen eigenen Client, auch wenn die Spielleitung online ist.
+            Mehr dazu in der Kurzübersicht
+            <a class="content-link" href="#" data-link data-uuid="Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzpreffect001.JournalEntryPage.summoncreature01">Kreaturen beschwören</a>.
+        </p>
+        {{/if}}
         {{#each summonCreatureSelectors}}
         <div class="summon-creature-selector">
             <h3>Kreatur beschwören</h3>

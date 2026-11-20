@@ -109,4 +109,16 @@ describe('summaries (accordion headers)', () => {
             }),
         ).toContain('Schadenstyp Magisch')
     })
+
+    it('shows bound energy separately in an enchantment summary', () => {
+        expect(
+            summarizePreEffect({
+                itemTarget: {
+                    enabled: true,
+                    changes: [{ key: 'system.schadenstyp', type: 'override', value: 'MAGISCH' }],
+                    boundResourceCost: { enabled: true, resource: 'gasp', amount: 4 },
+                },
+            }),
+        ).toContain('4 gAsP')
+    })
 })

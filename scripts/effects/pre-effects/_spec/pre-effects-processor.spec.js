@@ -1360,17 +1360,33 @@ describe('pre-effect processor', () => {
         'creates independent summoned clones for every target in %s stacking mode',
         async (stackingMode) => {
             let nextItemId = 1
+            foundry.documents = {
+                modifyBatch: async ([op]) => [
+                    await op.parent.updateEmbeddedDocuments(op.documentName, op.updates),
+                ],
+            }
             const createSummonTarget = (id) => {
                 const target = createTargetActor({
                     id,
                     uuid: `Actor.${id}`,
                     items: [],
                     createEmbeddedDocuments: jest.fn(async (_type, [data]) => {
-                        const clone = { id: `summon-${nextItemId++}`, ...data }
+                        const clone = {
+                            id: `summon-${nextItemId++}`,
+                            ...data,
+                        }
                         target.items.push(clone)
                         return [clone]
                     }),
-                    updateEmbeddedDocuments: jest.fn().mockResolvedValue([]),
+                    updateEmbeddedDocuments: jest.fn(async (_type, updates) => {
+                        return updates.map(({ _id, ...changes }) => {
+                            const item = target.items.find((entry) => entry.id === _id)
+                            for (const [path, value] of Object.entries(changes)) {
+                                item.system[path.slice('system.'.length)] = value
+                            }
+                            return item
+                        })
+                    }),
                     deleteEmbeddedDocuments: jest.fn().mockResolvedValue([]),
                 })
                 return target
@@ -1399,7 +1415,9 @@ describe('pre-effect processor', () => {
                     system: { hauptwaffe: false },
                 }),
             })
-            global.ActiveEffect.createDocuments = jest.fn().mockResolvedValue([])
+            global.ActiveEffect.createDocuments = jest.fn(async ([data]) => [
+                { id: data.flags.ilaris.applicationId, ...data },
+            ])
             const dialog = {
                 item: {
                     name: 'Beschwörung',

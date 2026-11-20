@@ -110,9 +110,13 @@ export class IlarisItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     /** Remove exactly one linked Item-effect application from an owned Item. */
     static async onReleaseItemEffect(event, target) {
         if (!this.isEditable || !this.document.actor?.isOwner) return
-        if (await releaseItemEffect(this.document, target.dataset.applicationId)) {
-            ui.notifications.info('Die magische Bindung wurde gelöst.')
-            await this.render()
+        try {
+            if (await releaseItemEffect(this.document, target.dataset.applicationId)) {
+                ui.notifications.info('Die magische Bindung wurde gelöst.')
+                await this.render()
+            }
+        } catch (error) {
+            ui.notifications.error(error.message)
         }
     }
 

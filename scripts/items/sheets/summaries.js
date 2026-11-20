@@ -151,6 +151,10 @@ export function summarizePreEffect(preEffect, labels = {}) {
     if (preEffect.itemTarget?.enabled) {
         const changes = describeItemChanges(preEffect.itemTarget.changes, labels.damageTypes || {})
         parts.push(changes.length ? changes.join(', ') : 'Gegenstand verändern')
+        const bound = preEffect.itemTarget.boundResourceCost
+        if (bound?.enabled && Number(bound.amount) > 0) {
+            parts.push(`${bound.amount} ${bound.resource === 'gkap' ? 'gKaP' : 'gAsP'} gebunden`)
+        }
     }
     const condition = summarizeCondition(preEffect.condition, labels.statusLabels)
     if (condition !== FALLBACK) parts.push(condition)

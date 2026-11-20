@@ -105,6 +105,12 @@
                     </select>
                 </div>
                 <div class="form-group"><label>Maximalgewicht (optional):</label><input type="number" name="{{pathPrefix}}.itemTarget.maxWeight" value="{{preEffect.itemTarget.maxWeight}}" min="0" step="any" /></div>
+                <div class="form-group"><label><input type="checkbox" name="{{pathPrefix}}.itemTarget.boundResourceCost.enabled" {{checked preEffect.itemTarget.boundResourceCost.enabled}} /> Energie binden</label></div>
+                {{#if preEffect.itemTarget.boundResourceCost.enabled}}
+                <p class="hint">Die gebundene Energie ist Teil der angegebenen Kosten und wird beim Lösen der Bindung wieder verfügbar.</p>
+                <div class="form-group"><label>Gebundene Ressource:</label><select name="{{pathPrefix}}.itemTarget.boundResourceCost.resource"><option value="gasp" {{#unless (ifEq preEffect.itemTarget.boundResourceCost.resource "gkap")}}selected{{/unless}}>gAsP</option><option value="gkap" {{#if (ifEq preEffect.itemTarget.boundResourceCost.resource "gkap")}}selected{{/if}}>gKaP</option></select></div>
+                <div class="form-group"><label>Menge:</label><input type="number" min="1" name="{{pathPrefix}}.itemTarget.boundResourceCost.amount" value="{{preEffect.itemTarget.boundResourceCost.amount}}" /></div>
+                {{/if}}
                 {{#each preEffect.itemTarget.changes}}
                 <fieldset class="item-target-change">
                     <legend>Gegenstandsänderung</legend>

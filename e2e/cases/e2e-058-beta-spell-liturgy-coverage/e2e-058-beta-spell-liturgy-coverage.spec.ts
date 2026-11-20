@@ -289,6 +289,7 @@ test.describe('E2E-058 · authored beta spell sources', () => {
             expect(diagnostics).toEqual([])
             const choice = dialog.locator('label.spell-modification-option:has(input[value="mu"])')
             await expect(choice).toBeVisible()
+            await expect(dialog.locator('input.spell-modification[value="mu"]')).toBeChecked()
             await choice.click()
             await expect(dialog.locator('input.spell-modification[value="mu"]')).toBeChecked()
             expect(diagnostics).toEqual([])
@@ -320,6 +321,7 @@ test.describe('E2E-058 · authored beta spell sources', () => {
                             actor,
                             phase: 'roll',
                             target: 'mu',
+                            probeKind: 'attribut',
                             attributes: ['MU'],
                             stackingMode: 'ilaris',
                         }).value,
@@ -327,6 +329,7 @@ test.describe('E2E-058 · authored beta spell sources', () => {
                             actor,
                             phase: 'roll',
                             target: 'probe',
+                            probeKind: 'fertigkeit',
                             attributes: ['MU'],
                             stackingMode: 'ilaris',
                         }).value,
@@ -334,14 +337,28 @@ test.describe('E2E-058 · authored beta spell sources', () => {
                             actor,
                             phase: 'roll',
                             target: 'probe',
+                            probeKind: 'fertigkeit',
                             attributes: ['KL'],
+                            stackingMode: 'ilaris',
+                        }).value,
+                        wrongProbeKind: resolveIlarisModifiers({
+                            actor,
+                            phase: 'roll',
+                            target: 'probe',
+                            probeKind: 'attribut',
+                            attributes: ['MU'],
                             stackingMode: 'ilaris',
                         }).value,
                     }
                 },
                 { actorName: TARGET, spellName: name },
             )
-            expect(result).toMatchObject({ attribute: 4, relatedSkill: 2, unrelatedSkill: 0 })
+            expect(result).toMatchObject({
+                attribute: 4,
+                relatedSkill: 2,
+                unrelatedSkill: 0,
+                wrongProbeKind: 0,
+            })
             expect(diagnostics).toEqual([])
         })
     }
@@ -349,7 +366,20 @@ test.describe('E2E-058 · authored beta spell sources', () => {
     test('Attributo rejects an attempted cast with no attribute choice', async () => {
         const page = session.page
         const name = 'E2E Attributo ohne Auswahl'
-        await importSpell(page, SOURCES.attributo, name)
+        const imported = await importSpell(page, SOURCES.attributo, name)
+        // Attributo now configures MU as its default. Remove the default only
+        // from this test-owned copy to exercise the still-required no-default path.
+        await page.evaluate(
+            async ({ actorName, id }) => {
+                const item = (game.actors?.getName(actorName) as any).items.get(id)
+                const groups = item.system.spellModificationGroups.map((group: any) => {
+                    const { defaultFormId, ...rest } = group
+                    return rest
+                })
+                await item.update({ 'system.spellModificationGroups': groups })
+            },
+            { actorName: CASTER, id: imported.id },
+        )
         const { dialog } = await openCast(page, name)
         expect(diagnostics).toEqual([])
         await setEasyRoll(dialog)
@@ -545,6 +575,11 @@ test.describe('E2E-058 · authored beta spell sources', () => {
             return { id: item.id as string, name: item.name as string }
         }, CASTER)
         const { dialog } = await openCast(page, name)
+        const beforeBound = await page.evaluate(
+            (actorName) => (game.actors?.getName(actorName) as any).system.abgeleitete.gasp,
+            CASTER,
+        )
+        await expect(dialog.locator('.item-target-selector')).toContainText('4 gAsP')
         const selector = dialog.locator('.item-target-selector select.item-target-source')
         await expect(selector).toBeVisible()
         await selector.selectOption({ label: weapon.name })
@@ -578,6 +613,92 @@ test.describe('E2E-058 · authored beta spell sources', () => {
             sourceBonus: 0,
             effectCount: 1,
         })
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (actorName) => (game.actors?.getName(actorName) as any).system.abgeleitete.gasp,
+                    CASTER,
+                ),
+            )
+            .toBe(beforeBound + 4)
+        expect(diagnostics).toEqual([])
+    })
+
+    test('Waffenweihe binds and releases its two gKaP on the selected weapon', async () => {
+        const page = session.page
+        const name = 'E2E Waffenweihe'
+        // The baseline hero has Liebling der Gottheit, which otherwise makes
+        // this deterministic high-quality liturgy free. The snapshot restores it.
+        await page.evaluate(async (actorName) => {
+            const actor = game.actors?.getName(actorName) as any
+            const ids = actor.items
+                .filter((item: any) => item.name === 'Liebling der Gottheit')
+                .map((item: any) => item.id)
+            if (ids.length) await actor.deleteEmbeddedDocuments('Item', ids)
+        }, CASTER)
+        await importSpell(page, 'cwneDxOPjSQh5Ul1', name, LITURGY_PACK)
+        const weapon = await page.evaluate(async (actorName) => {
+            const actor = game.actors?.getName(actorName) as any
+            const source = actor?.items.find((item: any) => item.type === 'nahkampfwaffe')
+            if (!source) throw new Error('HatAlles has no melee weapon template.')
+            const data = source.toObject()
+            delete data._id
+            data.name = 'E2E Waffenweihe Waffe'
+            data.effects = []
+            const [item] = await actor.createEmbeddedDocuments('Item', [data])
+            return { id: item.id as string, name: item.name as string }
+        }, CASTER)
+        const before = await page.evaluate((actorName) => {
+            const energy = (game.actors?.getName(actorName) as any).system.abgeleitete
+            return { bound: energy.gkap, maximum: energy.kap, current: energy.kap_stern }
+        }, CASTER)
+        const { dialog } = await openCast(page, name)
+        await expect(dialog.locator('.item-target-selector')).toContainText('2 gKaP')
+        await dialog
+            .locator('.item-target-selector select.item-target-source')
+            .selectOption(weapon.id)
+        await setEasyRoll(dialog)
+        await cast(page, dialog)
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (actorName) => (game.actors?.getName(actorName) as any).system.abgeleitete.gkap,
+                    CASTER,
+                ),
+            )
+            .toBe(before.bound + 2)
+        const afterCast = await page.evaluate((actorName) => {
+            const energy = (game.actors?.getName(actorName) as any).system.abgeleitete
+            return { maximum: energy.kap, current: energy.kap_stern }
+        }, CASTER)
+        expect(afterCast.maximum).toBe(before.maximum - 2)
+        expect(afterCast.current).toBe(before.current - 8)
+        await closeOpenApplications(page)
+        const actorSheet = await openActorSheet(page, CASTER)
+        await actorSheet.locator('nav [data-tab="kampf"]').click()
+        await actorSheet
+            .locator(`section.tab.kampf [data-action="itemEdit"][data-itemid="${weapon.id}"]`)
+            .click()
+        const row = page
+            .locator('.application.waffe')
+            .last()
+            .locator('.item-effect-entry')
+            .filter({ hasText: name })
+        await expect(row).toContainText('2 gKaP')
+        await row.locator('[data-action="releaseItemEffect"]').click()
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (actorName) => (game.actors?.getName(actorName) as any).system.abgeleitete.gkap,
+                    CASTER,
+                ),
+            )
+            .toBe(before.bound)
+        const released = await page.evaluate((actorName) => {
+            const energy = (game.actors?.getName(actorName) as any).system.abgeleitete
+            return { maximum: energy.kap, current: energy.kap_stern }
+        }, CASTER)
+        expect(released).toEqual({ maximum: before.maximum, current: afterCast.current })
         expect(diagnostics).toEqual([])
     })
 })

@@ -1,4 +1,5 @@
 import { IlarisGameSettingNames } from '../../settings/configure-game-settings.model.js'
+import { equipWeaponInHand, isWeapon } from '../../actors/data/actor-weapon-utils.js'
 
 const ui = {
     get notifications() {
@@ -36,10 +37,6 @@ function applyOverrides(data, overrides, maechtigeQs) {
     }
 }
 
-function isWeapon(data) {
-    return data.type === 'nahkampfwaffe' || data.type === 'fernkampfwaffe'
-}
-
 /** Resolve, clone, and mark one summon without allowing a partial result. */
 export async function summonItemFromPreEffect({
     targetActor,
@@ -60,7 +57,7 @@ export async function summonItemFromPreEffect({
     const sourceKind = config.sourceKind === 'gegenstand' ? 'gegenstand' : 'waffe'
     const allowedPacks = configuredSummonItemPacks(sourceKind)
     const sourceKindMatches =
-        sourceKind === 'gegenstand' ? source?.type === 'gegenstand' : isWeapon(source || {})
+        sourceKind === 'gegenstand' ? source?.type === 'gegenstand' : isWeapon(source)
     if (!source || !allowedPacks.has(source.pack) || !sourceKindMatches) {
         ui?.notifications?.error(`BeschwÃ¶rungsquelle fÃ¼r ${spellItem.name} ist nicht verfÃ¼gbar.`)
         return null
@@ -70,8 +67,11 @@ export async function summonItemFromPreEffect({
     delete data._id
     delete data._stats
     data.system ??= {}
-    if (isWeapon(data)) data.system.hauptwaffe = true
     applyOverrides(data, config.overrides, maechtigeQs)
+    if (isWeapon(data)) {
+        data.system.hauptwaffe = false
+        data.system.nebenwaffe = false
+    }
     data.flags ??= {}
     data.flags.ilaris = {
         ...(data.flags.ilaris || {}),
@@ -85,19 +85,10 @@ export async function summonItemFromPreEffect({
     }
 
     let clone
+    let createdMarker
     try {
         ;[clone] = await targetActor.createEmbeddedDocuments('Item', [data])
         if (!clone) throw new Error('Item creation returned no document.')
-
-        if (isWeapon(data)) {
-            const updates = targetActor.items
-                .filter(
-                    (item) =>
-                        item.id !== clone.id && item.type === clone.type && item.system.hauptwaffe,
-                )
-                .map((item) => ({ _id: item.id, 'system.hauptwaffe': false }))
-            if (updates.length) await targetActor.updateEmbeddedDocuments('Item', updates)
-        }
 
         const marker = {
             name: spellItem.name,
@@ -127,9 +118,14 @@ export async function summonItemFromPreEffect({
                 },
             },
         }
-        await ActiveEffect.createDocuments([marker], { parent: targetActor })
+        ;[createdMarker] = await ActiveEffect.createDocuments([marker], { parent: targetActor })
+        if (!createdMarker) throw new Error('Marker creation returned no document.')
+        if (isWeapon(clone)) {
+            await equipWeaponInHand(targetActor, clone, 'hauptwaffe')
+        }
         return clone
     } catch (error) {
+        if (createdMarker) await createdMarker.delete()
         if (clone?.id) await targetActor.deleteEmbeddedDocuments('Item', [clone.id])
         ui?.notifications?.error(`BeschwÃ¶rung von ${spellItem.name} fehlgeschlagen.`)
         console.error('Ilaris | Failed to summon Item:', error)

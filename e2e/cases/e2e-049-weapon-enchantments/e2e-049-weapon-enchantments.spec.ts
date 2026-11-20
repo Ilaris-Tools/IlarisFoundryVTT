@@ -21,6 +21,8 @@ import {
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
     restoreDiceRandomUniform,
+    restoreFoundrySetting,
+    setFoundrySettingForTest,
 } from '../../shared/fixtures/foundry'
 
 const ACTOR_NAME = 'HatAlles'
@@ -64,6 +66,7 @@ async function castBannschwert(
     const selector = spellDialog.locator('.item-target-selector select.item-target-source')
     await expect(selector).toBeVisible({ timeout: 15000 })
     await expect(spellDialog.locator('.item-target-selector')).toContainText('Waffe verzaubern')
+    await expect(spellDialog.locator('.item-target-selector')).toContainText('4 gAsP')
     if (screenshotPath) await spellDialog.screenshot({ path: screenshotPath })
     await selector.selectOption(weapon.id)
     await expect(selector).toHaveValue(
@@ -128,6 +131,13 @@ test.describe('E2E-049 · weapon enchantments', () => {
                 const actor = game.actors?.getName(actorName) as any
                 const source = (await foundry.utils.fromUuid(spellUuid)) as any
                 if (!actor || !source) throw new Error('HatAlles oder Bannschwert fehlt.')
+                // HatAlles has Mühelose Magie. Remove it for this case so the
+                // ordinary listed cost is observable; the snapshot restores it.
+                const costAdvantages = actor.items
+                    .filter((item: any) => item.name === 'Mühelose Magie')
+                    .map((item: any) => item.id)
+                if (costAdvantages.length)
+                    await actor.deleteEmbeddedDocuments('Item', costAdvantages)
                 const staleSpellIds = Array.from(actor.items)
                     .filter((item: any) => item.name === spellName)
                     .map((item: any) => item.id)
@@ -243,15 +253,37 @@ test.describe('E2E-049 · weapon enchantments', () => {
             'Gegenstand verändern',
         )
         await expect(spellSheet.locator('.item-target-editor')).toContainText('Schadenstyp')
+        await expect(spellSheet.locator('.item-target-editor')).toContainText('Energie binden')
+        await expect(
+            spellSheet.locator('input[name$=".itemTarget.boundResourceCost.amount"]'),
+        ).toHaveValue('4')
         await expect(spellSheet.locator('.item-target-editor select[name$=".value"]')).toHaveValue(
             'MAGISCH',
         )
         await spellSheet.screenshot({ path: testInfo.outputPath('bannschwert-source-editor.png') })
         await closeOpenApplications(page)
 
+        const initialEnergy = await page.evaluate((actorName) => {
+            const energy = (game.actors?.getName(actorName) as any).system.abgeleitete
+            return { bound: energy.gasp, current: energy.asp_stern, maximum: energy.asp }
+        }, ACTOR_NAME)
         await castBannschwert(page, firstWeapon, testInfo.outputPath('bannschwert-selector.png'))
         await closeOpenApplications(page)
         await castBannschwert(page, secondWeapon)
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (actorName) => (game.actors?.getName(actorName) as any).system.abgeleitete.gasp,
+                    ACTOR_NAME,
+                ),
+            )
+            .toBe(initialEnergy.bound + 8)
+        const afterCasts = await page.evaluate((actorName) => {
+            const energy = (game.actors?.getName(actorName) as any).system.abgeleitete
+            return { current: energy.asp_stern, maximum: energy.asp }
+        }, ACTOR_NAME)
+        expect(afterCasts.current).toBe(initialEnergy.current - 32)
+        expect(afterCasts.maximum).toBe(initialEnergy.maximum - 8)
         await closeOpenApplications(page)
 
         const actorSheet = await openActorSheet(page, ACTOR_NAME)
@@ -303,6 +335,8 @@ test.describe('E2E-049 · weapon enchantments', () => {
             .locator('.item-effect-entry')
             .filter({ hasText: SPELL_NAME })
         await expect(enchantmentRow).toHaveAttribute('data-tooltip', /Schadenstyp Magisch/)
+        await expect(enchantmentRow).toContainText('4 gAsP')
+        await expect(enchantmentRow).toContainText(ACTOR_NAME)
         await expect(enchantmentRow).toHaveAttribute(
             'data-tooltip',
             /AT \+2 gegen beschworene Wesen/,
@@ -363,6 +397,20 @@ test.describe('E2E-049 · weapon enchantments', () => {
         expect(combat.secondApplications).toBe(2)
 
         await releaseControls.click()
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (actorName) => (game.actors?.getName(actorName) as any).system.abgeleitete.gasp,
+                    ACTOR_NAME,
+                ),
+            )
+            .toBe(initialEnergy.bound + 4)
+        const afterRelease = await page.evaluate((actorName) => {
+            const energy = (game.actors?.getName(actorName) as any).system.abgeleitete
+            return { current: energy.asp_stern, maximum: energy.asp }
+        }, ACTOR_NAME)
+        expect(afterRelease.current).toBe(afterCasts.current)
+        expect(afterRelease.maximum).toBe(initialEnergy.maximum - 4)
         await page.waitForFunction(
             ({ actorName, firstWeapon, secondWeapon }) => {
                 const actor = game.actors?.getName(actorName) as any
@@ -387,6 +435,58 @@ test.describe('E2E-049 · weapon enchantments', () => {
             },
             { timeout: 15000 },
         )
+    })
+
+    test('recasting a weapon in Foundry stacking mode replaces its single reservation', async () => {
+        const page = session!.page
+        const setting = await setFoundrySettingForTest(
+            page,
+            'Ilaris',
+            'supernaturalEffectStacking',
+            'foundry',
+        )
+        try {
+            const weapon = setup.weapons[0]
+            const before = await page.evaluate((actorName) => {
+                const energy = (game.actors?.getName(actorName) as any).system.abgeleitete
+                return { bound: energy.gasp, current: energy.asp_stern }
+            }, ACTOR_NAME)
+            await castBannschwert(page, weapon)
+            const firstIds = await page.evaluate(
+                ({ actorName, id }) =>
+                    Array.from((game.actors?.getName(actorName) as any).items.get(id).effects).map(
+                        (effect: any) => effect.id,
+                    ),
+                { actorName: ACTOR_NAME, id: weapon.id },
+            )
+            expect(firstIds).toHaveLength(2)
+            await closeOpenApplications(page)
+            await castBannschwert(page, weapon)
+            await expect
+                .poll(() =>
+                    page.evaluate(
+                        ({ actorName, id, previous }) => {
+                            const actor = game.actors?.getName(actorName) as any
+                            const effects = Array.from(actor.items.get(id).effects) as any[]
+                            return (
+                                effects.length === 2 &&
+                                effects.every((effect) => !previous.includes(effect.id)) &&
+                                actor.system.abgeleitete.gasp
+                            )
+                        },
+                        { actorName: ACTOR_NAME, id: weapon.id, previous: firstIds },
+                    ),
+                )
+                .toBe(before.bound + 4)
+            const current = await page.evaluate(
+                (actorName) =>
+                    (game.actors?.getName(actorName) as any).system.abgeleitete.asp_stern,
+                ACTOR_NAME,
+            )
+            expect(current).toBe(before.current - 32)
+        } finally {
+            await restoreFoundrySetting(page, setting)
+        }
     })
 
     test('melee and ranged sheets group legacy and Item enchantments once', async ({}, testInfo) => {

@@ -1,6 +1,18 @@
 /** Existing Actor-owned Item targets for supernatural Pre-Effects. */
 import { IlarisGameSettingNames } from '../../settings/configure-game-settings.model.js'
 import { IlarisSupernaturalStackingMode } from '../utils/ilaris-modifier-constants.js'
+import {
+    afterBindingDeletion,
+    BINDING_QUERY,
+    commitItemBinding,
+    bindingWriter,
+    getItemBindings,
+    guardBindingDeletion,
+    makeItemBinding,
+    requireBindingCaster,
+    requireBindingOwner,
+    serializeBinding,
+} from './item-enchantment-bindings.js'
 
 const SUPPORTED_CHANGE_TYPES = new Set(['add', 'multiply', 'override'])
 const NUMERIC_FIELDS = new Set(['system.haerte', 'system.rs', 'system.schadenBonus'])
@@ -141,20 +153,74 @@ function getStackingMode() {
 }
 
 /** Materialize linked Item and Actor-facing effects without writing Item source fields. */
-export async function createItemTargetEffects({
-    targetActor,
-    caster,
-    spellItem,
-    itemTarget,
-    preEffectIndex = 0,
-    applicationId = foundry.utils.randomID(),
-    effectiveDuration: duration,
-    maechtigeQs = 0,
-    concentration = null,
-    spellModificationId = '',
-} = {}) {
+export async function createItemTargetEffects(options = {}, requestingUser = null) {
+    const {
+        targetActor,
+        caster,
+        spellItem,
+        itemTarget,
+        preEffectIndex = 0,
+        applicationId = foundry.utils.randomID(),
+        effectiveDuration: duration,
+        maechtigeQs = 0,
+        concentration = null,
+        spellModificationId = '',
+    } = options
     if (itemTarget?.enabled === false) return []
     const item = validateItemTarget(targetActor, itemTarget)
+    const previous =
+        getStackingMode() === IlarisSupernaturalStackingMode.Foundry
+            ? collectionValues(item.effects).filter((effect) => {
+                  const flags = effect.flags?.ilaris
+                  return (
+                      flags?.itemEffectKind &&
+                      flags.spellUuid === spellItem?.uuid &&
+                      flags.applicationId !== applicationId
+                  )
+              })
+            : []
+    const previousBindings = getItemBindings(item, previous)
+    const tracked = Boolean(itemTarget.boundResourceCost?.enabled || previousBindings.length)
+    if (tracked && !requestingUser) {
+        const writer = bindingWriter(caster)
+        if (!writer)
+            throw new Error(
+                'Die Bindung benötigt eine aktive Spielleitung oder einen Besitzer des Zaubernden.',
+            )
+        const params = { ...options, applicationId }
+        if (writer.id === game.user.id)
+            return serializeBinding(() => createItemTargetEffects(params, game.user))
+        const ids = await writer.query(BINDING_QUERY, {
+            action: 'apply',
+            itemUuid: item.uuid,
+            casterUuid: caster.uuid,
+            spellUuid: spellItem.uuid,
+            itemTarget,
+            applicationId,
+            preEffectIndex,
+            duration,
+            maechtigeQs,
+            concentration,
+            spellModificationId,
+        })
+        return ids.map((id) => item.effects.get(id)).filter(Boolean)
+    }
+    if (requestingUser) {
+        requireBindingOwner(item, requestingUser)
+        requireBindingOwner(caster, requestingUser)
+        if (bindingWriter(caster)?.id !== game.user.id)
+            throw new Error('Die zuständige Spielleitung hat gewechselt. Bitte erneut versuchen.')
+        const applied = collectionValues(item.effects).filter((effect) => {
+            const flags = effect.flags?.ilaris
+            return (
+                flags?.boundResource &&
+                flags.applicationId === applicationId &&
+                flags.casterUuid === caster.uuid &&
+                flags.preEffectIndex === preEffectIndex
+            )
+        })
+        if (applied.length) return applied
+    }
     const changes = materializeItemChanges(item, itemTarget, maechtigeQs)
     const modifiers = asArray(itemTarget.ilarisModifiers).map((modifier) => ({
         operation: modifier.operation || 'add',
@@ -166,6 +232,9 @@ export async function createItemTargetEffects({
     }))
     if (!changes.length && !modifiers.length) return []
     const persistent = itemTarget.lifecycle?.type === 'persistent'
+    if (itemTarget.boundResourceCost?.enabled && !persistent)
+        throw new Error('Gebundene Energie erfordert eine dauerhafte Verzauberung.')
+    const boundResource = makeItemBinding(caster, item, itemTarget.boundResourceCost, applicationId)
     const remaining = persistent ? 0 : effectiveDuration(itemTarget, duration)
     const provenance = {
         sourceType: 'uebernatuerlich',
@@ -179,6 +248,7 @@ export async function createItemTargetEffects({
         preEffectIndex,
         applicationId,
         spellModificationId,
+        ...(boundResource ? { boundResource } : {}),
         ...(itemTarget.range ? { range: foundry.utils.deepClone(itemTarget.range) } : {}),
         ...(concentration ? { concentration } : {}),
     }
@@ -214,15 +284,9 @@ export async function createItemTargetEffects({
             },
             flags: { ilaris: { ...provenance, itemEffectKind: 'transfer' } },
         })
-    if (getStackingMode() === IlarisSupernaturalStackingMode.Foundry) {
-        const previous = collectionValues(item.effects)
-            .filter((effect) => effect.flags?.ilaris?.spellUuid === spellItem?.uuid)
-            .filter((effect) => effect.flags?.ilaris?.itemEffectKind)
-            .filter((effect) => effect.flags.ilaris.applicationId !== applicationId)
-            .map((effect) => effect.id)
-            .filter(Boolean)
-        if (previous.length) await item.deleteEmbeddedDocuments('ActiveEffect', previous)
-    }
+    if (tracked) return commitItemBinding(item, previous, data, boundResource)
+    const previousIds = previous.map((effect) => effect.id)
+    if (previousIds.length) await item.deleteEmbeddedDocuments('ActiveEffect', previousIds)
     return item.createEmbeddedDocuments('ActiveEffect', data)
 }
 
@@ -271,6 +335,10 @@ export function getItemEffectApplications(item) {
         const persistent = timing.durationType === 'infinite'
         applications.set(flags.applicationId, {
             applicationId: flags.applicationId,
+            boundResourceLabel:
+                flags.boundResource && flags.boundResource.targetItemUuid === item.uuid
+                    ? `${flags.boundResource.amount} ${flags.boundResource.resource === 'gasp' ? 'gAsP' : 'gKaP'} · ${flags.boundResource.casterName || flags.casterUuid}`
+                    : '',
             sourceLabel: flags.spellName || effect.name || 'Unbekannte Quelle',
             lifecycleLabel: persistent
                 ? 'Bis Bindung gelöst wird'
@@ -292,13 +360,87 @@ export function getItemEffectApplications(item) {
 }
 
 /** Release all linked effects of exactly one application on this Item. */
-export async function releaseItemEffect(item, applicationId) {
-    const ids = collectionValues(item?.effects)
+export async function releaseItemEffect(item, applicationId, requestingUser = null) {
+    const effects = collectionValues(item?.effects)
         .filter((effect) => effect.flags?.ilaris?.itemEffectKind)
         .filter((effect) => effect.flags.ilaris.applicationId === applicationId)
-        .map((effect) => effect.id)
-        .filter(Boolean)
+    const ids = effects.map((effect) => effect.id).filter(Boolean)
     if (!ids.length) return false
+    const bindings = getItemBindings(item, effects)
+    if (bindings.length) {
+        const writer = bindingWriter(requireBindingCaster(bindings[0].casterUuid))
+        if (!writer)
+            throw new Error(
+                'Zum Lösen wird eine aktive Spielleitung oder ein Besitzer des Zaubernden benötigt.',
+            )
+        if (!requestingUser) {
+            if (writer.id === game.user.id)
+                return serializeBinding(() => releaseItemEffect(item, applicationId, game.user))
+            return writer.query(BINDING_QUERY, {
+                action: 'release',
+                itemUuid: item.uuid,
+                applicationId,
+            })
+        }
+        requireBindingOwner(item, requestingUser)
+        await commitItemBinding(item, effects)
+        return true
+    }
     await item.deleteEmbeddedDocuments('ActiveEffect', ids)
     return true
+}
+
+export function registerItemBindingLifecycle() {
+    CONFIG.queries[BINDING_QUERY] = async (request, { user }) => {
+        const item = await fromUuid(request.itemUuid)
+        if (
+            item?.documentName !== 'Item' ||
+            item.parent?.documentName !== 'Actor' ||
+            item.inCompendium
+        )
+            throw new Error('Der verzauberte Gegenstand ist nicht erreichbar.')
+        requireBindingOwner(item, user)
+        if (request.action === 'release')
+            return serializeBinding(() => releaseItemEffect(item, request.applicationId, user))
+        if (request.action !== 'apply') throw new Error('Unbekannte Bindungsaktion.')
+        const caster = requireBindingCaster(request.casterUuid)
+        requireBindingOwner(caster, user)
+        const spellItem = await fromUuid(request.spellUuid)
+        if (
+            spellItem?.documentName !== 'Item' ||
+            !spellItem.testUserPermission(user, 'OBSERVER') ||
+            request.itemTarget?.selectedItemId !== item.id
+        )
+            throw new Error('Quelle oder Ziel der Verzauberung ist nicht erreichbar.')
+        const effects = await serializeBinding(() =>
+            createItemTargetEffects(
+                {
+                    targetActor: item.parent,
+                    caster,
+                    spellItem,
+                    itemTarget: request.itemTarget,
+                    applicationId: request.applicationId,
+                    preEffectIndex: request.preEffectIndex,
+                    effectiveDuration: request.duration,
+                    maechtigeQs: request.maechtigeQs,
+                    concentration: request.concentration,
+                    spellModificationId: request.spellModificationId,
+                },
+                user,
+            ),
+        )
+        return effects.map((effect) => effect.id)
+    }
+    Hooks.on('preDeleteActiveEffect', (effect) =>
+        effect.parent?.documentName === 'Item'
+            ? guardBindingDeletion(effect.parent, [effect])
+            : undefined,
+    )
+    Hooks.on('preDeleteItem', (item) => guardBindingDeletion(item, item.effects))
+    Hooks.on('deleteActiveEffect', (effect) =>
+        effect.parent?.documentName === 'Item'
+            ? afterBindingDeletion(effect.parent, [effect])
+            : undefined,
+    )
+    Hooks.on('deleteItem', (item) => afterBindingDeletion(item, item.effects, true))
 }

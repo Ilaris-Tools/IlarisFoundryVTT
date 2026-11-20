@@ -21,6 +21,7 @@
       {
         "itemTarget": {
           "enabled": true,
+          "boundResourceCost": { "enabled": true, "resource": "gkap", "amount": 2 },
           "types": ["nahkampfwaffe", "fernkampfwaffe"],
           "lifecycle": { "type": "persistent" },
           "changes": [{ "key": "system.schadenstyp", "type": "override", "value": "GEWEIHT" }],

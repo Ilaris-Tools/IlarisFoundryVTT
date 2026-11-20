@@ -24,6 +24,20 @@ Ein Teil der Wirkung läuft automatisch, der Rest bleibt bei der Spielrunde. Der
 
 _Ein sichtbarer Probendialog kann eine manuelle Entscheidung offenlassen. Was genau manuell bleibt, steht beim jeweiligen Item._
 
+### Kreaturen beschwören
+
+Für die automatische Beschwörung braucht deine Foundry-Rolle das Recht **Figuren erstellen** (`TOKEN_CREATE`). Beim ersten Import der Kreatur kommt das Recht **Akteure erstellen** (`ACTOR_CREATE`) hinzu. Ist der zur Kreaturenquelle passende Basisakteur bereits in der Welt vorhanden und für dich nutzbar, verwendet Ilaris ihn für den neuen Token wieder.
+
+Die Spielleitung kann die Rechte in Foundry unter **Spieleinstellungen → Nutzer-Rechte** für die jeweilige Rolle freigeben. Die Beschwörung läuft über deinen eigenen Foundry-Client, auch wenn die Spielleitung online ist. Du brauchst außerdem Zugriff auf die gewählte Kreatur im konfigurierten Kompendium, eine aktive Szene mit einem zugeordneten Token für deine Figur und einen freien Platz für die Kreatur. Ob du den beschworenen Token steuern oder das Kreaturenblatt bearbeiten kannst, hängt von der Eigentümerschaft am Akteur ab.
+
+Beschworene Waffen und Gegenstände landen als eingebettete Items auf dem empfangenden Akteur. Dafür brauchst du die Berechtigung, diesen Akteur zu bearbeiten. Die Hinweise findest du auch in Foundry im Probendialog oder unter **Hilfe & Dokumentation → Guides & Tutorials → Übersicht: Zauber, Liturgien & Pre-Effects → Kreaturen beschwören**.
+
+### Energie für Gegenstandsverzauberungen binden
+
+Bei dauerhaft verzauberten Gegenständen lässt sich im Pre-Effekt festlegen, wie viele gAsP oder gKaP gebunden werden. Diese sind Teil der angegebenen Kosten: Bei Bannschwert werden etwa 16 AsP ausgegeben und davon 4 gAsP gebunden. Der Probendialog zeigt die Bindung; am verzauberten Gegenstand stehen Betrag, Quelle und **Bindung lösen**. Beim Lösen wird die gebundene Kapazität frei, bereits ausgegebene Energie wird dadurch nicht aufgefüllt.
+
+Die automatische Bindung unterstützt Helden. Für Kombinationen mit Blutmagie oder Verbotenen Pforten ist eine manuelle Abwicklung nötig. Bereits bestehende Verzauberungen ohne automatisch gespeicherte Bindung werden nicht nachträglich belastet oder automatisch freigegeben: Prüfe deren gebundene Energie selbst. Charakterkopien der Zauber müssen gegebenenfalls mit dem Kompendium synchronisiert werden, damit sie die neue Konfiguration erhalten.
+
 ## Nur Marker
 
 Foundry zeigt ein Ziel oder eine Fläche und gegebenenfalls deren Dauer. Die Spielleitung entscheidet über Bewegung, Verhalten und erzählerische Folgen, soweit beim Item keine zusätzliche Automatisierung beschrieben ist.

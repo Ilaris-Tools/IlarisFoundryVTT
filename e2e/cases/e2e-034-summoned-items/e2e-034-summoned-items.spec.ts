@@ -17,6 +17,8 @@ test.describe('E2E-034 · summoned items', () => {
     let createdCombatId = ''
     let createdCombatTokenIds: string[] = []
     let previousViewedCombatId = ''
+    let handFlags: { _id: string; 'system.hauptwaffe': boolean; 'system.nebenwaffe': boolean }[] =
+        []
     let stackingSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot | undefined
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
@@ -37,6 +39,16 @@ test.describe('E2E-034 · summoned items', () => {
         createdCombatTokenIds = []
         previousViewedCombatId = ''
         stackingSetting = undefined
+        handFlags = await page.evaluate((name) => {
+            const actor = game.actors.getName(name)
+            return actor.items
+                .filter((item: any) => ['nahkampfwaffe', 'fernkampfwaffe'].includes(item.type))
+                .map((item: any) => ({
+                    _id: item.id,
+                    'system.hauptwaffe': item._source.system.hauptwaffe,
+                    'system.nebenwaffe': item._source.system.nebenwaffe,
+                }))
+        }, ACTOR_NAME)
         await closeOpenApplications(page).catch(() => {})
         await clearChatLog(page)
     })
@@ -87,6 +99,16 @@ test.describe('E2E-034 · summoned items', () => {
                     ),
             },
             { name: 'clear chat', run: () => clearChatLog(page) },
+            {
+                name: 'restore previously equipped weapons',
+                run: () =>
+                    page.evaluate(
+                        async ({ name, flags }) => {
+                            await game.actors.getName(name).updateEmbeddedDocuments('Item', flags)
+                        },
+                        { name: ACTOR_NAME, flags: handFlags },
+                    ),
+            },
             {
                 name: 'restore stacking setting',
                 run: () =>

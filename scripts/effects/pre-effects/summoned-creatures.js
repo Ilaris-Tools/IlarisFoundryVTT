@@ -1,5 +1,6 @@
 import { IlarisGameSettingNames } from '../../settings/configure-game-settings.model.js'
 import { openSkillDialog } from '../../skills/skills-api.js'
+import { boundResourcePool, readBoundResourceCost } from './bound-resources.js'
 
 const ui = {
     get notifications() {
@@ -227,32 +228,17 @@ export function findSummonPlacement({ scene, casterToken, summonedToken, gridSiz
     return null
 }
 
-function validBoundResource(config) {
-    const amount = Number(config?.amount)
-    if (
-        !config?.enabled ||
-        !['gasp', 'gkap'].includes(config?.resource) ||
-        !Number.isFinite(amount) ||
-        amount <= 0
-    )
-        return null
-    return { resource: config.resource, amount }
-}
-
 async function reserveBoundResource(caster, config) {
-    const bound = validBoundResource(config)
+    const bound = readBoundResourceCost(config)
     if (!bound) return null
-    const path = `system.abgeleitete.${bound.resource}`
-    const current = Number(caster.system?.abgeleitete?.[bound.resource]) || 0
-    const availableKey = bound.resource === 'gasp' ? 'asp' : 'kap'
-    const available = Number(caster.system?.abgeleitete?.[availableKey]) || 0
-    if (available < bound.amount) {
+    const pool = boundResourcePool(caster, bound.resource)
+    if ((Number(pool.available) || 0) < bound.amount) {
         ui.notifications?.warn(
             `Nicht genügend ${bound.resource === 'gasp' ? 'AsP' : 'KaP'} für die Bindung.`,
         )
         return false
     }
-    await caster.update({ [path]: current + bound.amount })
+    await caster.update({ [pool.path]: (Number(pool.bound) || 0) + bound.amount })
     return { ...bound, casterUuid: caster.uuid, casterId: caster.id }
 }
 
@@ -268,9 +254,8 @@ async function releaseBoundResource(provenance) {
     }
     caster ||= game.actors?.get?.(provenance.casterId)
     if (!caster) return
-    const path = `system.abgeleitete.${provenance.resource}`
-    const current = Number(caster.system?.abgeleitete?.[provenance.resource]) || 0
-    await caster.update({ [path]: Math.max(0, current - provenance.amount) })
+    const pool = boundResourcePool(caster, provenance.resource)
+    await caster.update({ [pool.path]: Math.max(0, (Number(pool.bound) || 0) - provenance.amount) })
 }
 
 export function resolveDominationCheck(config, kreaturentyp) {

@@ -516,6 +516,30 @@ describe('UebernatuerlichDialog roll execution', () => {
         expect(ui.notifications.error).toHaveBeenCalledWith(expect.stringContaining('genau eine'))
     })
 
+    test('requires manual handling for substitute energy on a bound enchantment', () => {
+        const dialog = Object.create(UebernatuerlichDialog.prototype)
+        dialog.actor = { type: 'held', system: { abgeleitete: { asp_stern: 10 } } }
+        dialog.getEffectiveSpellModificationContext = () => ({
+            preEffects: [
+                {
+                    itemTarget: {
+                        enabled: true,
+                        boundResourceCost: { enabled: true, resource: 'gasp', amount: 4 },
+                    },
+                },
+            ],
+        })
+        dialog.blutmagie = { value: 1 }
+        dialog.verbotene_pforten = { activated: false }
+        expect(dialog._validateItemBindingEnergy()).toBe(false)
+        expect(ui.notifications.error).toHaveBeenCalledWith(expect.stringContaining('manuell'))
+        dialog.blutmagie.value = 0
+        dialog.verbotene_pforten.activated = true
+        expect(dialog._validateItemBindingEnergy()).toBe(false)
+        dialog.verbotene_pforten.activated = false
+        expect(dialog._validateItemBindingEnergy()).toBe(true)
+    })
+
     test('includes selected form rules text in the cast summary', () => {
         const dialog = Object.create(UebernatuerlichDialog.prototype)
         dialog.item = {

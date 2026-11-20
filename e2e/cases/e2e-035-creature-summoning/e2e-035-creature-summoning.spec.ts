@@ -563,6 +563,9 @@ test.describe('E2E-035 · creature summoning', () => {
             await expect(spellDialog).toBeVisible()
             const typeSelector = spellDialog.locator('.summon-creature-type')
             const sourceSelector = spellDialog.locator('.summon-creature-source')
+            await expect(
+                spellDialog.locator('.summon-creature-permissions + .summon-creature-selector'),
+            ).toBeVisible()
             await expect(typeSelector).toBeVisible()
             await expect(sourceSelector).toBeVisible()
             await expect(typeSelector.locator('option[value="elementar"]')).toHaveCount(1)

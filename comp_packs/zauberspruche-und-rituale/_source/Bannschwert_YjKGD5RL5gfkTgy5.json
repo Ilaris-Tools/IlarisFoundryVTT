@@ -21,6 +21,7 @@
       {
         "itemTarget": {
           "enabled": true,
+          "boundResourceCost": { "enabled": true, "resource": "gasp", "amount": 4 },
           "types": ["nahkampfwaffe", "fernkampfwaffe"],
           "lifecycle": {
             "type": "persistent"
