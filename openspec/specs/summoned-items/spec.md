@@ -49,17 +49,25 @@ for only the linked clone before deleting the marker.
 
 ### Requirement: Summoned weapons are equipped as main weapons
 
-The system SHALL equip every summoned `nahkampfwaffe` and `fernkampfwaffe` as
-its recipient's main weapon. It SHALL set the clone's `system.hauptwaffe` to
-`true` and SHALL clear that flag on the recipient's previously selected weapon
-of the same type. Expiry SHALL remove the clone but SHALL NOT restore the
-previous selection.
+The system SHALL equip a successfully summoned `nahkampfwaffe` or `fernkampfwaffe` in the recipient's single shared main-weapon slot, clearing `system.hauptwaffe` on any other selected melee or ranged weapon. It SHALL honor the existing hand-selection rules without silently deleting other weapons or their summon markers. If creation fails, it SHALL NOT leave unintended hand-selection changes. Expiry SHALL remove the clone but SHALL NOT restore the previous selection.
 
 #### Scenario: Summoned weapon is available in hand
 
-- **WHEN** a target receives a summoned weapon
+- **WHEN** a target successfully receives a summoned weapon
 - **THEN** the weapon SHALL appear in that target's inventory
-- **AND** it SHALL be selected as Hauptwaffe for its weapon type
+- **AND** it SHALL be the only selected Hauptwaffe across both weapon types
+
+#### Scenario: Opposite weapon types and independent expiry
+
+- **WHEN** a target summons a melee weapon followed by a ranged weapon, or vice versa
+- **THEN** only the newer weapon SHALL occupy the main slot
+- **AND** the previous weapon and its own summon marker SHALL remain until their own lifecycle ends
+- **AND** expiry SHALL NOT automatically reselect a previous weapon
+
+#### Scenario: Summon creation fails
+
+- **WHEN** a summoned weapon or its required marker cannot be created
+- **THEN** the failed summon SHALL leave no unintended new weapon or changed hand selection
 
 ### Requirement: Summoned copies ignore supernatural effect replacement
 
@@ -102,3 +110,48 @@ weapon is used.
 - **WHEN** the recipient attacks with a different weapon while the Phexens
   Wurfstern clone exists
 - **THEN** the Phexens Wurfstern effect, Item, and marker SHALL remain intact
+
+### Requirement: Manually ending a summon removes only its linked Item
+
+When the Actor effect-tab trash action removes an Actor-owned `summonItemMarker`, the system SHALL use the marker's own [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) to locate the linked [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html), confirm it is the same summoned application, and remove it before removing the [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html). Independent summons and ordinary effects SHALL remain unchanged.
+
+#### Scenario: Two independent summons
+
+- **WHEN** an authorized owner or GM deletes one summon marker using the effect-tab trash action while two summon copies exist
+- **THEN** only the marker's matching Item and marker SHALL disappear
+- **AND** the other Item, its marker, and all unrelated Items SHALL remain.
+
+#### Scenario: Item was previously manually deleted
+
+- **WHEN** the linked summoned Item no longer exists when the user deletes its marker
+- **THEN** the system SHALL remove the marker without error and without removing any other Item.
+
+#### Scenario: Existing Item does not match the marker
+
+- **WHEN** an Item at the linked ID lacks trustworthy summon provenance or has a different application ID or source
+- **THEN** the system SHALL retain that Item and the marker and report a recoverable error rather than guessing.
+
+#### Scenario: Item deletion fails or is not authorized
+
+- **WHEN** the Item deletion is rejected, vetoed, or lacks permission
+- **THEN** the Item and marker SHALL remain and the acting user SHALL receive a readable error.
+
+#### Scenario: Marker deletion fails after Item deletion
+
+- **WHEN** the linked Item was removed but marker deletion is subsequently vetoed
+- **THEN** the surviving marker SHALL remain retryable, and retrying SHALL remove no unrelated Item.
+
+#### Scenario: Simultaneous and repeated endings
+
+- **WHEN** manual deletion and another supported ending overlap or a deletion is repeated
+- **THEN** the result SHALL be idempotent and SHALL not delete or alter another summon.
+
+#### Scenario: Existing lifecycle paths
+
+- **WHEN** the summon ends by normal expiry, final charge use or concentration interruption
+- **THEN** those existing behaviors SHALL remain effective without duplicate deletion or interference with independent summons.
+
+#### Scenario: Non-summon ActiveEffect
+
+- **WHEN** the effect-tab trash action deletes an effect that is not an Actor-owned summon Item marker
+- **THEN** the normal existing deletion or condition-source handling SHALL remain unchanged.
