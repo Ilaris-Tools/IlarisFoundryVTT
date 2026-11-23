@@ -62,6 +62,32 @@ test('the in-game quick reference explains first creature import, reuse and Item
     expect(page.text.content).toMatch(/Waffen und Gegenstände.*Akteur.*bearbeiten/)
 })
 
+test('the in-game quick reference links authoring tutorials and states current automation limits', () => {
+    const journalPath = join(
+        process.cwd(),
+        'comp_packs',
+        'kurzuebersichten',
+        '_source',
+        'Zauber_Liturgien_Pre_Effects_Quick_Reference_preeffect001.json',
+    )
+    const journal = JSON.parse(readFileSync(journalPath, 'utf8'))
+    const overview = journal.pages.find((page) => page._id === 'kurzprepage001').text.content
+    expect(overview).toContain(
+        'https://ilaris-tools.github.io/IlarisFoundryVTT/pre-effect-authoring-tutorials/',
+    )
+    expect(overview).toContain('Dauer (Initiativephasen)')
+    expect(overview).toContain('Sofortwirkung (direkter Schaden ohne bleibenden Effekt)')
+    expect(overview).toContain('Eindrucksvoll I')
+    expect(overview).toMatch(/Eindrucksvoll I.*Ilaris-Modifikator/)
+    expect(overview).toMatch(/Falkenauge.*passenden.*Angriff/)
+    expect(overview).toMatch(/Mirakel.*manuell/)
+    expect(overview).toMatch(/Betreten.*Durchqueren.*Initiativephase/)
+    expect(overview).not.toContain(
+        'Bewegte Zonen, Kontakt- oder Durchqueren-Auslöser und wiederholte Auswirkungen je Initiativphase.',
+    )
+    expect(overview).not.toContain('Eindrucksvoll I</strong> sind noch kein automatischer')
+})
+
 test('persistent weapon enchantments declare their bound portion without changing their listed cost', () => {
     for (const [source, amount, resource, listed] of [
         [readSpell('Bannschwert_YjKGD5RL5gfkTgy5.json'), 4, 'gasp', '16 AsP, davon 4 gAsP'],

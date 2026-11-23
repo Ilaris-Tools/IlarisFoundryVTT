@@ -2,13 +2,15 @@
 
 Dieser Leitfaden zeigt die wichtigsten Fälle mit Bild und Text. Der **Beta-Stand im Item-Blatt** beschreibt den geprüften mitgelieferten Kompendiumseintrag. Bei einer Kopie auf dem Charakter ist er als _Stand der Kompendiumvorlage_ gekennzeichnet: Eigene Änderungen an Regeln oder Effekten musst du zusätzlich prüfen. Die [vollständige Liste aller 814 Zauber und Liturgien](pre-effect-beta.md) nennt jeden geprüften Eintrag.
 
+Du möchtest einen eigenen Effekt Schritt für Schritt anlegen? Die [bebilderten Pre-Effect-Tutorials](pre-effect-authoring-tutorials.md) führen vom bearbeitbaren Zauber bis zum Test im Spiel.
+
 ## Vollständig oder bereits umgesetzt und geprüft
 
 Foundry wendet die geprüfte mechanische Wirkung nach der Probe an. Öffne das Item und sieh dir unter **Automatisierung** die Pre-Effects, Ziele und gegebenenfalls die Dauer an. Die normale Zauber- oder Liturgieprobe und die Kosten laufen weiter über den gewohnten Probendialog.
 
-![Pre-Effects im Zauberblatt mit auswählbaren Wirkungen](develop/ui-review/implemented/pre-effect-authoring.png)
+![Schadenswirkung im aktuellen Zauberblatt: Wert 4W6 und Schadenstyp Profan](assets/pre-effect-tutorials/damage-effect.png)
 
-_Im Item-Blatt werden die automatischen Wirkungen festgelegt. Der Beta-Stand darüber sagt, wie vollständig der mitgelieferte Eintrag geprüft wurde._
+_Im Item-Blatt werden die automatischen Wirkungen festgelegt; Markierung 1 zeigt Wert und Schadenstyp. Der Beta-Stand sagt, wie vollständig der mitgelieferte Eintrag geprüft wurde._
 
 ### Übernatürliche Modifikatoren stapeln
 
