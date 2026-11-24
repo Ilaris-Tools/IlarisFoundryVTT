@@ -1,0 +1,55 @@
+{
+  "transitionSeconds": 0,
+  "segments": [
+    {
+      "clip": "sources/zone.webm",
+      "start": 40,
+      "end": 44,
+      "text": "Pre-Effects Beta",
+      "subtitle": "Zauber und Liturgien in Aktion"
+    },
+    {
+      "clip": "sources/target-and-editor.webm",
+      "start": 39,
+      "end": 45,
+      "text": "Ziele auswählen",
+      "subtitle": "Ein Zauber für die gewählte Figur"
+    },
+    {
+      "clip": "sources/target-and-editor.webm",
+      "start": 46,
+      "end": 52,
+      "text": "Zauber wirken",
+      "subtitle": "Ein Übungszauber stärkt den Mut"
+    },
+    {
+      "clip": "sources/target-and-editor.webm",
+      "start": 54,
+      "end": 60,
+      "text": "Wirkungen im Blick",
+      "subtitle": "Der Effekt erscheint auf dem Ziel"
+    },
+    {
+      "clip": "sources/zone.webm",
+      "start": 38,
+      "end": 46,
+      "text": "Zonen im Spiel",
+      "subtitle": "Hier: Widerstandsprobe für ein Ziel"
+    },
+    {
+      "clip": "sources/target-and-editor.webm",
+      "start": 32,
+      "end": 38,
+      "text": "Selbst gestalten",
+      "subtitle": "Effekte für eigene Zauber konfigurieren",
+      "position": "top"
+    },
+    {
+      "clip": "sources/zone.webm",
+      "start": 40,
+      "end": 45,
+      "text": "Pre-Effects Beta",
+      "subtitle": "Manche Regeln bleiben manuell"
+    }
+  ]
+}

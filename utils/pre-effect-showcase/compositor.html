@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Ilaris Pre-Effect Showcase Compositor</title>
+        <style>
+            :root {
+                color-scheme: dark;
+                font:
+                    15px/1.4 system-ui,
+                    sans-serif;
+                background: #111;
+                color: #eee;
+            }
+            body {
+                margin: 0;
+                display: grid;
+                min-height: 100vh;
+                place-items: center;
+            }
+            main {
+                width: min(960px, calc(100vw - 32px));
+            }
+            canvas {
+                display: block;
+                width: 100%;
+                background: #08090b;
+            }
+            #status {
+                padding: 12px 0;
+                color: #ccc;
+            }
+            video {
+                display: none;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <canvas width="1280" height="720"></canvas>
+            <div id="status">Storyboard wird geladen …</div>
+        </main>
+        <script>
+            const canvas = document.querySelector('canvas')
+            const ctx = canvas.getContext('2d', { alpha: false })
+            const status = document.querySelector('#status')
+            const ready = (video, event) =>
+                new Promise((resolve, reject) => {
+                    video.addEventListener(event, resolve, { once: true })
+                    video.addEventListener(
+                        'error',
+                        () =>
+                            reject(
+                                new Error(`Clip konnte nicht geladen werden: ${video.currentSrc}`),
+                            ),
+                        { once: true },
+                    )
+                })
+
+            function drawClip(video, alpha = 1) {
+                if (!video.videoWidth || !video.videoHeight) return
+                const scale = Math.max(
+                    canvas.width / video.videoWidth,
+                    canvas.height / video.videoHeight,
+                )
+                const width = video.videoWidth * scale
+                const height = video.videoHeight * scale
+                ctx.globalAlpha = alpha
+                ctx.drawImage(
+                    video,
+                    (canvas.width - width) / 2,
+                    (canvas.height - height) / 2,
+                    width,
+                    height,
+                )
+                ctx.globalAlpha = 1
+            }
+
+            function drawCard(segment, opacity = 1) {
+                if (!segment.text && !segment.subtitle) return
+                const margin = 54
+                const cardHeight = segment.subtitle ? 150 : 112
+                const top =
+                    segment.position === 'top' ? margin : canvas.height - margin - cardHeight
+                ctx.save()
+                ctx.globalAlpha = opacity
+                ctx.fillStyle = 'rgba(7, 10, 15, 0.76)'
+                ctx.fillRect(margin, top, canvas.width - margin * 2, cardHeight)
+                ctx.fillStyle = '#d0a760'
+                ctx.fillRect(margin, top, 5, cardHeight)
+                ctx.textAlign = 'left'
+                ctx.textBaseline = 'alphabetic'
+                ctx.fillStyle = '#fff8e9'
+                ctx.font = "600 37px Georgia, 'Times New Roman', serif"
+                ctx.fillText(
+                    segment.text,
+                    margin + 28,
+                    top + (segment.subtitle ? 63 : 68),
+                    canvas.width - margin * 2 - 56,
+                )
+                if (segment.subtitle) {
+                    ctx.fillStyle = '#ded8cc'
+                    ctx.font = '400 22px system-ui, sans-serif'
+                    ctx.fillText(
+                        segment.subtitle,
+                        margin + 29,
+                        top + 105,
+                        canvas.width - margin * 2 - 58,
+                    )
+                }
+                ctx.restore()
+            }
+
+            window.startRender = async () => {
+                try {
+                    const config = await (await fetch('/storyboard')).json()
+                    const videos = await Promise.all(
+                        config.segments.map(async (segment) => {
+                            const video = document.createElement('video')
+                            video.src = segment.src
+                            video.muted = true
+                            video.playsInline = true
+                            video.preload = 'auto'
+                            document.body.append(video)
+                            await ready(video, 'loadedmetadata')
+                            if (segment.end > video.duration)
+                                throw new Error(
+                                    `Endzeit ${segment.end}s liegt außerhalb von ${segment.src} (${video.duration.toFixed(2)}s).`,
+                                )
+                            return video
+                        }),
+                    )
+                    const stream = canvas.captureStream(config.fps)
+                    const mimeType = ['video/webm;codecs=vp8', 'video/webm'].find((type) =>
+                        MediaRecorder.isTypeSupported(type),
+                    )
+                    if (!mimeType)
+                        throw new Error('Dieser Browser unterstützt keine WebM-Aufnahme.')
+                    const recorder = new MediaRecorder(stream, {
+                        mimeType,
+                        videoBitsPerSecond: 6_000_000,
+                    })
+                    const chunks = []
+                    recorder.addEventListener('dataavailable', (event) => {
+                        if (event.data.size) chunks.push(event.data)
+                    })
+                    const finished = new Promise((resolve) =>
+                        recorder.addEventListener('stop', resolve, { once: true }),
+                    )
+                    recorder.start(1000)
+
+                    const { segments, transitionSeconds } = config
+                    const offsets = []
+                    let cursor = 0
+                    for (let index = 0; index < segments.length; index += 1) {
+                        offsets.push(cursor)
+                        cursor += segments[index].end - segments[index].start
+                        if (index < segments.length - 1) cursor -= transitionSeconds
+                    }
+                    const startTime = performance.now()
+                    let currentIndex = -1
+                    let preparedNextIndex = -1
+                    let seeked = Promise.resolve()
+                    const frame = async () => {
+                        const elapsed = (performance.now() - startTime) / 1000
+                        if (elapsed >= cursor) {
+                            drawClip(videos.at(-1))
+                            drawCard(segments.at(-1))
+                            recorder.stop()
+                            return
+                        }
+                        let index = segments.length - 1
+                        for (let candidate = 0; candidate < segments.length; candidate += 1) {
+                            const end =
+                                offsets[candidate] +
+                                segments[candidate].end -
+                                segments[candidate].start
+                            if (elapsed < end) {
+                                index = candidate
+                                break
+                            }
+                        }
+                        const segment = segments[index]
+                        if (index !== currentIndex) {
+                            currentIndex = index
+                            const video = videos[index]
+                            video.pause()
+                            seeked = new Promise((resolve, reject) => {
+                                video.addEventListener('seeked', resolve, { once: true })
+                                video.addEventListener('error', reject, { once: true })
+                                video.currentTime =
+                                    segment.start + Math.max(0, elapsed - offsets[index])
+                            })
+                        }
+                        const video = videos[index]
+                        const localTime = elapsed - offsets[index]
+                        const nextIndex = index + 1
+                        const localEnd = segment.end - segment.start
+                        const fadingOut =
+                            transitionSeconds &&
+                            nextIndex < segments.length &&
+                            localTime > localEnd - transitionSeconds
+                        const fadeOut = fadingOut
+                            ? Math.max(0, (localEnd - localTime) / transitionSeconds)
+                            : 1
+                        if (fadingOut && preparedNextIndex !== nextIndex) {
+                            preparedNextIndex = nextIndex
+                            const nextVideo = videos[nextIndex]
+                            nextVideo.pause()
+                            await new Promise((resolve, reject) => {
+                                nextVideo.addEventListener('seeked', resolve, { once: true })
+                                nextVideo.addEventListener('error', reject, { once: true })
+                                nextVideo.currentTime = segments[nextIndex].start
+                            })
+                            await nextVideo.play()
+                        }
+                        await seeked
+                        if (video.paused) await video.play()
+                        ctx.fillStyle = '#08090b'
+                        ctx.fillRect(0, 0, canvas.width, canvas.height)
+                        drawClip(video, fadeOut)
+                        if (fadingOut) {
+                            const nextVideo = videos[nextIndex]
+                            const nextLocal = elapsed - offsets[nextIndex]
+                            if (nextVideo.readyState >= 2)
+                                drawClip(nextVideo, Math.min(1, nextLocal / transitionSeconds))
+                        }
+                        drawCard(segment, fadeOut)
+                        status.textContent = `Aufnahme: ${Math.min(100, Math.floor((elapsed / cursor) * 100))} %`
+                        requestAnimationFrame(frame)
+                    }
+                    requestAnimationFrame(frame)
+                    await finished
+                    for (const video of videos) video.pause()
+                    const blob = new Blob(chunks, { type: mimeType })
+                    const link = document.createElement('a')
+                    link.href = URL.createObjectURL(blob)
+                    link.download = 'showcase.webm'
+                    link.click()
+                    status.textContent = 'Aufnahme fertig. Die Datei wird gespeichert …'
+                } catch (error) {
+                    status.textContent = `Fehler: ${error.message}`
+                    throw error
+                }
+            }
+        </script>
+    </body>
+</html>
