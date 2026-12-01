@@ -30,3 +30,9 @@
 
 - [x] 6.1 Run `npm install`, the relevant documentation and link checks, `npm test`, and `npm run lint`; investigate failures and record the results.
 - [x] 6.2 Review the tutorial against the current beta coverage catalogue and document any remaining limitations or verification gaps.
+
+## 7. Persistent Zone walkthrough
+
+- [x] 7.1 Add illustrated German instructions for the editable Pandämonium profile, including authoring, a successful cast, movement resistance, and the remaining GM action.
+- [x] 7.2 Verify against Foundry API docs (v14). Capture the current Item editor in an isolated Foundry world. Reuse the verified Pandämonium scene result and preserve raw captures and annotation coordinates.
+- [x] 7.3 Check the new links, alt text and callout placement. Record the runtime evidence and any separately observed UI mismatch.

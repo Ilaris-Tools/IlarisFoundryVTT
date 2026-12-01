@@ -9,3 +9,10 @@
 - Existing E2E-027 editor regression coverage: all 15 cases passed.
 - The original screenshots and reproducible annotation manifest are under `docs/assets/pre-effect-tutorials/`; `utils/tutorial-annotations/README.md` documents regeneration.
 - Unit tests: 109 suites and 1,506 tests passed with E2E and the isolated `.tmp` system copy excluded from Jest discovery. `npm run lint` passed. Local documentation links and screenshot manifest were checked.
+
+## Additional Zone walkthrough
+
+- `zone-authoring.spec.ts` passed on the isolated v14 E2E baseline at port 30152. It imported an editable Pandämonium copy, checked the visible shape, placement, triggers and GE 16, verified that a changed radius survived reopening, and deleted its copy.
+- The scene result comes from the verified Pandämonium capture in the separate showcase world. It shows the two-step outline, native grid coverage and the GE prompt from a real cast and subsequent Token movement. The moved Region persisted after reload. The E2E-041 regression separately verified the failed movement marker and that no automatic Token repositioning occurs.
+- Five screenshots were annotated and visually checked. The German walkthrough explains the existing editor hint about stopping movement, which overstates the implemented behavior. The journal and game mechanics were outside this extension.
+- Local image links, screenshot manifest and strict OpenSpec validation passed.

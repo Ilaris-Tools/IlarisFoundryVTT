@@ -1,6 +1,6 @@
 # Pre-Effects Schritt für Schritt anlegen
 
-Diese Übungen zeigen den aktuellen Weg im Zauber-Item-Blatt: vom bearbeitbaren Beispiel über **Automatisierung** bis zum Zaubern und Prüfen des Ergebnisses. Alle drei Zauber und ihre Regeltexte sind ausdrücklich **frei erfundene Übungsbeispiele**. Sie sind keine offiziellen Ilaris-Regeln und sollen keine Aussage über die Automatisierung eines gleichnamigen Kompendiumzaubers treffen.
+Diese Übungen zeigen den aktuellen Weg im Zauber-Item-Blatt: vom bearbeitbaren Beispiel über **Automatisierung** bis zum Zaubern und Prüfen des Ergebnisses. Die Zauber und Regeltexte der ersten drei Übungen sind frei erfunden. Die vierte Übung verwendet eine bearbeitbare Kopie des Kompendiumzaubers **Pandämonium**.
 
 Die Bedienung folgt dem sichtbaren Item-Blatt. Felder speichern ihre Änderungen automatisch; ein eigener Speichern-Knopf für den Pre-Effect ist nicht nötig. Schließe das Item-Blatt und öffne es erneut, um zu prüfen, dass die Werte erhalten blieben. Warte nach einer Eingabe kurz, bevor du das Blatt schließt.
 
@@ -138,12 +138,46 @@ Prüfe nach dem erneuten Öffnen die gespeicherten Werte in den Ansichten oben: 
 
 **Grenze der Übung:** Die beiden Marker sind Hinweis-Effekte. Sie dokumentieren das Ergebnis, verändern aber für sich allein weder Werte noch Verhalten des Ziels. Soll eine Hausregel bei Erfolg oder Misserfolg mechanische Folgen haben, muss dafür eine passende unterstützte Wirkung konfiguriert und separat überprüft werden. Die Widerstandsprobe ist an diese Widerstandswirkung gebunden; füge keinen unabhängigen Schaden hinzu, der nicht Teil der Übungsregel ist.
 
+## Übung 4: Bleibende Zone mit Pandämonium
+
+Importiere **Pandämonium** aus dem Zauberkompendium als bearbeitbare Kopie in die Welt. Öffne das Zauberblatt und klappe unter **Automatisierung** die Karte **Zone** auf. Bei einem eigenen Zauber ohne Zonenprofil legst du diese Karte mit **+ Zone hinzufügen** an. Die Kopie bringt Pandämoniums Schadenswirkung und den Filter für **Unheilig** bereits mit.
+
+### Form, Platzierung und Auslöser
+
+1. Stelle unter **Form und Größe** einen **Kreis** mit **Länge/Radius 2** ein. Das ist der Grundradius in Szeneneinheiten. Für den Test lässt du **Mächtige Magie** aus.
+2. Wähle unter **Platzierung** **Frei platzierbar** und **Reichweite 16**. Der Radius bestimmt die Größe der Zone, die Reichweite begrenzt den Abstand ihres Mittelpunkts zur zaubernden Figur.
+3. Lass den **Lebenszyklus** auf **Bleibend** und übernimm die Dauer aus der Vorlage. Unter **Auslöser** sind **Beim Erzeugen auslösen** und **Beim Betreten auslösen** aktiv. Sie nehmen Figuren auf, die beim Erzeugen bereits in der Zone stehen oder später hineingehen. Der übernommene Schadenseffekt verursacht seinen Schaden pro Initiativephase. Die Aktivierung beim Betreten bedeutet hier keinen zusätzlichen Schadenswurf bei jedem Bewegungsschritt.
+
+![Zonenprofil von Pandämonium mit Kreis und Grundradius 2.](assets/pre-effect-tutorials/zone-shape.png)
+
+![Platzierung mit freier Verankerung und Reichweite 16.](assets/pre-effect-tutorials/zone-placement.png)
+
+![Auslöser mit Häkchen bei Erzeugen und Betreten.](assets/pre-effect-tutorials/zone-triggers.png)
+
+### Bewegungswiderstand konfigurieren
+
+4. Aktiviere unter **Bewegungswiderstand** das Feld **Betreten erfordert eine Probe**. Wähle **GE** und **Schwierigkeit 16**. Pandämonium fordert diese Probe bei Bewegung in die Zone, darin oder aus ihr heraus an. Die Probe betrifft die **Bewegung**. Der periodische Schaden wird getrennt davon abgewickelt.
+
+![Bewegungswiderstand ist aktiviert. GE und Schwierigkeit 16 sind ausgewählt.](assets/pre-effect-tutorials/zone-movement.png)
+
+Schließe das Zauberblatt und öffne es erneut. Kontrolliere Radius, Auslöser und GE 16. Verwende dann die bearbeitete Kopie auf deiner Testfigur.
+
+### Zaubern und auf der Karte prüfen
+
+5. Wähle den Token der zaubernden Figur und öffne den Zauberdialog. Klicke **Zone platzieren** und setze den Kreis in Reichweite. Wirke den Zauber anschließend erfolgreich. Auf einem Raster zeigen die farbigen Felder, welche Felder Foundry zur Zone zählt. Der Kreisrand zeigt den Radius.
+6. Bewege einen zweiten Token **ohne Unheilig** in die Zone oder darin. Im Chat erscheint **Widerstand leisten (GE)**. Für den periodischen Schaden kannst du zusätzlich im Encounter die nächste passende Initiativephase abwarten.
+7. Bei misslungener GE-Probe entscheidet die Spielleitung über die Bewegung und setzt den Token gegebenenfalls zurück. Der Hinweis im Editor kann den Eindruck erwecken, dass die Bewegung automatisch gestoppt wird. In der Beta bleibt die tatsächliche Korrektur der Tokenposition manuell.
+
+![Pandämonium auf der Szene. Der Zwei-Schritt-Kreis und die violett markierten Felder sind gleichzeitig sichtbar. Rechts steht die Aufforderung zur GE-Probe.](assets/pre-effect-tutorials/zone-result.png)
+
+**Tipp:** Die Spielleitung kann die bereits platzierte Zone mit den Regionswerkzeugen auswählen und verschieben. Danach gilt die neue Position. Das Verschieben der Zone und das Bewegen einer Figur sind zwei eigene Schritte.
+
 ## Bilder und Aktualisierung
 
 Die Bilddateien liegen unter `docs/assets/pre-effect-tutorials/`; die Rohaufnahmen sind im Unterordner `raw/` abgelegt. Nummerierte Umrandungen und Pfeile sollen auch ohne Farberkennung verständlich sein. Schreibe den Alternativtext anhand der tatsächlichen Aufnahme um, wenn deren Inhalt abweicht.
 
 Für nachvollziehbare spätere Aktualisierungen müssen die Rohaufnahmen und die Schritte zur Annotation zusammen mit Versions- und Fixture-Angaben erhalten bleiben. Verwende dafür eine isolierte Testwelt ohne private Nutzerdaten. Prüfe nach einer Änderung an Item-Blatt oder Verhalten alle Schritte und Bilder erneut. Führe keine Aussage über ein nicht sichtbares Feld oder eine nicht getestete Wirkung allein aus einem Screenshot ab.
 
-Die aktuellen Aufnahmen entstanden mit Foundry VTT 14.363 und Ilaris 14.1.0 in einer isolierten Kopie der E2E-Welt. Die erfundenen Übungszauber werden von den Tests unter `e2e/cases/e2e-tutorial-authoring/` beziehungsweise `e2e/cases/e2e-080-pre-effect-tutorials/` auf eigens angelegten Übungsfiguren erzeugt und nach dem Test wieder entfernt. Die Datei `docs/assets/pre-effect-tutorials/annotations.json` enthält die Markierungen; `utils/tutorial-annotations/README.md` beschreibt, wie sie aus den Rohbildern neu erzeugt werden.
+Die Aufnahmen entstanden in isolierten Foundry-v14-Welten. Die Tests unter `e2e/cases/e2e-tutorial-authoring/` und `e2e/cases/e2e-080-pre-effect-tutorials/` legen ihre Übungsdokumente selbst an und räumen sie danach auf. `zone-authoring.spec.ts` erfasst das Pandämonium-Profil, die Kartenansicht stammt aus dem Pandämonium-Durchlauf der Vorführwelt. `annotations.json` und `annotations-zones.json` enthalten die Markierungen. Die Anleitung in `utils/tutorial-annotations/README.md` beschreibt, wie sie aus den Rohbildern neu erzeugt werden.
 
 Weitere Hinweise zu unterstützten und manuellen Folgen stehen im [Beta-Leitfaden](pre-effect-beta-guide.md), in der [Beta-Liste](pre-effect-beta.md) und in der In-Game-Kurzübersicht **Zauber, Liturgien & Pre-Effects**.

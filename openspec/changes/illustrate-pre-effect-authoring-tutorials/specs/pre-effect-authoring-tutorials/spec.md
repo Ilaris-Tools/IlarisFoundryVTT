@@ -2,7 +2,7 @@
 
 ### Requirement: Illustrated Pre-Effect authoring walkthroughs
 
-The project SHALL provide discoverable German tutorials that guide an author from an editable spell Item through configuration, persistence verification and a visible cast for instant damage, a timed Actor buff, and a resistance check with separate success and failure outcomes. The tutorials SHALL identify target, trigger, duration and relevant effect values, clearly label any simplified example, describe expected results and indicate any remaining manual rule. The examples SHALL be verified against the actual current [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) sheet and [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) behavior after the review list is completed.
+The project SHALL provide discoverable German tutorials that guide an author from an editable spell Item through configuration, persistence verification and a visible cast for instant damage, a timed Actor buff, a resistance check with separate success and failure outcomes, and a persistent Zone. The tutorials SHALL identify target, trigger, duration and relevant effect values, clearly label any simplified example, describe expected results and indicate any remaining manual rule. The examples SHALL be verified against the actual current [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) sheet and [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) behavior after the review list is completed.
 
 #### Scenario: New author follows the instant damage example
 
@@ -21,6 +21,13 @@ The project SHALL provide discoverable German tutorials that guide an author fro
 - **WHEN** an author follows the resistance tutorial
 - **THEN** the tutorial SHALL show the selected resistance and separately explain and verify the success and failure results
 - **AND** it SHALL not attach independent damage to an unrelated resistance test
+
+#### Scenario: Author configures a persistent Zone
+
+- **WHEN** an author follows the Pandämonium walkthrough using an editable [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html) copy
+- **THEN** the illustrated steps SHALL identify shape, radius, placement range, duration, entry and creation triggers, and movement resistance
+- **AND** the placed [Region](https://foundryvtt.com/api/v14/classes/foundry.canvas.placeables.Region.html) SHALL be shown with its circle outline, affected cells, and movement prompt
+- **AND** the walkthrough SHALL distinguish the independent periodic damage from the movement check and manual Token repositioning
 
 ### Requirement: Screenshots explain actual controls accessibly
 
