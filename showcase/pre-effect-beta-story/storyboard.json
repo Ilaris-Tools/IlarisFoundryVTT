@@ -1,0 +1,90 @@
+{
+  "transitionSeconds": 0,
+  "segments": [
+    {
+      "clip": "sources/intro.webm",
+      "start": 7,
+      "end": 12,
+      "text": "Pre-Effects Beta",
+      "subtitle": "Zauber in Aktion"
+    },
+    {
+      "clip": "sources/tlaluc.webm",
+      "start": 17,
+      "end": 21,
+      "text": "Tlalucs Odem Pestgestank",
+      "subtitle": "Ein Zauber trifft die zweite Figur"
+    },
+    {
+      "clip": "sources/tlaluc.webm",
+      "start": 21.5,
+      "end": 29,
+      "text": "Zone ausrichten",
+      "subtitle": "Den Kegel auf das Ziel drehen"
+    },
+    {
+      "clip": "sources/tlaluc.webm",
+      "start": 33,
+      "end": 38.5,
+      "text": "Widerstand leisten",
+      "subtitle": "Die Widerstandsprobe erscheint im Chat"
+    },
+    {
+      "clip": "sources/tlaluc.webm",
+      "start": 40,
+      "end": 46,
+      "text": "Zähigkeit gegen 16",
+      "subtitle": "Das Ziel legt eine Widerstandsprobe ab"
+    },
+    {
+      "clip": "sources/tlaluc.webm",
+      "start": 46,
+      "end": 50,
+      "text": "Die Probe misslingt",
+      "subtitle": "Der konfigurierte Effekt wird angewendet"
+    },
+    {
+      "clip": "sources/tlaluc.webm",
+      "start": 66,
+      "end": 70.5,
+      "text": "Alles im Überblick",
+      "subtitle": "Der Effekt erscheint auf dem Ziel"
+    },
+    {
+      "clip": "sources/tlaluc.webm",
+      "start": 74,
+      "end": 80,
+      "text": "Wirkung prüfen",
+      "subtitle": "Hier: −4 auf Proben",
+      "position": "top"
+    },
+    {
+      "clip": "sources/pandemonium.webm",
+      "start": 25,
+      "end": 33.5,
+      "text": "Pandämonium",
+      "subtitle": "Kreis und betroffene Felder"
+    },
+    {
+      "clip": "sources/pandemonium.webm",
+      "start": 36,
+      "end": 39.8,
+      "text": "Zonen bewegen",
+      "subtitle": "Die platzierte Zone verschieben"
+    },
+    {
+      "clip": "sources/pandemonium.webm",
+      "start": 47.5,
+      "end": 55,
+      "text": "Figuren bewegen",
+      "subtitle": "Die GE-Probe erscheint im Chat"
+    },
+    {
+      "clip": "sources/pandemonium.webm",
+      "start": 55,
+      "end": 60,
+      "text": "Pre-Effects Beta",
+      "subtitle": "Bewegung und manche Folgen bleiben manuell"
+    }
+  ]
+}

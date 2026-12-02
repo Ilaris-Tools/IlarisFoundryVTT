@@ -1,15 +1,16 @@
 # Pre-Effects beta showcase — working storyboard
 
-Local draft, 41 seconds. All footage comes from the isolated Foundry world; the examples show configured effects, not a promise that every spell is automated. Exact source ranges are recorded in `showcase/pre-effect-beta/storyboard.json`.
+The current 67-second cut follows one encounter in the isolated showcase world. Exact source ranges and captions live in [the editing storyboard](../../../showcase/pre-effect-beta-story/storyboard.json).
 
-| Approximate time | Picture                         | German overlay                                                 |
-| ---------------- | ------------------------------- | -------------------------------------------------------------- |
-| 0–4 s            | Placed example zone             | **Pre-Effects Beta** / Zauber und Liturgien in Aktion          |
-| 4–10 s           | Target selection                | **Ziele auswählen** / Ein Zauber für die gewählte Figur        |
-| 10–16 s          | Targeted spell dialog           | **Zauber wirken** / Ein Übungszauber stärkt den Mut            |
-| 16–22 s          | Resulting Actor effect          | **Wirkungen im Blick** / Der Effekt erscheint auf dem Ziel     |
-| 22–30 s          | Real zone and resistance prompt | **Zonen im Spiel** / Hier: Widerstandsprobe für ein Ziel       |
-| 30–36 s          | Actual effect editor            | **Selbst gestalten** / Effekte für eigene Zauber konfigurieren |
-| 36–41 s          | Example zone                    | **Pre-Effects Beta** / Manche Regeln bleiben manuell           |
+| Approximate time | Picture                                                                  | German overlay                                                          |
+| ---------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| 0–5 s            | The scene introduces both characters                                     | **Pre-Effects Beta** / Zauber in Aktion                                 |
+| 5–16.5 s         | Mira places and rotates Tlalucs' cone toward Ardo, then casts            | **Zone ausrichten** / Den Kegel auf das Ziel drehen                     |
+| 16.5–32 s        | The chat prompts for resistance. Ardo fails Zähigkeit against 16.        | **Widerstand leisten**, **Zähigkeit gegen 16**, **Die Probe misslingt** |
+| 32–42.5 s        | Ardo's Effects tab and effect details show the applied modifier          | **Alles im Überblick**, **Wirkung prüfen** / Hier: −4 auf Proben        |
+| 42.5–51 s        | Mira places Pandämonium. The circle and affected cells are both visible. | **Pandämonium** / Kreis und betroffene Felder                           |
+| 51–54.8 s        | The selected Zone shifts across the grid with its circle outline         | **Zonen bewegen** / Die platzierte Zone verschieben                     |
+| 54.8–62.3 s      | Ardo moves and the GE prompt appears in chat                             | **Figuren bewegen** / Die GE-Probe erscheint im Chat                    |
+| 62.3–67.3 s      | The final frame holds the scene and prompt                               | **Pre-Effects Beta** / Bewegung und manche Folgen bleiben manuell       |
 
-No music, voiceover, external footage or automatic publication. The footage uses Foundry and Ilaris assets visible in the isolated scene; any public release requires a separate rights check for those assets. The detailed [beta guide](../../../docs/pre-effect-beta-guide.md) and illustrated tutorial accompany the video rather than competing with it.
+The local preview is silent. The detailed [beta guide](../../../docs/pre-effect-beta.md) and illustrated tutorial accompany the video. Any public release requires a rights check for the visible Foundry and Ilaris assets.

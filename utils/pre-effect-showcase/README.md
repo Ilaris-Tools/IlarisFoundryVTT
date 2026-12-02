@@ -1,6 +1,6 @@
 # Pre-Effect Showcase compositor
 
-Creates a 1280 × 720, 30 fps VP8 WebM from local video clips and a JSON storyboard. It uses the installed Playwright Chromium and browser `canvas.captureStream()` / `MediaRecorder`; it downloads no assets and does not need FFmpeg. The final file gets an EBML duration entry so players can display its runtime and seek accurately. Output length must be 35–45 seconds.
+Creates a 1280 × 720, 30 fps VP8 WebM from local video clips and a JSON storyboard. It uses the installed Playwright Chromium and browser `canvas.captureStream()` / `MediaRecorder`; it downloads no assets and does not need FFmpeg. The final file gets an EBML duration entry so players can display its runtime and seek accurately. Output length must be 35–120 seconds.
 
 ## Run
 
@@ -52,6 +52,6 @@ The output argument is optional; by default the WebM is saved beside the storybo
 }
 ```
 
-The sample timing above is illustrative; replace every clip path with a real recording and choose available in/out points. The sum of selected durations, minus `transitionSeconds` for each join, must be 35–45 seconds. Set `transitionSeconds` to `0` to cut directly. Crossfades can be up to 2 seconds. Text is optional and appears in a dark translucent lower title card; use `subtitle` for a smaller second line. Clips must be WebM or MP4, and all paths must stay inside the storyboard folder. The renderer checks file paths, timing, duration and clip in-points before rendering, then checks the selected out-points against each clip's actual duration in Chromium.
+The sample timing above is illustrative; replace every clip path with a real recording and choose available in/out points. The sum of selected durations, minus `transitionSeconds` for each join, must be 35–120 seconds. Set `transitionSeconds` to `0` to cut directly. Crossfades can be up to 2 seconds. Text is optional and appears in a dark translucent lower title card; use `subtitle` for a smaller second line. Clips must be WebM or MP4, and all paths must stay inside the storyboard folder. The renderer checks file paths, timing, duration and clip in-points before rendering, then checks the selected out-points against each clip's actual duration in Chromium.
 
 The render runs in real time, so a 40-second video takes about 40 seconds. The script saves the completed WebM to the requested output path. A segment can set `"position": "top"` to move its title card above the controls; the default is `"bottom"`.

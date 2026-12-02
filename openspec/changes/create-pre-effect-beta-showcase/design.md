@@ -1,6 +1,6 @@
 ## Context
 
-The video is a short feature overview for the beta. The separate illustrated tutorial change supplies detailed instructions. The existing Playwright setup supports browser recording, but its normal test configuration is not a finished video-production workflow.
+The first 41-second draft established the recording and editing path but used a generic test scene and unrelated exercises. The requested revision is a single visual story with two identifiable characters, a deliberately designed world, Tlalucs Odem Pestgestank and Pandämonium. The separate illustrated tutorial provides detailed instructions. Existing capture tooling and the draft remain useful starting points; neither proves the new sequence.
 
 ## Goals / Non-Goals
 
@@ -10,15 +10,17 @@ The video is a short feature overview for the beta. The separate illustrated tut
 
 ## Decisions
 
-1. Target approximately 35–45 seconds, adjusting for readability. Suggested sequence: opening title; targeted cast and actor effect; zone or Ignisphaero sphere with its real result; a short authoring view; beta title and limitation notice. Choose the scene setup against the actual current implementation, not staged or invented results.
-2. Record discrete, repeatable clips at a consistent viewport in an isolated Foundry world using Playwright where practical. Finalize the browser context so the recording is written. Do not modify the user's current test world. Make example names and rolls readable, and avoid private information.
-3. Edit clips into a single video with brief overlays, deliberate pauses, modest pans or crops, and restrained cuts. If shown, explosion range and outcomes must correspond to actual behavior. Avoid text that suggests all spells or rules are automated. Include a visible beta notice and point to the guide in accompanying handoff text.
-4. Check available tooling before choosing output encoding. Playwright can produce WebM; deliver a widely playable final format supported by the available toolchain and document any conversion and asset locations. Retain the capture script, storyboard, overlay timings, and editable sources where practical. No unsupported promise of audio or a specific encoder.
-5. Review the final rendered file for playback, legibility at normal viewing size, factual accuracy, and timing; verify each scene in a real Foundry runtime. Use only assets and optional audio that can be shared with the video, with attribution where required.
+1. Build a visually coherent isolated showcase world: an atmospheric, readable scene background, appropriate grid, two recognisable character portraits and matching tokens with good contrast. Verify permissions and attribution for any assets and document their origin; generated assets are acceptable. Never overwrite the user's world. Keep scene, token and document setup reproducible through documented Foundry APIs.
+2. The opening gameplay sequence follows actor one casting **Tlalucs Odem Pestgestank**: show the cone placement and rotation toward actor two, the actual cast and chat resistance request, then the target's failed **Zähigkeit** check. Show the resulting -4 all-roll modifier and duration on actor two in the Effects tab. Make the failure reproducible for recording without misrepresenting a test roll as a normal random outcome.
+3. Continue in the same scene with **Pandämonium**: place its zone, visibly move the already placed zone, then move a token in relation to it and show the actual movement-related GE check/prompt. Verify the repositioned zone's persisted geometry, and distinguish manually moving a zone from manually moving a token and the system's automatic prompts. Any remaining non-automated consequences are explained briefly. Verify the applicable trigger and do not depict a failed result or extra automation that did not occur.
+4. Use short German captions, a coherent opening and a beta/manual-limits ending; edit as one encounter with clear visual continuity. Allow a longer runtime than the former 35–45 second goal if needed to make placement, checks and the Effects tab comprehensible. An editor glimpse is optional, not a substitute for gameplay.
+5. Record repeatable clips at a consistent viewport in the isolated showcase world using Playwright where practical, with actual UI actions and result assertions. Finalize the browser context so video is written. Keep the existing user's world and previous draft intact; avoid private data.
+6. Reuse the existing browser-based WebM compositor where practical; update its fixed 35–45 second validation if the storyboard needs more time. Deliver a playable local video with the world setup, scripts, storyboard, source clips and asset provenance. No music, voiceover or publication is required.
+7. Review the complete export at normal viewing size for pacing, legibility and factual accuracy, verify every depicted result in Foundry, and document source-asset rights before any eventual public release.
 
 ## API Surface
 
-Capture should operate the normal UI. If setup needs document APIs, verify [Actor](https://foundryvtt.com/api/classes/foundry.documents.Actor.html), [Item](https://foundryvtt.com/api/classes/foundry.documents.Item.html), and [MeasuredTemplate](https://foundryvtt.com/api/classes/foundry.documents.MeasuredTemplate.html) in the current v14 documentation and prefer existing system fixtures and documented `foundry.utils.*` helpers. No new Hooks are expected. [Playwright video recording](https://playwright.dev/docs/videos) requires closing the context to finalize video.
+Capture should operate the normal UI. If setup needs document APIs, verify [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html), [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html), [Scene](https://foundryvtt.com/api/v14/classes/foundry.documents.Scene.html), [TokenDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.TokenDocument.html), and [RegionDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.RegionDocument.html) in the v14 documentation and prefer existing fixtures and [foundry.utils helpers](https://foundryvtt.com/api/v14/modules/foundry.utils.html). No new Hooks are expected. [Playwright video recording](https://playwright.dev/docs/videos) requires closing the context to finalize video.
 
 ## Testing Strategy
 

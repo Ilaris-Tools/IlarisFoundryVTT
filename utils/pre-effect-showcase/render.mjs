@@ -69,8 +69,8 @@ if (transitionSeconds && clips.some((clip) => clip.end - clip.start <= transitio
 const duration =
     clips.reduce((total, clip) => total + clip.end - clip.start, 0) -
     transitionSeconds * Math.max(0, clips.length - 1)
-if (duration < 35 || duration > 45)
-    throw new Error(`Rendered runtime must be 35–45 seconds (currently ${duration.toFixed(1)}s).`)
+if (duration < 35 || duration > 120)
+    throw new Error(`Rendered runtime must be 35–120 seconds (currently ${duration.toFixed(1)}s).`)
 
 const clipRealPaths = await Promise.all(
     storyboard.segments.map(async (segment) => realpath(resolve(root, segment.clip))),
