@@ -17,6 +17,7 @@ import { registerConcentrationLifecycle } from './concentration-lifecycle.js'
 import { registerZoneLifecycleHooks } from '../combat/zones/zone-lifecycle.js'
 import { registerZoneAdministrationHooks } from '../combat/zones/zone-administration-hooks.js'
 import { registerZoneInspectionHooks } from '../combat/zones/zone-inspection.js'
+import { registerZoneCircleOutlineHooks } from '../combat/zones/zone-circle-outline.js'
 import {
     registerSummonDominationResolutionListener,
     releaseSummonedCreatureBoundResource,
@@ -51,6 +52,7 @@ Hooks.once('init', () => {
     registerZoneLifecycleHooks()
     registerZoneAdministrationHooks()
     registerZoneInspectionHooks()
+    registerZoneCircleOutlineHooks()
     registerSummonDominationResolutionListener()
     registerSpellSphereDetonation()
 })

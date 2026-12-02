@@ -135,6 +135,15 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
                     preEffects: spell.system.preEffects,
                 })) as any
                 if (!region) throw new Error('Pandämonium-Region wurde nicht erzeugt.')
+                const renderedRegion = canvas.regions?.get(region.id) as any
+                if (!renderedRegion) throw new Error('Pandämonium-Region ist nicht gerendert.')
+                const outline = renderedRegion.getChildByName('ilaris-zone-circle-outline')
+                const outlineBounds = outline?.getLocalBounds()
+                const circleDisplay = {
+                    outlineRadiusMatches:
+                        Math.abs((outlineBounds?.width ?? 0) - 2 * region.shapes[0].radius) < 10,
+                    highlightMode: region.highlightMode,
+                }
                 const ownership = region.flags?.Ilaris?.zone
                 const normalDot = Array.from(normalToken.actor.effects ?? []).find(
                     (effect: any) => effect.flags?.ilaris?.zoneRegionId === region.id,
@@ -198,6 +207,7 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
                     dotRemaining: Array.from(normalToken.actor.effects ?? []).some(
                         (effect: any) => effect.flags?.ilaris?.zoneRegionId === region.id,
                     ),
+                    circleDisplay,
                     notices: game.messages.contents.filter((message: any) =>
                         message.content.includes('Bewegungsursprung'),
                     ).length,
@@ -223,5 +233,99 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
         expect(result.notices).toBe(1)
         expect(result.markerRemaining).toBe(false)
         expect(result.dotRemaining).toBe(false)
+        expect(result.circleDisplay).toEqual({
+            outlineRadiusMatches: true,
+            highlightMode: 'coverage',
+        })
+    })
+
+    test('draws only visible Ilaris circles on hex and gridless scenes', async ({ page }) => {
+        const fixture = await page.evaluate(async () => {
+            const sceneData = {
+                name: 'E2E circle outline display',
+                width: 1200,
+                height: 1000,
+                grid: { type: CONST.GRID_TYPES.HEXODDR, size: 100, distance: 1 },
+            }
+            const originalSceneId = canvas.scene.id
+            const scene = await Scene.create(sceneData)
+            return { originalSceneId, sceneId: scene.id }
+        })
+        try {
+            const ids = await page.evaluate(async ({ sceneId }) => {
+                const scene = game.scenes.get(sceneId)
+                await scene.view()
+                const { createZoneRegionData } =
+                    await import('/systems/Ilaris/scripts/combat/zones/zone-region-adapter.js')
+                const placement = { x: 550, y: 450, direction: 0 }
+                const flags = { Ilaris: { zoneDraft: { ownerUserId: game.user.id } } }
+                const circle = createZoneRegionData({ shape: 'circle', distance: 2 }, placement, {
+                    flags,
+                    grid: scene.grid,
+                })
+                const cone = createZoneRegionData(
+                    { shape: 'cone', distance: 2, angle: 90 },
+                    placement,
+                    { flags, grid: scene.grid },
+                )
+                const [circleDoc, coneDoc] = await scene.createEmbeddedDocuments('Region', [
+                    { ...circle, name: 'Circle under test' },
+                    { ...cone, name: 'Cone comparison' },
+                ])
+                return { circle: circleDoc.id, cone: coneDoc.id }
+            }, fixture)
+            const readDisplay = () =>
+                page.evaluate(({ circle, cone }) => {
+                    const outlineWidth = (id: string) =>
+                        canvas.regions
+                            .get(id)
+                            ?.getChildByName('ilaris-zone-circle-outline')
+                            ?.getLocalBounds().width ?? 0
+                    return {
+                        gridless: canvas.grid.isGridless,
+                        hex: canvas.grid.isHexagonal,
+                        circleDrawn: outlineWidth(circle) > 400,
+                        coneDrawn: outlineWidth(cone) > 0,
+                    }
+                }, ids)
+            await expect.poll(readDisplay).toEqual({
+                gridless: false,
+                hex: true,
+                circleDrawn: true,
+                coneDrawn: false,
+            })
+            await page.evaluate(async ({ sceneId }) => {
+                await game.scenes.get(sceneId).update({ 'grid.type': CONST.GRID_TYPES.GRIDLESS })
+            }, fixture)
+            await expect.poll(readDisplay).toEqual({
+                gridless: true,
+                hex: false,
+                circleDrawn: true,
+                coneDrawn: false,
+            })
+            await page.evaluate(
+                async ({ circle, sceneId }) => {
+                    await game.scenes.get(sceneId).regions.get(circle).update({
+                        visibility: CONST.REGION_VISIBILITY.LAYER,
+                    })
+                },
+                { circle: ids.circle, sceneId: fixture.sceneId },
+            )
+            await page
+                .locator('#scene-controls button.layer[data-control="tokens"]')
+                .first()
+                .click()
+            await expect.poll(readDisplay).toEqual({
+                gridless: true,
+                hex: false,
+                circleDrawn: false,
+                coneDrawn: false,
+            })
+        } finally {
+            await page.evaluate(async ({ originalSceneId, sceneId }) => {
+                await game.scenes.get(originalSceneId).view()
+                await game.scenes.get(sceneId)?.delete()
+            }, fixture)
+        }
     })
 })

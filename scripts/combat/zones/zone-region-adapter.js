@@ -1,3 +1,5 @@
+import { showZoneCirclePlacementOutline } from './zone-circle-outline.js'
+
 function centerOf(token) {
     const center = token?.center
     if (Number.isFinite(center?.x) && Number.isFinite(center?.y)) return center
@@ -221,6 +223,7 @@ export async function placeZonePreview(profile, casterToken, { rangeBonus = 0 } 
     const region = await canvas.regions.placeRegion(initialData, {
         create: false,
         allowRotation: !lockOrigin,
+        onChange: profile.shape === 'circle' ? showZoneCirclePlacementOutline : undefined,
         preConfirm: ({ shape }) => {
             if (validateZonePlacement(profile, casterToken, shape, rangeBonus, canvas.grid))
                 return true
