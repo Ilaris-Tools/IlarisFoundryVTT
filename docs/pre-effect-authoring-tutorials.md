@@ -1,12 +1,12 @@
 # Pre-Effects Schritt für Schritt anlegen
 
-Diese Übungen zeigen den aktuellen Weg im Zauber-Item-Blatt: vom bearbeitbaren Beispiel über **Automatisierung** bis zum Zaubern und Prüfen des Ergebnisses. Die Zauber und Regeltexte der ersten drei Übungen sind frei erfunden. Die vierte Übung verwendet eine bearbeitbare Kopie des Kompendiumzaubers **Pandämonium**.
+Diese Übungen zeigen den aktuellen Weg im Zauber- und Liturgieblatt: vom bearbeitbaren Beispiel über **Automatisierung** bis zum Wirken und Prüfen des Ergebnisses. Die Zauber und Regeltexte der ersten drei Übungen sind frei erfunden. Ab Übung 4 arbeitest du mit bearbeitbaren Kompendiumkopien.
 
 Die Bedienung folgt dem sichtbaren Item-Blatt. Felder speichern ihre Änderungen automatisch; ein eigener Speichern-Knopf für den Pre-Effect ist nicht nötig. Schließe das Item-Blatt und öffne es erneut, um zu prüfen, dass die Werte erhalten blieben. Warte nach einer Eingabe kurz, bevor du das Blatt schließt.
 
 Ein Beta-Stand beschreibt die geprüfte Kompendiumvorlage. Er bestätigt nicht die Konfiguration einer bearbeiteten Kopie oder Hausregel. Entscheidend ist, was beim konkreten Item unter **Automatisierung** eingetragen ist. Eine Marker-Anzeige informiert über einen Zustand, sie erzwingt für sich allein keine Regelwirkung. Prüfe die [Beta-Liste aller Zauber und Liturgien](pre-effect-beta.md), den [Beta-Leitfaden](pre-effect-beta-guide.md) und die bestehende In-Game-Kurzübersicht **Übersicht: Zauber, Liturgien & Pre-Effects** für itembezogene Grenzen und weitere Hintergründe.
 
-> **In Foundry:** Die vier bebilderten Übungen stehen auch im Kompendium **Kurzübersichten** im Journal **Übersicht: Zauber, Liturgien & Pre-Effects**. Nummerierte Markierungen sind im Text erklärt und jedes Bild hat einen Alternativtext.
+> **In Foundry:** Alle sieben bebilderten Übungen stehen auch im Kompendium **Kurzübersichten** im Journal **Übersicht: Zauber, Liturgien & Pre-Effects**. Nummerierte Markierungen sind im Text erklärt und jedes Bild hat einen Alternativtext.
 
 ## Übung 1: Sofortiger Schaden
 
@@ -171,6 +171,55 @@ Schließe das Zauberblatt und öffne es erneut. Kontrolliere Radius, Auslöser u
 ![Pandämonium auf der Szene. Der Zwei-Schritt-Kreis und die violett markierten Felder sind gleichzeitig sichtbar. Rechts steht die Aufforderung zur GE-Probe.](assets/pre-effect-tutorials/zone-result.png)
 
 **Tipp:** Die Spielleitung kann die bereits platzierte Zone mit den Regionswerkzeugen auswählen und verschieben. Danach gilt die neue Position. Das Verschieben der Zone und das Bewegen einer Figur sind zwei eigene Schritte.
+
+## Übung 5: Eine Kreatur beschwören
+
+Für **Herbeirufung des Feuers** wählst du beim Wirken ein passendes Feuerwesen. Das Ergebnis ist ein eigener Token auf der Szene.
+
+1. Importiere **Herbeirufung des Feuers** als bearbeitbare Zauberkopie. Prüfe unter **Ilaris-Einstellungen → Benutzte Kompendien**, ob ein Kreaturen-Kompendium wie **Ilaris.kreaturen** gewählt ist.
+2. Öffne im Zauberblatt **Automatisierung → Kreatur beschwören**. Wenn du das Beispiel auf einem eigenen Zauber nachbaust, lege den Baustein über **+ Automatisierung hinzufügen** an. Trage bei **Erlaubte Kreaturentypen** `elementar` ein. Lass die **Feste Kreaturenquelle** leer, damit die Auswahl im Zauberdialog erscheint. Die Vorlage lässt die Lebensdauer auf **Permanent**. Damit hat der Token hier keinen automatischen Ablauf nach Zauberdauer.
+
+![Pre-Effect Kreatur beschwören. Erlaubter Typ elementar, leere feste Quelle und permanente Lebensdauer.](assets/pre-effect-tutorials/creature-pre-effect.png)
+
+3. Schließe und öffne das Blatt erneut. Prüfe den Typ und die leere feste Quelle. Gib deiner Testfigur den Zauber und wähle ihren Token auf der Szene. Im Zauberdialog wählst du **elementar** und zum Beispiel **Feuerdschinn**. Wirke den Zauber erfolgreich und prüfe, ob der Kreatur-Token nahe der zaubernden Figur erscheint.
+
+![Zauberdialog mit dem Kreaturentyp elementar und dem Feuerdschinn aus dem Kreaturen-Kompendium.](assets/pre-effect-tutorials/creature-picker-fire.png)
+
+![Geöffnetes Kreaturblatt des beschworenen Feuerdschinns nach der erfolgreichen Herbeirufung.](assets/pre-effect-tutorials/creature-summon-result.png)
+
+**Am Spieltisch:** Die Spielleitung prüft für dieses Beispiel das passende Element, die Voraussetzungen und die Beherrschung. Die wirkende Person braucht die Berechtigung zum Erstellen von Tokens und beim ersten Import der Kreatur auch zum Erstellen von Akteuren. Die Journal-Seite **Kreaturen beschwören** erklärt die Rechte genauer.
+
+## Übung 6: Einen Gegenstand beschwören
+
+Mit **Segen der Heiligen Ardare** erhält der Empfänger das Schwert **Armalion** als neues Item. Es erscheint im Inventar.
+
+1. Importiere **Segen der Heiligen Ardare** als bearbeitbare Liturgiekopie. Öffne **Automatisierung → Gegenstand beschwören**. Bei einer eigenen Liturgie kannst du diesen Baustein über **+ Automatisierung hinzufügen** anlegen.
+2. Prüfe **Art: Waffe** und die Quelle **Armalion** aus dem Waffen-Kompendium. Wähle die Vorlage aus den Vorschlägen. Im gespeicherten Feld kann ihre Kompendium-ID stehen. Stelle unter **Auslöser und Dauer** **16 Initiativephasen** ein und lass **Sofortwirkung** ausgeschaltet. Schließe und öffne die Liturgie erneut und kontrolliere Quelle und Dauer.
+
+![Pre-Effect Gegenstand beschwören mit Quelltyp Waffe und der Kompendiumquelle für Armalion.](assets/pre-effect-tutorials/item-summon-pre-effect.png)
+
+3. Wirke die Liturgie erfolgreich auf den gewünschten Empfänger. Öffne dessen Charakterblatt und suche **Armalion** unter **Kampf → Nahkampfwaffen**. Der Eintrag ist eine eigene Kopie. Prüfe zusätzlich den zugehörigen Eintrag im **Effekte**-Reiter, der die Dauer verwaltet.
+
+![Charakterblatt nach der Beschwörung. Armalion ist als Nahkampfwaffe eingetragen.](assets/pre-effect-tutorials/item-summon-result.png)
+
+**Am Spieltisch:** Wenn du den zugehörigen Beschwörungseffekt beendest, verschwindet auch die beschworene Kopie. Für die automatische Dauerverwaltung braucht der Empfänger einen Encounter, der die Initiativephasen fortschreibt.
+
+## Übung 7: Einen Gegenstand verzaubern
+
+**Bannschwert** verändert eine vorhandene eigene Waffe. Für die Übung brauchst du eine profane Waffe mit **Reichweite 0** im Inventar der zaubernden Figur und ausreichend AsP für das Ritual.
+
+1. Importiere **Bannschwert** als bearbeitbare Zauberkopie. Öffne unter **Automatisierung** den Baustein **Gegenstand verändern**. Prüfe die erlaubten Waffentypen sowie **Bis Bindung gelöst wird**. Die Vorlage bindet **4 gAsP**.
+2. Prüfe die **Gegenstandsänderung** für den **Schadenstyp**. Bei **Neuer Schadenstyp** steht **Magisch**. Für einen eigenen Zauber kannst du diese Änderung mit **+ Gegenstandsänderung hinzufügen** einrichten. Schließe und öffne den Zauber erneut und prüfe die gespeicherten Werte.
+
+![Gegenstand verändern im Bannschwert-Pre-Effect mit Energiebindung und magischem Schadenstyp.](assets/pre-effect-tutorials/item-enchantment-pre-effect.png)
+
+3. Wähle die vorhandene Waffe im Zauberdialog unter **Waffe verzaubern** und wirke den Zauber erfolgreich. Öffne danach das Waffenblatt. Es zeigt als wirksamen Schadenstyp **Magisch**, den ursprünglichen Wert als **Grundwert** und die Verzauberung in der Verzauberungsliste.
+
+![Waffenblatt nach Bannschwert. Die Waffe zeigt Magisch als wirksamen Schadenstyp und behält den profanen Grundwert.](assets/pre-effect-tutorials/item-enchantment-result.png)
+
+4. Löse die Bindung über den Verzauberungseintrag. Prüfe, dass die Waffe im Inventar bleibt, wieder ihren Grundschadenstyp verwendet und die gebundene Energie freigegeben ist.
+
+**Am Spieltisch:** Die Spielleitung prüft die Voraussetzungen des Objektrituals. Der zusätzliche Bannungsbonus gilt nur im passenden Angriffskontext. Für diese Übung genügt die Kontrolle des Schadenstyps.
 
 ## Bilder und Aktualisierung
 

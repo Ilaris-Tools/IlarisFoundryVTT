@@ -79,6 +79,9 @@ test('the in-game quick reference contains illustrated tutorials and states curr
         'Übung 2: Zeitlich begrenzter Actor-Bonus',
         'Übung 3: Widerstandsprobe mit zwei unterschiedlichen Ausgängen',
         'Übung 4: Bleibende Zone mit Pandämonium',
+        'Übung 5: Eine Kreatur beschwören',
+        'Übung 6: Einen Gegenstand beschwören',
+        'Übung 7: Einen Gegenstand verzaubern',
     ])
     for (const page of tutorials) {
         const images = [

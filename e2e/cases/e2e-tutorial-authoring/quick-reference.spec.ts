@@ -59,8 +59,11 @@ test('packed quick reference renders the illustrated German tutorial in game', a
                 imageCount: 7,
             },
             { name: 'Übung 4: Bleibende Zone mit Pandämonium', imageCount: 5 },
+            { name: 'Übung 5: Eine Kreatur beschwören', imageCount: 3 },
+            { name: 'Übung 6: Einen Gegenstand beschwören', imageCount: 2 },
+            { name: 'Übung 7: Einen Gegenstand verzaubern', imageCount: 2 },
             { name: 'Widerstands-Proben', imageCount: 2 },
-            { name: 'Kreaturen beschwören', imageCount: 1 },
+            { name: 'Kreaturen beschwören', imageCount: 2 },
         ]
         for (const { name, imageCount } of illustratedPages) {
             const tutorialPage = await openPage(name)

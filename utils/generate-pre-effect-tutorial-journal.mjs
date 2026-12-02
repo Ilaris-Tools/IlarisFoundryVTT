@@ -14,7 +14,7 @@ const exercises = []
 
 for (const token of tokens) {
     if (token.type === 'heading' && token.depth === 2) {
-        const match = /^Übung ([1-4]): /.exec(token.text)
+        const match = /^Übung ([1-7]): /.exec(token.text)
         if (!match && exercises.length) break
         if (match) exercises.push({ number: Number(match[1]), title: token.text, tokens: [] })
         continue
@@ -22,8 +22,8 @@ for (const token of tokens) {
     exercises.at(-1)?.tokens.push(token)
 }
 
-if (exercises.map(({ number }) => number).join(',') !== '1,2,3,4') {
-    throw new Error('Expected four ordered tutorial exercises')
+if (exercises.map(({ number }) => number).join(',') !== '1,2,3,4,5,6,7') {
+    throw new Error('Expected seven ordered tutorial exercises')
 }
 
 const pages = exercises.map(({ number, title, tokens: exerciseTokens }) => {
@@ -60,7 +60,7 @@ const pages = exercises.map(({ number, title, tokens: exerciseTokens }) => {
 
 const [overview, ...references] = journal.pages.filter((page) => !page._id.startsWith(prefix))
 references.forEach((page, index) => {
-    page.sort = (index + 5) * 100000
+    page.sort = (index + pages.length + 1) * 100000
 })
 journal.pages = [overview, ...pages, ...references]
 const output = JSON.stringify(journal)
