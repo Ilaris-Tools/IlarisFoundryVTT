@@ -104,18 +104,18 @@
           "number": 5,
           "text": "Sichtbarer Kreisrand und markierte Rasterfelder.",
           "box": {
-            "x": 545,
-            "y": 372,
-            "width": 120,
-            "height": 35
+            "x": 540,
+            "y": 260,
+            "width": 50,
+            "height": 25
           },
           "badge": {
-            "x": 522,
-            "y": 349
+            "x": 513,
+            "y": 244
           },
           "arrow": {
-            "x": 545,
-            "y": 372
+            "x": 540,
+            "y": 260
           }
         },
         {

@@ -48,3 +48,14 @@ The authoring material SHALL distinguish the capabilities of the configured Item
 - **WHEN** an author adapts a spell with a marker or unimplemented rule clause
 - **THEN** the guide SHALL distinguish the actual automated consequence from the manual remainder
 - **AND** it SHALL not imply that a template's badge validates the edited house-rule Item
+
+### Requirement: The Foundry journal is a complete illustrated tutorial
+
+The bundled [JournalEntry](https://foundryvtt.com/api/v14/classes/foundry.documents.JournalEntry.html) SHALL include all four tutorials as [JournalEntryPage](https://foundryvtt.com/api/v14/classes/foundry.documents.JournalEntryPage.html) text pages with the full instruction text and system-local images. It SHALL retain the existing overview and reference pages.
+
+#### Scenario: Reader opens the compendium journal
+
+- **WHEN** a reader opens the bundled journal in Foundry
+- **THEN** the overview SHALL point to the four exercise pages in the journal contents
+- **AND** all tutorial images SHALL load from the installed system and have descriptive alt text
+- **AND** the exercises SHALL remain readable without visiting an external website

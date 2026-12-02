@@ -17,6 +17,8 @@
 
 ## UI and Illustration Acceptance
 
+The Foundry journal opens on the overview, with the four numbered exercises immediately after it and the resistance and summoning reference pages at the end. Generate the exercise HTML from the same German Markdown used online with `node utils/generate-pre-effect-tutorial-journal.mjs`, preserving stable embedded page IDs. Use the existing release package's `docs/assets/pre-effect-tutorials/` images. Images load from the system package and retain descriptive alt text. Existing separately imported world copies keep their content until the GM imports the new compendium version.
+
 The guide SHALL show the real German item sheet in its current order: identify the editable item and its standard fields, then the actual **Automatisierung** section, add controls, resulting card, relevant configuration fields and test result. Damage, buff and resistance examples each SHALL have their own images at configuration and verification steps. Highlight boxes/arrows SHALL point to the exact field, remain readable at document display size, and have a matching text explanation. Screenshots SHALL contain no private user/world data; images SHALL not imply controls or features absent from the actual UI. Use a current normal theme; no theme-specific product change is proposed.
 
 ## API Surface

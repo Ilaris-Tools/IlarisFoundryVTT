@@ -6,7 +6,7 @@ Die Bedienung folgt dem sichtbaren Item-Blatt. Felder speichern ihre Änderungen
 
 Ein Beta-Stand beschreibt die geprüfte Kompendiumvorlage. Er bestätigt nicht die Konfiguration einer bearbeiteten Kopie oder Hausregel. Entscheidend ist, was beim konkreten Item unter **Automatisierung** eingetragen ist. Eine Marker-Anzeige informiert über einen Zustand, sie erzwingt für sich allein keine Regelwirkung. Prüfe die [Beta-Liste aller Zauber und Liturgien](pre-effect-beta.md), den [Beta-Leitfaden](pre-effect-beta-guide.md) und die bestehende In-Game-Kurzübersicht **Übersicht: Zauber, Liturgien & Pre-Effects** für itembezogene Grenzen und weitere Hintergründe.
 
-> **Zu den Abbildungen:** Die Aufnahmen zeigen die tatsächliche Foundry-Oberfläche. Nummerierte Markierungen sind im Text erklärt; der Alternativtext beschreibt die gezeigte Ansicht auch ohne Bild.
+> **In Foundry:** Die vier bebilderten Übungen stehen auch im Kompendium **Kurzübersichten** im Journal **Übersicht: Zauber, Liturgien & Pre-Effects**. Nummerierte Markierungen sind im Text erklärt und jedes Bild hat einen Alternativtext.
 
 ## Übung 1: Sofortiger Schaden
 
@@ -173,6 +173,8 @@ Schließe das Zauberblatt und öffne es erneut. Kontrolliere Radius, Auslöser u
 **Tipp:** Die Spielleitung kann die bereits platzierte Zone mit den Regionswerkzeugen auswählen und verschieben. Danach gilt die neue Position. Das Verschieben der Zone und das Bewegen einer Figur sind zwei eigene Schritte.
 
 ## Bilder und Aktualisierung
+
+Nach Änderungen an den Übungsschritten erzeugt `node utils/generate-pre-effect-tutorial-journal.mjs` die passenden Journalseiten neu. Anschließend aktualisiert `npm run pack-all` das Kompendium.
 
 Die Bilddateien liegen unter `docs/assets/pre-effect-tutorials/`; die Rohaufnahmen sind im Unterordner `raw/` abgelegt. Nummerierte Umrandungen und Pfeile sollen auch ohne Farberkennung verständlich sein. Schreibe den Alternativtext anhand der tatsächlichen Aufnahme um, wenn deren Inhalt abweicht.
 

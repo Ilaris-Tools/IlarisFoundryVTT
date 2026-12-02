@@ -62,7 +62,7 @@ test('the in-game quick reference explains first creature import, reuse and Item
     expect(page.text.content).toMatch(/Waffen und Gegenstände.*Akteur.*bearbeiten/)
 })
 
-test('the in-game quick reference links authoring tutorials and states current automation limits', () => {
+test('the in-game quick reference contains illustrated tutorials and states current automation limits', () => {
     const journalPath = join(
         process.cwd(),
         'comp_packs',
@@ -72,9 +72,26 @@ test('the in-game quick reference links authoring tutorials and states current a
     )
     const journal = JSON.parse(readFileSync(journalPath, 'utf8'))
     const overview = journal.pages.find((page) => page._id === 'kurzprepage001').text.content
-    expect(overview).toContain(
-        'https://ilaris-tools.github.io/IlarisFoundryVTT/pre-effect-authoring-tutorials/',
-    )
+    expect(overview).toContain('Bebilderte Anleitung')
+    const tutorials = journal.pages.filter((page) => page.name.startsWith('Übung '))
+    expect(tutorials.map((page) => page.name)).toEqual([
+        'Übung 1: Sofortiger Schaden',
+        'Übung 2: Zeitlich begrenzter Actor-Bonus',
+        'Übung 3: Widerstandsprobe mit zwei unterschiedlichen Ausgängen',
+        'Übung 4: Bleibende Zone mit Pandämonium',
+    ])
+    for (const page of tutorials) {
+        const images = [
+            ...page.text.content.matchAll(
+                /<img src="systems\/Ilaris\/(docs\/[^"]+)" alt="[^"]+">/g,
+            ),
+        ]
+        expect(images.length).toBeGreaterThan(1)
+        for (const [, path] of images) {
+            const image = readFileSync(join(process.cwd(), path))
+            expect(image.subarray(1, 4).toString('ascii')).toBe('PNG')
+        }
+    }
     expect(overview).toContain('Dauer (Initiativephasen)')
     expect(overview).toContain('Sofortwirkung (direkter Schaden ohne bleibenden Effekt)')
     expect(overview).toContain('Eindrucksvoll I')

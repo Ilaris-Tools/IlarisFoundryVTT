@@ -36,3 +36,9 @@
 - [x] 7.1 Add illustrated German instructions for the editable Pandämonium profile, including authoring, a successful cast, movement resistance, and the remaining GM action.
 - [x] 7.2 Verify against Foundry API docs (v14). Capture the current Item editor in an isolated Foundry world. Reuse the verified Pandämonium scene result and preserve raw captures and annotation coordinates.
 - [x] 7.3 Check the new links, alt text and callout placement. Record the runtime evidence and any separately observed UI mismatch.
+
+## 8. In-game illustrated tutorial
+
+- [x] 8.1 Verify against Foundry API docs (v14). Add the four exercises with stable IDs and local images, retain the original pages, and document regeneration from the web tutorial.
+- [x] 8.2 Review the screenshots against the text. Correct misaligned callouts and regenerate the changed image from its raw recording.
+- [x] 8.3 Run `npm run pack-all` in the isolated copy. Verify every exercise and its images in the packed Foundry journal and check the existing reference content.

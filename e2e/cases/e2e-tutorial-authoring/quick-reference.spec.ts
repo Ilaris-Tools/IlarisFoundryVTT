@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test'
 import { assertE2EBaseline } from '../../shared/baseline'
 import { closeOpenApplications, createE2ESession } from '../../shared/fixtures/foundry'
 
-test('packed quick reference renders the German tutorial link', async ({ browser }) => {
+test('packed quick reference renders the illustrated German tutorial in game', async ({
+    browser,
+}, testInfo) => {
     const session = await createE2ESession(browser)
     const page = session.page
     try {
@@ -39,14 +41,50 @@ test('packed quick reference renders the German tutorial link', async ({ browser
         await expect(
             journal.getByText(/Nicht jede Regelwirkung ist automatisch umsetzbar/),
         ).toBeVisible()
-        const link = journal.getByRole('link', {
-            name: 'bebilderte Tutorial zur Pre-Effect-Erstellung',
-        })
-        await expect(link).toBeVisible()
-        await expect(link).toHaveAttribute(
-            'href',
-            'https://ilaris-tools.github.io/IlarisFoundryVTT/pre-effect-authoring-tutorials/',
-        )
+
+        const openPage = async (name: string) => {
+            const heading = journal.locator('.page-heading').filter({ hasText: name })
+            await expect(heading).toBeVisible()
+            await heading.click()
+            const article = journal.locator('.journal-entry-page').filter({ hasText: name })
+            await expect(article).toBeVisible()
+            return article
+        }
+        const tutorialPages = [
+            { name: 'Übung 1: Sofortiger Schaden', imageCount: 6 },
+            { name: 'Übung 2: Zeitlich begrenzter Actor-Bonus', imageCount: 4 },
+            {
+                name: 'Übung 3: Widerstandsprobe mit zwei unterschiedlichen Ausgängen',
+                imageCount: 7,
+            },
+            { name: 'Übung 4: Bleibende Zone mit Pandämonium', imageCount: 5 },
+        ]
+        for (const { name, imageCount } of tutorialPages) {
+            const tutorialPage = await openPage(name)
+            const images = tutorialPage.locator(
+                'img[src*="systems/Ilaris/docs/assets/pre-effect-tutorials/"]',
+            )
+            await expect(images).toHaveCount(imageCount)
+            for (const image of await images.all()) {
+                await image.scrollIntoViewIfNeeded()
+                await expect(image).toHaveAttribute('alt', /\S+/)
+                await expect
+                    .poll(() =>
+                        image.evaluate(
+                            (element: HTMLImageElement) =>
+                                element.complete && element.naturalWidth > 0,
+                        ),
+                    )
+                    .toBe(true)
+            }
+            if (name.startsWith('Übung 4')) {
+                await journal.screenshot({ path: testInfo.outputPath('journal-zone-tutorial.png') })
+            }
+        }
+
+        // Keep the journal's two reference pages alongside the new exercises.
+        await openPage('Widerstands-Proben')
+        await openPage('Kreaturen beschwören')
     } finally {
         await closeOpenApplications(page)
         await session.close()
