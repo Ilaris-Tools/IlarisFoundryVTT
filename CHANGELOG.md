@@ -6,24 +6,32 @@
 
 #### Breaking Change
 
-##### ⚠️ Alpha-Funktion: Pre-Effekte
+##### ⚠️ Pre-Effekte in der Beta
 
-Pre-Effekte sind eine **Alpha-Funktion**. Sie automatisieren bislang nur einen Teil der benötigten Zauber-, Liturgie- und Anrufungswirkungen und stacken zur Zeit noch. Prüft erzeugte Effekte, Zielwerte, Dauer und Widerstandsproben im Spiel; bei wichtigen Spielsituationen bleibt die Spielleitung für die Regelprüfung verantwortlich. Es sind auch **explizit nur sehr wenige** Zauber/Liturgien umgesetzt und umsetzbar.
+Pre-Effekte wechseln in die **Beta**. Der **Beta-Stand** im Zauber- oder Liturgieblatt beschreibt die mitgelieferte Kompendiumvorlage. Bei teilweise umgesetzten Einträgen erklärt der Hinweis **Automatisierung**, was Foundry übernimmt und was die Spielrunde selbst abwickelt.
 
-**BITTE BEACHTEN**, solltet ihr das Alpha Feature Pre-Effekte benutzen wollen. Müsst ihr eure Charaktere am besten neuimportieren.
+**Bestehende Charaktere aktualisieren:** Bereits kopierte Zauber und Liturgien erhalten die neuen Effekte nicht automatisch. Nutzt **Charakter mit Kompendium synchronisieren** bei eindeutig zugeordneten Vorlagen oder importiert betroffene Einträge gezielt neu. Prüft eigene Hausregeln und bereits angelegte Effekte vor der Übernahme.
 
 #### Pre-Effekte
 
-- Zauber, Liturgien und Anrufungen können jetzt bearbeitbare Pre-Effekte enthalten. Ein Pre-Effekt besteht aus Änderungen, einer optionalen Dauer, optionaler Mächtiger Magie/Mächtiger Liturgie und einer optionalen Widerstandsprobe.
-- Nach einer erfolgreichen Probe werden Pre-Effekte für alle ausgewählten Ziele automatisch verarbeitet: sofortige Änderungen laufen über die Schadens-/Heilungslogik, zeitlich begrenzte Änderungen werden als ActiveEffects mit Ilaris-Rundendauer angelegt.
-- Widerstandsproben können als geflüsterte Chat-Aufforderung an das Ziel gesendet werden. Je nach Ergebnis wird der Effekt vermieden, abgeschwächt oder vollständig angewendet.
-- Mächtige Magie/Mächtige Liturgie verstärkt dafür markierte Änderungen pro Qualitätsstufe; Verlängerte Wirkung und Selbstzauber werden bei der Effektdauer berücksichtigt.
-- Im Pre-Effekt-Editor schlagen Datenpfade automatisch gültige Actor-Felder vor. Schadenstypen stammen aus den Welteinstellungen und können dort frei verwaltet werden.
-- Für GMs gibt es optional eine KI-gestützte Generierung von Pre-Effekten über eine OpenAI-kompatible API. Zugangsdaten werden nur lokal im Browser des GMs gespeichert. Generierte Daten müssen vor der Nutzung geprüft werden.
+- Zauber, Liturgien und Anrufungen unterstützen unter anderem direkten und wiederkehrenden Schaden, Heilung, zeitlich begrenzte Boni und Mali sowie reine Hinweis-Effekte. Konfigurierte Widerstandsproben erscheinen im Chat und können unterschiedliche Folgen bei Erfolg und Misserfolg auslösen.
+- Die Welteinstellung **Übernatürliche Effekte stapeln** steuert die Stapelung zentral. Im Ilaris-Modus zählt pro passender Probe der stärkste Bonus und getrennt davon der stärkste Malus. Der Foundry-Modus addiert unterschiedliche übernatürliche Modifikatoren.
+- Zonen lassen sich auf dem Szenenraster platzieren und verschieben. Je nach Zauber lösen sie beim Betreten, Durchqueren oder zu festgelegten Zeitpunkten Wirkungen aus. Bei Pandämonium fordert Foundry die GE-Probe an. Ob ein Token bei Misslingen zurückgesetzt wird, entscheidet die Spielleitung.
+- Konfigurierte Konzentrationsproben werden auch bei positivem Schaden ohne Wunde angefordert. Jede erlittene Wunde erhöht die Schwierigkeit um 4. Die Spielleitung kann in den Ilaris-Einstellungen eine alternative Fertigkeit festlegen.
+- Konfigurierte Beschwörungen können Kreaturen als Tokens und Waffen oder Gegenstände als Items erzeugen. Das Feld **Quelle** schlägt Namen aus den verbundenen Waffen- und Gegenstands-Kompendien vor. Zeitlich begrenzte Gegenstandsbeschwörungen enden auch beim Löschen ihres zugehörigen Effekts.
+- Verzauberungen können vorhandene eigene Gegenstände verändern. **Bannschwert** setzt den Schadenstyp einer geeigneten Waffe auf **Magisch**. Dauerhafte Verzauberungen können gAsP oder gKaP binden und die Kapazität beim Lösen der Bindung wieder freigeben.
+- Der Reiter **Effekte** auf dem Heldenbogen zeigt Herkunft, Restdauer und vorhandene Ladungen. Bei **Falkenauge** wird der Bonus beim nächsten passenden Fernkampfangriff angewendet und die Ladung dabei verbraucht.
+- Die optionale KI-Unterstützung schlägt für Zauber, Liturgien und Manöver passende Pre-Effekte vor. Die Spielleitung prüft den Vorschlag und die als manuell ausgewiesenen Regeln vor der Übernahme. API-Zugangsdaten bleiben lokal im Browser.
+
+#### Anleitung und Abdeckung
+
+- Im Kompendium **Kurzübersichten** enthält das Journal **Übersicht: Zauber, Liturgien & Pre-Effects** sieben bebilderte Übungen. Sie führen durch Schaden, Mutbonus, Widerstandsproben, Zonen, die Beschwörung von Kreaturen und Gegenständen sowie Verzauberungen. Die Bilder werden mit dem System ausgeliefert.
+- Der [Beta-Leitfaden](docs/pre-effect-beta-guide.md) erläutert die Grenzen der Automatisierung. Die [Abdeckungsliste](docs/pre-effect-beta.md) dokumentiert den Stand der 814 geprüften Zauber und Liturgien.
 
 #### Weitere Features
 
-- Schadenstypen sind jetzt in den Welteinstellungen frei konfigurierbar (Name und Verhalten: Heilung, Erschöpfung statt Wunden, Rüstung ignorieren).
+- Schadenstypen und Nebeneffekte lassen sich in den Welteinstellungen konfigurieren und einander zuordnen. Standards können wiederhergestellt werden, ohne eigene Einträge zu löschen.
+- Bei profanen Fertigkeitsproben sind alle zugeordneten Talente auswählbar. Der Dialog kennzeichnet gekaufte Talente. Ein ungekauftes Talent kann für passende Effekte gewählt werden, die Probe verwendet dabei den Fertigkeitsprobenwert.
 - Neue Welteinstellung für den Umgang mit Waffenschaden-Manövern: Schadensmultiplikatoren können beim Wurf automatisch ausmultipliziert werden (#440, #498).
 - Neue Einstellung, um Würfeldetails (Einzelwürfe) im Chat anzuzeigen. Standardmäßig deaktiviert, bisheriges Verhalten bleibt erhalten (#464, #485).
 - Gunst-Punkte äquivalent zu AsP und KaP auf dem Heldensheet
