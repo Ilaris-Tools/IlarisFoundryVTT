@@ -50,7 +50,8 @@ test('packed quick reference renders the illustrated German tutorial in game', a
             await expect(article).toBeVisible()
             return article
         }
-        const tutorialPages = [
+        const illustratedPages = [
+            { name: 'Zauber, Liturgien & Pre-Effects - Übersicht', imageCount: 1 },
             { name: 'Übung 1: Sofortiger Schaden', imageCount: 6 },
             { name: 'Übung 2: Zeitlich begrenzter Actor-Bonus', imageCount: 4 },
             {
@@ -58,8 +59,10 @@ test('packed quick reference renders the illustrated German tutorial in game', a
                 imageCount: 7,
             },
             { name: 'Übung 4: Bleibende Zone mit Pandämonium', imageCount: 5 },
+            { name: 'Widerstands-Proben', imageCount: 2 },
+            { name: 'Kreaturen beschwören', imageCount: 1 },
         ]
-        for (const { name, imageCount } of tutorialPages) {
+        for (const { name, imageCount } of illustratedPages) {
             const tutorialPage = await openPage(name)
             const images = tutorialPage.locator(
                 'img[src*="systems/Ilaris/docs/assets/pre-effect-tutorials/"]',
@@ -80,11 +83,12 @@ test('packed quick reference renders the illustrated German tutorial in game', a
             if (name.startsWith('Übung 4')) {
                 await journal.screenshot({ path: testInfo.outputPath('journal-zone-tutorial.png') })
             }
+            if (name === 'Kreaturen beschwören') {
+                await journal.screenshot({
+                    path: testInfo.outputPath('journal-creature-picker.png'),
+                })
+            }
         }
-
-        // Keep the journal's two reference pages alongside the new exercises.
-        await openPage('Widerstands-Proben')
-        await openPage('Kreaturen beschwören')
     } finally {
         await closeOpenApplications(page)
         await session.close()
