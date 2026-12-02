@@ -303,11 +303,14 @@
                 <div class="form-group">
                     <label>Quelle:</label>
                     {{#if (ifEq preEffect.summonItem.sourceKind "gegenstand")}}
-                    <input type="text" name="{{pathPrefix}}.summonItem.sourceUuid" value="{{preEffect.summonItem.sourceUuid}}" list="ilaris-summon-item-sources-gegenstand" placeholder="Gegenstand suchen …" />
+                    <input type="text" name="{{pathPrefix}}.summonItem.sourceSelection" value="{{preEffect.summonItemSource.name}}" list="ilaris-summon-item-sources-gegenstand" autocomplete="off" placeholder="Gegenstand nach Name suchen …" />
                     {{else}}
-                    <input type="text" name="{{pathPrefix}}.summonItem.sourceUuid" value="{{preEffect.summonItem.sourceUuid}}" list="ilaris-summon-item-sources-waffe" placeholder="Waffe suchen …" />
+                    <input type="text" name="{{pathPrefix}}.summonItem.sourceSelection" value="{{preEffect.summonItemSource.name}}" list="ilaris-summon-item-sources-waffe" autocomplete="off" placeholder="Waffe nach Name suchen …" />
                     {{/if}}
                 </div>
+                {{#if preEffect.summonItemSource.unavailable}}
+                <p class="hint">Die gespeicherte Quelle ist in den verbundenen Kompendien nicht verfügbar.</p>
+                {{/if}}
                 <div class="summon-item-overrides-list">
                     <h5>Werte auf der beschworenen Kopie</h5>
                     {{#unless isFormPreEffect}}

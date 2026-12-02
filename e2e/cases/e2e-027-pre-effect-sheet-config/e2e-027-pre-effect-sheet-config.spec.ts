@@ -1009,19 +1009,30 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         const card = itemWindow.locator('.pre-effects-list .pre-effect-card').last()
         await card.locator('.pre-effect-accordion > summary').click()
         const sourceKind = card.locator('select[name$="summonItem.sourceKind"]').first()
-        const sourceInput = card.locator('input[name$="summonItem.sourceUuid"]').first()
+        const sourceInput = card.locator('input[name$="summonItem.sourceSelection"]').first()
         await expect(sourceKind).toHaveValue('waffe')
         await expect(sourceInput).toBeVisible({ timeout: 10000 })
+        await expect(sourceInput).toHaveValue('')
         await expect(sourceInput).toHaveAttribute('list', 'ilaris-summon-item-sources-waffe')
         const phexUuid = await itemWindow
             .locator('#ilaris-summon-item-sources-waffe option')
             .evaluateAll((options) => {
                 const phex = options.find((option: any) =>
-                    option.getAttribute('label')?.includes('Phexens Wurfstern'),
+                    option.value?.includes('Phexens Wurfstern'),
                 )
-                return phex?.getAttribute('value') ?? ''
+                return phex?.dataset.uuid ?? ''
             })
         expect(phexUuid).toBe('Compendium.Ilaris.waffen.Item.C9Qy0anjBUWn9TUw')
+        await sourceInput.fill('Phexens Wurfstern')
+        await sourceInput.press('Tab')
+        await expect
+            .poll(() =>
+                page.evaluate((id) => {
+                    const effects = Object.values(game.items.get(id)?.system?.preEffects ?? {})
+                    return (effects.at(-1) as any)?.summonItem?.sourceUuid
+                }, importedItemId),
+            )
+            .toBe(phexUuid)
 
         await sourceKind.selectOption('gegenstand')
         await page.waitForFunction(
@@ -1029,7 +1040,9 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
                 const preEffects = Object.values(
                     game.items.get(id)?.system?.preEffects ?? {},
                 ) as any[]
-                return preEffects.some((p) => p?.summonItem?.sourceKind === 'gegenstand')
+                return preEffects.some(
+                    (p) => p?.summonItem?.sourceKind === 'gegenstand' && !p.summonItem.sourceUuid,
+                )
             },
             { id: importedItemId },
             { timeout: 10000 },
@@ -1040,32 +1053,35 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
         await openPreEffectsTab(reopenedWindow)
         const reopenedCard = reopenedWindow.locator('.pre-effects-list .pre-effect-card').last()
         await reopenedCard.locator('.pre-effect-accordion > summary').click()
-        const reopenedInput = reopenedCard.locator('input[name$="summonItem.sourceUuid"]').first()
+        const reopenedInput = reopenedCard
+            .locator('input[name$="summonItem.sourceSelection"]')
+            .first()
         await expect(reopenedInput).toHaveAttribute('list', 'ilaris-summon-item-sources-gegenstand')
-        const ringUuid = await reopenedWindow
+        await expect(reopenedInput).toHaveValue('')
+        const ring = await reopenedWindow
             .locator('#ilaris-summon-item-sources-gegenstand option')
             .evaluateAll((options) => {
-                const ring = options.find((option: any) =>
-                    option.getAttribute('label')?.includes('Firuns Rings'),
-                )
-                return ring?.getAttribute('value') ?? ''
+                const entry = options.find((option: any) => option.value?.includes('Firuns Rings'))
+                return entry ? { name: entry.value, uuid: entry.dataset.uuid } : null
             })
-        expect(ringUuid).toBe('Compendium.Ilaris.gegenstande.Item.nzMDgayAm0lz5QZP')
+        expect(ring).toBeTruthy()
+        expect(ring!.uuid).toBe('Compendium.Ilaris.gegenstande.Item.nzMDgayAm0lz5QZP')
 
-        await reopenedInput.fill(ringUuid)
-        await reopenedInput.dispatchEvent('change')
+        await reopenedInput.fill(ring!.name)
+        await reopenedInput.press('Tab')
         await page.waitForFunction(
-            ({ id, sourceUuid }) => {
+            ({ id, sourceUuid, sourceName }) => {
                 const preEffects = Object.values(
                     game.items.get(id)?.system?.preEffects ?? {},
                 ) as any[]
                 return preEffects.some(
                     (p) =>
                         p?.summonItem?.sourceKind === 'gegenstand' &&
-                        p?.summonItem?.sourceUuid === sourceUuid,
+                        p?.summonItem?.sourceUuid === sourceUuid &&
+                        p?.summonItem?.sourceName === sourceName,
                 )
             },
-            { id: importedItemId, sourceUuid: ringUuid },
+            { id: importedItemId, sourceUuid: ring!.uuid, sourceName: ring!.name },
             { timeout: 10000 },
         )
 
@@ -1083,9 +1099,23 @@ test.describe('E2E-027 · Pre-Effect Sheet Configuration', () => {
             finalWindow
                 .locator('.pre-effects-list .pre-effect-card')
                 .last()
-                .locator('input[name$="summonItem.sourceUuid"]')
+                .locator('input[name$="summonItem.sourceSelection"]')
                 .first(),
-        ).toHaveValue(ringUuid)
+        ).toHaveValue(ring!.name)
+        await expect
+            .poll(() =>
+                page.evaluate((id) => {
+                    const preEffects = Object.values(
+                        game.items.get(id)?.system?.preEffects ?? {},
+                    ) as any[]
+                    const summonItem = preEffects.find((p) => p?.summonItem)?.summonItem
+                    return {
+                        sourceUuid: summonItem?.sourceUuid,
+                        sourceName: summonItem?.sourceName,
+                    }
+                }, importedItemId),
+            )
+            .toEqual({ sourceUuid: ring!.uuid, sourceName: ring!.name })
         const finalCard = finalWindow.locator('.pre-effects-list .pre-effect-card').last()
         await finalCard.locator('.pre-effect-accordion > summary').click()
         await finalCard.locator('.summon-item-section').screenshot({

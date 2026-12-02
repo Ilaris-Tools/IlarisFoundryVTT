@@ -194,7 +194,7 @@ Für **Herbeirufung des Feuers** wählst du beim Wirken ein passendes Feuerwesen
 Mit **Segen der Heiligen Ardare** erhält der Empfänger das Schwert **Armalion** als neues Item. Es erscheint im Inventar.
 
 1. Importiere **Segen der Heiligen Ardare** als bearbeitbare Liturgiekopie. Öffne **Automatisierung → Gegenstand beschwören**. Bei einer eigenen Liturgie kannst du diesen Baustein über **+ Automatisierung hinzufügen** anlegen.
-2. Prüfe **Art: Waffe** und die Quelle **Armalion** aus dem Waffen-Kompendium. Wähle die Vorlage aus den Vorschlägen. Im gespeicherten Feld kann ihre Kompendium-ID stehen. Stelle unter **Auslöser und Dauer** **16 Initiativephasen** ein und lass **Sofortwirkung** ausgeschaltet. Schließe und öffne die Liturgie erneut und kontrolliere Quelle und Dauer.
+2. Wähle **Art: Waffe**, tippe **Armalion** in das Feld **Quelle** und wähle den Treffer aus dem Waffen-Kompendium. Wenn mehrere Treffer gleich heißen, helfen dir Kompendium und Typ bei der Auswahl. Stelle unter **Auslöser und Dauer** **16 Initiativephasen** ein und lass **Sofortwirkung** ausgeschaltet. Öffne die Liturgie erneut und kontrolliere, dass **Armalion** als Quelle angezeigt wird und die Dauer erhalten ist.
 
 ![Pre-Effect Gegenstand beschwören mit Quelltyp Waffe und der Kompendiumquelle für Armalion.](assets/pre-effect-tutorials/item-summon-pre-effect.png)
 

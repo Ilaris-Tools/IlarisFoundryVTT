@@ -136,17 +136,13 @@
     </details>
 
     <datalist id="ilaris-summon-item-sources-waffe">
-        {{#each @root.summonItemOptions.waffe}}
-            {{#each items}}
-            <option value="{{uuid}}" label="{{name}} ({{type}}, {{../packName}})"></option>
-            {{/each}}
+        {{#each @root.summonItemChoices.waffe}}
+            <option value="{{value}}" label="{{label}}" data-uuid="{{uuid}}"></option>
         {{/each}}
     </datalist>
     <datalist id="ilaris-summon-item-sources-gegenstand">
-        {{#each @root.summonItemOptions.gegenstand}}
-            {{#each items}}
-            <option value="{{uuid}}" label="{{name}} ({{type}}, {{../packName}})"></option>
-            {{/each}}
+        {{#each @root.summonItemChoices.gegenstand}}
+            <option value="{{value}}" label="{{label}}" data-uuid="{{uuid}}"></option>
         {{/each}}
     </datalist>
     <datalist id="ilaris-summon-creature-sources">

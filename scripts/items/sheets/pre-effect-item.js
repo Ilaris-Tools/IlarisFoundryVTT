@@ -18,6 +18,11 @@ import {
     indexSideEffectDefinitions,
 } from '../../settings/side-effect-definitions.js'
 import { getMappedSideEffectDamageTypes } from '../../settings/damage-types.js'
+import {
+    getSummonItemChoices,
+    getSummonItemSourceDisplay,
+    resolveSummonItemSelection,
+} from './summon-item-source.js'
 
 const DEFAULT_SIDE_EFFECT_ORDER = DEFAULT_SIDE_EFFECT_DEFINITIONS.map((entry) => entry.id)
 
@@ -270,6 +275,7 @@ export class PreEffectItemSheet extends IlarisItemSheet {
         const expanded = foundry.utils.expandObject(formData.object)
         const updateData = normalizePreEffectFormData(normalizeSpellModificationFormData(expanded))
         const merged = mergeAuthoringFormData(this.document.system, updateData)
+        const invalidSource = this._applySummonItemSourceSelections(merged.system)
         const damageTypes = this._getDamageTypeOptions()
         const definitions = getConfiguredSideEffectDefinitions()
         if (merged.system.preEffects) {
@@ -292,6 +298,36 @@ export class PreEffectItemSheet extends IlarisItemSheet {
             }))
         }
         await this.document.update(merged)
+        if (invalidSource) {
+            ui.notifications.warn('Wähle die Beschwörungsquelle aus den Vorschlägen.')
+            await this.render()
+        }
+    }
+
+    _applySummonItemSourceSelections(system) {
+        let invalid = false
+        const apply = (effects, previousEffects) => {
+            const previous = toPreEffectArray(previousEffects)
+            effects?.forEach(({ summonItem }, index) => {
+                if (typeof summonItem?.sourceSelection !== 'string') return
+                const { sourceKind = 'waffe', sourceSelection } = summonItem
+                delete summonItem.sourceSelection
+                const selection = resolveSummonItemSelection(
+                    sourceSelection,
+                    previous[index]?.summonItem || {},
+                    sourceKind,
+                    this._summonItemChoices?.[sourceKind] || [],
+                )
+                if (selection) Object.assign(summonItem, selection)
+                else invalid = true
+            })
+        }
+        apply(system?.preEffects, this.document.system.preEffects)
+        const previousForms = toPreEffectArray(this.document.system.spellModifications)
+        system?.spellModifications?.forEach((form, index) =>
+            apply(form.preEffects, previousForms[index]?.preEffects),
+        )
+        return invalid
     }
 
     static async onAddPreEffect() {
@@ -364,10 +400,11 @@ export class PreEffectItemSheet extends IlarisItemSheet {
 
         context.avoidTestSkillOptions = await this._buildAvoidTestSkillOptions()
         context.avoidTestTalentOptions = await this._buildAvoidTestTalentOptions()
-        context.summonItemOptions = {
-            waffe: await this._buildSummonItemOptions('waffe'),
-            gegenstand: await this._buildSummonItemOptions('gegenstand'),
+        this._summonItemChoices = {
+            waffe: getSummonItemChoices(await this._buildSummonItemOptions('waffe')),
+            gegenstand: getSummonItemChoices(await this._buildSummonItemOptions('gegenstand')),
         }
+        context.summonItemChoices = this._summonItemChoices
         context.summonCreatureOptions = await this._buildSummonCreatureOptions()
         context.avoidTestAttributeOptions = CONFIG.ILARIS.attribute || []
         context.damageTypeOptions = this._getDamageTypeOptions()
@@ -439,6 +476,18 @@ export class PreEffectItemSheet extends IlarisItemSheet {
         }
         const prepared = {
             ...preEffect,
+            ...(preEffect.summonItem && {
+                summonItem: {
+                    ...preEffect.summonItem,
+                    enabled: Boolean(
+                        preEffect.summonItem.enabled || preEffect.summonItem.sourceUuid,
+                    ),
+                },
+                summonItemSource: getSummonItemSourceDisplay(
+                    preEffect.summonItem,
+                    this._summonItemChoices?.[preEffect.summonItem.sourceKind || 'waffe'] || [],
+                ),
+            }),
             elementalSideEffectOptions: this._getSideEffectOptions(preEffect)
                 .filter((option) => !inheritedIds.has(option.id))
                 .map((option) => ({
@@ -946,7 +995,13 @@ export class PreEffectItemSheet extends IlarisItemSheet {
     }
 
     _defaultSummonItem() {
-        return { enabled: false, sourceKind: 'waffe', sourceUuid: '', overrides: [] }
+        return {
+            enabled: false,
+            sourceKind: 'waffe',
+            sourceUuid: '',
+            sourceName: '',
+            overrides: [],
+        }
     }
 
     _defaultSummonCreature() {
