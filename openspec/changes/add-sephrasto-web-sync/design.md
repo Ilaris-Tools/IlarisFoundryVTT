@@ -31,6 +31,8 @@ Stakeholders: GMs who manage a group, players who own one character, and the Ila
 - Writing anything back to sephrasto.de.
 - The zip address of the link.
 - Assigning actor ownership to users; the GM does that in Foundry, and the sync never changes `ownership`.
+- Serving actor or token images from sephrasto.de URLs. Rejected: every client of every session would load them from a small server; images are copied into the world on a sync click or not at all.
+- Accepting the single-character download links (`/links/{token}`). They serve only XML or PDF, without images, change markers or rule-set identity. A one-character Sammlung already yields a full manifest; a "Sync-Link für diesen Charakter" button on sephrasto.de is a follow-up there.
 - Relaying a player's request to the GM's client. Rejected: it would let a client trigger file uploads that the GM's permission configuration denies, it only works while a GM is logged in, and a one-line notice achieves the same result with one GM click.
 - Generating Pre-Effekte for further spells (#507).
 
@@ -47,7 +49,7 @@ New code lives in `scripts/importer/sephrasto-web/`: `client.js` (fetch, ETag, e
 All new state is flags and one hidden setting; no schema changes. Flags are written under `flags.ilaris`, the path the importer already uses for `xmlImported`. The apply phase verifies whether `setFlag` accepts this scope given the system id `Ilaris`, and otherwise writes the flag path through `update`.
 
 - Root folder: `flags.ilaris.sephrasto = { manifestUrl, gruppe, manifestEtag, letzterSync, updateAuswahl }`.
-- Actor: `flags.ilaris.sephrasto = { manifestUrl, charakterId, aktualisiertAm, regelwerk: {ref, version}, portraitEtag, tokenEtag, ordner }`. `manifestUrl` is repeated on the actor so an owner can update a character that was moved out of the group folder.
+- Actor: `flags.ilaris.sephrasto = { manifestUrl, charakterId, quelle, aktualisiertAm, regelwerk: {ref, version}, portraitEtag, tokenEtag, ordner }`. `quelle` is `"gruppe"` for actors created or adopted by a group sync and `"selbst"` for actors an owner linked. `manifestUrl` is repeated on the actor so an owner can update a character that was moved out of the group folder, and so a self-linked actor needs no folder.
 - World setting `sephrastoRegelwerke` (`config: false`, scope `world`): `{ [ref]: { version, name, packIds } }`.
 - Rule items created or updated by the rule importer: `flags.ilaris.ruleImport = true`.
 
@@ -55,29 +57,43 @@ The link is stored in world data and therefore readable by every connected clien
 
 ### Permissions
 
-| Action                                                  | Gate                                    | Reason                                                          |
-| ------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------- |
-| Header menu entry "Charakter aus XML importieren"       | `ACTOR_CREATE`                          | creates an actor; no upload happens                             |
-| Header menu entry "Gruppe von sephrasto.de importieren" | `game.user.isGM`                        | creates folders, actors, compendiums and changes world settings |
-| Folder action "Von sephrasto.de aktualisieren"          | `game.user.isGM`                        | may create actors and update compendiums and settings           |
-| Actor action "Von sephrasto.de aktualisieren"           | `actor.isOwner` and the actor is linked | updates one owned actor                                         |
-| Manual "Sync Character with XML" icon                   | `actor.isOwner`                         | reads a local file, updates one owned actor                     |
-| Image upload inside any of these                        | `game.user.can('FILES_UPLOAD')`         | Foundry enforces it server-side                                 |
+| Action                                                           | Gate                                            | Reason                                                          |
+| ---------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------- |
+| Header menu entry "Charakter aus XML importieren"                | `ACTOR_CREATE`                                  | creates an actor; no upload happens                             |
+| Header menu entry "Gruppe von sephrasto.de importieren"          | `game.user.isGM`                                | creates folders, actors, compendiums and changes world settings |
+| Folder action "Von sephrasto.de aktualisieren"                   | `game.user.isGM`                                | may create actors and update compendiums and settings           |
+| Actor action "Von sephrasto.de aktualisieren"                    | `actor.isOwner` and the actor is linked         | updates one owned actor                                         |
+| Actor action "Mit sephrasto.de verknüpfen" / "Verknüpfung lösen" | `actor.isOwner`, `held`, unlinked / self-linked | writes one flag on an owned actor                               |
+| Manual "Sync Character with XML" icon                            | `actor.isOwner`                                 | reads a local file, updates one owned actor                     |
+| Image upload inside any of these                                 | `game.user.can('FILES_UPLOAD')`                 | Foundry enforces it server-side                                 |
 
 The gates decide what the UI offers. Authorisation itself is Foundry's: every write is performed by the acting user's client and checked by the server against that user's permissions. Whether `CompendiumCollection.createCompendium` admits Assistant GMs is verified at apply time; if it does not, the import reports the rule sets it could not create.
 
 ### Owner-level update
 
-An owner's update fetches the manifest from the actor's `manifestUrl`, finds the entry by `charakterId`, fetches `xml_url` and applies the selected parts.
+An owner's update fetches the manifest from the actor's `manifestUrl`, finds the entry by `charakterId`, fetches `xml_url` and applies the selected parts. The first rule below applies to group-linked actors; self-linked actors follow the next section.
 
 - If the entry's `regelwerk` is a house rule whose `(ref, version)` is not the one recorded in `sephrastoRegelwerke`, the update stops before any write with "Das Regelwerk … (Version …) ist in dieser Welt noch nicht vorhanden. Bitte deine SL, die Gruppe zu aktualisieren." A non-GM cannot update compendiums, and applying a character against the wrong rules would silently drop or mis-resolve items.
 - If a pack in the resolution order is not readable by the user ([CompendiumCollection#testUserPermission](https://foundryvtt.com/api/v14/classes/foundry.documents.collections.CompendiumCollection.html)), the update stops the same way and names the pack.
 - Without `FILES_UPLOAD` the "Portrait und Token" part is disabled in the dialog with a hint, and when an image did change the summary says "Dir fehlt die Berechtigung, Bilder hochzuladen. Bitte deine SL, sie zu erteilen oder die Gruppe zu aktualisieren."
 - If the entry is gone from the manifest the update stops with "Dieser Charakter ist nicht mehr Teil der Gruppe."
 
+### Self-linking an existing actor
+
+An owner of an unlinked `held` actor can link it with "Mit sephrasto.de verknüpfen". The dialog takes a manifest address, validates the manifest, and picks the character: automatically when the manifest has exactly one character entry, otherwise from a list (creatures are not offered). Confirming writes the actor flag with `quelle: "selbst"` and opens the normal per-actor update dialog. "Verknüpfung lösen" removes the flag again. No actor is created, so `ACTOR_CREATE` is not needed; a GM hands the player an empty character once.
+
+A self-linked actor takes the manual XML sync's route as far as possible:
+
+- No rule set is imported and no setting is changed.
+- Items resolve against the packs the world has configured. If `sephrastoRegelwerke` happens to hold the character's exact `(ref, version)`, those packs are searched first.
+- If the character is on a house-rule set the world does not hold in that version, the update warns before writing ("Dieser Charakter nutzt die Hausregeln …, die in dieser Welt nicht vorliegen. Elemente, die es nur dort gibt, werden nicht gefunden."), continues on confirmation, and the summary lists the items that were not found. This differs from a group-linked actor, where the update stops, because there the GM can fix it with one click and here nobody can.
+- Images follow the same rule as everywhere: uploaded with `FILES_UPLOAD`, otherwise the notice.
+
+When a GM later imports or updates a group whose manifest contains the same character id, the diff finds the self-linked actor anywhere in the world and offers it as _verknüpfen?_. Adopting it sets `quelle: "gruppe"`, replaces `manifestUrl` with the group's and places the actor in the group's folder like a new character. The link dialog carries the same visibility notice as the group import: the address is stored on the actor and readable by everyone in the world.
+
 ### Change detection
 
-`diff.js` compares the manifest with the folder's actors: a character is _aktualisiert_ when `aktualisiert_am` or `regelwerk.version` differs from the actor's flags or an image ETag differs; _neu_ when no actor carries its `id`; _verknüpfen?_ when no actor carries its `id` but a `held` actor of the same name sits in the folder tree; _nicht mehr in der Gruppe_ for actors whose `charakterId` is absent; _Kreatur (nicht unterstützt)_ for `art: "kreatur"`. Rule sets are _neu_ or _Version a → b_ by `(ref, version)` against `sephrastoRegelwerke`. A manifest answered with 304 short-circuits to "Alles aktuell".
+`diff.js` compares the manifest with the folder's actors: a character is _aktualisiert_ when `aktualisiert_am` or `regelwerk.version` differs from the actor's flags or an image ETag differs; _neu_ when no actor carries its `id`; _verknüpfen?_ when no actor of the folder tree carries its `id` but a self-linked actor elsewhere in the world does, or a `held` actor of the same name sits in the folder tree; _nicht mehr in der Gruppe_ for actors whose `charakterId` is absent; _Kreatur (nicht unterstützt)_ for `art: "kreatur"`. Rule sets are _neu_ or _Version a → b_ by `(ref, version)` against `sephrastoRegelwerke`. A manifest answered with 304 short-circuits to "Alles aktuell".
 
 ### Rule sets and resolution
 
@@ -128,8 +144,8 @@ The header button "Import Charakter XML" becomes one button "Sephrasto" with a s
 ## Testing Strategy
 
 - Pure-function Jest suites (no Foundry stubs): `manifest.spec.js`, `diff.spec.js`, `folders.spec.js` (path and depth logic), `images.spec.js` (decision rule), `parts.spec.js`.
-- `jest.mock`/global-stub suites following the existing `_spec` patterns: `client.spec.js` (mocked `fetch`: 200 with ETag, 304, 404, 429 with `Retry-After`, network error), `sync.spec.js` (order rule sets → settings → characters, pack wiring, owner gating with stubbed `game.user.can` and `testUserPermission`, missing rule-set version), importer specs for play-state preservation, pack-ordered resolution and Pre-Effekt inheritance, and `compendium-updater.spec.js` for the four updater fixes.
-- E2E: update the button locator in `e2e-016-xml-import`; add `e2e-035-sephrasto-web-sync` with Playwright `page.route` serving a fixture manifest, XML, WebP and rule XML. Flows: GM import, unchanged second run, changed third run with folder move, wounds preserved, owner update as a player without `FILES_UPLOAD`.
+- `jest.mock`/global-stub suites following the existing `_spec` patterns: `client.spec.js` (mocked `fetch`: 200 with ETag, 304, 404, 429 with `Retry-After`, network error), `sync.spec.js` (order rule sets → settings → characters, pack wiring, owner gating with stubbed `game.user.can` and `testUserPermission`, missing rule-set version, self-linking and adoption), importer specs for play-state preservation, pack-ordered resolution and Pre-Effekt inheritance, and `compendium-updater.spec.js` for the four updater fixes.
+- E2E: update the button locator in `e2e-016-xml-import`; add `e2e-035-sephrasto-web-sync` with Playwright `page.route` serving a fixture manifest, XML, WebP and rule XML. Flows: GM import, unchanged second run, changed third run with folder move, wounds preserved, owner update as a player without `FILES_UPLOAD`, self-linking of a second actor by that player.
 
 ## Risks / Trade-offs
 
@@ -140,6 +156,8 @@ The header button "Import Charakter XML" becomes one button "Sephrasto" with a s
 - [Inherited Pre-Effekte contradict a house-ruled spell] → the summary lists "Pre-Effekte vom Ilaris-Standard übernommen"; a GM can maintain own Pre-Effekte on the house-rule item, which then win and survive updates.
 - [Legacy rule packs without the import flag keep stale items] → reported in the update result; flagged from the first update on.
 - [Partial failure mid-run] → nothing is created before the manifest validates; the summary lists what finished and what did not; a rerun is idempotent because actors are matched by `charakterId`.
+- [Self-linked character on house rules the world lacks] → explicit warning before the write and a list of unresolved items afterwards, the same outcome as today's manual XML sync.
+- [Two entry points confuse users] → one actor-level control: unlinked owned actors show "verknüpfen", linked ones show "aktualisieren"; `docs/faq.md` explains both paths.
 - [Relaxed gate on the manual sync icon] → an owner could already edit every field by hand; the sync writes nothing an owner cannot write.
 
 ## Migration Plan

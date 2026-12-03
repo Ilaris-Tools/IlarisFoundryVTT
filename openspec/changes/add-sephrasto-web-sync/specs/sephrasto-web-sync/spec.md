@@ -161,7 +161,7 @@ The system SHALL offer "Von sephrasto.de aktualisieren" on every linked `held` a
 
 #### Scenario: Rule-set version not present in the world
 
-- **WHEN** the character's house-rule `(ref, version)` is not the one recorded in `sephrastoRegelwerke` and the acting user is not a game master
+- **WHEN** the actor is group-linked, the character's house-rule `(ref, version)` is not the one recorded in `sephrastoRegelwerke` and the acting user is not a game master
 - **THEN** the update SHALL stop before any write and ask the user to have the game master update the group
 
 #### Scenario: Unreadable rule pack
@@ -173,6 +173,55 @@ The system SHALL offer "Von sephrasto.de aktualisieren" on every linked `held` a
 
 - **WHEN** the actor's character id is absent from the manifest
 - **THEN** the update SHALL stop with "Dieser Charakter ist nicht mehr Teil der Gruppe."
+
+### Requirement: Self-linking an existing actor
+
+The system SHALL let every owner of an unlinked `held` [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) link it to one character of a sync-link manifest through "Mit sephrasto.de verknüpfen", without requiring `ACTOR_CREATE`, and SHALL let the owner remove that link again. A self-linked actor SHALL be updated like the manual XML sync: no rule set is imported and no world setting is changed.
+
+#### Scenario: Manifest with one character
+
+- **WHEN** an owner pastes a manifest address whose manifest has exactly one character entry
+- **THEN** that character SHALL be selected and confirming SHALL store the link on the actor and open the update dialog
+
+#### Scenario: Manifest with several characters
+
+- **WHEN** the manifest has several character entries
+- **THEN** the dialog SHALL let the owner choose one, and SHALL NOT offer creature entries
+
+#### Scenario: No actor created
+
+- **WHEN** a user who lacks `ACTOR_CREATE` links an actor they own
+- **THEN** the link SHALL be stored and no actor SHALL be created
+
+#### Scenario: Not offered on linked or foreign actors
+
+- **WHEN** an actor is already linked or the user does not own it
+- **THEN** "Mit sephrasto.de verknüpfen" SHALL NOT be offered for it
+
+#### Scenario: House rules missing in the world
+
+- **WHEN** a self-linked actor's character is on a house-rule set whose `(ref, version)` the world does not hold
+- **THEN** the update SHALL warn before any write, SHALL continue on confirmation by resolving against the world's configured packs, and the summary SHALL list the items that were not found
+
+#### Scenario: No rule import for self-linked actors
+
+- **WHEN** a self-linked actor is updated by any user
+- **THEN** no compendium SHALL be created or updated and `sephrastoRegelwerke` and the pack settings SHALL be unchanged
+
+#### Scenario: Link visibility notice on the actor link
+
+- **WHEN** the link dialog is shown
+- **THEN** it SHALL state that the address is stored on the actor and is visible to everyone in the world
+
+#### Scenario: Adopted by a later group sync
+
+- **WHEN** a group import or update finds a manifest character whose id is carried by a self-linked actor anywhere in the world
+- **THEN** the dialog SHALL offer to link that actor to the group instead of creating a new one, and adopting it SHALL place it in the group's folder
+
+#### Scenario: Link removed
+
+- **WHEN** the owner chooses "Verknüpfung lösen" on a self-linked actor
+- **THEN** the sync flag SHALL be removed and the actor's other data SHALL be unchanged
 
 ### Requirement: Folder mirroring
 
@@ -211,6 +260,11 @@ The system SHALL upload changed images with [FilePicker.upload](https://foundryv
 
 - **WHEN** the actor's current image is neither empty nor the sync's own upload path
 - **THEN** the image SHALL NOT be replaced
+
+#### Scenario: No image served from sephrasto.de
+
+- **WHEN** any sync finishes
+- **THEN** neither `img` nor `prototypeToken.texture.src` of any actor SHALL contain a sephrasto.de address
 
 #### Scenario: Image absent in the manifest
 
