@@ -184,6 +184,7 @@ The Automation and General tabs in `IlarisSettingsDialog` SHALL allow labels and
 
 - **WHEN** the settings content width is narrow
 - **THEN** labels, descriptions, and controls SHALL remain readable without horizontal clipping
+
 ### Requirement: Major release announcement setting
 
 The system SHALL register `lastAnnouncedMajorRelease` as a non-configurable string game setting with an empty default, and all reads and writes SHALL use a constant from `configure-game-settings.model.js`.
