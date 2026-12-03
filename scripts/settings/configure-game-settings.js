@@ -116,8 +116,8 @@ export const registerIlarisGameSettings = () => {
         {
             // Register major release chat announcement state (world-scoped and hidden)
             settingsName: IlarisGameSettingNames.lastAnnouncedMajorRelease,
-            name: 'Zuletzt angekÃ¼ndigte Major-Version',
-            hint: 'Interne Einstellung zur Verfolgung der einmaligen Major-Release-AnkÃ¼ndigung im Chat.',
+            name: 'Zuletzt angekündigte Major-Version',
+            hint: 'Interne Einstellung zur Verfolgung der einmaligen Major-Release-Ankündigung im Chat.',
             config: false,
             type: String,
             scope: 'world',
