@@ -2,6 +2,27 @@
 
 ## v14
 
+### v14.2
+
+#### Sephrasto-Web-Synchronisation
+
+- Die Spielleitung kann eine ganze Gruppe von sephrasto.de mit einem Sync-Link importieren: Charaktere landen mit Portrait, Token-Bild und Ordnerstruktur in einem eigenen Akteur-Ordner, die Hausregeln der Gruppe als Welt-Kompendien (#522).
+- Der Ordner der Gruppe bekommt die Aktion "Von sephrasto.de aktualisieren". Sie zeigt, welche Charaktere neu, geändert oder unverändert sind, und übernimmt nur die ausgewählten Charaktere und Bereiche (Werte und Fähigkeiten, Ausrüstung, Notizen, Portrait und Token).
+- Wer einen verknüpften Charakter besitzt, kann ihn selbst aktualisieren, ohne weitere Berechtigungen. Bilder werden nur mit der Berechtigung "Dateien hochladen" übernommen; ohne sie weist die Zusammenfassung darauf hin, die SL zu fragen.
+- Spielerinnen und Spieler können einen eigenen, vorhandenen Charakter mit seinem XML-Download-Link von sephrasto.de verknüpfen und danach mit einem Klick aktualisieren. Das entspricht der manuellen XML-Synchronisation: ohne Bilder und ohne Hausregel-Import.
+- Bilder werden beim Synchronisieren in die Welt kopiert. Im laufenden Spiel wird nichts von sephrasto.de geladen.
+
+#### Weitere Features
+
+- Die manuelle Aktion "Sync Character with XML" steht jetzt allen zur Verfügung, die den Charakter besitzen. Der XML-Import eines neuen Charakters braucht nur noch die Berechtigung, Akteure zu erstellen.
+- Charaktere, die zu einem importierten Hausregelwerk gehören, finden ihre Fertigkeiten, Talente und Vorteile zuerst in dessen Kompendien. Zauber, Liturgien und Anrufungen aus Hausregel-Kompendien ohne eigene Pre-Effekte übernehmen die Pre-Effekte aus den System-Kompendien.
+
+#### Fixes
+
+- Eine XML-Synchronisation setzt aktuelle AsP, KaP und GuP nicht mehr zurück. Der aktuelle Wert wird nur gesenkt, wenn das neue Maximum darunter liegt. Wunden, Erschöpfung und Schicksalspunkte bleiben wie bisher erhalten.
+- Zugekaufte und gebundene GuP werden beim XML-Import übernommen.
+- "Update Regeln XML" aktualisiert Vorteile mit Skript jetzt am vorhandenen Eintrag, statt ihn zu löschen und neu anzulegen. Gelöscht werden nur noch Einträge, die aus einem Regelimport stammen; selbst angelegte Einträge und gepflegte Pre-Effekte bleiben erhalten. Regelwerke mit ähnlichen Namen überschreiben sich nicht mehr gegenseitig.
+
 ### v14.1
 
 #### Breaking Change

@@ -1,11 +1,35 @@
 # Hausregeln
 
-Das System unterstützt Hausregeln bisher nur sehr begrenzt. Bei der Entwicklung
-werden Hausregeln bei Design-Entscheidungen zwar berücksichtigt, ein direkter
-Import von einer Hausregeldatenbank ist allerdings noch nicht direkt möglich.
-Einige Komponenten des Systems sind allerdings modular genug aufgebaut, dass
-sie bereits in Foundry angepasst oder erweitert werden können.
+Eine Hausregeldatenbank aus Sephrasto kann als Welt-Kompendien importiert werden.
+Darüber hinaus sind einige Komponenten des Systems modular genug aufgebaut, dass
+sie in Foundry angepasst oder erweitert werden können.
 Was möglich ist und wie es funktioniert ist im Folgendem beschrieben.
+
+## Hausregeln aus Sephrasto importieren
+
+Die SL findet im Kompendium-Verzeichnis die Schaltflächen **Import Regeln XML** und
+**Update Regeln XML**. Der Import legt für eine Sephrasto-Regeldatenbank (XML) einen
+Kompendium-Ordner mit je einem Kompendium für Fertigkeiten, Talente, Vorteile, Waffen,
+Manöver und weitere Regeltypen an. Ein Update gleicht dieselben Kompendien mit einer
+neuen Fassung der Datei ab:
+
+- Vorhandene Einträge werden an Ort und Stelle aktualisiert. Bild, Ordner und
+  in Foundry gepflegte Felder wie Pre-Effekte bleiben erhalten.
+- Einträge, die in der neuen Fassung fehlen, werden nur gelöscht, wenn sie aus einem
+  Regelimport stammen. Selbst angelegte Einträge bleiben und werden gemeldet.
+  Kompendien aus älteren Importen kennen diese Herkunft noch nicht: ihre übrig
+  gebliebenen Einträge werden beim ersten Update gemeldet statt gelöscht.
+- Ein in Sephrasto umbenannter Eintrag ist für das Update ein neuer Eintrag; der alte
+  wird entfernt.
+
+Wer eine Gruppe über einen [Sync-Link von sephrasto.de](faq.md#wie-halte-ich-eine-ganze-gruppe-von-sephrastode-aktuell)
+importiert, muss das nicht von Hand tun: die Hausregeln der Gruppe werden dabei
+automatisch importiert und bei einer neuen Version aktualisiert.
+
+Zauber, Liturgien und Anrufungen aus einer Hausregeldatenbank enthalten keine
+Pre-Effekte. Beim Import eines Charakters werden deshalb die Pre-Effekte des
+gleichnamigen Eintrags aus den System-Kompendien übernommen. Wer für einen Hausregel-Zauber
+eigene Pre-Effekte im Kompendium pflegt, behält diese: sie haben Vorrang und überstehen Updates.
 
 > Als SL können die mitinstallierten System-Kompendien zwar entsperrt und
 > bearbeitet werden, aber diese werden bei Updates möglicherweise wieder

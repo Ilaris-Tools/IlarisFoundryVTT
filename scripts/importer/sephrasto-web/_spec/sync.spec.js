@@ -338,6 +338,51 @@ describe('group update', () => {
         expect(getLink(byName('Test')).regelwerk).toEqual({ ref: IDS.krokodilRef, version: 4 })
     })
 
+    it('keeps the compendiums of the first import when a rule set is renamed', async () => {
+        const { folder } = await importGroup()
+        const manifest = rawManifest()
+        manifest.regelwerke[1].version = 4
+        manifest.regelwerke[1].name = 'Krokodil (überarbeitet)'
+        manifest.regelwerke[1].url = manifest.regelwerke[1].url.replace('/3.xml', '/4.xml')
+        manifest.charaktere[0].regelwerk = {
+            ...manifest.charaktere[0].regelwerk,
+            version: 4,
+            name: 'Krokodil (überarbeitet)',
+        }
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-2"' } })
+        world.serve(manifest.regelwerke[1].url, { body: '<Datenbank/>' })
+
+        const plan = await prepareGroupUpdate(folder)
+        await applyGroupPlan(plan, { selectedKeys: [IDS.test] })
+
+        expect(ruleImport.mock.calls[1][0].name).toBe('Krokodil.xml')
+        expect(world.settingValues.sephrastoRegelwerke[IDS.krokodilRef]).toMatchObject({
+            version: 4,
+            name: 'Krokodil',
+        })
+    })
+
+    it('gives a second rule set of the same name its own compendiums', async () => {
+        const otherRef = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+        const manifest = rawManifest()
+        manifest.regelwerke.push({
+            ...manifest.regelwerke[1],
+            ref: otherRef,
+            version: 1,
+            url: 'https://sephrasto.de/api/sammlungs-link/testtoken/regeln/other/1.xml',
+        })
+        manifest.charaktere[1].regelwerk = { ref: otherRef, version: 1, name: 'Krokodil' }
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-1"' } })
+        world.serve(manifest.regelwerke[2].url, { body: '<Datenbank/>' })
+
+        await importGroup()
+
+        expect(ruleImport.mock.calls.map(([file]) => file.name)).toEqual([
+            'Krokodil.xml',
+            'Krokodil bbbbbbbb.xml',
+        ])
+    })
+
     it('moves an actor the sync placed and leaves one that was moved by hand', async () => {
         const { folder } = await importGroup()
         const manifest = rawManifest()

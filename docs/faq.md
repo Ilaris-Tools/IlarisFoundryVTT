@@ -29,6 +29,74 @@ kannst du einfach in eine Szene oder ein Kompendium in Foundry ziehen.
 > leider auch das Inventar oder aktuelle Ressourcen mit ein. Wir arbeiten an
 > einem "intelligenteren" Update.
 
+## Wie halte ich eine ganze Gruppe von sephrasto.de aktuell?
+
+Auf [sephrasto.de](https://sephrasto.de) kann eine Sammlung von Charakteren über einen
+**Sync-Link** freigegeben werden. Mit diesem Link holt die SL die ganze Gruppe in die Welt
+und hält sie aktuell.
+
+1. Die SL klickt im Akteure-Verzeichnis auf **Gruppe von sephrasto.de** und fügt den Sync-Link ein.
+2. Eine Vorschau zeigt Gruppe, Charaktere und Hausregelwerke. Erst nach **Importieren** wird etwas angelegt.
+3. Das System legt einen Ordner für die Gruppe mit ihren Unterordnern an, importiert jeden Charakter
+   mit Portrait und Token-Bild und importiert die Hausregeln der Gruppe als Welt-Kompendien.
+4. Später genügt ein Klick auf das Wolken-Symbol am Ordner (oder Rechtsklick,
+   **Von sephrasto.de aktualisieren**). Ein Dialog zeigt, welche Charaktere neu, geändert oder
+   unverändert sind. Übernommen werden nur die ausgewählten Charaktere und Bereiche:
+   Werte und Fähigkeiten, Ausrüstung, Notizen, Portrait und Token.
+
+Gut zu wissen:
+
+- **Spielstand bleibt erhalten.** Wunden, Erschöpfung, Schicksalspunkte und aktuelle AsP, KaP und GuP
+  werden von keiner Aktualisierung zurückgesetzt.
+- **Der Link ist für alle in der Welt sichtbar.** Er wird in der Welt gespeichert, gewährt nur lesenden
+  Zugriff auf die Gruppe und kann auf sephrasto.de jederzeit widerrufen werden.
+- **Bilder werden kopiert, nicht verlinkt.** Portrait und Token werden beim Synchronisieren in die Welt
+  hochgeladen (`worlds/<Welt>/sephrasto/`). Im laufenden Spiel wird nichts von sephrasto.de geladen.
+  Ein Bild, das in Foundry von Hand gesetzt wurde, wird nicht überschrieben.
+- **Nichts wird gelöscht.** Charaktere, die nicht mehr in der Gruppe sind, und leer gewordene Ordner
+  werden nur gemeldet. Ein von Hand verschobener Charakter bleibt, wo er ist.
+- **Kreaturen** aus der Sammlung werden aufgelistet, aber noch nicht importiert.
+- **Besitz vergibt die SL.** Die Synchronisation ändert nie, wem ein Charakter gehört.
+
+### Wer darf was?
+
+| Aktion                                                      | Wer                                         |
+| ----------------------------------------------------------- | ------------------------------------------- |
+| Gruppe importieren, Gruppe über den Ordner aktualisieren    | Spielleitung                                |
+| Eigenen verknüpften Charakter aktualisieren (Wolken-Symbol) | wer den Charakter besitzt                   |
+| Dabei auch Portrait und Token übernehmen                    | zusätzlich Berechtigung "Dateien hochladen" |
+| Eigenen Charakter mit einem XML-Download-Link verknüpfen    | wer den Charakter besitzt                   |
+| Charakter von Hand mit einer XML-Datei synchronisieren      | wer den Charakter besitzt                   |
+| Neuen Charakter aus einer XML-Datei importieren             | Berechtigung "Akteure erstellen"            |
+
+Jede Aktion läuft im Browser der Person, die sie auslöst, und Foundry prüft sie gegen deren eigene
+Berechtigungen. Es gibt keinen Umweg über die SL: Wer keine Dateien hochladen darf, bekommt beim
+Aktualisieren den Hinweis "Dir fehlt die Berechtigung, Bilder hochzuladen. Bitte deine SL, sie zu
+erteilen oder die Gruppe zu aktualisieren." Die Werte werden trotzdem übernommen, und die SL holt
+das Bild mit einem Klick auf den Gruppenordner nach.
+
+Gehört ein Charakter zu einem Hausregelwerk, dessen aktuelle Version noch nicht in der Welt liegt,
+kann nur die SL ihn aktualisieren, weil nur sie Kompendien importieren kann. Die Meldung sagt das.
+
+## Wie verknüpfe ich meinen eigenen Charakter mit sephrasto.de?
+
+Auch ohne Gruppe der SL kannst du einen Charakter, der dir in Foundry gehört, mit sephrasto.de verbinden:
+
+1. Erzeuge auf sephrasto.de bei deinem Charakter einen **Download-Link im Format XML**.
+2. Klicke im Akteure-Verzeichnis auf das Ketten-Symbol an deinem Charakter (oder Rechtsklick,
+   **Mit sephrasto.de verknüpfen**) und füge den Link ein.
+3. Ab jetzt aktualisierst du den Charakter mit dem Wolken-Symbol.
+
+Das ist dasselbe wie die manuelle XML-Synchronisation, nur ohne Datei-Download: Es werden keine Bilder
+und keine Hausregeln übertragen, und Fertigkeiten, Talente und Vorteile werden in den Kompendien gesucht,
+die in der Welt eingestellt sind. Was dort nicht gefunden wird, steht in der Zusammenfassung.
+Die Adresse wird am Charakter gespeichert und ist für alle in der Welt sichtbar.
+
+Einen neuen Charakter anlegen kann die Verknüpfung nicht; bitte deine SL um einen leeren Charakter, der dir gehört.
+Ein Charakter hat höchstens eine Verknüpfung: Bei Charakteren einer Gruppe wird die eigene Verknüpfung nicht
+angeboten, und wenn die SL später eine Gruppe mit einem gleichnamigen Charakter importiert, kann sie deinen
+Charakter in die Gruppe übernehmen. Mit Rechtsklick, **Verknüpfung lösen** entfernst du die Verknüpfung wieder.
+
 **Warum bekomme ich Abzüge wenn ich eine Zweihandwaffe ausrüste?**
 Es kann maximal jeweils eine Haupt- und Nebenwaffe angelegt sein.
 Zweihändige Waffen müssen gleichzeitig Haupt- und Nebenwaffe sein, sonst werden die Abzüge für

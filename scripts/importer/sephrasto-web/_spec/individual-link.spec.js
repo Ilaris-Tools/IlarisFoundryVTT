@@ -234,6 +234,16 @@ describe('individual XML link', () => {
             expect(actor.system.notes).toBe('Aus Sephrasto')
         })
 
+        it('keeps the notes when the XML carries none', async () => {
+            const actor = world.makeActor({ name: 'Alrik', system: startSystem() })
+            await linkActor(actor, XML_LINK)
+
+            const plan = await prepareActorUpdate(actor)
+            await applyActorUpdate(plan, { parts: { ...plan.parts, notizen: true } })
+
+            expect(actor.system.notes).toBe('Meine Notizen')
+        })
+
         it('lists items that are not in the configured packs', async () => {
             const actor = world.makeActor({ name: 'Alrik' })
             await linkActor(actor, XML_LINK)

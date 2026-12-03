@@ -12,26 +12,36 @@ The actor directory SHALL offer the manual "Sync Character with XML" control on 
 #### Scenario: Import requires actor creation
 
 - **WHEN** a user lacks `ACTOR_CREATE`
-- **THEN** the "Charakter aus XML importieren" entry SHALL NOT be offered
+- **THEN** the "Import Charakter XML" button SHALL NOT be offered
+
+#### Scenario: Import without upload permission
+
+- **WHEN** a user holds `ACTOR_CREATE` but not `FILES_UPLOAD`
+- **THEN** the "Import Charakter XML" button SHALL be offered
 
 ### Requirement: Sync preserves play state
 
-Updating an existing [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) from character XML SHALL NOT change `system.gesundheit.wunden`, `system.gesundheit.erschoepfung`, `system.schips.schips_stern`, `system.abgeleitete.asp_stern`, `system.abgeleitete.kap_stern`, `system.abgeleitete.gup_stern` or the current GuP value.
+Updating an existing [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) from character XML SHALL NOT change `system.gesundheit.wunden`, `system.gesundheit.erschoepfung` or `system.schips.schips_stern`. Bought and bound AsP, KaP and GuP SHALL be written to the `held` fields `system.abgeleitete.{asp,kap,gup}_zugekauft` and `g{asp,kap,gup}`. The current values `system.abgeleitete.asp_stern`, `kap_stern` and `gup_stern` SHALL only be lowered to a maximum that dropped below them.
 
 #### Scenario: Wounds and current energy kept
 
-- **WHEN** an actor with wounds, exhaustion and reduced current AsP, KaP and Schicksalspunkte is synced
+- **WHEN** an actor with wounds, exhaustion and reduced current AsP, KaP, GuP and Schicksalspunkte is synced
 - **THEN** all of these values SHALL be the same after the sync
 
-#### Scenario: GuP maximum updated without resetting the current value
+#### Scenario: Bought GuP imported
 
-- **WHEN** the XML carries a GuP maximum and the actor's current GuP is below it
-- **THEN** only the maximum SHALL be written and the current value SHALL stay
+- **WHEN** the XML carries bought and bound GuP
+- **THEN** they SHALL be written to `gup_zugekauft` and `ggup`, and the current GuP SHALL stay
 
-#### Scenario: Current GuP capped at a lowered maximum
+#### Scenario: Current energy capped at a lowered maximum
 
-- **WHEN** the XML's GuP maximum is lower than the actor's current GuP
+- **WHEN** the XML's bought minus bound energy is lower than the actor's current value
 - **THEN** the current value SHALL be set to the new maximum
+
+#### Scenario: New character starts with full energy
+
+- **WHEN** a character is created from XML
+- **THEN** each current energy SHALL equal bought minus bound energy
 
 ### Requirement: Dialog-free import and sync cores
 
@@ -93,6 +103,11 @@ When a `zauber`, `liturgie` or `anrufung` resolves to an item without `system.pr
 
 - **WHEN** an existing Vorteil with `sephrastoScript` is updated from XML
 - **THEN** its `_id`, `img`, `folder`, `flags` and `ownership` SHALL be unchanged and its script-derived effects SHALL be replaced
+
+#### Scenario: Pack ids reported
+
+- **WHEN** `XMLRuleImporter.updateAndSyncPacks` finishes
+- **THEN** its result SHALL name the collection id of each of the rule set's packs by pack key, and a caller SHALL be able to suppress its notifications
 
 #### Scenario: Imported items flagged
 

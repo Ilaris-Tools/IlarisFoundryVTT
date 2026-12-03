@@ -2,12 +2,17 @@
 
 ### Requirement: Manifest transport and validation
 
-The system SHALL fetch the sync-link manifest with the browser `fetch` API, send the stored ETag as `If-None-Match`, and validate the manifest before any world data is written. It SHALL accept only `schema_version` 5, SHALL require every character's `regelwerk` to resolve to an entry of `regelwerke` or to the base rules (`ref: null`), and SHALL treat entries with `art: "kreatur"` as unsupported.
+The system SHALL fetch the sync-link manifest with the browser `fetch` API, send the stored ETag as `If-None-Match`, and validate the manifest before any world data is written. A pasted link that is the sync link itself (`…/sammlungs-link/{token}` or `…/gruppen-link/{token}`) SHALL be completed to its manifest address. It SHALL accept only `schema_version` 5, SHALL require every character's `regelwerk` to resolve to an entry of `regelwerke` or to the base rules (`ref: null`), and SHALL treat entries with `art: "kreatur"` as unsupported.
 
 #### Scenario: Unchanged manifest
 
 - **WHEN** the server answers the manifest request with 304
-- **THEN** the system SHALL report "Alles aktuell" and SHALL NOT write any world data
+- **THEN** the system SHALL report "Alles aktuell", SHALL NOT write any world data, and SHALL offer to show the group anyway
+
+#### Scenario: Manual sync forces a full check
+
+- **WHEN** a group-linked actor's change marker was cleared by a manual XML sync
+- **THEN** the next group update SHALL request the manifest without `If-None-Match`
 
 #### Scenario: Unsupported schema version
 
@@ -36,12 +41,17 @@ The system SHALL fetch the sync-link manifest with the browser `fetch` API, send
 
 ### Requirement: Group import
 
-The system SHALL offer game masters a "Gruppe von sephrasto.de importieren" entry in a "Sephrasto" menu of the actor-directory header, rendered through [ActorDirectory](https://foundryvtt.com/api/v14/classes/foundry.applications.sidebar.tabs.ActorDirectory.html). The import SHALL process rule sets first, then pack settings, then characters, and SHALL end with exactly one summary dialog.
+The system SHALL offer game masters a "Gruppe von sephrasto.de" button in the actor-directory header, next to the existing XML import button, rendered through [ActorDirectory](https://foundryvtt.com/api/v14/classes/foundry.applications.sidebar.tabs.ActorDirectory.html). The import SHALL process rule sets first, then pack settings, then characters, and SHALL end with exactly one summary dialog.
 
 #### Scenario: Entry visible to game masters only
 
 - **WHEN** a user for whom `game.user.isGM` is false opens the actor directory
-- **THEN** the group import entry SHALL NOT be offered
+- **THEN** the group import button SHALL NOT be offered
+
+#### Scenario: Group already imported
+
+- **WHEN** a game master pastes the link of a group whose root folder already exists
+- **THEN** no second folder SHALL be created and the group update SHALL open instead
 
 #### Scenario: Manifest preview before import
 
@@ -61,11 +71,21 @@ The system SHALL offer game masters a "Gruppe von sephrasto.de importieren" entr
 #### Scenario: Partial failure
 
 - **WHEN** a step fails after the manifest was validated
-- **THEN** the summary SHALL list what was completed and what was not, and a repeated run SHALL match existing actors by character id instead of creating duplicates
+- **THEN** the summary SHALL list what was completed and what was not, the manifest ETag SHALL NOT be stored, and a repeated run SHALL match existing actors by character id instead of creating duplicates
 
 ### Requirement: Rule sets as world compendiums
 
 The system SHALL import each house-rule set referenced by the manifest (`ref` not null) into world compendiums through `XMLRuleImporter.updateAndSyncPacks`, once per `(ref, version)`, and SHALL record imported rule sets in the hidden world setting `sephrastoRegelwerke` registered through [ClientSettings](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html).
+
+#### Scenario: Mixed versions of one rule set
+
+- **WHEN** a manifest lists several versions of the same `ref`
+- **THEN** the system SHALL import only the highest version, because the world keeps one set of compendiums per rule set
+
+#### Scenario: Stable compendiums across renames
+
+- **WHEN** a recorded rule set is imported again under a changed name
+- **THEN** the system SHALL update the compendiums of its first import instead of creating new ones
 
 #### Scenario: Known rule-set version skipped
 
@@ -124,11 +144,21 @@ The system SHALL offer game masters "Von sephrasto.de aktualisieren" on the link
 #### Scenario: Only selected characters written
 
 - **WHEN** the update is confirmed
-- **THEN** only the selected characters SHALL be created or updated, and the folder's stored manifest ETag SHALL be saved after the run
+- **THEN** only the selected characters SHALL be created or updated, and the folder's stored manifest ETag SHALL be saved after a run without failures
 
 ### Requirement: Selectable update parts
 
-Every update SHALL let the user choose which parts are applied: "Werte und Fähigkeiten", "Ausrüstung", "Notizen" and "Portrait und Token". The group update SHALL remember the choice on the root folder.
+Every update SHALL let the user choose which parts are applied: "Werte und Fähigkeiten" (attributes, bought energy, rule-derived items and Eigenheiten, as the manual XML sync), "Ausrüstung", "Notizen" and "Portrait und Token". "Werte und Fähigkeiten" and "Portrait und Token" SHALL be preselected by default. The group update SHALL remember the choice on the root folder. A newly created character SHALL always be created completely.
+
+#### Scenario: Notes part
+
+- **WHEN** "Notizen" is selected and the XML carries notes
+- **THEN** `system.notes` SHALL be replaced by them, and an XML without notes SHALL leave the actor's notes unchanged
+
+#### Scenario: Change markers follow the values
+
+- **WHEN** an update runs without "Werte und Fähigkeiten"
+- **THEN** the actor's stored `aktualisiert_am` and rule-set identity SHALL stay as they were, so the character remains listed as changed
 
 #### Scenario: Unselected parts unchanged
 
@@ -162,12 +192,12 @@ The system SHALL offer "Von sephrasto.de aktualisieren" on every linked `held` a
 #### Scenario: Missing upload permission
 
 - **WHEN** the acting user lacks `FILES_UPLOAD`
-- **THEN** the "Portrait und Token" part SHALL be disabled with a hint, no upload SHALL be attempted, and if an image changed the summary SHALL say "Dir fehlt die Berechtigung, Bilder hochzuladen. Bitte deine SL, sie zu erteilen oder die Gruppe zu aktualisieren."
+- **THEN** the "Portrait und Token" part SHALL be disabled with a hint, no image SHALL be fetched or uploaded, and if an image changed the summary SHALL say "Dir fehlt die Berechtigung, Bilder hochzuladen. Bitte deine SL, sie zu erteilen oder die Gruppe zu aktualisieren." The actor's stored image ETag SHALL stay unchanged, so the next group update still lists the image as changed
 
 #### Scenario: Rule-set version not present in the world
 
-- **WHEN** the actor is group-linked, the character's house-rule `(ref, version)` is not the one recorded in `sephrastoRegelwerke` and the acting user is not a game master
-- **THEN** the update SHALL stop before any write and ask the user to have the game master update the group
+- **WHEN** the actor is group-linked and `sephrastoRegelwerke` records no version or a lower version of the character's house-rule `ref`
+- **THEN** the update SHALL stop before any write and tell the user that the group has to be updated by the game master first
 
 #### Scenario: Unreadable rule pack
 
@@ -226,7 +256,12 @@ The system SHALL let every owner of an unlinked `held` [Actor](https://foundryvt
 #### Scenario: Link removed
 
 - **WHEN** the owner chooses "Verknüpfung lösen" on an individually linked actor
-- **THEN** the sync flag SHALL be removed and the actor's other data SHALL be unchanged
+- **THEN** the sync flag SHALL be cleared and the actor's other data SHALL be unchanged
+
+#### Scenario: Group link removed by a game master
+
+- **WHEN** a user who is not a game master opens the actions of a group-linked actor
+- **THEN** "Verknüpfung lösen" SHALL NOT be offered, and it SHALL be offered to a game master
 
 ### Requirement: Folder mirroring
 
@@ -263,8 +298,8 @@ The system SHALL upload changed images with [FilePicker.upload](https://foundryv
 
 #### Scenario: Foreign image kept
 
-- **WHEN** the actor's current image is neither empty nor the sync's own upload path
-- **THEN** the image SHALL NOT be replaced
+- **WHEN** the actor's current image is neither empty, Foundry's placeholder, nor the sync's own upload path
+- **THEN** the image SHALL NOT be replaced and the summary SHALL name the actor
 
 #### Scenario: No image served from sephrasto.de
 

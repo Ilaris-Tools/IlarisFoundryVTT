@@ -13,6 +13,21 @@ für Spielerinnen garnicht auf. Sie lassen sich über den letzten Tab in der Sei
 - **Hexagonale Token-Bilder**: Wenn aktiviert, werden Charakterbilder auf Hexfeld-Karten als Hexagone zugeschnitten. Dies verbessert die visuelle Darstellung von Token auf Karten mit Hexfeld-Gittern, indem die Token-Bilder an die Form der Hexfelder angepasst werden.
 - **Charakter-Synchronisation Button ausblenden**: Als Option, wenn man seinen Charakter nicht über den Sync-Button updaten will. Wenn aktiviert, wird der Button "Charakter mit Kompendium-Vorteilen Synchronisieren" auf dem Heldensheet ausgeblendet.
 
+### Kompendien und sephrasto.de
+
+Im Tab Kompendien legt die SL fest, in welchen Kompendien das System Fertigkeiten, Talente, Vorteile,
+Waffen, Manöver und Waffeneigenschaften sucht. Der Import einer Gruppe von sephrasto.de
+([FAQ](faq.md#wie-halte-ich-eine-ganze-gruppe-von-sephrastode-aktuell)) trägt die Kompendien der
+importierten Hausregeln dort automatisch ein, jedes genau einmal. Sie lassen sich wie alle anderen
+wieder abwählen.
+
+Die Kompendien für **abgeleitete Werte** werden von der Synchronisation nie eingetragen, weil das die
+Berechnung für alle Charaktere der Welt ändern würde. Wer die abgeleiteten Werte eines Hausregelwerks
+nutzen will, wählt dessen Kompendium dort selbst aus.
+
+Nach einem Import mit neuen Kompendien empfiehlt die Zusammenfassung, die Welt neu zu laden (F5),
+damit alle offenen Fenster die neuen Kompendien kennen.
+
 ### Automatisierung
 
 - **Scene-Umgebungseinstellungen verwenden**: Wenn aktiviert, werden Licht und Wetter aus den Scene-Einstellungen automatisch in Fernkampf-Dialogen vorausgewählt. Die Umgebungsbedingungen können direkt im Szene-Config Menü gesetzt werden.
