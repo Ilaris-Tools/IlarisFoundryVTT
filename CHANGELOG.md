@@ -6,6 +6,8 @@
 
 #### Breaking Change
 
+Import erforderlich: Nein
+
 ##### ⚠️ Alpha-Funktion: Pre-Effekte
 
 Pre-Effekte sind eine **Alpha-Funktion**. Sie automatisieren bislang nur einen Teil der benötigten Zauber-, Liturgie- und Anrufungswirkungen und stacken zur Zeit noch. Prüft erzeugte Effekte, Zielwerte, Dauer und Widerstandsproben im Spiel; bei wichtigen Spielsituationen bleibt die Spielleitung für die Regelprüfung verantwortlich. Es sind auch **explizit nur sehr wenige** Zauber/Liturgien umgesetzt und umsetzbar.
@@ -37,6 +39,8 @@ Pre-Effekte sind eine **Alpha-Funktion**. Sie automatisieren bislang nur einen T
 #### Breaking Change
 
 **BITTE BEACHTEN**, dies ist ein Update von Ilaris auf eine neue Major Version von Foundry VTT, auf Version 14. In diesem Update ist die Foundry Version 14 auch fest im System gesetzt und wir sich weigern mit älteren oder neueren Major Verison von Foundry VTT zu starten. Der Item-Typ `effectItem`/`effect-item` wurde entfernt. ActiveEffects werden ab sofort direkt als native Foundry-ActiveEffect-Dokumente auf Actors angewendet — per Drag & Drop aus beliebigen Kompendien oder über den Effekte-Tab. Bestehende Weltdaten mit diesem Legacy-Typ werden bei der automatischen Migration (Schema 13.2.0) gelöscht. Ein Neuimport von Charakteren ist sehr empfohlen.
+Import erforderlich: Ja
+Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzimport001]{Charakter-Import} | @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.hausregel001]{Hausregel-Import}
 
 - Update auf Foundry VTT v14
 
