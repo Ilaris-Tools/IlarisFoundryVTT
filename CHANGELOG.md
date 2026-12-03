@@ -8,9 +8,9 @@
 
 ##### ⚠️ Pre-Effekte in der Beta
 
-Pre-Effekte wechseln in die **Beta**. Der **Beta-Stand** im Zauber- oder Liturgieblatt beschreibt die mitgelieferte Kompendiumvorlage. Bei teilweise umgesetzten Einträgen erklärt der Hinweis **Automatisierung**, was Foundry übernimmt und was die Spielrunde selbst abwickelt.
-
-**Bestehende Charaktere aktualisieren:** Bereits kopierte Zauber und Liturgien erhalten die neuen Effekte nicht automatisch. Nutzt **Charakter mit Kompendium synchronisieren** bei eindeutig zugeordneten Vorlagen oder importiert betroffene Einträge gezielt neu. Prüft eigene Hausregeln und bereits angelegte Effekte vor der Übernahme.
+- **Charaktere aktualisieren oder neu importieren.** Synchronisiert bestehende Charaktere über **Charakter mit Kompendium synchronisieren** oder importiert sie neu. Bereits kopierte Zauber und Liturgien erhalten die neuen Pre-Effekte mit dem Systemupdate allein noch nicht.
+- **Eigene Inhalte prüfen.** Kontrolliert eure Hausregeln, selbst bearbeiteten Zauber und Liturgien sowie vorhandene Effekte. Prüft vor der Synchronisierung, welche eigenen Anpassungen ihr behalten wollt. Der **Beta-Stand** im Item-Blatt beschreibt die mitgelieferte Kompendiumvorlage.
+- **Pre-Effekte sind eine Beta.** Manche Wirkungen sind erst teilweise umgesetzt, und auch bei automatisierten Wirkungen können noch Fehler auftreten. Unter **Automatisierung** steht, was Foundry übernimmt und was die Spielrunde selbst abwickelt. Prüft die Ergebnisse im Spiel.
 
 #### Pre-Effekte
 
