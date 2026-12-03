@@ -1,0 +1,522 @@
+import * as fs from 'fs'
+import * as path from 'path'
+import { fileURLToPath } from 'url'
+
+import { BrowserContext, expect, Page, test } from '@playwright/test'
+
+import { E2E_BASELINE } from '../../shared/baseline'
+import {
+    captureActorDefaultSnapshot,
+    foundryConfig,
+    loginAndJoinWorld,
+    restoreActorFromDefaultSnapshot,
+} from '../../shared/fixtures/foundry'
+
+// ── Fixtures ──────────────────────────────────────────────────────────────────
+// The sync talks to sephrasto.de only through `fetch`. Every request is answered
+// here by Playwright, so the case needs no network and creates no traffic there.
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
+const FIXTURES = path.join(__dirname, '../../../scripts/importer/sephrasto-web/_spec/fixtures')
+
+const BASE = 'https://sephrasto.de/api/sammlungs-link/e2e-035'
+const MANIFEST_URL = `${BASE}/manifest.json`
+const XML_LINK = 'https://sephrasto.de/api/links/e2e-035-einzel'
+const RULE_REF = 'e2e00035-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const RULE_NAME = 'E2E035 Krokodil'
+const RULE_PACK_PREFIX = 'world.e2e035-krokodil-'
+const CHARACTER_ID = 'e2e00035-1111-4111-8111-111111111111'
+const GROUP_NAME = 'E2E035 Krokodile'
+const CHARACTER_NAME = 'E2E035 Schamanin'
+const HOUSE_RULE_VORTEIL = 'Tiergeist (Krokodil)'
+const PLAYER_USERNAME = process.env.E2E_PLAYER_USER ?? E2E_BASELINE.users.player
+const PLAYER_ACTOR = E2E_BASELINE.ownership.actor
+const FOREIGN_ACTOR = E2E_BASELINE.actors.npc
+
+const CORS = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'If-None-Match, Cache-Control, Pragma',
+    'Access-Control-Expose-Headers': 'ETag, Retry-After, Content-Disposition',
+}
+
+/** What the fake server currently serves; mutated between the runs. */
+type ServerState = {
+    manifestEtag: string
+    aktualisiertAm: string
+    ordner: string
+    mu: number
+    portraitEtag: string
+    manifestRequests: Array<{ ifNoneMatch: string | null; status: number }>
+    imageRequests: number
+    ruleRequests: number
+}
+
+function characterXml(state: ServerState, name: string): string {
+    return fs
+        .readFileSync(path.join(FIXTURES, 'charakter.xml'), 'utf8')
+        .replace('<Name>Test</Name>', `<Name>${name}</Name>`)
+        .replace('<Attribut name="MU" wert="4"/>', `<Attribut name="MU" wert="${state.mu}"/>`)
+}
+
+function manifest(state: ServerState) {
+    return {
+        schema_version: 5,
+        quelle: 'sephrasto-web',
+        exportiert_am: '2026-12-01T10:00:00+00:00',
+        zip_url: BASE,
+        manifest_url: MANIFEST_URL,
+        gruppe: GROUP_NAME,
+        regelwerke: [
+            {
+                ref: RULE_REF,
+                version: 1,
+                name: RULE_NAME,
+                datei: 'regeln/Krokodil.xml',
+                url: `${BASE}/regeln/${RULE_REF}/1.xml`,
+                hausregeln_datei: null,
+                hausregeln_url: null,
+            },
+        ],
+        charaktere: [
+            {
+                id: CHARACTER_ID,
+                art: 'charakter',
+                name: CHARACTER_NAME,
+                ordner: state.ordner,
+                aktualisiert_am: state.aktualisiertAm,
+                regelwerk: { ref: RULE_REF, version: 1, name: RULE_NAME, datei: null },
+                xml_url: `${BASE}/charaktere/${CHARACTER_ID}.xml`,
+                json_url: null,
+                portrait_url: `${BASE}/charaktere/${CHARACTER_ID}/portrait.webp`,
+                token_url: `${BASE}/charaktere/${CHARACTER_ID}/token.webp`,
+                portrait_etag: state.portraitEtag,
+                token_etag: '"token-1"',
+            },
+            {
+                id: 'e2e00035-3333-4333-8333-333333333333',
+                art: 'kreatur',
+                name: 'E2E035 Sumpfkrokodil',
+                ordner: '',
+                aktualisiert_am: '2026-11-28T12:00:00+00:00',
+                regelwerk: null,
+                xml_url: null,
+                json_url: `${BASE}/charaktere/e2e00035-3333-4333-8333-333333333333.kreatur.json`,
+                portrait_url: null,
+                token_url: null,
+                portrait_etag: null,
+                token_etag: null,
+            },
+        ],
+    }
+}
+
+async function serveSephrasto(context: BrowserContext, state: ServerState): Promise<void> {
+    await context.route('https://sephrasto.de/**', async (route) => {
+        const request = route.request()
+        const url = request.url()
+        if (request.method() === 'OPTIONS') {
+            await route.fulfill({ status: 204, headers: CORS })
+            return
+        }
+        if (url === MANIFEST_URL) {
+            const ifNoneMatch = request.headers()['if-none-match'] ?? null
+            const status = ifNoneMatch === state.manifestEtag ? 304 : 200
+            state.manifestRequests.push({ ifNoneMatch, status })
+            await route.fulfill({
+                status,
+                headers: { ...CORS, ETag: state.manifestEtag },
+                contentType: 'application/json',
+                body: status === 200 ? JSON.stringify(manifest(state)) : '',
+            })
+        } else if (url.endsWith(`${CHARACTER_ID}.xml`)) {
+            await route.fulfill({
+                headers: CORS,
+                contentType: 'application/xml',
+                body: characterXml(state, CHARACTER_NAME),
+            })
+        } else if (url === XML_LINK) {
+            await route.fulfill({
+                headers: CORS,
+                contentType: 'application/xml',
+                body: characterXml(state, PLAYER_ACTOR),
+            })
+        } else if (url.endsWith('.webp')) {
+            state.imageRequests += 1
+            await route.fulfill({
+                headers: CORS,
+                contentType: 'image/webp',
+                body: fs.readFileSync(path.join(FIXTURES, path.basename(url))),
+            })
+        } else if (url.includes('/regeln/')) {
+            state.ruleRequests += 1
+            await route.fulfill({
+                headers: CORS,
+                contentType: 'application/xml',
+                body: fs.readFileSync(path.join(FIXTURES, 'hausregeln.xml'), 'utf8'),
+            })
+        } else {
+            await route.fulfill({ status: 404, headers: CORS })
+        }
+    })
+}
+
+// ── World helpers ─────────────────────────────────────────────────────────────
+
+const PACK_SETTINGS = [
+    'fertigkeitenPacks',
+    'talentePacks',
+    'vorteilePacks',
+    'waffenPacks',
+    'manoeverPacks',
+    'waffeneigenschaftenPacks',
+    'abgeleiteteWertePacks',
+]
+
+type WorldSnapshot = { settings: Record<string, unknown> }
+
+async function captureSettings(page: Page): Promise<WorldSnapshot> {
+    const settings = await page.evaluate(
+        (names) =>
+            Object.fromEntries(
+                names.map((name) => [name, (game as any).settings.get('Ilaris', name)]),
+            ),
+        [...PACK_SETTINGS, 'sephrastoRegelwerke'],
+    )
+    return { settings }
+}
+
+/** Remove everything this case creates. Safe to call on a clean world. */
+async function cleanWorld(page: Page, snapshot: WorldSnapshot | null): Promise<void> {
+    await page.evaluate(
+        async ({ manifestUrl, packPrefix, ruleName, playerActor, settings }) => {
+            const g = game as any
+            const linkOf = (document: any) => document.flags?.ilaris?.sephrasto
+            for (const actor of [...g.actors]) {
+                if (linkOf(actor)?.manifestUrl === manifestUrl) await actor.delete()
+            }
+            const own = g.actors.getName(playerActor)
+            if (own && linkOf(own)) await own.update({ 'flags.ilaris.sephrasto': null })
+            const roots = g.folders.filter(
+                (folder: any) =>
+                    folder.type === 'Actor' && linkOf(folder)?.manifestUrl === manifestUrl,
+            )
+            for (const root of roots) {
+                await root.delete({ deleteSubfolders: true, deleteContents: true })
+            }
+            for (const pack of [...g.packs]) {
+                if (pack.collection.startsWith(packPrefix)) await pack.deleteCompendium()
+            }
+            for (const folder of g.folders.filter(
+                (entry: any) => entry.type === 'Compendium' && entry.name === ruleName,
+            )) {
+                await folder.delete()
+            }
+            for (const [name, value] of Object.entries(settings ?? {})) {
+                await g.settings.set('Ilaris', name, value)
+            }
+        },
+        {
+            manifestUrl: MANIFEST_URL,
+            packPrefix: RULE_PACK_PREFIX,
+            ruleName: RULE_NAME,
+            playerActor: PLAYER_ACTOR,
+            settings: snapshot?.settings ?? null,
+        },
+    )
+}
+
+async function openActorDirectory(page: Page): Promise<void> {
+    await page.locator('[data-tab="actors"]').first().click()
+    await expect(page.locator('#actors, .actors-sidebar').first()).toBeVisible({ timeout: 10000 })
+}
+
+function dialogWith(page: Page, contentClass: string) {
+    return page.locator(`.application:has(.${contentClass})`).last()
+}
+
+async function closeSummary(page: Page): Promise<string> {
+    const summary = dialogWith(page, 'ilaris-sephrasto-summary')
+    await expect(summary).toBeVisible({ timeout: 60000 })
+    const text = await summary.locator('.ilaris-sephrasto-summary').innerText()
+    await summary.locator('button[data-action="ok"]').click()
+    await expect(summary).toBeHidden()
+    return text
+}
+
+async function groupCharacter(page: Page) {
+    return page.evaluate(
+        ({ manifestUrl, vorteil }) => {
+            const g = game as any
+            const actor = g.actors.find(
+                (entry: any) => entry.flags?.ilaris?.sephrasto?.manifestUrl === manifestUrl,
+            )
+            if (!actor) return null
+            const folderPath: string[] = []
+            for (let folder = actor.folder; folder; folder = folder.folder) {
+                folderPath.unshift(folder.name)
+            }
+            return {
+                id: actor.id as string,
+                name: actor.name as string,
+                type: actor.type as string,
+                mu: actor.system.attribute.MU.wert as number,
+                wunden: actor.system.gesundheit.wunden as number,
+                img: actor.img as string,
+                tokenImg: actor.prototypeToken.texture.src as string,
+                folderPath,
+                link: actor.flags.ilaris.sephrasto,
+                hasHouseRuleVorteil: actor.items.some(
+                    (item: any) => item.type === 'vorteil' && item.name === vorteil,
+                ) as boolean,
+            }
+        },
+        { manifestUrl: MANIFEST_URL, vorteil: HOUSE_RULE_VORTEIL },
+    )
+}
+
+// ── Test ──────────────────────────────────────────────────────────────────────
+
+test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
+    test('SL importiert und aktualisiert eine Gruppe, Spieler aktualisiert und verknüpft eigene Charaktere', async ({
+        browser,
+    }) => {
+        test.setTimeout(300000)
+
+        const state: ServerState = {
+            manifestEtag: '"manifest-1"',
+            aktualisiertAm: '2026-11-30T18:00:00+00:00',
+            ordner: 'Helden/Schamanen',
+            mu: 4,
+            portraitEtag: '"portrait-1"',
+            manifestRequests: [],
+            imageRequests: 0,
+            ruleRequests: 0,
+        }
+
+        const gmContext = await browser.newContext()
+        const playerContext = await browser.newContext()
+        const gmPage = await gmContext.newPage()
+        const playerPage = await playerContext.newPage()
+        await serveSephrasto(gmContext, state)
+        await serveSephrasto(playerContext, state)
+
+        let settingsSnapshot: WorldSnapshot | null = null
+        let playerActorSnapshot: Awaited<ReturnType<typeof captureActorDefaultSnapshot>> | null =
+            null
+
+        try {
+            await loginAndJoinWorld(gmPage, foundryConfig)
+            await cleanWorld(gmPage, null) // stale state of an interrupted run
+            settingsSnapshot = await captureSettings(gmPage)
+            playerActorSnapshot = await captureActorDefaultSnapshot(gmPage, PLAYER_ACTOR)
+
+            // ── Phase 1: Link einfügen, Vorschau vor dem Import ──────────────
+            await openActorDirectory(gmPage)
+            await gmPage.locator('button.import-sephrasto-group').click()
+
+            const linkDialog = dialogWith(gmPage, 'ilaris-sephrasto-link')
+            await expect(linkDialog).toContainText('für alle Spielerinnen und Spieler dieser Welt')
+            await linkDialog.locator('input[name="link"]').fill(MANIFEST_URL)
+            await linkDialog.locator('button[data-action="confirm"]').click()
+
+            const groupDialog = dialogWith(gmPage, 'ilaris-sephrasto-group')
+            await expect(groupDialog).toContainText(GROUP_NAME, { timeout: 30000 })
+            await expect(groupDialog.locator('tr[data-status="neu"]')).toContainText(CHARACTER_NAME)
+            await expect(groupDialog.locator('tr[data-status="kreatur"]')).toContainText(
+                'Kreatur (nicht unterstützt)',
+            )
+            await expect(groupDialog.locator('.ilaris-sephrasto-rules')).toContainText(RULE_NAME)
+            // Nothing is created before the import is confirmed.
+            expect(await groupCharacter(gmPage)).toBeNull()
+            expect(state.ruleRequests).toBe(0)
+
+            // ── Phase 2: Import ──────────────────────────────────────────────
+            await groupDialog.locator('button[data-action="confirm"]').click()
+            const importSummary = await closeSummary(gmPage)
+            expect(importSummary).toContain(CHARACTER_NAME)
+            expect(importSummary).toContain('E2E035 Sumpfkrokodil')
+
+            const imported = await groupCharacter(gmPage)
+            expect(imported, 'Der Charakter wurde nicht importiert').not.toBeNull()
+            expect(imported!.type).toBe('held')
+            expect(imported!.folderPath).toEqual([GROUP_NAME, 'Helden', 'Schamanen'])
+            expect(imported!.mu).toBe(4)
+            expect(imported!.hasHouseRuleVorteil).toBe(true)
+            expect(imported!.link).toMatchObject({
+                quelle: 'gruppe',
+                charakterId: CHARACTER_ID,
+                aktualisiertAm: state.aktualisiertAm,
+                regelwerk: { ref: RULE_REF, version: 1 },
+                portraitEtag: '"portrait-1"',
+            })
+            // Images are copied into the world; nothing points at sephrasto.de.
+            expect(imported!.img).toContain(`/sephrasto/${CHARACTER_ID}-portrait.webp`)
+            expect(imported!.img).not.toContain('sephrasto.de')
+            expect(imported!.tokenImg).not.toContain('sephrasto.de')
+
+            const wiring = await gmPage.evaluate(
+                ({ ref, prefix }) => {
+                    const g = game as any
+                    return {
+                        registry: g.settings.get('Ilaris', 'sephrastoRegelwerke')[ref],
+                        vorteilePacks: JSON.parse(g.settings.get('Ilaris', 'vorteilePacks')).filter(
+                            (id: string) => id.startsWith(prefix),
+                        ),
+                        derived: g.settings.get('Ilaris', 'abgeleiteteWertePacks') as string,
+                    }
+                },
+                { ref: RULE_REF, prefix: RULE_PACK_PREFIX },
+            )
+            expect(wiring.registry.version).toBe(1)
+            expect(wiring.vorteilePacks).toEqual([`${RULE_PACK_PREFIX}vorteile`])
+            expect(wiring.derived).toBe(settingsSnapshot.settings.abgeleiteteWertePacks)
+
+            // ── Phase 3: zweiter Lauf, nichts geändert ───────────────────────
+            const folderSync = gmPage.locator('.sephrasto-folder-sync').first()
+            await expect(folderSync).toBeVisible({ timeout: 10000 })
+            await folderSync.click()
+            const unchangedDialog = gmPage.locator('.application:has-text("Alles aktuell")').last()
+            await expect(unchangedDialog).toBeVisible({ timeout: 30000 })
+            await unchangedDialog.locator('button[data-action="ok"]').click()
+            expect(state.manifestRequests.at(-1)).toEqual({
+                ifNoneMatch: '"manifest-1"',
+                status: 304,
+            })
+            expect(state.ruleRequests).toBe(1)
+
+            // ── Phase 4: Charakter geändert und umsortiert, Wunden bleiben ───
+            await gmPage.evaluate(async (actorId: string) => {
+                await (game as any).actors.get(actorId).update({
+                    'system.gesundheit.wunden': 3,
+                })
+            }, imported!.id)
+            state.manifestEtag = '"manifest-2"'
+            state.aktualisiertAm = '2026-12-02T08:00:00+00:00'
+            state.ordner = 'Helden/Veteranen'
+            state.mu = 7
+
+            await folderSync.click()
+            const updateDialog = dialogWith(gmPage, 'ilaris-sephrasto-group')
+            const changedRow = updateDialog.locator('tr[data-status="aktualisiert"]')
+            await expect(changedRow).toContainText(CHARACTER_NAME, { timeout: 30000 })
+            await expect(changedRow.locator('input[name="row"]')).toBeChecked()
+            await updateDialog.locator('button[data-action="confirm"]').click()
+            await closeSummary(gmPage)
+
+            const updated = await groupCharacter(gmPage)
+            expect(updated!.id).toBe(imported!.id)
+            expect(updated!.mu).toBe(7)
+            expect(updated!.wunden).toBe(3)
+            expect(updated!.folderPath).toEqual([GROUP_NAME, 'Helden', 'Veteranen'])
+            expect(state.ruleRequests).toBe(1) // known rule-set version is skipped
+
+            // ── Phase 5: Spieler aktualisiert seinen Gruppencharakter ────────
+            await gmPage.evaluate(
+                async ({ actorId, username }) => {
+                    const g = game as any
+                    const user = g.users.getName(username)
+                    await g.actors.get(actorId).update({ [`ownership.${user.id}`]: 3 })
+                },
+                { actorId: imported!.id, username: PLAYER_USERNAME },
+            )
+            state.manifestEtag = '"manifest-3"'
+            state.aktualisiertAm = '2026-12-03T08:00:00+00:00'
+            state.mu = 8
+            state.portraitEtag = '"portrait-2"'
+            const imagesBefore = state.imageRequests
+
+            await loginAndJoinWorld(playerPage, { ...foundryConfig, username: PLAYER_USERNAME })
+            const playerPermissions = await playerPage.evaluate(() => ({
+                name: (game as any).user.name as string,
+                canUpload: (game as any).user.can('FILES_UPLOAD') as boolean,
+                canCreate: (game as any).user.can('ACTOR_CREATE') as boolean,
+            }))
+            expect(playerPermissions).toEqual({
+                name: PLAYER_USERNAME,
+                canUpload: false,
+                canCreate: false,
+            })
+
+            await openActorDirectory(playerPage)
+            await expect(playerPage.locator('button.import-sephrasto-group')).toHaveCount(0)
+            const ownGroupEntry = playerPage.locator(
+                `.directory-item.actor[data-entry-id="${imported!.id}"]`,
+            )
+            await ownGroupEntry.hover()
+            await ownGroupEntry.locator('.sephrasto-actor-update').click()
+
+            const ownerDialog = dialogWith(playerPage, 'ilaris-sephrasto-actor')
+            await expect(ownerDialog).toBeVisible({ timeout: 30000 })
+            await expect(ownerDialog.locator('input[name="part-bilder"]')).toBeDisabled()
+            await expect(ownerDialog.locator('input[name="part-werte"]')).toBeChecked()
+            await ownerDialog.locator('button[data-action="confirm"]').click()
+            const ownerSummary = await closeSummary(playerPage)
+            expect(ownerSummary).toContain('Dir fehlt die Berechtigung, Bilder hochzuladen')
+
+            const afterOwner = await groupCharacter(gmPage)
+            expect(afterOwner!.mu).toBe(8)
+            expect(afterOwner!.wunden).toBe(3)
+            expect(afterOwner!.img).toBe(updated!.img)
+            expect(afterOwner!.link.portraitEtag).toBe('"portrait-1"')
+            expect(state.imageRequests).toBe(imagesBefore)
+
+            // A character the player does not own offers no sephrasto.de action.
+            const foreignId = await playerPage.evaluate(
+                (name: string) => (game as any).actors.getName(name)?.id ?? null,
+                FOREIGN_ACTOR,
+            )
+            if (foreignId) {
+                const foreignEntry = playerPage.locator(
+                    `.directory-item.actor[data-entry-id="${foreignId}"]`,
+                )
+                await expect(foreignEntry.locator('.sephrasto-actor-action')).toHaveCount(0)
+                await expect(foreignEntry.locator('.sync-xml-character')).toHaveCount(0)
+            }
+
+            // ── Phase 6: Spieler verknüpft einen eigenen, vorhandenen Helden ─
+            const ownId = await playerPage.evaluate(
+                (name: string) => (game as any).actors.getName(name).id as string,
+                PLAYER_ACTOR,
+            )
+            const ownEntry = playerPage.locator(`.directory-item.actor[data-entry-id="${ownId}"]`)
+            await ownEntry.hover()
+            await ownEntry.locator('.sephrasto-actor-link').click()
+
+            const playerLinkDialog = dialogWith(playerPage, 'ilaris-sephrasto-link')
+            await expect(playerLinkDialog).toContainText('für alle in dieser Welt sichtbar')
+            await playerLinkDialog.locator('input[name="link"]').fill(XML_LINK)
+            await playerLinkDialog.locator('button[data-action="confirm"]').click()
+
+            const linkedDialog = dialogWith(playerPage, 'ilaris-sephrasto-actor')
+            await expect(linkedDialog).toBeVisible({ timeout: 30000 })
+            await expect(linkedDialog.locator('input[name="part-bilder"]')).toHaveCount(0)
+            await linkedDialog.locator('button[data-action="confirm"]').click()
+            await closeSummary(playerPage)
+
+            const linked = await playerPage.evaluate((name: string) => {
+                const actor = (game as any).actors.getName(name)
+                return {
+                    mu: actor.system.attribute.MU.wert as number,
+                    link: actor.flags?.ilaris?.sephrasto,
+                    img: actor.img as string,
+                }
+            }, PLAYER_ACTOR)
+            expect(linked.mu).toBe(8)
+            expect(linked.link).toEqual({ quelle: 'selbst', xmlUrl: XML_LINK })
+            expect(linked.img).not.toContain('sephrasto.de')
+            expect(state.imageRequests).toBe(imagesBefore)
+            // Linked now: the link action is replaced by the update action.
+            await ownEntry.hover()
+            await expect(ownEntry.locator('.sephrasto-actor-update')).toHaveCount(1)
+            await expect(ownEntry.locator('.sephrasto-actor-link')).toHaveCount(0)
+        } finally {
+            if (playerActorSnapshot) {
+                await restoreActorFromDefaultSnapshot(gmPage, playerActorSnapshot).catch(() => {})
+            }
+            await cleanWorld(gmPage, settingsSnapshot).catch(() => {})
+            await playerContext.close()
+            await gmContext.close()
+        }
+    })
+})

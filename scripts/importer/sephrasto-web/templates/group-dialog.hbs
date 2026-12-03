@@ -1,0 +1,88 @@
+<div class="ilaris-sephrasto ilaris-sephrasto-group">
+    <p class="ilaris-sephrasto-lead">
+        <strong>{{gruppe}}</strong>: {{contents}}
+    </p>
+
+    {{#if isImport}}
+    <div class="form-group">
+        <label for="ilaris-sephrasto-folder-name">Ordnername</label>
+        <input type="text" id="ilaris-sephrasto-folder-name" name="folderName" value="{{folderName}}" />
+    </div>
+    {{/if}}
+
+    {{#if ruleSets.length}}
+    <fieldset>
+        <legend>Regelwerke</legend>
+        <ul class="ilaris-sephrasto-rules">
+            {{#each ruleSets}}
+            <li>
+                <span>{{label}}</span>
+                <span class="ilaris-sephrasto-status">{{status}}</span>
+            </li>
+            {{/each}}
+        </ul>
+        {{#if offerBaseRules}}
+        <label class="checkbox">
+            <input type="checkbox" name="includeBaseRules" />
+            Auch die Ilaris-Grundregeln als Welt-Kompendien importieren (normalerweise nicht nötig)
+        </label>
+        {{/if}}
+    </fieldset>
+    {{/if}}
+
+    <fieldset>
+        <legend>Charaktere</legend>
+        <table class="ilaris-sephrasto-rows">
+            <thead>
+                <tr>
+                    <th scope="col"><span class="sr-only">Auswählen</span></th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Ordner</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#each rows}}
+                <tr data-status="{{status}}">
+                    <td>
+                        {{#if selectable}}
+                        <input
+                            type="checkbox"
+                            name="row"
+                            value="{{key}}"
+                            aria-label="{{name}}"
+                            {{#if checked}}checked{{/if}}
+                        />
+                        {{/if}}
+                    </td>
+                    <td>{{name}}</td>
+                    <td>{{ordner}}</td>
+                    <td>
+                        <span class="ilaris-sephrasto-status">{{statusLabel}}</span>
+                        {{#if detail}}<span class="ilaris-sephrasto-detail">{{detail}}</span>{{/if}}
+                    </td>
+                </tr>
+                {{/each}}
+            </tbody>
+        </table>
+    </fieldset>
+
+    <fieldset>
+        <legend>Was wird übernommen?</legend>
+        {{#each parts}}
+        <label class="checkbox">
+            <input type="checkbox" name="part-{{key}}" {{#if checked}}checked{{/if}} {{#if disabled}}disabled{{/if}} />
+            {{label}}
+        </label>
+        {{#if hint}}<p class="hint">{{hint}}</p>{{/if}}
+        {{/each}}
+        <p class="hint">{{partsHint}}</p>
+    </fieldset>
+
+    {{#if notice}}
+    <p class="ilaris-sephrasto-notice">
+        <i class="fas fa-eye" inert></i>
+        {{notice}}
+    </p>
+    {{/if}}
+</div>

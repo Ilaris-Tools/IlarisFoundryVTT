@@ -1,0 +1,15 @@
+<div class="ilaris-sephrasto ilaris-sephrasto-actor">
+    <p class="ilaris-sephrasto-lead"><strong>{{name}}</strong></p>
+    <p>{{status}}</p>
+    <fieldset>
+        <legend>Was wird übernommen?</legend>
+        {{#each parts}}
+        <label class="checkbox">
+            <input type="checkbox" name="part-{{key}}" {{#if checked}}checked{{/if}} {{#if disabled}}disabled{{/if}} />
+            {{label}}
+        </label>
+        {{#if hint}}<p class="hint">{{hint}}</p>{{/if}}
+        {{/each}}
+    </fieldset>
+    <p class="hint">{{hint}}</p>
+</div>

@@ -1,0 +1,136 @@
+import {
+    BASE_RULES_KEY,
+    SephrastoSyncError,
+    normalizeManifestUrl,
+    normalizeXmlUrl,
+    ruleSetKey,
+    validateManifest,
+} from '../manifest.js'
+import { IDS, MANIFEST_URL, rawManifest } from './fixtures.js'
+
+function codeOf(action) {
+    try {
+        action()
+    } catch (error) {
+        expect(error).toBeInstanceOf(SephrastoSyncError)
+        return error.code
+    }
+    return null
+}
+
+describe('validateManifest', () => {
+    it('accepts schema 5 and normalises characters and rule sets', () => {
+        const manifest = validateManifest(rawManifest())
+
+        expect(manifest.gruppe).toBe('Die Krokodile')
+        expect(manifest.charaktere.map((entry) => entry.name)).toEqual(['Test', 'Alrik'])
+        expect(manifest.charaktere[0]).toMatchObject({
+            id: IDS.test,
+            ordner: 'Helden/Magier',
+            aktualisiertAm: '2026-11-30T18:00:00+00:00',
+            regelwerk: { ref: IDS.krokodilRef, version: 3, name: 'Krokodil' },
+            portraitEtag: '"portrait-1"',
+        })
+        expect(manifest.charaktere[1].regelwerk).toEqual({
+            ref: null,
+            version: null,
+            name: 'Ilaris',
+        })
+        expect(manifest.regelwerke).toHaveLength(2)
+    })
+
+    it.each([4, 6, undefined, '5'])('rejects schema version %p', (version) => {
+        const raw = rawManifest()
+        raw.schema_version = version
+
+        expect(codeOf(() => validateManifest(raw))).toBe('schema')
+    })
+
+    it('asks to update the system or the link for an unsupported schema', () => {
+        const raw = rawManifest()
+        raw.schema_version = 6
+
+        expect(() => validateManifest(raw)).toThrow(/aktualisiere das Ilaris-System/)
+    })
+
+    it('rejects a character whose rule set is not listed', () => {
+        const raw = rawManifest()
+        raw.charaktere[0].regelwerk.version = 4
+
+        expect(codeOf(() => validateManifest(raw))).toBe('invalid-manifest')
+    })
+
+    it('accepts base rules without a rule-set entry', () => {
+        const raw = rawManifest()
+        raw.regelwerke = raw.regelwerke.filter((entry) => entry.ref !== null)
+
+        expect(validateManifest(raw).charaktere).toHaveLength(2)
+    })
+
+    it('classifies creature entries as unsupported', () => {
+        const manifest = validateManifest(rawManifest())
+
+        expect(manifest.kreaturen).toEqual([
+            { id: IDS.kreatur, name: 'Sumpfkrokodil', ordner: 'Kreaturen', art: 'kreatur' },
+        ])
+        expect(manifest.charaktere.some((entry) => entry.id === IDS.kreatur)).toBe(false)
+    })
+
+    it('rejects a character without an XML address', () => {
+        const raw = rawManifest()
+        raw.charaktere[0].xml_url = null
+
+        expect(codeOf(() => validateManifest(raw))).toBe('invalid-manifest')
+    })
+
+    it('rejects duplicate ids and non-objects', () => {
+        const raw = rawManifest()
+        raw.charaktere[1].id = raw.charaktere[0].id
+
+        expect(codeOf(() => validateManifest(raw))).toBe('invalid-manifest')
+        expect(codeOf(() => validateManifest('<html>'))).toBe('invalid-manifest')
+        expect(codeOf(() => validateManifest(null))).toBe('invalid-manifest')
+    })
+})
+
+describe('normalizeManifestUrl', () => {
+    it('keeps a manifest address under both link prefixes', () => {
+        expect(normalizeManifestUrl(` ${MANIFEST_URL} `)).toBe(MANIFEST_URL)
+        const legacy = 'https://sephrasto.de/api/gruppen-link/abc/manifest.json'
+        expect(normalizeManifestUrl(legacy)).toBe(legacy)
+    })
+
+    it('completes the link itself to its manifest address', () => {
+        expect(normalizeManifestUrl('https://sephrasto.de/api/sammlungs-link/testtoken')).toBe(
+            MANIFEST_URL,
+        )
+        expect(normalizeManifestUrl('https://sephrasto.de/api/gruppen-link/abc/')).toBe(
+            'https://sephrasto.de/api/gruppen-link/abc/manifest.json',
+        )
+    })
+
+    it('rejects text that is no web address', () => {
+        expect(codeOf(() => normalizeManifestUrl('sephrasto'))).toBe('invalid-link')
+        expect(codeOf(() => normalizeManifestUrl('javascript:alert(1)'))).toBe('invalid-link')
+        expect(codeOf(() => normalizeManifestUrl(''))).toBe('invalid-link')
+    })
+})
+
+describe('normalizeXmlUrl', () => {
+    it('accepts a character download link', () => {
+        expect(normalizeXmlUrl('https://sephrasto.de/api/links/abc')).toBe(
+            'https://sephrasto.de/api/links/abc',
+        )
+    })
+
+    it('rejects a group sync link', () => {
+        expect(codeOf(() => normalizeXmlUrl(MANIFEST_URL))).toBe('invalid-link')
+    })
+})
+
+describe('ruleSetKey', () => {
+    it('maps the base rules to a fixed key', () => {
+        expect(ruleSetKey(null)).toBe(BASE_RULES_KEY)
+        expect(ruleSetKey(IDS.krokodilRef)).toBe(IDS.krokodilRef)
+    })
+})

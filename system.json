@@ -50,6 +50,7 @@
     "scripts/effects/styles/effects.css",
     "scripts/tokens/styles/tokens.css",
     "scripts/importer/styles/importer.css",
+    "scripts/importer/sephrasto-web/styles/sephrasto-web.css",
     "scripts/settings/styles/settings.css",
     "scripts/dice/styles/dice.css",
     "scripts/changelog/styles/changelog-notification.css"

@@ -1,0 +1,195 @@
+import {
+    RULE_STATUS,
+    STATUS,
+    changeReasons,
+    diffCharacters,
+    diffRuleSets,
+    hasPendingChange,
+    neededRuleSets,
+} from '../diff.js'
+import { BASE_RULES_KEY, validateManifest } from '../manifest.js'
+import { IDS, MANIFEST_URL, rawManifest } from './fixtures.js'
+
+const manifest = () => validateManifest(rawManifest())
+
+/** The link a group sync stores for the fixture character "Test". */
+function testLink(overrides = {}) {
+    return {
+        quelle: 'gruppe',
+        manifestUrl: MANIFEST_URL,
+        charakterId: IDS.test,
+        aktualisiertAm: '2026-11-30T18:00:00+00:00',
+        regelwerk: { ref: IDS.krokodilRef, version: 3 },
+        portraitEtag: '"portrait-1"',
+        tokenEtag: '"token-1"',
+        ordner: 'Helden/Magier',
+        ...overrides,
+    }
+}
+
+const statusOf = (rows, id) => rows.find((row) => row.key === id)?.status
+
+describe('diffCharacters', () => {
+    it('lists unknown characters as neu and preselects them', () => {
+        const rows = diffCharacters(manifest())
+
+        expect(statusOf(rows, IDS.test)).toBe(STATUS.NEU)
+        expect(statusOf(rows, IDS.alrik)).toBe(STATUS.NEU)
+        expect(rows.filter((row) => row.selected).map((row) => row.key)).toEqual([
+            IDS.test,
+            IDS.alrik,
+        ])
+    })
+
+    it('lists a character with matching markers as unverändert', () => {
+        const rows = diffCharacters(manifest(), {
+            linked: [{ actorId: 'a1', name: 'Test', link: testLink() }],
+        })
+
+        const row = rows.find((entry) => entry.key === IDS.test)
+        expect(row.status).toBe(STATUS.UNVERAENDERT)
+        expect(row.actorId).toBe('a1')
+        expect(row.selected).toBe(false)
+    })
+
+    it.each([
+        ['werte', { aktualisiertAm: '2026-11-01T00:00:00+00:00' }],
+        ['werte', { aktualisiertAm: null }],
+        ['regelwerk', { regelwerk: { ref: IDS.krokodilRef, version: 2 } }],
+        ['portrait', { portraitEtag: '"portrait-0"' }],
+        ['token', { tokenEtag: null }],
+    ])('lists a character as aktualisiert when %s differs', (reason, overrides) => {
+        const rows = diffCharacters(manifest(), {
+            linked: [{ actorId: 'a1', name: 'Test', link: testLink(overrides) }],
+        })
+
+        const row = rows.find((entry) => entry.key === IDS.test)
+        expect(row.status).toBe(STATUS.AKTUALISIERT)
+        expect(row.gruende).toEqual([reason])
+        expect(row.selected).toBe(true)
+    })
+
+    it('offers a same-named candidate as verknüpfen? without preselecting it', () => {
+        const rows = diffCharacters(manifest(), {
+            candidates: [{ actorId: 'c1', name: ' alrik ', grund: 'selbst' }],
+        })
+
+        const row = rows.find((entry) => entry.key === IDS.alrik)
+        expect(row.status).toBe(STATUS.VERKNUEPFEN)
+        expect(row.actorId).toBe('c1')
+        expect(row.grund).toBe('selbst')
+        expect(row.selected).toBe(false)
+        expect(statusOf(rows, IDS.test)).toBe(STATUS.NEU)
+    })
+
+    it('prefers the character id over a name match', () => {
+        const rows = diffCharacters(manifest(), {
+            linked: [{ actorId: 'a1', name: 'Umbenannt', link: testLink() }],
+            candidates: [{ actorId: 'c1', name: 'Test', grund: 'ordner' }],
+        })
+
+        expect(rows.find((entry) => entry.key === IDS.test).actorId).toBe('a1')
+    })
+
+    it('reports a linked actor that left the group and never selects it', () => {
+        const rows = diffCharacters(manifest(), {
+            linked: [
+                { actorId: 'gone', name: 'Ehemalig', link: testLink({ charakterId: 'other-id' }) },
+            ],
+        })
+
+        const row = rows.find((entry) => entry.actorId === 'gone')
+        expect(row.status).toBe(STATUS.ENTFERNT)
+        expect(row.selectable).toBe(false)
+        expect(row.selected).toBe(false)
+    })
+
+    it('lists creatures as unsupported and not selectable', () => {
+        const row = diffCharacters(manifest()).find((entry) => entry.key === IDS.kreatur)
+
+        expect(row.status).toBe(STATUS.KREATUR)
+        expect(row.actorName).toBe('Sumpfkrokodil')
+        expect(row.selectable).toBe(false)
+    })
+})
+
+describe('changeReasons', () => {
+    it('names every marker that differs', () => {
+        const [charakter] = manifest().charaktere
+
+        expect(changeReasons(charakter, testLink())).toEqual([])
+        expect(
+            changeReasons(
+                charakter,
+                testLink({ aktualisiertAm: null, portraitEtag: null, tokenEtag: 'x' }),
+            ),
+        ).toEqual(['werte', 'portrait', 'token'])
+    })
+})
+
+describe('rule sets', () => {
+    it('lists an unknown rule set as neu', () => {
+        const rules = diffRuleSets(manifest(), {})
+
+        expect(rules.find((rule) => rule.ref === IDS.krokodilRef)).toMatchObject({
+            status: RULE_STATUS.NEU,
+            version: 3,
+            name: 'Krokodil',
+        })
+        expect(rules.find((rule) => rule.key === BASE_RULES_KEY)).toMatchObject({
+            basis: true,
+            status: RULE_STATUS.NEU,
+        })
+    })
+
+    it('lists a version bump with the old version', () => {
+        const rules = diffRuleSets(manifest(), { [IDS.krokodilRef]: { version: 2 } })
+
+        expect(rules.find((rule) => rule.ref === IDS.krokodilRef)).toMatchObject({
+            status: RULE_STATUS.VERSION,
+            alteVersion: 2,
+        })
+    })
+
+    it('lists the recorded version as aktuell', () => {
+        const rules = diffRuleSets(manifest(), { [IDS.krokodilRef]: { version: 3 } })
+
+        expect(rules.find((rule) => rule.ref === IDS.krokodilRef).status).toBe(RULE_STATUS.AKTUELL)
+    })
+
+    it('asks for the highest version when a group mixes versions of one rule set', () => {
+        const raw = rawManifest()
+        raw.regelwerke.push({
+            ...raw.regelwerke[1],
+            version: 4,
+            url: 'https://sephrasto.de/v4.xml',
+        })
+
+        const needed = neededRuleSets(validateManifest(raw))
+
+        expect(needed.filter((rule) => rule.ref === IDS.krokodilRef)).toEqual([
+            expect.objectContaining({ version: 4, url: 'https://sephrasto.de/v4.xml' }),
+        ])
+    })
+
+    it('marks the actors of a bumped rule set as aktualisiert', () => {
+        const raw = rawManifest()
+        raw.regelwerke[1].version = 4
+        raw.charaktere[0].regelwerk.version = 4
+
+        const rows = diffCharacters(validateManifest(raw), {
+            linked: [{ actorId: 'a1', name: 'Test', link: testLink() }],
+        })
+
+        const row = rows.find((entry) => entry.key === IDS.test)
+        expect(row.status).toBe(STATUS.AKTUALISIERT)
+        expect(row.gruende).toEqual(['regelwerk'])
+    })
+})
+
+describe('hasPendingChange', () => {
+    it('is true once a manual sync cleared a change marker', () => {
+        expect(hasPendingChange([{ link: testLink() }])).toBe(false)
+        expect(hasPendingChange([{ link: testLink({ aktualisiertAm: null }) }])).toBe(true)
+    })
+})

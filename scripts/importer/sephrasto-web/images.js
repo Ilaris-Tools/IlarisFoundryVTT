@@ -1,0 +1,133 @@
+/**
+ * Portrait and token images of a sephrasto.de group.
+ *
+ * Images are copied into the world when a user clicks a sync action and are
+ * then served by Foundry. An actor or token image never points at
+ * sephrasto.de, so playing a world causes no traffic there.
+ */
+import { fetchBlob } from './client.js'
+
+/** Image kinds a manifest can name. */
+export const IMAGE_KINDS = Object.freeze(['portrait', 'token'])
+
+/** Images that count as "no image yet". */
+const PLACEHOLDER_IMAGES = ['icons/svg/mystery-man.svg']
+
+export const IMAGE_DECISION = Object.freeze({
+    UPLOAD: 'upload',
+    MISSING: 'skip-missing',
+    UNCHANGED: 'skip-unchanged',
+    FOREIGN: 'skip-foreign',
+    NO_PERMISSION: 'no-permission',
+})
+
+/** Directory inside the world that holds the uploaded images. */
+export function imageDirectory(worldId) {
+    return `worlds/${worldId}/sephrasto`
+}
+
+/**
+ * Stable path of one character image. A re-upload overwrites the same file.
+ * @param {string} worldId
+ * @param {string} charakterId
+ * @param {'portrait'|'token'} kind
+ * @returns {string}
+ */
+export function imagePath(worldId, charakterId, kind) {
+    return `${imageDirectory(worldId)}/${charakterId}-${kind}.webp`
+}
+
+function withoutQuery(path) {
+    return String(path ?? '').split('?')[0]
+}
+
+/** Whether an image field is empty or still Foundry's placeholder. */
+export function isPlaceholderImage(current) {
+    const path = withoutQuery(current)
+    return !path || PLACEHOLDER_IMAGES.includes(path)
+}
+
+/** Whether an image field points at the sync's own upload. */
+export function isOwnImage(current, ownPath) {
+    return withoutQuery(current) === ownPath
+}
+
+/**
+ * The image address with a cache-busting query, so clients reload a replaced file.
+ * @param {string} path - Uploaded path
+ * @param {string|null} etag - ETag from the manifest
+ * @returns {string}
+ */
+export function versionedImagePath(path, etag) {
+    const version = String(etag ?? '')
+        .replace(/^W\//, '')
+        .replace(/[^A-Za-z0-9_-]/g, '')
+    return version ? `${path}?v=${version}` : path
+}
+
+/**
+ * Decide what happens to one image of one character.
+ * @param {Object} state
+ * @param {string|null} state.url - Address in the manifest, `null` when there is no image
+ * @param {string|null} state.etag - ETag in the manifest
+ * @param {string|null} state.storedEtag - ETag recorded at the last upload
+ * @param {string|null} state.current - The actor's current image
+ * @param {string} state.ownPath - Path the sync uploads this image to
+ * @param {boolean} state.canUpload - Whether the user holds `FILES_UPLOAD`
+ * @returns {string} One of `IMAGE_DECISION`
+ */
+export function decideImageUpdate({ url, etag, storedEtag, current, ownPath, canUpload }) {
+    // A missing image never clears what the actor has.
+    if (!url) return IMAGE_DECISION.MISSING
+    // An image someone chose in Foundry is theirs to keep.
+    if (!isPlaceholderImage(current) && !isOwnImage(current, ownPath)) {
+        return IMAGE_DECISION.FOREIGN
+    }
+    if ((etag ?? null) === (storedEtag ?? null)) return IMAGE_DECISION.UNCHANGED
+    return canUpload ? IMAGE_DECISION.UPLOAD : IMAGE_DECISION.NO_PERMISSION
+}
+
+function filePicker() {
+    const FilePicker = foundry.applications.apps.FilePicker
+    return FilePicker.implementation ?? FilePicker
+}
+
+/**
+ * Create the upload directory. An existing directory is not an error.
+ * @param {string} worldId
+ */
+export async function ensureImageDirectory(worldId) {
+    try {
+        await filePicker().createDirectory('data', imageDirectory(worldId))
+    } catch (error) {
+        if (!/EEXIST|exist/i.test(String(error?.message ?? error))) throw error
+    }
+}
+
+/**
+ * Download one image and upload it into the world.
+ * @param {Object} options
+ * @param {string} options.url - Address in the manifest
+ * @param {string} options.worldId
+ * @param {string} options.charakterId
+ * @param {'portrait'|'token'} options.kind
+ * @param {string|null} options.etag - ETag from the manifest
+ * @returns {Promise<string>} The image address to store on the actor
+ */
+export async function uploadImage({ url, worldId, charakterId, kind, etag }) {
+    const blob = await fetchBlob(url)
+    const path = imagePath(worldId, charakterId, kind)
+    const fileName = path.split('/').pop()
+    const file = new File([blob], fileName, { type: 'image/webp' })
+    const result = await filePicker().upload(
+        'data',
+        imageDirectory(worldId),
+        file,
+        {},
+        {
+            notify: false,
+        },
+    )
+    if (!result?.path) throw new Error('Das Bild konnte nicht hochgeladen werden.')
+    return versionedImagePath(path, etag)
+}

@@ -1,0 +1,193 @@
+/**
+ * Change detection for a sephrasto.de group: compares a validated manifest
+ * with what the world recorded on its linked actors and in the rule-set
+ * registry. Pure functions over plain data.
+ */
+import { ruleSetKey } from './manifest.js'
+
+export const STATUS = Object.freeze({
+    NEU: 'neu',
+    AKTUALISIERT: 'aktualisiert',
+    UNVERAENDERT: 'unveraendert',
+    VERKNUEPFEN: 'verknuepfen',
+    ENTFERNT: 'entfernt',
+    KREATUR: 'kreatur',
+})
+
+export const STATUS_LABELS = Object.freeze({
+    [STATUS.NEU]: 'neu',
+    [STATUS.AKTUALISIERT]: 'aktualisiert',
+    [STATUS.UNVERAENDERT]: 'unverändert',
+    [STATUS.VERKNUEPFEN]: 'verknüpfen?',
+    [STATUS.ENTFERNT]: 'nicht mehr in der Gruppe',
+    [STATUS.KREATUR]: 'Kreatur (nicht unterstützt)',
+})
+
+export const REASON_LABELS = Object.freeze({
+    werte: 'Charakter geändert',
+    regelwerk: 'Regelwerk geändert',
+    portrait: 'Portrait geändert',
+    token: 'Token geändert',
+})
+
+export const RULE_STATUS = Object.freeze({ NEU: 'neu', VERSION: 'version', AKTUELL: 'aktuell' })
+
+/**
+ * The rule sets a manifest asks for, one per `ref`. The world keeps one set of
+ * compendiums per rule set, so when a group mixes versions of one rule set the
+ * highest version is the one to import.
+ * @param {Object} manifest - Validated manifest
+ * @returns {Object[]} `{key, ref, version, name, url, basis}` per rule set
+ */
+export function neededRuleSets(manifest) {
+    const byKey = new Map()
+    for (const entry of manifest.regelwerke) {
+        if (!entry.url) continue
+        const key = ruleSetKey(entry.ref)
+        const known = byKey.get(key)
+        if (!known || (entry.version ?? 0) > (known.version ?? 0)) {
+            byKey.set(key, { ...entry, key, basis: entry.ref === null })
+        }
+    }
+    return [...byKey.values()]
+}
+
+/**
+ * Status of every rule set against the registry of imported rule sets.
+ * @param {Object} manifest - Validated manifest
+ * @param {Object} registry - `{ [key]: { version, name, packIds } }`
+ * @returns {Object[]} Needed rule sets with `status` and `alteVersion`
+ */
+export function diffRuleSets(manifest, registry = {}) {
+    return neededRuleSets(manifest).map((ruleSet) => {
+        const known = registry?.[ruleSet.key]
+        let status = RULE_STATUS.AKTUELL
+        if (!known) status = RULE_STATUS.NEU
+        else if (known.version !== ruleSet.version) status = RULE_STATUS.VERSION
+        return { ...ruleSet, status, alteVersion: known?.version ?? null }
+    })
+}
+
+/**
+ * Why a linked character differs from the manifest.
+ * @param {Object} charakter - Manifest character
+ * @param {Object} link - The actor's `flags.ilaris.sephrasto`
+ * @returns {string[]} Any of `werte`, `regelwerk`, `portrait`, `token`
+ */
+export function changeReasons(charakter, link) {
+    const reasons = []
+    // A cleared marker (manual XML sync) differs from every timestamp.
+    if ((link.aktualisiertAm ?? null) !== (charakter.aktualisiertAm ?? null)) reasons.push('werte')
+    if (
+        (link.regelwerk?.ref ?? null) !== charakter.regelwerk.ref ||
+        (link.regelwerk?.version ?? null) !== charakter.regelwerk.version
+    ) {
+        reasons.push('regelwerk')
+    }
+    if ((link.portraitEtag ?? null) !== (charakter.portraitEtag ?? null)) reasons.push('portrait')
+    if ((link.tokenEtag ?? null) !== (charakter.tokenEtag ?? null)) reasons.push('token')
+    return reasons
+}
+
+function sameName(a, b) {
+    return (
+        String(a ?? '')
+            .trim()
+            .toLowerCase() ===
+        String(b ?? '')
+            .trim()
+            .toLowerCase()
+    )
+}
+
+/**
+ * Status per character of a group.
+ * @param {Object} manifest - Validated manifest
+ * @param {Object} world
+ * @param {Object[]} world.linked - Actors linked to this group: `{actorId, name, link}`
+ * @param {Object[]} world.candidates - Actors that may be adopted by name:
+ *   `{actorId, name, grund}` with `grund` `ordner` (unlinked actor in the group's
+ *   folders) or `selbst` (individually linked actor anywhere in the world)
+ * @returns {Object[]} Rows `{key, status, charakter, actorId, actorName, gruende,
+ *   grund, selectable, selected}` in manifest order, then removed actors, then creatures
+ */
+export function diffCharacters(manifest, { linked = [], candidates = [] } = {}) {
+    const rows = []
+    const linkedById = new Map(linked.map((entry) => [entry.link.charakterId, entry]))
+    const freeCandidates = [...candidates]
+    const manifestIds = new Set(manifest.charaktere.map((charakter) => charakter.id))
+
+    for (const charakter of manifest.charaktere) {
+        const row = { key: charakter.id, charakter, actorId: null, actorName: null, gruende: [] }
+        const known = linkedById.get(charakter.id)
+        if (known) {
+            const gruende = changeReasons(charakter, known.link)
+            const changed = gruende.length > 0
+            rows.push({
+                ...row,
+                status: changed ? STATUS.AKTUALISIERT : STATUS.UNVERAENDERT,
+                actorId: known.actorId,
+                actorName: known.name,
+                gruende,
+                selectable: true,
+                selected: changed,
+            })
+            continue
+        }
+        const position = freeCandidates.findIndex((entry) => sameName(entry.name, charakter.name))
+        if (position >= 0) {
+            // A name match is a guess: the game master has to confirm it.
+            const [candidate] = freeCandidates.splice(position, 1)
+            rows.push({
+                ...row,
+                status: STATUS.VERKNUEPFEN,
+                actorId: candidate.actorId,
+                actorName: candidate.name,
+                grund: candidate.grund,
+                selectable: true,
+                selected: false,
+            })
+            continue
+        }
+        rows.push({ ...row, status: STATUS.NEU, selectable: true, selected: true })
+    }
+
+    for (const entry of linked) {
+        if (manifestIds.has(entry.link.charakterId)) continue
+        rows.push({
+            key: `entfernt-${entry.actorId}`,
+            status: STATUS.ENTFERNT,
+            charakter: null,
+            actorId: entry.actorId,
+            actorName: entry.name,
+            gruende: [],
+            selectable: false,
+            selected: false,
+        })
+    }
+
+    for (const kreatur of manifest.kreaturen) {
+        rows.push({
+            key: kreatur.id,
+            status: STATUS.KREATUR,
+            charakter: null,
+            actorId: null,
+            actorName: kreatur.name,
+            gruende: [],
+            selectable: false,
+            selected: false,
+        })
+    }
+    return rows
+}
+
+/**
+ * Whether the stored manifest ETag may be sent. A manual XML sync clears a
+ * character's change marker; the manifest itself did not change then, so a
+ * conditional request would wrongly answer "nothing changed".
+ * @param {Object[]} linked - `{link}` of the group's actors
+ * @returns {boolean}
+ */
+export function hasPendingChange(linked) {
+    return linked.some((entry) => (entry.link.aktualisiertAm ?? null) === null)
+}

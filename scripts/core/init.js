@@ -35,7 +35,6 @@ import {
     ConfigureGameSettingsCategories,
 } from '../settings/configure-game-settings.model.js'
 import { registerDefenseButtonHook } from '../combat/dialogs/defense-button-hook.js'
-import { XmlCharacterImporter } from '../importer/xml_character_importer.js'
 import { XMLRuleImporter } from '../importer/xml_rule_importer/index.js'
 import { formatDiceFormula } from './utilities.js'
 import { initializeKeybinds } from './keybinds.js'
@@ -687,57 +686,7 @@ function applyHexTokenSetting() {
 // TODO Phase 2.9: move to importer/hooks.js
 // ============================================================================
 
-Hooks.on('renderActorDirectory', (app, htmlDOM) => {
-    // Add XML import button to the actors directory header. Importing creates an
-    // actor; nothing is uploaded, so FILES_UPLOAD is not required.
-    if (game.user.can('ACTOR_CREATE')) {
-        const header = htmlDOM.querySelector('.directory-header')
-        const headerActions = header?.querySelector('.header-actions')
-        if (headerActions) {
-            const importButton = document.createElement('button')
-            importButton.className = 'import-xml-character'
-            importButton.title = 'Import Character from XML'
-            importButton.innerHTML = `<i class="fas fa-file-import"></i> Import Charakter XML`
-
-            importButton.addEventListener('click', () => XmlCharacterImporter.showImportDialog())
-            headerActions.appendChild(importButton)
-        }
-    }
-
-    // Add sync buttons to each character the user owns. The sync reads a local file
-    // in the browser and updates one owned actor, so ownership is the only gate.
-    htmlDOM.querySelectorAll('.directory-item.actor').forEach((element) => {
-        const actorId = element.dataset.entryId
-        const actor = game.actors.get(actorId)
-
-        if (actor && actor.type === 'held' && actor.isOwner) {
-            const syncButton = document.createElement('div')
-            syncButton.className = 'sync-xml-character onhover'
-            syncButton.title = 'Sync Character with XML'
-            syncButton.dataset.actorId = actorId
-            syncButton.innerHTML = `<i class="fas fa-sync-alt onhover"></i>`
-
-            syncButton.addEventListener('click', async (event) => {
-                event.stopPropagation() // Prevent opening the actor sheet
-                const targetActor = game.actors.get(actorId)
-                if (targetActor) {
-                    await XmlCharacterImporter.showSyncDialog(targetActor)
-                }
-            })
-
-            // Insert the sync button before the existing controls
-            const controls = element.querySelector('.directory-item-controls')
-            if (controls) {
-                controls.insertBefore(syncButton, controls.firstChild)
-            } else {
-                const newControls = document.createElement('div')
-                newControls.className = 'directory-item-controls'
-                newControls.appendChild(syncButton)
-                element.appendChild(newControls)
-            }
-        }
-    })
-})
+// The actor-directory buttons live in importer/sephrasto-web/hooks.js.
 
 // Add XML rule import button to the Compendium Directory
 Hooks.on('renderCompendiumDirectory', (app, htmlDOM) => {

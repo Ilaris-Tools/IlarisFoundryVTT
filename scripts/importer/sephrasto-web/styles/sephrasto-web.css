@@ -1,0 +1,135 @@
+/* ----------------------------------------- */
+/*  sephrasto.de sync                         */
+/* ----------------------------------------- */
+
+/* Actor directory controls */
+.import-sephrasto-group {
+    margin: 4px 0;
+}
+
+.sephrasto-actor-action {
+    font-size: 18px;
+    width: 32px;
+    height: 48px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+}
+
+.directory-item-controls:has(.sephrasto-actor-action) .sync-xml-character {
+    width: 32px;
+}
+
+.sephrasto-folder-sync {
+    flex: 0 0 28px;
+    text-align: center;
+    cursor: pointer;
+}
+
+/* Dialogs */
+.ilaris-sephrasto {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.ilaris-sephrasto p {
+    margin: 0;
+}
+
+.ilaris-sephrasto fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0;
+}
+
+.ilaris-sephrasto label.checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-notice {
+    font-size: var(--font-size-12, 0.75rem);
+    opacity: 0.85;
+    border-left: 3px solid #956729;
+    padding-left: 0.5rem;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-error,
+.ilaris-sephrasto .ilaris-sephrasto-errors {
+    border-left: 3px solid #b3261e;
+    padding-left: 0.5rem;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rules {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rules li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rows {
+    width: 100%;
+    margin: 0;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rows th {
+    text-align: left;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rows td:first-child,
+.ilaris-sephrasto .ilaris-sephrasto-rows th:first-child {
+    width: 2rem;
+}
+
+.ilaris-sephrasto-group fieldset:has(.ilaris-sephrasto-rows) {
+    max-height: 40vh;
+    overflow-y: auto;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-status {
+    font-weight: bold;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-detail {
+    display: block;
+    font-size: var(--font-size-12, 0.75rem);
+    opacity: 0.85;
+}
+
+.ilaris-sephrasto tr[data-status='unveraendert'],
+.ilaris-sephrasto tr[data-status='kreatur'],
+.ilaris-sephrasto tr[data-status='entfernt'] {
+    opacity: 0.7;
+}
+
+.ilaris-sephrasto .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.ilaris-sephrasto-summary {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.ilaris-sephrasto-summary h4 {
+    margin: 0 0 0.25rem;
+}
+
+.ilaris-sephrasto-summary ul {
+    margin: 0;
+    padding-left: 1.25rem;
+}
