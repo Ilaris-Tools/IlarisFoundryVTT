@@ -227,18 +227,21 @@ describe('skill-based resist dialog', () => {
         }
         const actor = {
             id: 'target',
+            uuid: 'Actor.target',
             name: 'Target',
             system: {},
             profan: { fertigkeiten: [skill] },
         }
-        global.game.actors.get.mockReturnValue(actor)
+        global.foundry.utils.fromUuid.mockImplementation((uuid) =>
+            uuid === actor.uuid ? actor : null,
+        )
         registerResistHandler()
 
         const button = {
             dataset: {
-                actorId: 'target',
                 preEffectData: encodeURIComponent(
                     JSON.stringify({
+                        targetActorUuid: actor.uuid,
                         eventId: 'event-1',
                         spellUuid: 'Item.spell',
                         spellName: 'Ignifaxius',
@@ -284,18 +287,21 @@ describe('skill-based resist dialog', () => {
         }
         const actor = {
             id: 'target',
+            uuid: 'Actor.target',
             name: 'Target',
             system: {},
             profan: { fertigkeiten: [skill] },
         }
-        global.game.actors.get.mockReturnValue(actor)
+        global.foundry.utils.fromUuid.mockImplementation((uuid) =>
+            uuid === actor.uuid ? actor : null,
+        )
         registerResistHandler()
 
         const button = {
             dataset: {
-                actorId: 'target',
                 preEffectData: encodeURIComponent(
                     JSON.stringify({
+                        targetActorUuid: actor.uuid,
                         eventId: 'event-1',
                         avoidTest: {
                             fertigkeit: 'Athletik',
