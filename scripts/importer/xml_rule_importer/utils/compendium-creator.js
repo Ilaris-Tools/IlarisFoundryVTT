@@ -79,8 +79,13 @@ export class CompendiumCreator {
                 // Add items to the pack
                 const itemsToCreate = items.map((item) => {
                     // Remove _key and _stats fields that shouldn't be in the creation data
+                    // and mark the item as owned by the rule importer (see CompendiumUpdater)
                     const { _key, _stats, _id, ...itemData } = item
-                    return itemData
+                    const flags = itemData.flags ?? {}
+                    return {
+                        ...itemData,
+                        flags: { ...flags, ilaris: { ...(flags.ilaris ?? {}), ruleImport: true } },
+                    }
                 })
 
                 await Item.createDocuments(itemsToCreate, { pack: pack.collection })

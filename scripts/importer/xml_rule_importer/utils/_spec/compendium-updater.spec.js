@@ -1,0 +1,232 @@
+import { CompendiumUpdater } from '../compendium-updater.js'
+import { CompendiumCreator } from '../compendium-creator.js'
+
+/** A rule pack whose documents record updates, deletions and effect changes. */
+function createRulePack(name, items = []) {
+    const documents = new Map()
+    const pack = {
+        collection: `world.${name}`,
+        metadata: { name, label: name },
+        index: { contents: [] },
+        getDocuments: jest.fn(async () => [...documents.values()]),
+        getDocument: jest.fn(async (id) => documents.get(id)),
+        documents,
+    }
+    items.forEach((item, position) => {
+        const doc = {
+            _id: `${name}-${position}`,
+            img: 'icons/custom.webp',
+            folder: null,
+            sort: 0,
+            ownership: { default: 0 },
+            flags: {},
+            system: {},
+            effects: [],
+            ...item,
+        }
+        doc.update = jest.fn(async (changes) => {
+            doc.lastUpdate = changes
+            return doc
+        })
+        doc.delete = jest.fn(async () => {
+            documents.delete(doc._id)
+            pack.index.contents = pack.index.contents.filter((entry) => entry._id !== doc._id)
+        })
+        doc.deleteEmbeddedDocuments = jest.fn(async () => [])
+        doc.createEmbeddedDocuments = jest.fn(async () => [])
+        documents.set(doc._id, doc)
+        pack.index.contents.push({ _id: doc._id, name: doc.name })
+    })
+    return pack
+}
+
+function installPacks(packs) {
+    global.game = {
+        packs: { [Symbol.iterator]: () => packs[Symbol.iterator]() },
+        system: { id: 'Ilaris' },
+    }
+    global.ui = { notifications: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }
+    global.Item = { create: jest.fn(async (data) => data), createDocuments: jest.fn() }
+}
+
+const scriptedVorteil = {
+    name: 'Zäh',
+    type: 'vorteil',
+    system: { sephrastoScript: 'modifyWS(1)', gruppe: 0, text: 'neu', foundryScript: '' },
+    effects: [{ name: 'Zäh Effekt', changes: [], flags: { ilaris: { sourceType: 'vorteil' } } }],
+    _id: 'fromXml',
+    img: 'systems/Ilaris/assets/images/skills/profan-skill.svg',
+    flags: {},
+}
+
+describe('CompendiumUpdater', () => {
+    afterEach(() => {
+        delete global.game
+        delete global.ui
+        delete global.Item
+        jest.restoreAllMocks()
+    })
+
+    describe('Vorteil with script', () => {
+        it('updates the existing item in place and replaces its script effects', async () => {
+            const oldEffect = { id: 'e1', flags: { ilaris: { sourceType: 'vorteil' } } }
+            const manualEffect = { id: 'e2', flags: {} }
+            const pack = createRulePack('hausregeln-vorteile', [
+                {
+                    name: 'Zäh',
+                    type: 'vorteil',
+                    flags: { other: { keep: true } },
+                    ownership: { default: 2 },
+                    system: { sephrastoScript: 'modifyWS(2)', text: 'alt' },
+                    effects: [oldEffect, manualEffect],
+                },
+            ])
+            installPacks([pack])
+            const doc = pack.documents.get('hausregeln-vorteile-0')
+
+            const results = await CompendiumUpdater.updateCompendiumPacks(
+                { vorteile: [scriptedVorteil] },
+                'Hausregeln',
+            )
+
+            expect(doc.delete).not.toHaveBeenCalled()
+            expect(Item.create).not.toHaveBeenCalled()
+            expect(doc.update).toHaveBeenCalledTimes(1)
+            expect(doc.lastUpdate._id).toBe('hausregeln-vorteile-0')
+            expect(doc.lastUpdate.img).toBe('icons/custom.webp')
+            expect(doc.lastUpdate.ownership).toEqual({ default: 2 })
+            expect(doc.lastUpdate.flags.other).toEqual({ keep: true })
+            expect(doc.lastUpdate.system.text).toBe('neu')
+            expect(doc.deleteEmbeddedDocuments).toHaveBeenCalledWith('ActiveEffect', ['e1'])
+            expect(doc.createEmbeddedDocuments).toHaveBeenCalledWith(
+                'ActiveEffect',
+                scriptedVorteil.effects,
+            )
+            expect(results.updated).toEqual([
+                { name: 'Zäh', pack: 'hausregeln-vorteile', type: 'vorteile' },
+            ])
+        })
+    })
+
+    describe('rule-import flag', () => {
+        it('flags updated and created items', async () => {
+            const pack = createRulePack('hausregeln-talente', [
+                { name: 'Klettern', type: 'talent', flags: { ilaris: { other: 1 } } },
+            ])
+            installPacks([pack])
+
+            await CompendiumUpdater.updateCompendiumPacks(
+                {
+                    talente: [
+                        { name: 'Klettern', type: 'talent', system: {}, flags: {} },
+                        { name: 'Schwimmen', type: 'talent', system: {}, flags: {} },
+                    ],
+                },
+                'Hausregeln',
+            )
+
+            const updated = pack.documents.get('hausregeln-talente-0').lastUpdate
+            expect(updated.flags.ilaris).toEqual({ other: 1, ruleImport: true })
+            expect(Item.create).toHaveBeenCalledTimes(1)
+            const [created, options] = Item.create.mock.calls[0]
+            expect(created.flags.ilaris.ruleImport).toBe(true)
+            expect(options).toEqual({ pack: 'world.hausregeln-talente' })
+        })
+
+        it('flags the items of newly created packs', async () => {
+            installPacks([])
+            global.Folder = { create: jest.fn(async () => ({ id: 'folder-1' })) }
+            global.CompendiumCollection = {
+                createCompendium: jest.fn(async (metadata) => ({
+                    collection: `world.${metadata.name}`,
+                })),
+            }
+
+            const results = await CompendiumCreator.createCompendiumPacks(
+                { talente: [{ name: 'Klettern', type: 'talent', system: {}, flags: {} }] },
+                'Hausregeln',
+            )
+
+            const [created] = Item.createDocuments.mock.calls[0]
+            expect(created[0].flags.ilaris.ruleImport).toBe(true)
+            expect(results.createdPacks[0].packId).toBe('world.hausregeln-talente')
+            delete global.Folder
+            delete global.CompendiumCollection
+        })
+    })
+
+    describe('deletion', () => {
+        it('deletes only flagged items and reports the others as kept', async () => {
+            const pack = createRulePack('hausregeln-talente', [
+                { name: 'Klettern', type: 'talent', flags: { ilaris: { ruleImport: true } } },
+                { name: 'Veraltet', type: 'talent', flags: { ilaris: { ruleImport: true } } },
+                { name: 'Eigenbau', type: 'talent', flags: {} },
+            ])
+            installPacks([pack])
+
+            const results = await CompendiumUpdater.updateCompendiumPacks(
+                { talente: [{ name: 'Klettern', type: 'talent', system: {}, flags: {} }] },
+                'Hausregeln',
+            )
+
+            expect(pack.documents.get('hausregeln-talente-1')).toBeUndefined()
+            expect(pack.documents.get('hausregeln-talente-2').delete).not.toHaveBeenCalled()
+            expect(results.deleted.map((entry) => entry.name)).toEqual(['Veraltet'])
+            expect(results.kept.map((entry) => entry.name)).toEqual(['Eigenbau'])
+        })
+    })
+
+    describe('Pre-Effekte', () => {
+        it('keeps maintained Pre-Effekte on update', async () => {
+            const preEffects = [{ name: 'Ignifaxius', type: 'damage' }]
+            const pack = createRulePack('hausregeln-uebernatuerlichetalente', [
+                { name: 'Ignifaxius', type: 'zauber', system: { preEffects, text: 'alt' } },
+            ])
+            installPacks([pack])
+
+            await CompendiumUpdater.updateCompendiumPacks(
+                {
+                    uebernatuerlicheTalente: [
+                        { name: 'Ignifaxius', type: 'zauber', system: { text: 'neu' }, flags: {} },
+                    ],
+                },
+                'Hausregeln',
+            )
+
+            const update = pack.documents.get('hausregeln-uebernatuerlichetalente-0').lastUpdate
+            expect(update.system.preEffects).toEqual(preEffects)
+            expect(update.system.text).toBe('neu')
+        })
+    })
+
+    describe('pack matching', () => {
+        it('matches only the exact pack names of the rule set', async () => {
+            const own = createRulePack('haus-talente', [{ name: 'A', type: 'talent' }])
+            const longer = createRulePack('haus-erweitert-talente', [{ name: 'B', type: 'talent' }])
+            const prefixed = createRulePack('mein-haus-talente', [{ name: 'C', type: 'talent' }])
+            installPacks([own, longer, prefixed])
+
+            expect(CompendiumUpdater.findMatchingPacks('Haus')).toEqual([own])
+            expect(CompendiumUpdater.getPackIds('Haus')).toEqual({ talente: 'world.haus-talente' })
+
+            await CompendiumUpdater.updateCompendiumPacks(
+                { talente: [{ name: 'A', type: 'talent', system: {}, flags: {} }] },
+                'Haus',
+            )
+
+            expect(longer.getDocuments).not.toHaveBeenCalled()
+            expect(prefixed.getDocuments).not.toHaveBeenCalled()
+        })
+
+        it('tells talents and supernatural talents of one rule set apart', () => {
+            const talente = createRulePack('haus-talente')
+            const zauber = createRulePack('haus-uebernatuerlichetalente')
+            installPacks([talente, zauber])
+
+            expect(CompendiumUpdater.getPackIds('Haus')).toEqual({
+                talente: 'world.haus-talente',
+                uebernatuerlicheTalente: 'world.haus-uebernatuerlichetalente',
+            })
+        })
+    })
+})

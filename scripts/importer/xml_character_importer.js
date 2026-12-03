@@ -20,6 +20,59 @@ const CANONICAL_TO_LEGACY_ITEM_TYPE_MAP = {
     abgeleiteterWert: ['abgeleiteter-wert'],
 }
 
+/** Item types that carry Pre-Effekte and may inherit them from the system packs. */
+const PRE_EFFECT_ITEM_TYPES = ['zauber', 'liturgie', 'anrufung']
+
+/** System packs whose Pre-Effekte a same-named house-rule item inherits. */
+export const SYSTEM_PRE_EFFECT_PACKS = [
+    'Ilaris.zauberspruche-und-rituale',
+    'Ilaris.liturgien-und-mirakel',
+    'Ilaris.zaubertricks-advanced',
+]
+
+/** Item types a sync replaces from the XML (everything that costs EP). */
+const RULE_ITEM_TYPES = [
+    'fertigkeit',
+    'talent',
+    'freieFertigkeit',
+    'uebernatuerlicheFertigkeit',
+    'zauber',
+    'liturgie',
+    'anrufung',
+    'vorteil',
+    'manoever',
+    // Note: eigenheit is NOT included here - they are preserved and only replaced on exact duplicates
+]
+
+/** Item types the "Ausrüstung" part replaces from the XML. */
+const EQUIPMENT_ITEM_TYPES = ['nahkampfwaffe', 'fernkampfwaffe', 'ruestung']
+
+/** Play state an equipment replacement carries over to the same-named new item. */
+const EQUIPMENT_STATE_FIELDS = ['hauptwaffe', 'nebenwaffe', 'aktiv', 'aufbewahrungs_ort']
+
+/** Energies a held actor tracks in `system.abgeleitete`, keyed by their XML name. */
+const ENERGY_FIELDS = {
+    AsP: { purchased: 'asp_zugekauft', bound: 'gasp', current: 'asp_stern' },
+    KaP: { purchased: 'kap_zugekauft', bound: 'gkap', current: 'kap_stern' },
+    GuP: { purchased: 'gup_zugekauft', bound: 'ggup', current: 'gup_stern' },
+}
+
+/**
+ * Which parts of a character an update may touch.
+ * `MANUAL_SYNC_PARTS` is what the manual "Sync Character with XML" has always done.
+ */
+export const NO_SYNC_PARTS = Object.freeze({
+    werte: false,
+    ausruestung: false,
+    notizen: false,
+    eigenheiten: false,
+})
+export const MANUAL_SYNC_PARTS = Object.freeze({ ...NO_SYNC_PARTS, werte: true, eigenheiten: true })
+
+function createEmptyReport() {
+    return { missing: [], inheritedPreEffects: [] }
+}
+
 /**
  * XML Character Importer for Ilaris System
  * Imports character data from external character creation tool XML files
@@ -28,6 +81,11 @@ export class XmlCharacterImporter {
     constructor() {
         this.xmlParser = new DOMParser()
         this.weaponConverter = new WeaponConverter()
+        /** Pack ids searched before the packs configured in the world settings. */
+        this.packOrder = []
+        /** What the last core run could not resolve or had to inherit. */
+        this.report = createEmptyReport()
+        this._packEntryCache = new Map()
     }
 
     expandItemTypeAliases(itemType) {
@@ -105,9 +163,9 @@ export class XmlCharacterImporter {
             // Import phase: create actor and add all items
             XmlCharacterImporter._showProgress('Importiere Charakter\u2026')
             try {
-                const actorData = await this.createActorDataFromXml(characterData, fileName)
-                const actor = await Actor.create(actorData)
-                await this.addItemsToActor(actor, characterData)
+                const { actor } = await this.createActorFromCharacterData(characterData, {
+                    fileName,
+                })
                 ui.notifications.info(`Character "${actor.name}" imported successfully!`)
                 return actor
             } finally {
@@ -144,13 +202,11 @@ export class XmlCharacterImporter {
                 return actor
             }
 
-            // Update actor system data (attributes, energies, etc.)
-            const updates = await this.createActorUpdatesFromXml(characterData)
-            await actor.update(updates)
-
-            // Remove ALL character-related items (skills, talents, advantages, weapons)
-            // but preserve inventory items (gegenstand type items without XML flag)
-            await this.syncAllCharacterItems(actor, characterData)
+            // Attributes, energies and every rule-derived item; inventory and notes stay.
+            await this.applyCharacterDataToActor(actor, characterData, {
+                parts: MANUAL_SYNC_PARTS,
+            })
+            await this._markManualSync(actor)
 
             ui.notifications.info(`Charakter "${actor.name}" erfolgreich synchronisiert!`)
             return actor
@@ -158,6 +214,101 @@ export class XmlCharacterImporter {
             console.error('Error syncing character from XML:', error)
             ui.notifications.error(`Error syncing character: ${error.message}`)
             throw error
+        }
+    }
+
+    /**
+     * Parse character XML text into character data.
+     * @param {string} xmlContent - The XML content as a string
+     * @returns {Object} Character data object
+     * @throws {Error} When the text is not a Sephrasto character
+     */
+    parseCharacterXmlString(xmlContent) {
+        const xmlDoc = this.xmlParser.parseFromString(xmlContent, 'text/xml')
+        if (xmlDoc.querySelector('parsererror') || !xmlDoc.querySelector('Charakter')) {
+            throw new Error('Die Datei ist kein Sephrasto-Charakter.')
+        }
+        return this.parseCharacterXml(xmlDoc)
+    }
+
+    /**
+     * Create an actor from parsed character data without showing any dialog.
+     * @param {Object} characterData - Parsed character data
+     * @param {Object} [options]
+     * @param {string} [options.fileName] - Fallback for the actor name
+     * @param {string|null} [options.folderId] - Actor folder to create the actor in
+     * @param {string[]} [options.packOrder] - Pack ids searched before the configured packs
+     * @param {Object|null} [options.flags] - Flags stored on the new actor
+     * @param {boolean} [options.markAsImported] - Flag created items as XML imported
+     * @returns {Promise<{actor: Actor, report: Object}>}
+     */
+    async createActorFromCharacterData(
+        characterData,
+        {
+            fileName = 'Imported Character',
+            folderId = null,
+            packOrder = [],
+            flags = null,
+            markAsImported = false,
+        } = {},
+    ) {
+        this.packOrder = packOrder
+        this.report = createEmptyReport()
+        const actorData = await this.createActorDataFromXml(characterData, fileName)
+        if (folderId) actorData.folder = folderId
+        if (flags) actorData.flags = flags
+        const actor = await Actor.create(actorData)
+        await this.addItemsToActor(actor, characterData, markAsImported)
+        return { actor, report: this.report }
+    }
+
+    /**
+     * Apply parsed character data to an existing actor without showing any dialog.
+     * Play state (wounds, exhaustion, current Schicksalspunkte and current energy)
+     * is never written; a current energy above its new maximum is lowered to it.
+     * @param {Actor} actor - The actor to update
+     * @param {Object} characterData - Parsed character data
+     * @param {Object} [options]
+     * @param {Object} [options.parts] - Which parts to touch, see `NO_SYNC_PARTS`
+     * @param {string[]} [options.packOrder] - Pack ids searched before the configured packs
+     * @returns {Promise<Object>} Report with `missing` and `inheritedPreEffects`
+     */
+    async applyCharacterDataToActor(
+        actor,
+        characterData,
+        { parts = MANUAL_SYNC_PARTS, packOrder = [] } = {},
+    ) {
+        this.packOrder = packOrder
+        this.report = createEmptyReport()
+        const selected = { ...NO_SYNC_PARTS, ...parts }
+
+        if (selected.werte) {
+            const updates = await this.createActorUpdatesFromXml(characterData, actor)
+            await actor.update(updates)
+            await this.syncAllCharacterItems(actor, characterData)
+        }
+        if (selected.notizen && characterData.notes) {
+            await actor.update({ 'system.notes': characterData.notes })
+        }
+        if (selected.eigenheiten) {
+            await this.syncEigenheiten(actor, characterData, true)
+        }
+        if (selected.ausruestung) {
+            await this.syncEquipment(actor, characterData)
+        }
+        return this.report
+    }
+
+    /**
+     * A manual XML sync makes a group-linked actor differ from what the last
+     * group sync recorded. Clearing the stored change marker makes the next
+     * group update list the character as changed and re-apply it.
+     * @param {Actor} actor
+     */
+    async _markManualSync(actor) {
+        const link = actor.flags?.ilaris?.sephrasto
+        if (link?.quelle === 'gruppe' && link.aktualisiertAm) {
+            await actor.update({ 'flags.ilaris.sephrasto.aktualisiertAm': null })
         }
     }
 
@@ -389,22 +540,15 @@ export class XmlCharacterImporter {
             system.attribute[key].wert = characterData.attributes[key] || 0
         }
 
-        // AsP / KaP: held actors track these via abgeleitete, not the energien schema.
-        system.abgeleitete.asp_zugekauft = characterData.energies.AsP?.value ?? 0
-        system.abgeleitete.gasp = characterData.energies.AsP?.bound ?? 0
-        system.abgeleitete.kap_zugekauft = characterData.energies.KaP?.value ?? 0
-        system.abgeleitete.gkap = characterData.energies.KaP?.bound ?? 0
-
-        // GuP: energien.gup is defined in shared.js but NOT in HeldActorDataModel schema.
-        // Stored as extra field for createStructuredEnergyConfiguration to read.
-        if (characterData.energies.GuP) {
-            system.energien = {
-                gup: {
-                    max: characterData.energies.GuP.value,
-                    value: characterData.energies.GuP.value,
-                    threshold: 0,
-                },
-            }
+        // AsP / KaP / GuP: held actors track these via abgeleitete, not the energien schema.
+        // A new character starts with full energy (current = bought minus bound).
+        for (const [xmlName, fields] of Object.entries(ENERGY_FIELDS)) {
+            const energy = characterData.energies[xmlName]
+            const purchased = energy?.value ?? 0
+            const bound = energy?.bound ?? 0
+            system.abgeleitete[fields.purchased] = purchased
+            system.abgeleitete[fields.bound] = bound
+            system.abgeleitete[fields.current] = Math.max(0, purchased - bound)
         }
 
         return {
@@ -422,19 +566,15 @@ export class XmlCharacterImporter {
      * AsP/KaP from the XML correctly clears the actor (actor.update() deep-merges,
      * so fields not listed here would otherwise be left unchanged).
      * @param {Object} characterData - Parsed character data
+     * @param {Actor|null} [actor] - The actor being updated, to cap current energy
      * @returns {Object} Update data for Foundry
      */
-    async createActorUpdatesFromXml(characterData) {
+    async createActorUpdatesFromXml(characterData, actor = null) {
         // Explicitly reset XML-sourced energy fields to 0 before applying XML values,
         // so a character who lost magic ends up with 0 — not their old value.
         const system = {
             attribute: {},
-            abgeleitete: {
-                asp_zugekauft: 0,
-                gasp: 0,
-                kap_zugekauft: 0,
-                gkap: 0,
-            },
+            abgeleitete: {},
             // notes intentionally omitted — preserve manual entries on sync
         }
 
@@ -443,22 +583,21 @@ export class XmlCharacterImporter {
             system.attribute[key] = { wert: characterData.attributes[key] || 0 }
         }
 
-        // AsP / KaP: held actors track these via abgeleitete, not the energien schema.
-        if (characterData.energies.AsP) {
-            system.abgeleitete.asp_zugekauft = characterData.energies.AsP.value
-            system.abgeleitete.gasp = characterData.energies.AsP.bound
-        }
-        if (characterData.energies.KaP) {
-            system.abgeleitete.kap_zugekauft = characterData.energies.KaP.value
-            system.abgeleitete.gkap = characterData.energies.KaP.bound
-        }
-        // GuP uses the shared energien schema (resolved via createStructuredEnergyConfiguration).
-        if (characterData.energies.GuP) {
-            system.energien = {
-                gup: {
-                    max: characterData.energies.GuP.value,
-                    value: characterData.energies.GuP.value,
-                },
+        // AsP / KaP / GuP: held actors track these via abgeleitete, not the energien schema.
+        // Only the maximum's inputs are written. The current value (`*_stern`) is play
+        // state and stays, except that it is lowered to a maximum that dropped below it.
+        const stored = actor?._source?.system?.abgeleitete ?? actor?.system?.abgeleitete ?? {}
+        for (const [xmlName, fields] of Object.entries(ENERGY_FIELDS)) {
+            const energy = characterData.energies[xmlName]
+            const purchased = energy?.value ?? 0
+            const bound = energy?.bound ?? 0
+            system.abgeleitete[fields.purchased] = purchased
+            system.abgeleitete[fields.bound] = bound
+
+            const maximum = Math.max(0, purchased - bound)
+            const current = Number(stored[fields.current])
+            if (Number.isFinite(current) && current > maximum) {
+                system.abgeleitete[fields.current] = maximum
             }
         }
 
@@ -473,59 +612,88 @@ export class XmlCharacterImporter {
      * @param {Object} characterData - Parsed character data
      */
     async syncAllCharacterItems(actor, characterData) {
-        // Define which item types should be removed/replaced from XML
-        const characterItemTypes = [
-            'fertigkeit',
-            'talent',
-            'freieFertigkeit',
-            'uebernatuerlicheFertigkeit',
-            'zauber',
-            'liturgie',
-            'anrufung',
-            'vorteil',
-            'manoever',
-            // Note: eigenheit is NOT included here - they are preserved and only replaced on exact duplicates
-        ]
+        // Resolve the new items first, so a failing compendium lookup cannot leave
+        // the actor without its old items.
+        const itemsToCreate = await this.buildRuleItems(characterData, true)
 
-        // Define which item types should be preserved (inventory and equipment items)
-        const preservedItemTypes = [
-            'gegenstand', // Regular items/objects
-            'ruestung', // Armor pieces
-            'nahkampfwaffe', // Melee weapons
-            'fernkampfwaffe', // Ranged weapons
-            // Add any other inventory-related item types that should be preserved
-        ]
-
-        // Get items that should be removed (only character-related items, preserve everything else)
+        // Remove every rule-derived item; inventory, equipment and Eigenheiten stay.
         const itemsToDelete = actor.items
-            .filter((item) => {
-                // Only delete items that are explicitly character-related AND not marked for preservation
-                return (
-                    characterItemTypes.includes(item.type) &&
-                    !preservedItemTypes.includes(item.type)
-                )
-            })
+            .filter((item) => RULE_ITEM_TYPES.includes(item.type))
             .map((item) => item.id)
 
-        // Get items that will be preserved (both explicit preserved types and any other types not in character types)
-        const preservedItems = actor.items.filter(
-            (item) =>
-                preservedItemTypes.includes(item.type) || !characterItemTypes.includes(item.type),
-        )
-
         console.debug(
-            `Sync: Removing ${itemsToDelete.length} character items, preserving ${preservedItems.length} inventory items`,
+            `Sync: Removing ${itemsToDelete.length} character items, preserving ${
+                actor.items.length - itemsToDelete.length
+            } other items`,
         )
 
-        // Delete old character items (preserve inventory items like 'gegenstand', 'ruestung')
         if (itemsToDelete.length > 0) {
             await actor.deleteEmbeddedDocuments('Item', itemsToDelete)
         }
+        if (itemsToCreate.length > 0) {
+            await actor.createEmbeddedDocuments('Item', itemsToCreate)
+        }
+    }
 
-        // Add new items with XML import flag (skip inventory items for sync)
-        await this.addItemsToActor(actor, characterData, true, true)
+    /**
+     * Add or replace Eigenheiten from the XML. Only exact duplicates (same name
+     * and text) are replaced; other existing Eigenheiten stay.
+     * @param {Actor} actor - The actor to update
+     * @param {Object} characterData - Parsed character data
+     * @param {boolean} markAsImported - Whether to flag items as XML imported
+     */
+    async syncEigenheiten(actor, characterData, markAsImported = false) {
+        const { itemsToCreate, eigenheitenToDelete } = this.buildEigenheitItems(
+            actor,
+            characterData,
+            markAsImported,
+        )
+        if (eigenheitenToDelete.length > 0) {
+            await actor.deleteEmbeddedDocuments('Item', eigenheitenToDelete)
+        }
+        if (itemsToCreate.length > 0) {
+            await actor.createEmbeddedDocuments('Item', itemsToCreate)
+        }
+    }
 
-        console.debug(`Sync complete: Added new character data, preserved inventory and notes`)
+    /**
+     * Replace weapons and armour with those from the XML. Replaced are items an
+     * earlier import flagged and items named like an incoming one; anything else
+     * (manually added equipment, every `gegenstand`) stays. A replaced item hands
+     * its equipped state to the same-named new item.
+     * @param {Actor} actor - The actor to update
+     * @param {Object} characterData - Parsed character data
+     */
+    async syncEquipment(actor, characterData) {
+        const itemsToCreate = await this.buildEquipmentItems(characterData, true)
+        const incoming = new Set(itemsToCreate.map((item) => `${item.type}:${item.name}`))
+        const replaced = actor.items.filter(
+            (item) =>
+                EQUIPMENT_ITEM_TYPES.includes(item.type) &&
+                (item.flags?.ilaris?.xmlImported || incoming.has(`${item.type}:${item.name}`)),
+        )
+
+        for (const itemData of itemsToCreate) {
+            const previous = replaced.find(
+                (item) => item.type === itemData.type && item.name === itemData.name,
+            )
+            if (!previous) continue
+            for (const field of EQUIPMENT_STATE_FIELDS) {
+                if (previous.system?.[field] !== undefined) {
+                    itemData.system[field] = previous.system[field]
+                }
+            }
+        }
+
+        if (replaced.length > 0) {
+            await actor.deleteEmbeddedDocuments(
+                'Item',
+                replaced.map((item) => item.id),
+            )
+        }
+        if (itemsToCreate.length > 0) {
+            await actor.createEmbeddedDocuments('Item', itemsToCreate)
+        }
     }
 
     /**
@@ -541,7 +709,36 @@ export class XmlCharacterImporter {
         markAsImported = false,
         skipInventoryItems = false,
     ) {
+        const itemsToCreate = await this.buildRuleItems(characterData, markAsImported)
+        if (!skipInventoryItems) {
+            itemsToCreate.push(...(await this.buildEquipmentItems(characterData, markAsImported)))
+        }
+        const eigenheiten = this.buildEigenheitItems(actor, characterData, markAsImported)
+        itemsToCreate.push(...eigenheiten.itemsToCreate)
+
+        // Delete duplicate eigenheiten before creating new ones
+        if (eigenheiten.eigenheitenToDelete.length > 0) {
+            await actor.deleteEmbeddedDocuments('Item', eigenheiten.eigenheitenToDelete)
+            console.debug(`Deleted ${eigenheiten.eigenheitenToDelete.length} duplicate eigenheiten`)
+        }
+
+        // Create all items at once
+        if (itemsToCreate.length > 0) {
+            await actor.createEmbeddedDocuments('Item', itemsToCreate)
+        }
+    }
+
+    /**
+     * Build every rule-derived item (skills, talents, spells, advantages) of a character.
+     * @param {Object} characterData - Parsed character data
+     * @param {boolean} markAsImported - Whether to flag items as XML imported
+     * @returns {Promise<Object[]>} Item data ready for `createEmbeddedDocuments`
+     */
+    async buildRuleItems(characterData, markAsImported = false) {
         const itemsToCreate = []
+        const flagItem = (data) => {
+            if (markAsImported) data.flags = { ilaris: { xmlImported: true } }
+        }
 
         // Process skills
         for (const skill of characterData.skills) {
@@ -550,13 +747,12 @@ export class XmlCharacterImporter {
                 const skillData = foundSkill.toObject()
                 skillData.system.fw = skill.value
                 skillData.system.basis = 0 // Reset basis value from XML
-                if (markAsImported) {
-                    skillData.flags = { ilaris: { xmlImported: true } }
-                }
+                flagItem(skillData)
                 itemsToCreate.push(skillData)
             } else {
                 // Try to create a custom skill if not found
                 console.warn(`Skill not found in compendium: ${skill.name}, creating custom skill`)
+                this.report.missing.push({ name: skill.name, type: 'fertigkeit' })
                 const customSkill = {
                     name: skill.name,
                     type: 'fertigkeit',
@@ -571,9 +767,7 @@ export class XmlCharacterImporter {
                         text: 'Imported from XML',
                     },
                 }
-                if (markAsImported) {
-                    customSkill.flags = { ilaris: { xmlImported: true } }
-                }
+                flagItem(customSkill)
                 itemsToCreate.push(customSkill)
             }
         }
@@ -589,9 +783,7 @@ export class XmlCharacterImporter {
                     gruppe: '1',
                 },
             }
-            if (markAsImported) {
-                freeSkillData.flags = { ilaris: { xmlImported: true } }
-            }
+            flagItem(freeSkillData)
             itemsToCreate.push(freeSkillData)
         }
 
@@ -600,16 +792,16 @@ export class XmlCharacterImporter {
         const processedTalents = new Set()
 
         for (const supernaturalTalent of characterData.supernaturalTalents) {
-            // Check if this talent is a supernatural talent (zauber or liturgie)
+            // Check if this talent is a supernatural talent (zauber, liturgie or anrufung)
             const foundSpell = await this.findItemInCompendium(supernaturalTalent.name, [
                 'zauber',
                 'liturgie',
+                'anrufung',
             ])
             if (foundSpell) {
                 const talentData = foundSpell.toObject()
-                if (markAsImported) {
-                    talentData.flags = { ilaris: { xmlImported: true } }
-                }
+                await this.inheritPreEffects(talentData, foundSpell.pack)
+                flagItem(talentData)
                 itemsToCreate.push(talentData)
                 processedTalents.add(supernaturalTalent.name)
 
@@ -636,12 +828,11 @@ export class XmlCharacterImporter {
             const foundTalent = await this.findItemInCompendium(talent.name, 'talent')
             if (foundTalent) {
                 const talentData = foundTalent.toObject()
-                if (markAsImported) {
-                    talentData.flags = { ilaris: { xmlImported: true } }
-                }
+                flagItem(talentData)
                 itemsToCreate.push(talentData)
             } else {
                 console.warn(`Talent not found in compendium: ${talent.name}`)
+                this.report.missing.push({ name: talent.name, type: 'talent' })
             }
         }
 
@@ -650,12 +841,11 @@ export class XmlCharacterImporter {
             const foundAdvantage = await this.findItemInCompendium(advantage.name, 'vorteil')
             if (foundAdvantage) {
                 const advantageData = foundAdvantage.toObject()
-                if (markAsImported) {
-                    advantageData.flags = { ilaris: { xmlImported: true } }
-                }
+                flagItem(advantageData)
                 itemsToCreate.push(advantageData)
             } else {
                 console.warn(`Advantage not found in compendium: ${advantage.name}`)
+                this.report.missing.push({ name: advantage.name, type: 'vorteil' })
             }
         }
 
@@ -677,15 +867,17 @@ export class XmlCharacterImporter {
                 const skillData = foundSkill.toObject()
                 skillData.system.fw = supernaturalSkill.value
                 skillData.system.basis = 0 // Reset basis value from XML
-                if (markAsImported) {
-                    skillData.flags = { ilaris: { xmlImported: true } }
-                }
+                flagItem(skillData)
                 itemsToCreate.push(skillData)
             } else {
                 // Try to create a custom supernatural skill if not found
                 console.warn(
                     `Supernatural skill not found in compendium: ${supernaturalSkill.name}, creating custom skill`,
                 )
+                this.report.missing.push({
+                    name: supernaturalSkill.name,
+                    type: 'uebernatuerlicheFertigkeit',
+                })
                 const customSkill = {
                     name: supernaturalSkill.name,
                     type: 'uebernatuerlicheFertigkeit',
@@ -701,15 +893,28 @@ export class XmlCharacterImporter {
                         voraussetzung: '',
                     },
                 }
-                if (markAsImported) {
-                    customSkill.flags = { ilaris: { xmlImported: true } }
-                }
+                flagItem(customSkill)
                 itemsToCreate.push(customSkill)
             }
         }
 
-        // Process weapons (skip during sync operations to preserve existing inventory)
-        if (!skipInventoryItems) {
+        return itemsToCreate
+    }
+
+    /**
+     * Build the weapons and armour of a character from the XML.
+     * @param {Object} characterData - Parsed character data
+     * @param {boolean} markAsImported - Whether to flag items as XML imported
+     * @returns {Promise<Object[]>} Item data ready for `createEmbeddedDocuments`
+     */
+    async buildEquipmentItems(characterData, markAsImported = false) {
+        const itemsToCreate = []
+        const flagItem = (data) => {
+            if (markAsImported) data.flags = { ilaris: { xmlImported: true } }
+        }
+
+        // Weapons are converted from the XML; fertigkeit and talent come from the compendium.
+        {
             for (const weaponElement of characterData.weapons) {
                 // Use WeaponConverter to convert XML element to Foundry item
                 const weaponData = this.weaponConverter.convertWaffe(weaponElement)
@@ -724,18 +929,13 @@ export class XmlCharacterImporter {
                     weaponData.system.fertigkeit = compendiumWeapon.system.fertigkeit
                     weaponData.system.talent = compendiumWeapon.system.talent
                 }
-                if (markAsImported) {
-                    weaponData.flags = { ilaris: { xmlImported: true } }
-                }
+                flagItem(weaponData)
                 itemsToCreate.push(weaponData)
             }
-        } else {
-            console.debug('Skipping weapons during sync - preserving existing inventory')
         }
 
-        // Process armors (skip during sync operations to preserve existing inventory)
         // Armors are created directly from XML data, not looked up in compendium
-        if (!skipInventoryItems) {
+        {
             for (const armor of characterData.armors) {
                 if (armor.name) {
                     // Calculate sum of all body part RS values
@@ -775,19 +975,26 @@ export class XmlCharacterImporter {
                         },
                     }
 
-                    if (markAsImported) {
-                        armorData.flags = { ilaris: { xmlImported: true } }
-                    }
+                    flagItem(armorData)
 
                     itemsToCreate.push(armorData)
                     console.debug(`Created armor from XML: ${armor.name}`)
                 }
             }
-        } else {
-            console.debug('Skipping armors during sync - preserving existing inventory')
         }
 
-        // Process eigenheiten (character quirks/traits) with duplicate detection
+        return itemsToCreate
+    }
+
+    /**
+     * Build the Eigenheiten of a character with duplicate detection.
+     * @param {Actor} actor - The actor whose existing Eigenheiten are compared
+     * @param {Object} characterData - Parsed character data
+     * @param {boolean} markAsImported - Whether to flag items as XML imported
+     * @returns {{itemsToCreate: Object[], eigenheitenToDelete: string[]}}
+     */
+    buildEigenheitItems(actor, characterData, markAsImported = false) {
+        const itemsToCreate = []
         const eigenheitenToDelete = []
 
         for (const eigenheit of characterData.eigenheiten) {
@@ -820,33 +1027,26 @@ export class XmlCharacterImporter {
                 },
             }
 
-            if (markAsImported) {
-                eigenheitData.flags = { ilaris: { xmlImported: true } }
-            }
+            if (markAsImported) eigenheitData.flags = { ilaris: { xmlImported: true } }
 
             itemsToCreate.push(eigenheitData)
         }
 
-        // Delete duplicate eigenheiten before creating new ones
-        if (eigenheitenToDelete.length > 0) {
-            await actor.deleteEmbeddedDocuments('Item', eigenheitenToDelete)
-            console.debug(`Deleted ${eigenheitenToDelete.length} duplicate eigenheiten`)
-        }
-
-        // Create all items at once
-        if (itemsToCreate.length > 0) {
-            await actor.createEmbeddedDocuments('Item', itemsToCreate)
-        }
+        return { itemsToCreate, eigenheitenToDelete }
     }
 
     /**
-     * Find an item in the compendiums by name and type
-     * Uses the configured compendiums from world settings based on item type
+     * Find an item in the compendiums by name and type.
+     * Searches the given pack order first (a linked character's own rule set),
+     * then the compendiums configured in the world settings for the item type.
+     * Within that order the first pack that has the item wins; an exact name
+     * match beats a case-insensitive one.
      * @param {string} itemName - Name of the item to find
      * @param {string|Array} itemType - Type(s) of the item
+     * @param {string[]} [packOrder] - Pack ids searched before the configured packs
      * @returns {Promise<Item|null>} Found item or null
      */
-    async findItemInCompendium(itemName, itemType) {
+    async findItemInCompendium(itemName, itemType, packOrder = this.packOrder) {
         const typesToSearch = this.expandItemTypeAliases(itemType)
 
         // Map item types to their corresponding pack settings
@@ -855,14 +1055,15 @@ export class XmlCharacterImporter {
             talent: IlarisGameSettingNames.talentePacks,
             zauber: IlarisGameSettingNames.talentePacks, // Supernatural talents use talentePacks
             liturgie: IlarisGameSettingNames.talentePacks, // Liturgies also use talentePacks
+            anrufung: IlarisGameSettingNames.talentePacks,
             vorteil: IlarisGameSettingNames.vorteilePacks,
             uebernatuerlicheFertigkeit: IlarisGameSettingNames.fertigkeitenPacks,
             nahkampfwaffe: IlarisGameSettingNames.waffenPacks,
             fernkampfwaffe: IlarisGameSettingNames.waffenPacks,
         }
 
-        // Collect all relevant configured compendiums for the types being searched
-        const configuredCompendiumIds = new Set()
+        // The character's own rule set first, then the configured compendiums
+        const orderedPackIds = [...(packOrder ?? [])]
         for (const type of typesToSearch) {
             const canonicalType = LEGACY_TO_CANONICAL_ITEM_TYPE_MAP[type] || type
             const settingName = typeToSettingMap[canonicalType]
@@ -872,83 +1073,109 @@ export class XmlCharacterImporter {
                         ConfigureGameSettingsCategories.Ilaris,
                         settingName,
                     )
-                    const packs = JSON.parse(packsJson)
-                    packs.forEach((packId) => configuredCompendiumIds.add(packId))
+                    orderedPackIds.push(...JSON.parse(packsJson))
                 } catch (error) {
                     console.warn(`Error loading setting ${settingName}:`, error)
                 }
             }
         }
 
-        if (configuredCompendiumIds.size === 0) {
+        const packIds = [...new Set(orderedPackIds)]
+        if (packIds.length === 0) {
             console.warn(`No compendiums configured for item types: ${typesToSearch.join(', ')}`)
             return null
         }
 
-        // Search through configured compendium packs only
-        const compendiumsToSearch = []
+        return this._findInPacks(packIds, itemName, typesToSearch)
+    }
 
-        for (const compendiumId of configuredCompendiumIds) {
-            const pack = game.packs.get(compendiumId)
-            if (!pack) {
-                console.warn(`Configured compendium not found: ${compendiumId}`)
-                continue
-            }
+    /**
+     * Look an item up by name and type in the given packs, in order.
+     * @param {string[]} packIds - Pack ids in search order
+     * @param {string} itemName - Name of the item to find
+     * @param {string[]} types - Accepted item types
+     * @returns {Promise<Item|null>} Found item or null
+     */
+    async _findInPacks(packIds, itemName, types) {
+        const lowerName = itemName.toLowerCase()
+        for (const packId of packIds) {
+            const entries = await this._getPackEntries(packId)
+            if (!entries) continue
 
+            const candidates = entries.get(lowerName)?.filter((entry) => types.includes(entry.type))
+            if (!candidates?.length) continue
+
+            // Exact match first, then case-insensitive
+            const entry =
+                candidates.find((candidate) => candidate.name === itemName) ?? candidates[0]
             try {
-                // Load the compendium index to check if it has items
-                await pack.getIndex()
-
-                // Only include packs that have items and are item-type packs
-                if (pack.index && pack.index.size > 0 && pack.documentName === 'Item') {
-                    compendiumsToSearch.push(pack)
+                const item = await game.packs.get(packId).getDocument(entry._id)
+                if (item) {
+                    console.debug(`Found item "${itemName}" in compendium "${packId}"`)
+                    return item
                 }
             } catch (error) {
-                console.warn(`Could not load compendium ${compendiumId}:`, error)
+                console.warn(`Error loading "${itemName}" from compendium ${packId}:`, error)
             }
         }
-
-        if (compendiumsToSearch.length === 0) {
-            console.warn('No valid item compendiums found in configured settings')
-            return null
-        }
-
-        for (const pack of compendiumsToSearch) {
-            try {
-                // Search for item by name and type
-                for (const indexEntry of pack.index) {
-                    // Try exact match first
-                    if (indexEntry.name === itemName && typesToSearch.includes(indexEntry.type)) {
-                        const item = await pack.getDocument(indexEntry._id)
-                        if (item) {
-                            console.debug(
-                                `Found item "${itemName}" in compendium "${pack.metadata.label}" (${pack.metadata.id})`,
-                            )
-                            return item
-                        }
-                    }
-
-                    // Try case-insensitive match
-                    if (
-                        indexEntry.name.toLowerCase() === itemName.toLowerCase() &&
-                        typesToSearch.includes(indexEntry.type)
-                    ) {
-                        const item = await pack.getDocument(indexEntry._id)
-                        if (item) {
-                            console.debug(
-                                `Found item "${itemName}" (case-insensitive) in compendium "${pack.metadata.label}" (${pack.metadata.id})`,
-                            )
-                            return item
-                        }
-                    }
-                }
-            } catch (error) {
-                console.warn(`Error searching compendium ${pack.metadata.id}:`, error)
-                continue
-            }
-        }
-
         return null
+    }
+
+    /**
+     * Index entries of one pack grouped by lower-cased name, loaded once per importer.
+     * @param {string} packId - Pack id
+     * @returns {Promise<Map<string, Object[]>|null>} Null for a missing, empty or non-Item pack
+     */
+    async _getPackEntries(packId) {
+        if (this._packEntryCache.has(packId)) return this._packEntryCache.get(packId)
+
+        let entries = null
+        const pack = game.packs.get(packId)
+        if (!pack) {
+            console.warn(`Configured compendium not found: ${packId}`)
+        } else if (pack.documentName === 'Item') {
+            try {
+                await pack.getIndex()
+                entries = new Map()
+                for (const indexEntry of pack.index.values()) {
+                    const key = indexEntry.name.toLowerCase()
+                    if (!entries.has(key)) entries.set(key, [])
+                    entries.get(key).push(indexEntry)
+                }
+                if (entries.size === 0) entries = null
+            } catch (error) {
+                console.warn(`Could not load compendium ${packId}:`, error)
+            }
+        }
+        this._packEntryCache.set(packId, entries)
+        return entries
+    }
+
+    /**
+     * Give a spell, liturgy or invocation that resolved without Pre-Effekte those
+     * of the same-named item in the system packs. A house-rule pack holds every
+     * base spell but no Pre-Effekte, because the rule importer does not generate
+     * them; without this a whole group would lose its spell automation.
+     * Text and values stay those of the resolved item.
+     * @param {Object} itemData - Item data about to be created on an actor
+     * @param {string|null} sourcePackId - Pack the item was resolved from
+     * @returns {Promise<boolean>} Whether Pre-Effekte were inherited
+     */
+    async inheritPreEffects(itemData, sourcePackId = null) {
+        if (!PRE_EFFECT_ITEM_TYPES.includes(itemData.type)) return false
+        if (itemData.system?.preEffects?.length) return false
+        if (SYSTEM_PRE_EFFECT_PACKS.includes(sourcePackId)) return false
+
+        const systemItem = await this._findInPacks(SYSTEM_PRE_EFFECT_PACKS, itemData.name, [
+            itemData.type,
+        ])
+        const preEffects = systemItem?.toObject().system?.preEffects
+        if (!preEffects?.length) return false
+
+        itemData.system ??= {}
+        itemData.system.preEffects = foundry.utils.deepClone(preEffects)
+        this.report.inheritedPreEffects.push(itemData.name)
+        return true
     }
 
     /**
@@ -1044,6 +1271,7 @@ export class XmlCharacterImporter {
                 const found = await this.findItemInCompendium(supernaturalTalent.name, [
                     'zauber',
                     'liturgie',
+                    'anrufung',
                 ])
                 if (found) {
                     analysis.talents.found.push(supernaturalTalent.name)
