@@ -1,0 +1,232 @@
+## ADDED Requirements
+
+### Requirement: Manifest transport and validation
+
+The system SHALL fetch the sync-link manifest with the browser `fetch` API, send the stored ETag as `If-None-Match`, and validate the manifest before any world data is written. It SHALL accept only `schema_version` 5, SHALL require every character's `regelwerk` to resolve to an entry of `regelwerke` or to the base rules (`ref: null`), and SHALL treat entries with `art: "kreatur"` as unsupported.
+
+#### Scenario: Unchanged manifest
+
+- **WHEN** the server answers the manifest request with 304
+- **THEN** the system SHALL report "Alles aktuell" and SHALL NOT write any world data
+
+#### Scenario: Unsupported schema version
+
+- **WHEN** the manifest's `schema_version` is not 5
+- **THEN** the system SHALL abort before any write with a message asking to update the system or the link
+
+#### Scenario: Invalid or revoked link
+
+- **WHEN** the server answers 404
+- **THEN** the system SHALL report "Link ungültig oder widerrufen" and SHALL NOT write any world data
+
+#### Scenario: Rate limit
+
+- **WHEN** the server answers 429 with a `Retry-After` header
+- **THEN** the system SHALL report the waiting time from that header
+
+#### Scenario: Network or CORS failure
+
+- **WHEN** the request fails without an HTTP status
+- **THEN** the system SHALL report that the link must be the manifest address of a sephrasto.de sync link
+
+#### Scenario: Creature entries
+
+- **WHEN** the manifest contains an entry with `art: "kreatur"`
+- **THEN** the system SHALL list it as not supported in dialogs and summaries and SHALL NOT create or update an actor for it
+
+### Requirement: Group import
+
+The system SHALL offer game masters a "Gruppe von sephrasto.de importieren" entry in a "Sephrasto" menu of the actor-directory header, rendered through [ActorDirectory](https://foundryvtt.com/api/v14/classes/foundry.applications.sidebar.tabs.ActorDirectory.html). The import SHALL process rule sets first, then pack settings, then characters, and SHALL end with exactly one summary dialog.
+
+#### Scenario: Entry visible to game masters only
+
+- **WHEN** a user for whom `game.user.isGM` is false opens the actor directory
+- **THEN** the group import entry SHALL NOT be offered
+
+#### Scenario: Manifest preview before import
+
+- **WHEN** a game master pastes a link into the import dialog
+- **THEN** the dialog SHALL fetch and validate the manifest and show group name, number of characters and rule sets before the import action becomes available
+
+#### Scenario: Link visibility notice
+
+- **WHEN** the import dialog is shown
+- **THEN** it SHALL state that the link is stored in the world, is visible to all players of the world, grants read-only access to the group and can be revoked on sephrasto.de
+
+#### Scenario: Characters imported into a linked folder tree
+
+- **WHEN** the import is confirmed
+- **THEN** the system SHALL create a root [Folder](https://foundryvtt.com/api/v14/classes/foundry.documents.Folder.html) carrying the link data, create one `held` [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) per character entry in the folder given by its `ordner`, and stamp each actor with its character id, `aktualisiert_am`, rule-set identity and image ETags
+
+#### Scenario: Partial failure
+
+- **WHEN** a step fails after the manifest was validated
+- **THEN** the summary SHALL list what was completed and what was not, and a repeated run SHALL match existing actors by character id instead of creating duplicates
+
+### Requirement: Rule sets as world compendiums
+
+The system SHALL import each house-rule set referenced by the manifest (`ref` not null) into world compendiums through `XMLRuleImporter.updateAndSyncPacks`, once per `(ref, version)`, and SHALL record imported rule sets in the hidden world setting `sephrastoRegelwerke` registered through [ClientSettings](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html).
+
+#### Scenario: Known rule-set version skipped
+
+- **WHEN** a rule set's `(ref, version)` equals the recorded one
+- **THEN** the system SHALL NOT fetch or import it again
+
+#### Scenario: Pack settings wired without duplicates
+
+- **WHEN** a rule set was imported
+- **THEN** its pack ids SHALL be present exactly once in `fertigkeitenPacks`, `talentePacks`, `vorteilePacks`, `waffenPacks`, `manoeverPacks` and `waffeneigenschaftenPacks`
+
+#### Scenario: Derived-value packs untouched
+
+- **WHEN** a rule set was imported
+- **THEN** `abgeleiteteWertePacks` SHALL be unchanged and the summary SHALL say that derived values still follow the world's configuration
+
+#### Scenario: Base rules not imported by default
+
+- **WHEN** a character's rule set has `ref: null`
+- **THEN** no compendium SHALL be created for it unless the game master selected the base-rules option in the import dialog
+
+#### Scenario: Version bump re-syncs dependent characters
+
+- **WHEN** a group update imports a newer version of a rule set
+- **THEN** every linked actor of the folder on that `ref` with an older recorded version SHALL be offered for update even if its `aktualisiert_am` is unchanged
+
+### Requirement: Group update with change detection
+
+The system SHALL offer game masters "Von sephrasto.de aktualisieren" on the linked root folder, as a header control and as a context-menu entry added through the [get{Document}ContextOptions](https://foundryvtt.com/api/v14/functions/hookEvents.getDocumentContextOptions.html) hook family. It SHALL compute a status per character and rule set from the manifest and the stored flags and show them in one dialog before writing.
+
+#### Scenario: Status per character
+
+- **WHEN** the update dialog opens
+- **THEN** each character SHALL be shown as neu, aktualisiert, unverändert, verknüpfen?, nicht mehr in der Gruppe, or Kreatur (nicht unterstützt), with changed and new characters preselected
+
+#### Scenario: Changed character detected
+
+- **WHEN** a character's `aktualisiert_am`, `regelwerk.version`, `portrait_etag` or `token_etag` differs from the linked actor's flags
+- **THEN** its status SHALL be aktualisiert
+
+#### Scenario: Same-named unlinked actor
+
+- **WHEN** no actor carries a character's id but a `held` actor of the same name exists in the folder tree
+- **THEN** the dialog SHALL offer to link and update that actor instead of creating a new one
+
+#### Scenario: Removed character
+
+- **WHEN** a linked actor's character id is absent from the manifest
+- **THEN** the actor SHALL be reported as no longer in the group and SHALL NOT be deleted
+
+#### Scenario: Only selected characters written
+
+- **WHEN** the update is confirmed
+- **THEN** only the selected characters SHALL be created or updated, and the folder's stored manifest ETag SHALL be saved after the run
+
+### Requirement: Selectable update parts
+
+Every update SHALL let the user choose which parts are applied: "Werte und Fähigkeiten", "Ausrüstung", "Notizen" and "Portrait und Token". The group update SHALL remember the choice on the root folder.
+
+#### Scenario: Unselected parts unchanged
+
+- **WHEN** a part is not selected
+- **THEN** no data belonging to that part SHALL change on the actor
+
+#### Scenario: Equipment part
+
+- **WHEN** "Ausrüstung" is selected
+- **THEN** weapons and armour from the XML SHALL be synced, and items of type `gegenstand` SHALL be left unchanged
+
+#### Scenario: Choice remembered
+
+- **WHEN** a group update dialog opens again for the same root folder
+- **THEN** the previously confirmed part selection SHALL be preselected
+
+### Requirement: Owner-level character update
+
+The system SHALL offer "Von sephrasto.de aktualisieren" on every linked `held` actor to users for whom [Actor#testUserPermission](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) grants OWNER, without requiring `ACTOR_CREATE` or `FILES_UPLOAD` ([CONST.USER_PERMISSIONS](https://foundryvtt.com/api/v14/variables/CONST.USER_PERMISSIONS.html)). The update SHALL run entirely in the acting user's client and SHALL NOT ask another user's client to perform any write.
+
+#### Scenario: Owner without further permissions updates values
+
+- **WHEN** a player who owns a linked actor and holds neither `ACTOR_CREATE` nor `FILES_UPLOAD` confirms the update with "Werte und Fähigkeiten" selected
+- **THEN** the actor's XML-derived data SHALL be updated from the character's `xml_url`
+
+#### Scenario: Non-owner
+
+- **WHEN** a user does not own a linked actor
+- **THEN** the action SHALL NOT be offered for that actor
+
+#### Scenario: Missing upload permission
+
+- **WHEN** the acting user lacks `FILES_UPLOAD`
+- **THEN** the "Portrait und Token" part SHALL be disabled with a hint, no upload SHALL be attempted, and if an image changed the summary SHALL say "Dir fehlt die Berechtigung, Bilder hochzuladen. Bitte deine SL, sie zu erteilen oder die Gruppe zu aktualisieren."
+
+#### Scenario: Rule-set version not present in the world
+
+- **WHEN** the character's house-rule `(ref, version)` is not the one recorded in `sephrastoRegelwerke` and the acting user is not a game master
+- **THEN** the update SHALL stop before any write and ask the user to have the game master update the group
+
+#### Scenario: Unreadable rule pack
+
+- **WHEN** a pack in the character's resolution order is not readable by the acting user per [CompendiumCollection#testUserPermission](https://foundryvtt.com/api/v14/classes/foundry.documents.collections.CompendiumCollection.html)
+- **THEN** the update SHALL stop before any write and name the pack
+
+#### Scenario: Character removed from the group
+
+- **WHEN** the actor's character id is absent from the manifest
+- **THEN** the update SHALL stop with "Dieser Charakter ist nicht mehr Teil der Gruppe."
+
+### Requirement: Folder mirroring
+
+The system SHALL mirror each character's `ordner` path as a folder chain below the root folder, within [CONST.FOLDER_MAX_DEPTH](https://foundryvtt.com/api/v14/variables/CONST.FOLDER_MAX_DEPTH.html).
+
+#### Scenario: Path too deep
+
+- **WHEN** a path needs more levels than remain below the root folder
+- **THEN** the remaining segments SHALL be joined with " / " into the deepest allowed folder and the summary SHALL name the affected path
+
+#### Scenario: Actor moved by the sync
+
+- **WHEN** a character's `ordner` changed and the actor still sits in the folder the sync last placed it in
+- **THEN** the actor SHALL be moved to the new folder
+
+#### Scenario: Actor moved by hand
+
+- **WHEN** a character's `ordner` changed and the actor sits in a different folder than the sync last placed it in
+- **THEN** the actor SHALL stay where it is and the summary SHALL mention the skipped move
+
+#### Scenario: Nothing deleted
+
+- **WHEN** a folder of the tree no longer contains linked actors
+- **THEN** the folder SHALL NOT be deleted
+
+### Requirement: Portrait and token images
+
+The system SHALL upload changed images with [FilePicker.upload](https://foundryvtt.com/api/v14/classes/foundry.applications.apps.FilePicker.html) to a stable per-character path under the world's `sephrasto` directory and set the actor's `img` and `prototypeToken.texture.src`.
+
+#### Scenario: Image updated
+
+- **WHEN** the manifest names an image, its ETag differs from the actor's flag, and the actor's current image is empty or the sync's own upload path
+- **THEN** the image SHALL be uploaded, the actor's image fields SHALL point to it, and the ETag SHALL be stored
+
+#### Scenario: Foreign image kept
+
+- **WHEN** the actor's current image is neither empty nor the sync's own upload path
+- **THEN** the image SHALL NOT be replaced
+
+#### Scenario: Image absent in the manifest
+
+- **WHEN** the manifest's `portrait_url` or `token_url` is null
+- **THEN** the corresponding actor image SHALL NOT be cleared
+
+### Requirement: Stored sync data
+
+The system SHALL keep all sync state in flags and one hidden world setting, without changing actor or item data schemas, and SHALL never change an actor's `ownership`.
+
+#### Scenario: Unlinking by deleting the folder
+
+- **WHEN** the root folder is deleted
+- **THEN** no group update SHALL be offered anymore, and linked actors SHALL keep working as ordinary actors
+
+#### Scenario: Worlds without a link
+
+- **WHEN** no sync link was ever pasted in a world
+- **THEN** no folder, actor, compendium or setting SHALL be created or changed by this capability
