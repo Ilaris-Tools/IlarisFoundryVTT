@@ -1214,6 +1214,7 @@ describe('resistance dialog talent options', () => {
             profan: {
                 fertigkeiten: [
                     {
+                        id: 'athletik-id',
                         name: 'Athletik',
                         system: {
                             pw: 10,
@@ -1235,6 +1236,7 @@ describe('resistance dialog talent options', () => {
             expect(open).toHaveBeenCalledWith(
                 expect.any(Object),
                 expect.objectContaining({
+                    fertigkeitKey: 'athletik-id',
                     talentOptions: [{ name: 'Akrobatik', owned: false }],
                     initialTalent: 'Akrobatik',
                     pw: 10,

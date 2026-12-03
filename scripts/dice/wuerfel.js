@@ -68,7 +68,7 @@ export async function wuerfelwurf(target, actor) {
         } else {
             // Regular skill (fertigkeit)
             const fertigkeit = target.dataset.fertigkeit
-            const fertigkeitData = actor.profan.fertigkeiten[fertigkeit]
+            const fertigkeitData = actor.items.get(fertigkeit)
             const { options: talentOptions } = await buildAssociatedTalentOptions(
                 fertigkeitData.name,
                 getOwnedSkillTalents(actor, fertigkeitData),

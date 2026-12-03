@@ -112,6 +112,7 @@ function setupSkillDialogGlobals() {
 
 function createActor() {
     return {
+        items: { get: jest.fn() },
         system: {
             abgeleitete: {
                 globalermod: 2,
@@ -315,10 +316,10 @@ describe('FertigkeitDialog hooks', () => {
     ])(
         'talent selection %s preserves its PW and conscious warning state',
         async (value, warning, pw, usesTalent) => {
-            actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
+            actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
             const dialog = new FertigkeitDialog(actor, {
                 probeType: 'fertigkeit',
-                fertigkeitKey: 0,
+                fertigkeitKey: 'athletik-id',
                 fertigkeitName: 'Athletik',
                 pw: 10,
                 talentList: { 0: 'Akrobatik' },
@@ -369,10 +370,10 @@ describe('FertigkeitDialog hooks', () => {
     })
 
     it('uses PWT for a valid initial specific talent', () => {
-        actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
+        actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
         const dialog = new FertigkeitDialog(actor, {
             probeType: 'fertigkeit',
-            fertigkeitKey: 0,
+            fertigkeitKey: 'athletik-id',
             fertigkeitName: 'Athletik',
             pw: 10,
             talentList: { 0: 'Akrobatik' },
@@ -393,7 +394,7 @@ describe('FertigkeitDialog hooks', () => {
     })
 
     it('uses PW but retains talent context for a named unpurchased talent', () => {
-        actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
+        actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
         actor.allApplicableEffects = () => [
             {
                 name: 'Zähigkeitseffekt',
@@ -412,7 +413,7 @@ describe('FertigkeitDialog hooks', () => {
         ]
         const dialog = new FertigkeitDialog(actor, {
             probeType: 'fertigkeit',
-            fertigkeitKey: 0,
+            fertigkeitKey: 'athletik-id',
             fertigkeitName: 'Selbstbeherrschung',
             pw: 10,
             talentOptions: [{ name: 'Zähigkeit', owned: false }],
@@ -441,10 +442,10 @@ describe('FertigkeitDialog hooks', () => {
     })
 
     it('uses PWT for purchased named talent in structured options', () => {
-        actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
+        actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
         const dialog = new FertigkeitDialog(actor, {
             probeType: 'fertigkeit',
-            fertigkeitKey: 0,
+            fertigkeitKey: 'athletik-id',
             fertigkeitName: 'Selbstbeherrschung',
             pw: 10,
             talentOptions: [{ name: 'Zähigkeit', owned: true }],
@@ -466,10 +467,10 @@ describe('FertigkeitDialog hooks', () => {
         ['unowned named talent', '0', false, 0, 14],
         ['skill without talent', '-2', true, 0, 14],
     ])('keeps a zero value for %s', (_label, talentValue, owned, pw, pwt) => {
-        actor.profan.fertigkeiten = [{ system: { pw, pwt } }]
+        actor.items.get.mockReturnValue({ system: { pw, pwt } })
         const dialog = new FertigkeitDialog(actor, {
             probeType: 'fertigkeit',
-            fertigkeitKey: 0,
+            fertigkeitKey: 'athletik-id',
             fertigkeitName: 'Selbstbeherrschung',
             pw: 10,
             talentOptions: [{ name: 'Zähigkeit', owned }],
@@ -483,10 +484,10 @@ describe('FertigkeitDialog hooks', () => {
     })
 
     it('does not allow the generic PWT choice without an owned talent', async () => {
-        actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
+        actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
         const dialog = new FertigkeitDialog(actor, {
             probeType: 'fertigkeit',
-            fertigkeitKey: 0,
+            fertigkeitKey: 'athletik-id',
             fertigkeitName: 'Selbstbeherrschung',
             pw: 10,
             talentOptions: [{ name: 'Zähigkeit', owned: false }],
@@ -505,10 +506,10 @@ describe('FertigkeitDialog hooks', () => {
     })
 
     it('uses PW when the requested initial talent is unavailable', () => {
-        actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
+        actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
         const dialog = new FertigkeitDialog(actor, {
             probeType: 'fertigkeit',
-            fertigkeitKey: 0,
+            fertigkeitKey: 'athletik-id',
             fertigkeitName: 'Athletik',
             pw: 10,
             talentList: { 0: 'Laufen' },
@@ -529,10 +530,10 @@ describe('FertigkeitDialog hooks', () => {
     })
 
     it('allows a resistance check to explicitly start without a talent', () => {
-        actor.profan.fertigkeiten = [{ system: { pw: 10, pwt: 14 } }]
+        actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
         const dialog = new FertigkeitDialog(actor, {
             probeType: 'fertigkeit',
-            fertigkeitKey: 0,
+            fertigkeitKey: 'athletik-id',
             fertigkeitName: 'Athletik',
             pw: 10,
             talentList: { 0: 'Akrobatik' },

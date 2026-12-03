@@ -231,7 +231,7 @@ export async function requestConcentrationDisturbance(
     const selection =
         selectionOverride ?? game.settings?.get?.('Ilaris', 'defaultConcentrationCheck') ?? ''
     let checkName = 'Willenskraft'
-    let resolvedSkillKey = -1
+    let resolvedSkillIndex = -1
     let initialTalent = ''
     let configuredTalentOwned = false
     if (unavailableCheckName) {
@@ -257,9 +257,9 @@ export async function requestConcentrationDisturbance(
                     skills[matches[0]]?.system &&
                     Number.isFinite(skills[matches[0]].system.pw)
                 ) {
-                    resolvedSkillKey = matches[0]
+                    resolvedSkillIndex = matches[0]
                     if (document.type === 'talent') {
-                        const prepared = (skills[resolvedSkillKey].system?.talente || []).filter(
+                        const prepared = (skills[resolvedSkillIndex].system?.talente || []).filter(
                             (talent) => talent.name === document.name,
                         )
                         const embedded = entries(caster.items).filter(
@@ -268,18 +268,18 @@ export async function requestConcentrationDisturbance(
                                 item.name === document.name &&
                                 item.system?.fertigkeit === skillName,
                         )
-                        if (prepared.length > 1 || embedded.length > 1) resolvedSkillKey = -1
+                        if (prepared.length > 1 || embedded.length > 1) resolvedSkillIndex = -1
                         else {
                             initialTalent = document.name
                             configuredTalentOwned = getOwnedSkillTalents(
                                 caster,
-                                skills[resolvedSkillKey],
+                                skills[resolvedSkillIndex],
                             ).some((talent) => talent.name === document.name)
                             if (
                                 configuredTalentOwned &&
-                                !Number.isFinite(skills[resolvedSkillKey].system.pwt)
+                                !Number.isFinite(skills[resolvedSkillIndex].system.pwt)
                             )
-                                resolvedSkillKey = -1
+                                resolvedSkillIndex = -1
                         }
                     }
                 }
@@ -290,10 +290,10 @@ export async function requestConcentrationDisturbance(
             (skill?.system?.talente || []).some((talent) => talent?.name === 'Willenskraft'),
         )
         const legacyKey = skills.findIndex((skill) => skill?.name === 'Willenskraft')
-        resolvedSkillKey = talentKey >= 0 ? talentKey : legacyKey
+        resolvedSkillIndex = talentKey >= 0 ? talentKey : legacyKey
         if (talentKey >= 0) initialTalent = 'Willenskraft'
     }
-    const skill = skills[resolvedSkillKey]
+    const skill = skills[resolvedSkillIndex]
     if (!skill) {
         if (!game.user?.isGM) {
             const activeGM = entries(game.users).find((user) => user.active && user.isGM)
@@ -371,7 +371,7 @@ export async function requestConcentrationDisturbance(
     }
 
     const difficulty = 16 + 4 * wounds
-    const options = buildFertigkeitProbeDialogOptions(resolvedSkillKey, skill)
+    const options = buildFertigkeitProbeDialogOptions(skill.id, skill)
     const talents = (skill.system?.talente || []).map((talent) => ({
         name: talent.name,
         owned: true,

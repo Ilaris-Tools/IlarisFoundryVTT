@@ -21,7 +21,9 @@ function actor({ id, uuid, effects = [], items = [], ...overrides } = {}) {
         effects: collection(effects),
         items: collection(items),
         deleteEmbeddedDocuments: jest.fn().mockResolvedValue([]),
-        profan: { fertigkeiten: [{ name: 'Willenskraft', system: { pw: 13 } }] },
+        profan: {
+            fertigkeiten: [{ id: 'willenskraft-id', name: 'Willenskraft', system: { pw: 13 } }],
+        },
         system: { attribute: { MU: { pw: 12 }, KL: { pw: 11 }, IN: { pw: 10 } } },
         ...overrides,
     }
@@ -636,6 +638,7 @@ describe('concentration lifecycle', () => {
             profan: {
                 fertigkeiten: [
                     {
+                        id: 'selbstbeherrschung-id',
                         name: 'Selbstbeherrschung',
                         system: {
                             pw: 14,
@@ -656,7 +659,7 @@ describe('concentration lifecycle', () => {
         expect(skillsApi.openSkillDialog).toHaveBeenCalledWith(
             caster,
             expect.objectContaining({
-                fertigkeitKey: 0,
+                fertigkeitKey: 'selbstbeherrschung-id',
                 fertigkeitName: 'Selbstbeherrschung',
                 initialTalent: 'Willenskraft',
                 success_val: 20,
@@ -670,6 +673,7 @@ describe('concentration lifecycle', () => {
         ['talent', false],
     ])('resolves configured %s with owned=%s', async (type, owned) => {
         const skill = {
+            id: 'athletik-id',
             name: 'Athletik',
             system: { pw: 11, pwt: 15, talente: owned ? [{ name: 'Klettern' }] : [] },
         }
@@ -698,6 +702,7 @@ describe('concentration lifecycle', () => {
         expect(skillsApi.openSkillDialog).toHaveBeenCalledWith(
             caster,
             expect.objectContaining({
+                fertigkeitKey: 'athletik-id',
                 fertigkeitName: 'Athletik',
                 pw: 11,
                 success_val: 20,
@@ -762,7 +767,7 @@ describe('concentration lifecycle', () => {
     it('retains the selection attached to a forwarded disturbance after settings change', async () => {
         const caster = actor({
             uuid: 'Actor.caster',
-            profan: { fertigkeiten: [{ name: 'Athletik', system: { pw: 11 } }] },
+            profan: { fertigkeiten: [{ id: 'athletik-id', name: 'Athletik', system: { pw: 11 } }] },
         })
         const chosen = 'Compendium.ilaris.skills.chosen'
         global.game = {

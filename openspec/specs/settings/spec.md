@@ -184,6 +184,24 @@ The Automation and General tabs in `IlarisSettingsDialog` SHALL allow labels and
 
 - **WHEN** the settings content width is narrow
 - **THEN** labels, descriptions, and controls SHALL remain readable without horizontal clipping
+### Requirement: Major release announcement setting
+
+The system SHALL register `lastAnnouncedMajorRelease` as a non-configurable string game setting with an empty default, and all reads and writes SHALL use a constant from `configure-game-settings.model.js`.
+
+#### Scenario: Setting registered with empty default
+
+- **WHEN** `registerIlarisGameSettings()` runs on init
+- **THEN** `lastAnnouncedMajorRelease` SHALL be registered with `config: false` and default `""`
+
+#### Scenario: Announcement state uses constant
+
+- **WHEN** the major-release announcement flow reads or writes its state
+- **THEN** it SHALL use the centralized setting-name constant rather than a string literal
+
+#### Scenario: Existing acknowledgement setting remains independent
+
+- **WHEN** the breaking-change dialog acknowledges a release
+- **THEN** only `lastSeenBreakingChangesVersion` SHALL be updated and `lastAnnouncedMajorRelease` SHALL remain unchanged
 
 ## Data Model
 
@@ -202,6 +220,7 @@ The Automation and General tabs in `IlarisSettingsDialog` SHALL allow labels and
 | `lepSystem`                      | Boolean | false                  | Use LEP (life points) system                                        |
 | `expandWeaponDamageMultipliers`  | Boolean | false                  | Expand `WEAPON_DAMAGE` multiplier formulas before rolling           |
 | `lastSeenBreakingChangesVersion` | String  | ""                     | Last version for which breaking changes were acknowledged           |
+| `lastAnnouncedMajorRelease`      | String  | ""                     | Last Foundry-major release announced in world chat                  |
 | `useSceneEnvironment`            | Boolean | true                   | Apply scene environment modifiers to ranged attacks                 |
 | `useTargetSelection`             | Boolean | true                   | Show target selection dialog in combat                              |
 | `kreaturenPacks`                 | String  | `["Ilaris.kreaturen"]` | Selected creature Actor compendium packs                            |

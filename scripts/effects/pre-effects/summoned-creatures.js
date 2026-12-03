@@ -283,13 +283,12 @@ export function dominationDialogOptions(caster, check) {
     }
 
     const skills = caster.profan?.fertigkeiten || []
-    const skillIndex = skills.findIndex((skill) => skill.name === check?.fertigkeit)
-    if (skillIndex < 0) return null
-    const skill = skills[skillIndex]
+    const skill = skills.find((candidate) => candidate.name === check?.fertigkeit)
+    if (!skill?.id) return null
     const talents = skill.system?.talente || []
     return {
         probeType: 'fertigkeit',
-        fertigkeitKey: skillIndex,
+        fertigkeitKey: skill.id,
         fertigkeitName: skill.name,
         pw: skill.system?.pw || 0,
         success_val: difficulty,

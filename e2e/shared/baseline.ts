@@ -83,10 +83,44 @@ export const E2E_BASELINE = {
     mutableSettings: {
         useTargetSelection: false,
         lepSystem: false,
+        renameTriumphWithCrit: false,
     },
 } as const
 
 type BaselineActorKey = keyof typeof E2E_BASELINE.mutableActorFields
+
+/** Restore declared E2E world-setting defaults after an interrupted case. */
+export async function restoreE2EBaselineSettings(
+    page: import('@playwright/test').Page,
+): Promise<void> {
+    const unrestored = await page.evaluate(async (baseline) => {
+        if (game.world?.id !== baseline.world.id) return []
+        const failures: string[] = []
+
+        for (const [settingName, expectedValue] of Object.entries(baseline.mutableSettings)) {
+            try {
+                if (game.settings.get(baseline.world.systemId, settingName) !== expectedValue) {
+                    await game.settings.set(baseline.world.systemId, settingName, expectedValue)
+                }
+                if (game.settings.get(baseline.world.systemId, settingName) !== expectedValue) {
+                    failures.push(
+                        `${baseline.world.systemId}.${settingName}=${String(expectedValue)}`,
+                    )
+                }
+            } catch {
+                failures.push(`${baseline.world.systemId}.${settingName}=${String(expectedValue)}`)
+            }
+        }
+        return failures
+    }, E2E_BASELINE)
+
+    if (unrestored.length > 0) {
+        throw new Error(
+            `Unable to restore E2E baseline setting defaults: ${unrestored.join(', ')}. ` +
+                'Join as a GM or reset the published baseline world.',
+        )
+    }
+}
 
 export async function assertE2EBaseline(
     page: import('@playwright/test').Page,
@@ -153,6 +187,7 @@ export async function assertE2EBaseline(
             settings: {
                 useTargetSelection: game.settings.get('Ilaris', 'useTargetSelection'),
                 lepSystem: game.settings.get('Ilaris', 'lepSystem'),
+                renameTriumphWithCrit: game.settings.get('Ilaris', 'renameTriumphWithCrit'),
             },
         }
     }, E2E_BASELINE)

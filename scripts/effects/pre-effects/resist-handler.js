@@ -207,7 +207,7 @@ async function handleResistClick(actor, preEffectData, button) {
 
         dialogOptions = {
             probeType: 'fertigkeit',
-            fertigkeitKey: skillIndex,
+            fertigkeitKey: skill.id,
             fertigkeitName: skill.name,
             pw: skill.system.pw,
             talentOptions,

@@ -1,6 +1,6 @@
 import { expect, Locator, Page, type Browser } from '@playwright/test'
 
-import { assertE2EBaseline, E2E_BASELINE } from '../baseline'
+import { assertE2EBaseline, E2E_BASELINE, restoreE2EBaselineSettings } from '../baseline'
 import { getOwnedDocumentIds } from '../isolation.js'
 
 export type FoundryCredentials = {
@@ -70,6 +70,7 @@ export async function loginAndJoinWorld(page: Page, config: FoundryCredentials =
     // Foundry keeps WebSockets open, so networkidle is never a readiness signal.
     if (page.url().includes('/game') && (await isWorldUiVisible(page))) {
         await waitForWorldReady(page)
+        await restoreE2EBaselineSettings(page)
         await assertE2EBaseline(page)
         return
     }
@@ -82,6 +83,7 @@ export async function loginAndJoinWorld(page: Page, config: FoundryCredentials =
     // Redirect landed in the active world
     if (page.url().includes('/game') && (await isWorldUiVisible(page))) {
         await waitForWorldReady(page)
+        await restoreE2EBaselineSettings(page)
         await assertE2EBaseline(page)
         return
     }
@@ -154,6 +156,7 @@ export async function loginAndJoinWorld(page: Page, config: FoundryCredentials =
     await page.waitForSelector('#chat-log, #ui-left', { timeout: 45000 })
     await waitForWorldReady(page)
 
+    await restoreE2EBaselineSettings(page)
     await assertE2EBaseline(page)
 
     await dismissFoundryCompatibilityWarnings(page)

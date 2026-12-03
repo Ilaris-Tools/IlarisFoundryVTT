@@ -301,6 +301,7 @@ describe('summoned creatures', () => {
             profan: {
                 fertigkeiten: [
                     {
+                        id: 'willenskraft-id',
                         name: 'Willenskraft',
                         system: {
                             pw: 11,
@@ -329,6 +330,7 @@ describe('summoned creatures', () => {
             }),
         ).toMatchObject({
             probeType: 'fertigkeit',
+            fertigkeitKey: 'willenskraft-id',
             fertigkeitName: 'Willenskraft',
             pw: 11,
             success_val: 18,

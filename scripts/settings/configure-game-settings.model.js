@@ -27,6 +27,7 @@ export const IlarisGameSettingNames = {
     defaultConcentrationCheck: 'defaultConcentrationCheck',
     expandWeaponDamageMultipliers: 'expandWeaponDamageMultipliers',
     lastSeenBreakingChangesVersion: 'lastSeenBreakingChangesVersion',
+    lastAnnouncedMajorRelease: 'lastAnnouncedMajorRelease',
     lepSystem: 'lepSystem',
     damageTypes: 'damageTypes',
     sideEffectDefinitions: 'sideEffectDefinitions',

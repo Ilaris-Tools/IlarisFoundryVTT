@@ -327,6 +327,20 @@ The required tied supernatural casting and compatible profane skill/talent Pre-E
 - **WHEN** E2E-026 and E2E-027 run alone, twice in succession, or in reverse order
 - **THEN** they SHALL make the same behavioral assertions and restore test-owned Actor/Item state after every run
 
+### Requirement: E2E startup restores declared baseline settings
+
+The shared E2E login fixture SHALL restore each setting named in `E2E_BASELINE.mutableSettings` to its declared value after the configured baseline world is ready and before asserting the baseline. It SHALL then validate the restored settings with the normal baseline assertion.
+
+#### Scenario: Interrupted non-default setting is recovered
+
+- **WHEN** a previous E2E process leaves a declared baseline setting at a non-default value
+- **THEN** the next shared-fixture login SHALL restore the declared default before the test begins
+
+#### Scenario: Other baseline dependencies remain validated
+
+- **WHEN** the configured E2E world lacks a required user, actor, ownership relation, or active scene
+- **THEN** baseline validation SHALL still fail after setting recovery
+
 ## Data Model
 
 N/A — E2E testing does not define persistent data.
