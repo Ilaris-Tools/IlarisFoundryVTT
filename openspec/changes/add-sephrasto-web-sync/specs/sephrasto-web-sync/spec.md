@@ -111,6 +111,11 @@ The system SHALL offer game masters "Von sephrasto.de aktualisieren" on the link
 - **WHEN** no actor carries a character's id but a `held` actor of the same name exists in the folder tree
 - **THEN** the dialog SHALL offer to link and update that actor instead of creating a new one
 
+#### Scenario: Manual XML sync marks a group character as changed
+
+- **WHEN** a group-linked actor is synced manually from an XML file
+- **THEN** its stored `aktualisiert_am` marker SHALL be cleared, so the next group update lists it as aktualisiert
+
 #### Scenario: Removed character
 
 - **WHEN** a linked actor's character id is absent from the manifest
@@ -174,19 +179,19 @@ The system SHALL offer "Von sephrasto.de aktualisieren" on every linked `held` a
 - **WHEN** the actor's character id is absent from the manifest
 - **THEN** the update SHALL stop with "Dieser Charakter ist nicht mehr Teil der Gruppe."
 
-### Requirement: Self-linking an existing actor
+### Requirement: Individual XML link for an existing actor
 
-The system SHALL let every owner of an unlinked `held` [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) link it to one character of a sync-link manifest through "Mit sephrasto.de verknüpfen", without requiring `ACTOR_CREATE`, and SHALL let the owner remove that link again. A self-linked actor SHALL be updated like the manual XML sync: no rule set is imported and no world setting is changed.
+The system SHALL let every owner of an unlinked `held` [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) link it to a sephrasto.de XML download link through "Mit sephrasto.de verknüpfen", without requiring `ACTOR_CREATE`, and SHALL let the owner remove that link again. Updating such an actor SHALL fetch the XML from the stored link and apply it exactly like the manual XML sync.
 
-#### Scenario: Manifest with one character
+#### Scenario: XML link accepted
 
-- **WHEN** an owner pastes a manifest address whose manifest has exactly one character entry
-- **THEN** that character SHALL be selected and confirming SHALL store the link on the actor and open the update dialog
+- **WHEN** an owner pastes a link whose response is XML that parses as a character
+- **THEN** confirming SHALL store the link on the actor and open the update dialog
 
-#### Scenario: Manifest with several characters
+#### Scenario: PDF link rejected
 
-- **WHEN** the manifest has several character entries
-- **THEN** the dialog SHALL let the owner choose one, and SHALL NOT offer creature entries
+- **WHEN** the pasted link answers with a PDF or with content that does not parse as a character
+- **THEN** nothing SHALL be stored and the dialog SHALL ask for an XML download link
 
 #### Scenario: No actor created
 
@@ -195,18 +200,18 @@ The system SHALL let every owner of an unlinked `held` [Actor](https://foundryvt
 
 #### Scenario: Not offered on linked or foreign actors
 
-- **WHEN** an actor is already linked or the user does not own it
+- **WHEN** an actor is group-linked or already individually linked, or the user does not own it
 - **THEN** "Mit sephrasto.de verknüpfen" SHALL NOT be offered for it
 
-#### Scenario: House rules missing in the world
+#### Scenario: Update equals the manual XML sync
 
-- **WHEN** a self-linked actor's character is on a house-rule set whose `(ref, version)` the world does not hold
-- **THEN** the update SHALL warn before any write, SHALL continue on confirmation by resolving against the world's configured packs, and the summary SHALL list the items that were not found
+- **WHEN** an individually linked actor is updated
+- **THEN** the result SHALL equal a manual XML sync of the same XML with the same selected parts, and the summary SHALL list items that were not found in the world's configured packs
 
-#### Scenario: No rule import for self-linked actors
+#### Scenario: No images, rule sets or settings
 
-- **WHEN** a self-linked actor is updated by any user
-- **THEN** no compendium SHALL be created or updated and `sephrastoRegelwerke` and the pack settings SHALL be unchanged
+- **WHEN** an individually linked actor is updated by any user
+- **THEN** no image SHALL be fetched or uploaded, no compendium SHALL be created or updated, and `sephrastoRegelwerke` and the pack settings SHALL be unchanged
 
 #### Scenario: Link visibility notice on the actor link
 
@@ -215,12 +220,12 @@ The system SHALL let every owner of an unlinked `held` [Actor](https://foundryvt
 
 #### Scenario: Adopted by a later group sync
 
-- **WHEN** a group import or update finds a manifest character whose id is carried by a self-linked actor anywhere in the world
-- **THEN** the dialog SHALL offer to link that actor to the group instead of creating a new one, and adopting it SHALL place it in the group's folder
+- **WHEN** a group import or update finds a manifest character with the same name as an individually linked actor anywhere in the world
+- **THEN** the dialog SHALL offer to link that actor to the group instead of creating a new one, and adopting it SHALL replace the individual link with the group link and place the actor in the group's folder
 
 #### Scenario: Link removed
 
-- **WHEN** the owner chooses "Verknüpfung lösen" on a self-linked actor
+- **WHEN** the owner chooses "Verknüpfung lösen" on an individually linked actor
 - **THEN** the sync flag SHALL be removed and the actor's other data SHALL be unchanged
 
 ### Requirement: Folder mirroring
