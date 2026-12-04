@@ -7,10 +7,10 @@ Base: develop / origin/develop merged at ad2117e (merge commit 85fb190)
 ## Automated checks
 
 - npm ci: passed before tests; no dependency changes.
-- npm test (Jest, silent): 57 suites, 855 tests passed. Of these, 223 tests in 9 suites cover `scripts/importer/sephrasto-web/` (58 of them the creature mapping in `kreatur.spec.js`), and 4 suites cover the importer and rule-updater changes.
+- npm test (Jest, silent): 58 suites, 933 tests passed on the state after the review fixes. Of these, 286 tests cover `scripts/importer/sephrasto-web/`, the other importer suites cover the importer and rule-updater changes (422 tests in 15 suites for `scripts/importer/` in total), and `manoever-packs.spec.js` covers the manoeuvre list.
 - npm run lint: passed without findings. Prettier check on the changed docs, OpenSpec files, importer sources, the tutorial page and the E2E case: passed.
 - openspec validate add-sephrasto-web-sync --strict: valid.
-- npm run pack-all: all 15 packs compiled; the tutorial page template was merged into its journal source. Run again after the creature section was added to the tutorial; only the journal source changed.
+- npm run pack-all: all 15 packs compiled; the tutorial page template was merged into its journal source. Run again after the creature section was added to the tutorial; only the journal source changed. Run once more after the review corrected the tutorial text.
 - Changelog pattern: `parseReleaseMetadata(CHANGELOG.md, '14.3.0')` returns `hasBreakingChanges: true`, `importRequired: false` and the tutorial UUID; the generated dialog content keeps the inline journal link. `14.1.0` still parses as before.
 
 ## Run inside Foundry (2026-12-04)
@@ -55,7 +55,7 @@ Three defects found in this run, each fixed with a unit test that failed first (
 - An actor without an image whose ETag was already recorded (an image chosen in Foundry and removed again) never got the image back.
 - An owner with `FILES_UPLOAD` but without `FILES_BROWSE` failed on the folder creation, which Foundry treats as a file-browser action. The owner uploads into the folder a group run leaves behind, and a group run creates it even when it uploads nothing.
 
-Left on staging: images on four characters of the test collection, one character in the subfolder "Reiterei/Späher", the creature "Sumpfkrokodil (Foundry-Test)" in "Kreaturen/Sumpf", the collection "Foundry-Sync-Test (Krokodil)" and the house rules "Krokodil" at version 2.
+Left on staging: images on four characters of the test collection, one character in the subfolder "Reiterei/Späher", the creature "Sumpfkrokodil (Foundry-Test)" in "Kreaturen/Sumpf", the collection "Foundry-Sync-Test (Krokodil)" and the house rules "Krokodil" (at version 4 with test entries after the independent review, and with a regenerated sync link), and the collection "Foundry-Sync-Test (Seefahrt)" with a sync link.
 
 ## Creature import (2026-12-04, tasks 9.x)
 
@@ -66,6 +66,57 @@ Left on staging: images on four characters of the test collection, one character
 - Owner update of that creature as a player: the dialog offers "Werte und Fähigkeiten" and "Portrait und Token" only, and the update takes two requests. A linked creature shows no manual XML control.
 - Mutation check: removing the guard that lets a creature proceed when a rule set failed was not caught at first (the creature's key is the base rules); the test "imports a creature even when the base rules could not be imported" was added and fails without the guard.
 - No console errors.
+
+## Independent review (2026-12-04, task 8.4)
+
+Three reviewers that had not seen the author's notes read commit 4f85d65 against `develop`, each with the repository's Reviewer role and one area. Every finding was checked by the author before it was acted on; findings that could not be reproduced were dropped.
+
+Gate decisions on 4f85d65:
+
+- Sync flow and permissions: BLOCK.
+- Importer changes and house rules: BLOCK.
+- Creature import: PASS_WITH_NOTES.
+
+Blocking findings, all reproduced in Foundry 14.363 before the fix:
+
+- A sync set current AsP, KaP and GuP to "bought minus bound" and so removed the energy that Vorteile such as Zauberer or Geweiht grant; a new character started below its maximum. Fixed in b082c92.
+- An owner with `FILES_UPLOAD` and `FILES_BROWSE` could not upload images: the Foundry server lets only an Assistant GM or above create a directory. Fixed in 9cf326a.
+- A rule set imported as a complete copy of the rule database listed every manoeuvre once per rule set in the attack dialog (three times with two rule sets), most copies without their modifiers, and eight Vorteile such as Glück lost their effects. Fixed by importing the house-rule file only (c82f144) and by listing a manoeuvre once per name (ed9b9df).
+- A sync link that was revoked and created again on sephrasto.de, pasted into the import dialog, created the whole group a second time. Fixed in 4eeaa5c.
+
+House-rule test in Foundry (two rule sets in one world, a new rule version, entries edited by the game master in the packs, the manual "Update Regeln XML" on a synced rule set) found, besides the above:
+
+- An update of existing rule packs dropped every entry whose type had no pack yet, and a Vorteil whose script was removed kept the old script's effect (8814478).
+- A rule set whose compendium could not be created was recorded as imported; a pack the game master had removed from a setting was wired again on every update; a group that was behind took the world's rule set back to the older version; a rule set adopted the packs of a manual import of the same name (c82f144).
+- Foundry 14.363 ignores the folder named in `createCompendium`, so the folder of every rule import stayed empty. This defect is older than this change; the pack is moved after creation now (5bec4ac).
+
+Further findings fixed: manifest ids and addresses were not checked (ids must be UUIDs, addresses on the manifest's server), the manifest ETag was stored while entries were still open (ending in "Alles aktuell"), a duplicated linked actor was dropped silently, an owner's update relied on a group address no folder carried, new actors lost their images when the image part was deselected, a character file could be applied to a creature actor, the request time limit did not cover the body (c82f144, 4eeaa5c), and the notes on creature files at the edge of the format (0e60471). Two claims of the changelog about the old importer were wrong and are removed (8f2e1d9). The fixes are listed as task group 10.
+
+The fixes were made test-first: the unit test was written and failed before the change. The documentation changes are the exception.
+
+Re-run on the fixed state (8a2f6ed):
+
+- E2E-035 and E2E-016 pass on a reset world (2 passed, 30.9 s). E2E-035 serves the house-rule file and asserts that the complete rule database is never requested.
+- Staging, house rules: the test collection with its house-rule set imports with seven requests in 2.8 s; the rule set creates two packs with three entries each instead of ten packs with the full database; the attack dialog lists 14 manoeuvres, 14 distinct; a character has all eleven Vorteile with their effects, among them one that only the system pack holds. The same-origin check accepts the staging manifest.
+- Staging, new rule version (a Vorteil overridden without its script, a new weapon): the update shows "Version 3 → 4" and offers all three characters, creates the missing weapon pack and wires it, leaves a pack the game master had removed from a setting out, the pack entry has no script effect any more, the character's AsP are capped from 20 to the new maximum 16, wounds are kept, and the ETag is stored.
+- Staging, player with upload and browse permission: the portrait is uploaded ("1 hochgeladen"), current AsP stay at 20 of 26, wounds are kept.
+- Staging, regenerated link: the update under the old link answers "Link ungültig oder widerrufen." (404); pasting the new link shows the notice that the group is already in the world under another link, keeps the one folder and its three actors, and the next update answers 304 "Alles aktuell".
+- No console errors.
+
+Findings that are confirmed and not fixed here:
+
+- Directory icons on other clients are stale until the directory renders again.
+- The report of inherited Pre-Effekte is not shown by the manual rule dialogs.
+- An Eigenheit reworded on sephrasto.de is added next to the old one.
+- "Mit Kompendium-Vorteilen synchronisieren" on the hero sheet scans all packs, not the rule set's first.
+- An owner whose client cannot read a rule pack sees the creature's entries reported as not found.
+- A Vorteil changed by house rules whose script the converter cannot automate (`modifyRS`, `modifySchiP`, `modifyGuPBasis`) arrives without effect.
+- Two rule sets that change the same manoeuvre: the pack configured last wins for the whole world.
+- `<Remove>` markers of a house-rule file are ignored, so an entry the house rules remove is still found in the system packs.
+- The regenerated-link detection goes by group name plus one linked member; two collections of the same name that share a member would be taken for one.
+- The link token travels with an exported actor (documented in the FAQ).
+
+Re-review of the fixes (4f85d65..8a2f6ed) by a fourth reviewer: in progress when this record was written. Its gate decision is added here; until then the review of task 8.4 counts as open for the fix range.
 
 ## Test-first evidence
 
@@ -80,7 +131,8 @@ Left on staging: images on four characters of the test collection, one character
 - Creature files in the wild: the mapping was checked against the two creatures of the test group, one synthetic creature and the patterns found in the 236 bundled creatures of sephrasto-web. Section entries (`abschnitte.eintraege`) are empty in all bundled creatures, so their mapping is covered by the synthetic fixture only. A creature whose image belongs to another account could not be given images on staging.
 - A player whose ownership is granted while they are logged in did not see the creature's folder within ten seconds in E2E; the case grants ownership before the player joins. This is Foundry's directory refresh, not part of this change.
 - `hooks.js` and `dialogs.js` have no unit tests; they are covered by E2E-035 and the run above.
-- Which role `CompendiumCollection.createCompendium` requires: a full GM creates the rule packs; an Assistant GM was not tried. A refused creation is reported per rule set and does not abort the run.
+- Which role `CompendiumCollection.createCompendium` requires: a full GM creates the rule packs; an Assistant GM was not tried. A refused creation fails that rule set, which is then not recorded and tried again on the next update; the run goes on.
+- The failure paths of a rule import (a refused pack, failed entries, a deleted pack) and the older `gruppen-link` form were not provoked against staging; they are covered by unit tests only.
 - `breaking-changes-14.3.hbs` does not exist yet. The release workflow generates it for the version in `system.json`, which still says 14.1.0, so the "Wichtige Änderungen" dialog for 14.3 was checked through the parser output, not as a rendered dialog.
 
 ## Found outside this change
@@ -90,7 +142,7 @@ Left on staging: images on four characters of the test collection, one character
 
 ## Self-review
 
-Decision: PASS_WITH_NOTES (author's review; the independent review of task 8.4 is open)
+Decision: PASS_WITH_NOTES (author's review of 2026-12-03; the independent review of task 8.4 is recorded above and found defects this review missed)
 
 Reviewed every delta requirement against the implementation and brought proposal, design and specs in line where the implementation deviates. Findings fixed during the review:
 
@@ -103,6 +155,7 @@ Notes for the reviewer:
 - Deviations from the reviewed proposal are listed in the last notes of `proposal.md`.
 - The changelog entry sits under a new heading `### v14.3`, because 14.2 ships without this change; `system.json` still says 14.1.0. Version and heading are the maintainers' call at release.
 - Rule packs created before this change carry no rule-import flag. Their entries that are missing from a newer XML are reported as kept instead of deleted.
+- House rules are imported as an overlay (the house-rule file only) since the independent review. The issue planned a complete copy per rule set; the choice was put to the maintainer and the overlay is what the code does.
 - Creature import, first planned as follow-up issue #532, is part of this change (task group 9); the pull request closes the issue.
 - The screenshots in the tutorial show invented characters on a local instance; they contain no data from sephrasto.de.
 

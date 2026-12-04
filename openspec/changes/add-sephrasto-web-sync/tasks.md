@@ -79,6 +79,21 @@
 - [x] 8.1 Run `npm test` and `npm run lint`; resolve regressions and change-related violations.
 - [x] 8.2 Run a manual sync against `staging.sephrasto.de` with a real group link: import, unchanged run, changed run, owner update as a player. Done on 2026-12-04 with a group link the maintainer provided (six characters, two creatures, base rules only): all four steps pass, see `validation.md`. The "changed" run was simulated by ageing the state stored in the world, because the test had no write access to staging. That group has no images, house rules or subfolders; those ran against the sephrasto-web server code started locally (three characters, six images) and in E2E-035, and later the same day against staging with a test account (images, real changes, folder moves, the individual XML link, a house-rule set with a new version), see `validation.md`.
 - [x] 8.3 Run `openspec validate add-sephrasto-web-sync --strict` and review every delta requirement against the implementation.
-- [ ] 8.4 Obtain an independent risk-based review with PASS, PASS_WITH_NOTES or BLOCK; address high-confidence findings and record the evidence in `validation.md`. Open: only the author's self-review is recorded so far.
+- [ ] 8.4 Obtain an independent risk-based review with PASS, PASS_WITH_NOTES or BLOCK; address high-confidence findings and record the evidence in `validation.md`. State on 2026-12-04: three reviewers on `4f85d65` (BLOCK, BLOCK, PASS_WITH_NOTES), fixes in task group 10; the re-review of the fixes by a fourth reviewer is in progress.
+
+## 10. Review Fixes (added 2026-12-04)
+
+- [x] 10.1 Current energy: add failing tests for energy granted by Vorteile, then align `asp_stern`, `kap_stern` and `gup_stern` with the derived maximum after the sync and at creation.
+- [x] 10.2 Image folder: add failing tests, then create the upload folder in every group run and never as a user who is not a game master.
+- [x] 10.3 Rule updater: add failing tests, then create the pack of a new entry type, remove effects of a removed script, move new packs into their folder, follow `notify`, skip folder and packs for an empty rule file.
+- [x] 10.4 Rule sets in the sync: add failing tests, then import `hausregeln_url`, grade failures (pack errors fail the rule set, entry errors mark it incomplete), detect deleted packs, wire only new packs, never go back to an older version, and keep clear of packs of a manual rule import.
+- [x] 10.5 Manifest and transport: add failing tests, then require UUID ids and refs, text markers and same-origin addresses, cover the body with the time limit, and reject a 304 to an unconditional request.
+- [x] 10.6 Group flow: add failing tests, then recognise a group under a regenerated or older-form link, store the ETag only when a diff after the run is clean, list every actor linked to one character, bind the actor-level update to a linked group folder, give new actors their images regardless of parts, and refuse a character file for a creature actor.
+- [x] 10.7 Creatures: add failing tests, then name unnamed traits, look up weapon properties and talents among the traits, split spell lists at their own commas, keep unknown entries out of the spell items, keep the note of a variant-resolved Vorteil, use the only movement as speed, read tables by own keys, follow a changed creature type with the type icon, and create before delete on update.
+- [x] 10.8 Manoeuvre lists: add `loadConfiguredManoevers` with tests and use it in `combat-item.js` and `angriff.js`.
+- [x] 10.9 Extend E2E-035 to serve the house-rule file and assert that the complete database is never requested; run E2E-035 and E2E-016.
+- [x] 10.10 Run the changed flows against staging.sephrasto.de: import with house rules, a new rule version with a new entry type and a removed script, a player's update with upload permission, a regenerated link.
+- [x] 10.11 Correct `CHANGELOG.md`, `docs/faq.md`, `docs/hausregeln.md`, `docs/einstellungen.md` and the tutorial journal; run `npm run pack-all`.
+- [x] 10.12 Bring the delta specs, design and proposal in line; run `openspec validate add-sephrasto-web-sync --strict`.
 
 The tutorial journal is the only compendium `_source` change; `npm run pack-all` ran for it (tasks 7.5 and 9.8).
