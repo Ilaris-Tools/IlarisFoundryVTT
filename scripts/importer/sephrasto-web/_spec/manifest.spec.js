@@ -128,10 +128,12 @@ describe('validateManifest', () => {
 })
 
 describe('normalizeManifestUrl', () => {
-    it('keeps a manifest address under both link prefixes', () => {
+    it('keeps a manifest address and reads the older link prefix as the current one', () => {
         expect(normalizeManifestUrl(` ${MANIFEST_URL} `)).toBe(MANIFEST_URL)
         const legacy = 'https://sephrasto.de/api/gruppen-link/abc/manifest.json'
-        expect(normalizeManifestUrl(legacy)).toBe(legacy)
+        expect(normalizeManifestUrl(legacy)).toBe(
+            'https://sephrasto.de/api/sammlungs-link/abc/manifest.json',
+        )
     })
 
     it('completes the link itself to its manifest address', () => {
@@ -139,7 +141,7 @@ describe('normalizeManifestUrl', () => {
             MANIFEST_URL,
         )
         expect(normalizeManifestUrl('https://sephrasto.de/api/gruppen-link/abc/')).toBe(
-            'https://sephrasto.de/api/gruppen-link/abc/manifest.json',
+            'https://sephrasto.de/api/sammlungs-link/abc/manifest.json',
         )
     })
 
@@ -225,5 +227,16 @@ describe('validateManifest: what a manifest may point at', () => {
         raw.charaktere[0][field] = value
 
         expect(codeOf(() => validateManifest(raw))).toBe('invalid-manifest')
+    })
+})
+
+describe('normalizeManifestUrl: older link form', () => {
+    it('reads a gruppen-link as the sammlungs-link it is', () => {
+        expect(normalizeManifestUrl('https://sephrasto.de/api/gruppen-link/testtoken')).toBe(
+            MANIFEST_URL,
+        )
+        expect(
+            normalizeManifestUrl('https://sephrasto.de/api/gruppen-link/testtoken/manifest.json'),
+        ).toBe(MANIFEST_URL)
     })
 })

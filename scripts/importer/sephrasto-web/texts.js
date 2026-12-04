@@ -31,4 +31,10 @@ export const MESSAGES = Object.freeze({
         'Abgeleitete Werte folgen weiterhin der Einstellung der Welt: Kompendien für abgeleitete Werte werden von der Synchronisation nicht aktiviert.',
     reload: 'Neue Kompendien wurden in den Ilaris-Einstellungen aktiviert. Bitte ladet die Welt neu (F5), damit sie überall verwendet werden.',
     gmOnly: 'Nur die Spielleitung kann eine Gruppe importieren oder aktualisieren.',
+    linkReplacedPreview:
+        'Diese Gruppe ist in dieser Welt bereits unter einem anderen Sync-Link importiert. Es wird nichts doppelt angelegt: Ordner und Akteure werden auf den neuen Link umgestellt.',
+    linkReplaced:
+        'Die Gruppe war bereits unter einem anderen Sync-Link importiert. Ordner und Akteure sind jetzt mit dem neuen Link verknüpft.',
+    groupGone:
+        'Die Gruppe dieses Akteurs ist in dieser Welt nicht mehr mit sephrasto.de verknüpft. Die SL kann sie über „Gruppe von sephrasto.de“ mit dem Sync-Link wieder verknüpfen.',
 })

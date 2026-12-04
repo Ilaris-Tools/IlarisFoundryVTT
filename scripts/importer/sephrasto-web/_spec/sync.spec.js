@@ -395,6 +395,13 @@ describe('group import', () => {
         )
     })
 
+    it('gives a new character its images whatever parts are chosen for existing ones', async () => {
+        const { summary } = await importGroup({ parts: { werte: true, bilder: false } })
+
+        expect(summary.bilderHochgeladen).toBe(2)
+        expect(byName('Test').img).toContain(`worlds/welt/sephrasto/${IDS.test}-portrait.webp`)
+    })
+
     it('does not clear an image the manifest does not name', async () => {
         await importGroup()
 
@@ -402,10 +409,17 @@ describe('group import', () => {
     })
 
     it('stores the manifest ETag after a complete run', async () => {
-        const { folder } = await importGroup()
+        const { folder } = await importGroup({ selectedKeys: WITH_CREATURE })
 
         expect(getLink(folder).manifestEtag).toBe('"manifest-1"')
         expect(getLink(folder).letzterSync).toEqual(expect.any(String))
+    })
+
+    it('does not store the ETag while an entry of the group was left out', async () => {
+        const { folder, summary } = await importGroup({ selectedKeys: [IDS.test, IDS.alrik] })
+
+        expect(summary.ausstehend).toEqual(['Sumpfkrokodil'])
+        expect(getLink(folder).manifestEtag).toBeNull()
     })
 
     it('imports a creature even when the base rules could not be imported', async () => {
@@ -455,7 +469,7 @@ describe('group update', () => {
     afterEach(uninstallWorld)
 
     it('answers an unchanged manifest without writing', async () => {
-        const { folder } = await importGroup()
+        const { folder } = await importGroup({ selectedKeys: WITH_CREATURE })
         const writes = world.actors.map((actor) => actor.update.mock.calls.length)
 
         const plan = await prepareGroupUpdate(folder)
@@ -520,8 +534,9 @@ describe('group update', () => {
         expect(summary.aktualisiert).toEqual(['Test'])
         expect(summary.ausstehend).toEqual(['Alrik', 'Sumpfkrokodil'])
         expect(getLink(test).aktualisiertAm).toBe('2026-12-02T08:00:00+00:00')
+        // Alrik's change was left out: the next update must not say "Alles aktuell".
         expect(getLink(folder)).toMatchObject({
-            manifestEtag: '"manifest-2"',
+            manifestEtag: null,
             updateAuswahl: { werte: true, ausruestung: false, notizen: false, bilder: false },
         })
     })
@@ -1266,5 +1281,163 @@ describe('rule sets of a group', () => {
         expect(error.message).toBe(
             'Dem Regelwerk „Krokodil“ fehlt in dieser Welt ein Kompendium. Bitte deine SL, die Gruppe zu aktualisieren.',
         )
+    })
+})
+
+describe('a group that is already in the world', () => {
+    const NEW_URL = MANIFEST_URL.replace('testtoken', 'neuertoken')
+
+    /** The group as a regenerated sync link serves it. */
+    function serveUnderNewLink(change = () => {}) {
+        const manifest = JSON.parse(
+            JSON.stringify(rawManifest()).replaceAll('/testtoken', '/neuertoken'),
+        )
+        change(manifest)
+        world.serve(NEW_URL, { body: manifest, headers: { ETag: '"manifest-neu"' } })
+        for (const entry of manifest.charaktere) {
+            if (entry.xml_url) world.serve(entry.xml_url, { body: characterXml(entry.name) })
+            if (entry.json_url) {
+                world.serve(entry.json_url, { body: fixtureText('sumpfkrokodil.kreatur.json') })
+            }
+            if (entry.portrait_url) world.serve(entry.portrait_url, { body: 'portrait' })
+            if (entry.token_url) world.serve(entry.token_url, { body: 'token' })
+        }
+        return manifest
+    }
+
+    beforeEach(() => install())
+    afterEach(uninstallWorld)
+
+    it('finds the group under the older form of its link', async () => {
+        const { folder } = await importGroup()
+
+        const plan = await prepareGroupImport(
+            MANIFEST_URL.replace('/sammlungs-link/', '/gruppen-link/'),
+        )
+
+        expect(plan).toEqual({ status: 'exists', folder })
+    })
+
+    it('moves the group to a regenerated link instead of importing it twice', async () => {
+        const { folder } = await importGroup({ selectedKeys: WITH_CREATURE })
+        serveUnderNewLink()
+
+        const plan = await prepareGroupImport(NEW_URL)
+        const summary = await applyGroupPlan(plan, {
+            selectedKeys: plan.rows.filter((row) => row.selected).map((row) => row.key),
+        })
+
+        expect(plan.folder).toBe(folder)
+        expect(plan.ersetzterLink).toBe(true)
+        expect(plan.rows.map((row) => row.status)).toEqual([
+            STATUS.UNVERAENDERT,
+            STATUS.UNVERAENDERT,
+            STATUS.UNVERAENDERT,
+        ])
+        expect(Actor.create).toHaveBeenCalledTimes(3)
+        expect(world.folders.filter((entry) => getLink(entry))).toEqual([folder])
+        expect(getLink(folder).manifestUrl).toBe(NEW_URL)
+        expect(world.actors.map((actor) => getLink(actor).manifestUrl)).toEqual([
+            NEW_URL,
+            NEW_URL,
+            NEW_URL,
+        ])
+        expect(summary.hinweise).toContain(MESSAGES.linkReplaced)
+        // Nothing points at the old link any more: the next update is a plain one.
+        const again = await prepareGroupUpdate(folder)
+        expect(again.status).toBe('unchanged')
+    })
+
+    it('imports another group of the same name as a group of its own', async () => {
+        await importGroup()
+        serveUnderNewLink((manifest) => {
+            manifest.charaktere = manifest.charaktere.slice(0, 1)
+            manifest.charaktere[0].id = '55555555-5555-4555-8555-555555555555'
+        })
+
+        const plan = await prepareGroupImport(NEW_URL)
+
+        expect(plan.folder).toBeNull()
+        expect(plan.ersetzterLink).toBeFalsy()
+        expect(plan.rows[0].status).toBe(STATUS.NEU)
+    })
+
+    it('does not take a group with other characters for a renamed link', async () => {
+        await importGroup()
+        serveUnderNewLink((manifest) => {
+            manifest.gruppe = 'Andere Runde'
+        })
+
+        const plan = await prepareGroupImport(NEW_URL)
+
+        expect(plan.folder).toBeNull()
+    })
+
+    it('adopts the linked actors again when the folder of the group was deleted', async () => {
+        const { folder } = await importGroup()
+        world.folders.splice(world.folders.indexOf(folder), 1)
+
+        const plan = await prepareGroupImport(MANIFEST_URL)
+        await applyGroupPlan(plan, {
+            selectedKeys: plan.rows.filter((row) => row.selected).map((row) => row.key),
+        })
+
+        expect(plan.rows.slice(0, 2).map((row) => row.status)).toEqual([
+            STATUS.UNVERAENDERT,
+            STATUS.UNVERAENDERT,
+        ])
+        expect(world.actors.filter((actor) => actor.type === 'held')).toHaveLength(2)
+    })
+
+    it('does not store the ETag while an image change waits for the image part', async () => {
+        const { folder } = await importGroup({ selectedKeys: WITH_CREATURE })
+        const manifest = rawManifest()
+        manifest.charaktere[0].portrait_etag = '"portrait-2"'
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-2"' } })
+
+        const plan = await prepareGroupUpdate(folder)
+        await applyGroupPlan(plan, {
+            selectedKeys: [IDS.test],
+            parts: { werte: true, ausruestung: true, notizen: true, bilder: false },
+        })
+
+        expect(getLink(folder).manifestEtag).toBeNull()
+        const again = await prepareGroupUpdate(folder)
+        expect(again.rows[0]).toMatchObject({ status: STATUS.AKTUALISIERT, gruende: ['portrait'] })
+    })
+
+    it('does not apply a character file to an actor that is a creature', async () => {
+        const { folder } = await importGroup({ selectedKeys: WITH_CREATURE })
+        const creature = byName('Sumpfkrokodil')
+        await byName('Alrik').update({ 'flags.ilaris.sephrasto': null })
+        await creature.update({
+            'flags.ilaris.sephrasto.charakterId': IDS.alrik,
+            'flags.ilaris.sephrasto.aktualisiertAm': null,
+        })
+        const writes = creature.update.mock.calls.length
+
+        const plan = await prepareGroupUpdate(folder)
+        const summary = await applyGroupPlan(plan, { selectedKeys: [IDS.alrik] })
+
+        expect(summary.fehler).toEqual([
+            { name: 'Alrik', message: 'Der verknüpfte Akteur ist kein Charakter.' },
+        ])
+        expect(creature.update.mock.calls.length).toBe(writes)
+    })
+
+    describe('update of one actor', () => {
+        it('is refused when no group folder of the world carries the link of the actor', async () => {
+            await importGroup()
+            const test = byName('Test')
+            serveUnderNewLink()
+            await test.update({ 'flags.ilaris.sephrasto.manifestUrl': NEW_URL })
+            const requests = fetch.mock.calls.length
+
+            const error = await failure(prepareActorUpdate(test))
+
+            expect(error.code).toBe('not-linked')
+            expect(error.message).toBe(MESSAGES.groupGone)
+            expect(fetch.mock.calls.length).toBe(requests)
+        })
     })
 })

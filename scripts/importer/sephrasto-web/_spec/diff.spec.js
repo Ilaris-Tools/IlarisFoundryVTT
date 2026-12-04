@@ -296,3 +296,20 @@ describe('diffRuleSets with a registry that is ahead or incomplete', () => {
         expect(statusOfRule(registry)).toBe(RULE_STATUS.NEU)
     })
 })
+
+describe('diffCharacters with a duplicated actor', () => {
+    it('lists every actor that is linked to the same character', () => {
+        const rows = diffCharacters(manifest(), {
+            linked: [
+                { actorId: 'a1', name: 'Test', link: testLink() },
+                { actorId: 'a2', name: 'Test (Kopie)', link: testLink({ aktualisiertAm: null }) },
+            ],
+        })
+
+        const forTest = rows.filter((row) => row.charakter?.id === IDS.test)
+        expect(forTest.map((row) => [row.key, row.actorId, row.status])).toEqual([
+            [IDS.test, 'a1', STATUS.UNVERAENDERT],
+            [`${IDS.test}:a2`, 'a2', STATUS.AKTUALISIERT],
+        ])
+    })
+})

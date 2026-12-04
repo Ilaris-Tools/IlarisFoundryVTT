@@ -53,7 +53,10 @@ export function normalizeManifestUrl(input) {
             'Das ist keine gültige Adresse. Bitte füge den Sync-Link von sephrasto.de ein.',
         )
     }
-    if (/\/(sammlungs|gruppen)-link\/[^/]+\/?$/.test(url.pathname)) {
+    // The server answers the older `gruppen-link` form with the same handlers.
+    // One group has one address here, whichever form was pasted.
+    url.pathname = url.pathname.replace('/gruppen-link/', '/sammlungs-link/')
+    if (/\/sammlungs-link\/[^/]+\/?$/.test(url.pathname)) {
         url.pathname = `${url.pathname.replace(/\/$/, '')}/manifest.json`
     }
     url.hash = ''

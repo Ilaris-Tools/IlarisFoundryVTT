@@ -135,22 +135,31 @@ function sameName(a, b) {
  *   world) and `art` `charakter` (default) or `kreatur`
  * @returns {Object[]} Rows `{key, status, charakter, actorId, actorName, gruende,
  *   grund, selectable, selected}` in manifest order, then removed actors, then
- *   entries that are not supported
+ *   entries that are not supported. A character has one row per actor that is
+ *   linked to it.
  */
 export function diffCharacters(manifest, { linked = [], candidates = [] } = {}) {
     const rows = []
-    const linkedById = new Map(linked.map((entry) => [entry.link.charakterId, entry]))
+    // A duplicated actor carries the link of its original: several actors can
+    // be linked to one character, and each of them gets its row.
+    const linkedById = new Map()
+    for (const entry of linked) {
+        const id = entry.link.charakterId
+        if (!linkedById.has(id)) linkedById.set(id, [])
+        linkedById.get(id).push(entry)
+    }
     const freeCandidates = [...candidates]
     const manifestIds = new Set(manifest.charaktere.map((charakter) => charakter.id))
 
     for (const charakter of manifest.charaktere) {
         const row = { key: charakter.id, charakter, actorId: null, actorName: null, gruende: [] }
-        const known = linkedById.get(charakter.id)
-        if (known) {
+        const knownActors = linkedById.get(charakter.id) ?? []
+        knownActors.forEach((known, position) => {
             const gruende = changeReasons(charakter, known.link, { folders: true })
             const changed = gruende.length > 0
             rows.push({
                 ...row,
+                key: position === 0 ? charakter.id : `${charakter.id}:${known.actorId}`,
                 status: changed ? STATUS.AKTUALISIERT : STATUS.UNVERAENDERT,
                 actorId: known.actorId,
                 actorName: known.name,
@@ -158,8 +167,8 @@ export function diffCharacters(manifest, { linked = [], candidates = [] } = {}) 
                 selectable: true,
                 selected: changed,
             })
-            continue
-        }
+        })
+        if (knownActors.length > 0) continue
         // A hero is never adopted for a creature of the same name, or the reverse.
         const position = freeCandidates.findIndex(
             (entry) =>
@@ -221,4 +230,17 @@ export function diffCharacters(manifest, { linked = [], candidates = [] } = {}) 
  */
 export function hasPendingChange(linked) {
     return linked.some((entry) => (entry.link.aktualisiertAm ?? null) === null)
+}
+
+/**
+ * Whether a group still has something to do after a run: an entry that was
+ * left out, an adoption that waits for its confirmation, or a change that the
+ * chosen parts did not apply. Removed and unsupported entries do not count:
+ * no run can do anything about them.
+ * @param {Object[]} rows - From `diffCharacters`, taken after the run
+ * @returns {boolean}
+ */
+export function hasOpenRows(rows) {
+    const open = [STATUS.NEU, STATUS.VERKNUEPFEN, STATUS.AKTUALISIERT]
+    return rows.some((row) => open.includes(row.status))
 }

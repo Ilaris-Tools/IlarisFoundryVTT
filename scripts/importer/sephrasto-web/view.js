@@ -116,7 +116,11 @@ export function buildGroupView(plan) {
             checked: row.selected,
         })),
         parts: partOptions(plan.parts, { canUpload: plan.canUpload }),
-        notice: isImport ? LINK_NOTICES.gruppe : '',
+        notice: isImport
+            ? LINK_NOTICES.gruppe
+            : plan.ersetzterLink
+              ? MESSAGES.linkReplacedPreview
+              : '',
         partsHint:
             (isImport
                 ? 'Neue Charaktere werden vollständig angelegt. Die Auswahl gilt für bereits vorhandene Charaktere und wird für spätere Aktualisierungen gemerkt.'

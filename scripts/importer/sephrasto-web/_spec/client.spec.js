@@ -1,4 +1,4 @@
-import { fetchBlob, fetchManifest, fetchText, request } from '../client.js'
+import { REQUEST_TIMEOUT_MS, fetchBlob, fetchManifest, fetchText, request } from '../client.js'
 import { SephrastoSyncError } from '../manifest.js'
 import { MANIFEST_URL, rawManifest } from './fixtures.js'
 
@@ -134,5 +134,31 @@ describe('sephrasto.de client', () => {
             contentType: 'application/xml',
         })
         expect(await fetchBlob('https://sephrasto.de/x/portrait.webp')).toBe(blob)
+    })
+
+    it('gives up when the file stops arriving', async () => {
+        jest.useFakeTimers()
+        try {
+            global.fetch = jest.fn(async () => ({
+                ...response({}),
+                text: () => new Promise(() => {}),
+            }))
+
+            const pending = failure(fetchText('https://sephrasto.de/api/links/abc'))
+            await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1)
+            const error = await pending
+
+            expect(error.code).toBe('network')
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('does not take "not modified" for an answer to an unconditional request', async () => {
+        global.fetch = jest.fn(async () => response({ status: 304 }))
+
+        const error = await failure(fetchManifest(MANIFEST_URL))
+
+        expect(error.code).toBe('http')
     })
 })

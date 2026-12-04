@@ -22,6 +22,7 @@ import {
     changeReasons,
     diffCharacters,
     diffRuleSets,
+    hasOpenRows,
     hasPendingChange,
     registryEntry,
 } from './diff.js'
@@ -489,12 +490,19 @@ async function syncImages(actor, charakter, previous, { enabled, canUpload, summ
 // Group import and update (game master)
 // ---------------------------------------------------------------------------
 
-function buildGroupPlan({ folder, manifestUrl, manifest, etag }) {
-    const { linked, candidates } = collectWorldState(manifestUrl, folder)
+/**
+ * @param {Object} options
+ * @param {string} [options.previousManifestUrl] - The link the group's folder
+ *   and actors still carry, when the group comes under a new one
+ */
+function buildGroupPlan({ folder, manifestUrl, manifest, etag, previousManifestUrl = null }) {
+    const { linked, candidates } = collectWorldState(previousManifestUrl ?? manifestUrl, folder)
     return {
         status: 'ok',
         folder,
         manifestUrl,
+        previousManifestUrl,
+        ersetzterLink: !!previousManifestUrl,
         manifest,
         etag,
         ruleSets: diffRuleSets(manifest, getRegistry()),
@@ -520,7 +528,36 @@ export async function prepareGroupImport(linkInput) {
     const folder = findGroupFolder(manifestUrl)
     if (folder) return { status: 'exists', folder }
     const result = await fetchManifest(manifestUrl)
+    const replaced = findGroupUnderOtherLink(result.manifest)
+    if (replaced) {
+        return buildGroupPlan({
+            folder: replaced,
+            manifestUrl,
+            previousManifestUrl: getLink(replaced).manifestUrl,
+            ...result,
+        })
+    }
     return buildGroupPlan({ folder: null, manifestUrl, ...result })
+}
+
+/**
+ * The folder of a group that was imported under another link. A sync link can
+ * be revoked and created again; the group behind it stays the same. It is
+ * recognised by its name together with a character the folder's group already
+ * holds, so that a second import does not create everything twice.
+ */
+function findGroupUnderOtherLink(manifest) {
+    const ids = new Set(manifest.charaktere.map((charakter) => charakter.id))
+    return (
+        game.folders.find((folder) => {
+            if (!isGroupFolder(folder)) return false
+            const link = getLink(folder)
+            if (link.gruppe !== manifest.gruppe) return false
+            return collectWorldState(link.manifestUrl, folder).linked.some((entry) =>
+                ids.has(entry.link.charakterId),
+            )
+        }) ?? null
+    )
 }
 
 /**
@@ -608,6 +645,12 @@ async function characterSource(charakter, { registry, parts, summary }) {
             return actor
         },
         async apply(actor) {
+            if (actor.type !== 'held') {
+                throw new SephrastoSyncError(
+                    'wrong-type',
+                    'Der verknüpfte Akteur ist kein Charakter.',
+                )
+            }
             const report = await importer.applyCharacterDataToActor(actor, characterData, {
                 parts: toImporterParts(parts),
                 packOrder,
@@ -719,9 +762,11 @@ async function syncGroupCharacter(row, context) {
             ordnerId: target.id,
         })
         const actor = await source.create(target.id, { ilaris: { sephrasto: initialLink } })
+        // A new actor is created completely: the parts are a choice for
+        // actors that exist already.
         const images = await syncImages(actor, charakter, null, {
             ...imageOptions,
-            enabled: parts.bilder,
+            enabled: true,
         })
         await actor.update({
             'flags.ilaris.sephrasto': groupLink({
@@ -822,6 +867,18 @@ export async function applyGroupPlan(
             },
         }))
 
+    if (plan.ersetzterLink) {
+        // Every actor of the group moves to the new link, also those this run
+        // does not touch: otherwise the next update would list them as new.
+        const { linked } = collectWorldState(plan.previousManifestUrl, folder)
+        for (const entry of linked) {
+            await game.actors
+                .get(entry.actorId)
+                ?.update({ 'flags.ilaris.sephrasto.manifestUrl': plan.manifestUrl })
+        }
+        summary.hinweise.push(MESSAGES.linkReplaced)
+    }
+
     // Fixed order: rule sets, pack settings (inside syncRuleSets), characters.
     const { registry, failed } = await syncRuleSets(plan.ruleSets, {
         includeBaseRules,
@@ -875,9 +932,12 @@ export async function applyGroupPlan(
         }
     }
 
-    // The manifest's ETag is stored only after a run without failures. A
-    // failed step must not hide behind "nothing changed" on the next update.
-    const complete = summary.fehler.length === 0 && !summary.keineBildBerechtigung
+    // The manifest's ETag is stored only when nothing is left to do: no failed
+    // step, no entry that was left out, no change the chosen parts skipped.
+    // Otherwise the next update would answer "nothing changed" while it is not.
+    const rowsAfter = diffCharacters(manifest, collectWorldState(plan.manifestUrl, folder))
+    const complete =
+        summary.fehler.length === 0 && !summary.keineBildBerechtigung && !hasOpenRows(rowsAfter)
     await folder.update({
         'flags.ilaris.sephrasto': {
             manifestUrl: plan.manifestUrl,
@@ -955,6 +1015,11 @@ export async function prepareActorUpdate(actor) {
         }
     }
 
+    // An owner can write the flags of an actor, but not those of a folder: the
+    // address is only used when a group folder of the world carries it too.
+    if (!findGroupFolder(link.manifestUrl)) {
+        throw new SephrastoSyncError('not-linked', MESSAGES.groupGone)
+    }
     const { manifest } = await fetchManifest(link.manifestUrl)
     const charakter = manifest.charaktere.find((entry) => entry.id === link.charakterId)
     if (!charakter || ART_BY_ACTOR_TYPE[actor.type] !== charakter.art) {
