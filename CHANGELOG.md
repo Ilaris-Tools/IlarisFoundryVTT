@@ -2,7 +2,16 @@
 
 ## v14
 
-### v14.2
+### v14.3
+
+#### Breaking Changes
+
+Import erforderlich: Nein
+Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.sephrastosync001]{Sephrasto-Web-Sync}
+
+- **Neu: Synchronisation mit sephrasto.de.** Die Spielleitung importiert eine ganze Gruppe mit einem Sync-Link und hält sie mit einem Klick aktuell; wer einen Charakter besitzt, aktualisiert ihn selbst. Die Kurzübersicht @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.sephrastosync001]{Sephrasto-Web-Sync} zeigt den Weg Schritt für Schritt mit Bildern.
+- Die Aktion "Sync Character with XML" sehen jetzt alle, die den Charakter besitzen, nicht mehr nur Nutzer mit den Berechtigungen "Akteure erstellen" und "Dateien hochladen".
+- "Update Regeln XML" löscht nur noch Einträge, die aus einem Regelimport stammen. In Kompendien aus früheren Importen fehlt diese Markierung: Einträge, die in der neuen XML nicht mehr vorkommen, werden dort gemeldet statt gelöscht.
 
 #### Sephrasto-Web-Synchronisation
 

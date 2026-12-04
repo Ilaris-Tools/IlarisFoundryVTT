@@ -36,6 +36,12 @@ describe('buildGroupView', () => {
         expect(view.notice).toMatch(/widerrufen/)
     })
 
+    it('does not count house-rule sets a group does not have', () => {
+        const view = buildGroupView(plan({ ruleSets: [{ basis: true, name: 'Ilaris' }] }))
+
+        expect(view.contents).toBe('2 Charaktere, 1 Kreatur')
+    })
+
     it('shows every status with its label and preselects new and changed rows', () => {
         const view = buildGroupView(plan())
 

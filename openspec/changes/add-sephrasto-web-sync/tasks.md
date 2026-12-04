@@ -51,18 +51,22 @@
 - [x] 6.2 Create `e2e/cases/e2e-035-sephrasto-web-sync/` with `page.route` fixtures for manifest, XML, images and rule XML. Cover the scenarios: manifest preview before import, characters imported into a linked folder tree, known rule-set version skipped, unchanged manifest, changed character detected, actor moved by the sync, wounds and current energy kept.
 - [x] 6.3 Add the player flow to 6.2: an owning player without `FILES_UPLOAD` updates values and sees the image notice; a non-owned actor shows no action; the player links a second owned, unlinked actor to a fixture XML download link and updates it. Reuse the shared login and actor snapshot fixtures and restore the world state afterwards.
 - [x] 6.4 Verify against Foundry API docs (v14) for test setup and restore in 6.1-6.3; check foundryvtt.wiki for relevant `foundry.utils.*` helpers used for snapshots.
-- [ ] 6.5 Run both cases against the local Foundry server and record the result. Open: Foundry could not be installed in the development environment (the login to foundryvtt.com is refused), so E2E-035 only passed `playwright test --list`.
+- [x] 6.5 Run both cases against the local Foundry server and record the result. Both pass on Foundry 14.363 with the baseline world (2026-12-04). The first run of E2E-035 failed twice: new actors kept the system's default image (a defect, fixed in `images.js` with a failing-first unit test), and the player's actor sat in collapsed folders (a test-only fix, `revealActor`).
 
 ## 7. Documentation
 
 - [x] 7.1 Update `docs/hausregeln.md` (house rules can be imported; group sync imports them automatically), `docs/faq.md` (how to sync a group, who can do what, link visibility, image permission), `docs/einstellungen.md` (pack settings touched by the sync) and the changelog.
 - [x] 7.2 Open a follow-up issue for creature import from `json_url` and link it from #522. Opened as #532; it references #522.
 
+- [x] 7.3 Add the tutorial journal "Übersicht: Sephrasto-Web-Sync" to `comp_packs/kurzuebersichten/_source/` (page HTML in `_source/templates/`), with screenshots from sephrasto.de to Foundry including the update, each with a red frame around the control to use, under `assets/images/tutorial/`. Use valid 16-character ids so that `@UUID` links to it open on click.
+- [x] 7.4 Move the changelog entry to `### v14.3` and follow the tutorial pattern of `utils/changelog-parser.js` (`#### Breaking Changes`, `Import erforderlich: Nein`, `Tutorials:` line); link the journal inline in the first bullet because the parser strips the marker line from the dialog. Point `docs/faq.md` at the journal.
+- [x] 7.5 Run `npm run pack-all`, open the journal in Foundry (all images load, readable in the dark theme) and click its `@UUID` link in a chat message.
+
 ## 8. Validation and Review
 
 - [x] 8.1 Run `npm test` and `npm run lint`; resolve regressions and change-related violations.
-- [ ] 8.2 Run a manual sync against `staging.sephrasto.de` with a real group link: import, unchanged run, changed run, owner update as a player. Open: needs a running Foundry and a real group link.
+- [ ] 8.2 Run a manual sync against `staging.sephrasto.de` with a real group link: import, unchanged run, changed run, owner update as a player. Partly done on 2026-12-04 against the sephrasto-web server code started locally, with the browser's requests to sephrasto.de redirected to it: import of three characters with six images, a run with a changed character, and the owner and link dialogs opened as a player (the player's update itself ran only in E2E-035). Open: the same against staging with a real group link.
 - [x] 8.3 Run `openspec validate add-sephrasto-web-sync --strict` and review every delta requirement against the implementation.
 - [ ] 8.4 Obtain an independent risk-based review with PASS, PASS_WITH_NOTES or BLOCK; address high-confidence findings and record the evidence in `validation.md`. Open: only the author's self-review is recorded so far.
 
-Compendium `_source` data is unchanged, so `npm run pack-all` is not applicable.
+The tutorial journal is the only compendium `_source` change; `npm run pack-all` ran for it (task 7.5).

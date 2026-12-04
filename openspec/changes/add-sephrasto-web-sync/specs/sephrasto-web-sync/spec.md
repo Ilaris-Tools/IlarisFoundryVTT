@@ -293,12 +293,12 @@ The system SHALL upload changed images with [FilePicker.upload](https://foundryv
 
 #### Scenario: Image updated
 
-- **WHEN** the manifest names an image, its ETag differs from the actor's flag, and the actor's current image is empty or the sync's own upload path
+- **WHEN** the manifest names an image, its ETag differs from the actor's flag, and the actor's current image is empty, a placeholder (Foundry's `icons/svg/mystery-man.svg` or the image the system gives a newly created `held` or `kreatur` actor), or the sync's own upload path
 - **THEN** the image SHALL be uploaded, the actor's image fields SHALL point to it, and the ETag SHALL be stored
 
 #### Scenario: Foreign image kept
 
-- **WHEN** the actor's current image is neither empty, Foundry's placeholder, nor the sync's own upload path
+- **WHEN** the actor's current image is neither empty, a placeholder, nor the sync's own upload path
 - **THEN** the image SHALL NOT be replaced and the summary SHALL name the actor
 
 #### Scenario: No image served from sephrasto.de

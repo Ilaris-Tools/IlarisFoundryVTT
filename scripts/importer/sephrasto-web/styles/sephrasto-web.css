@@ -23,6 +23,7 @@
 
 .sephrasto-folder-sync {
     flex: 0 0 28px;
+    margin-left: 6px;
     text-align: center;
     cursor: pointer;
 }
@@ -81,8 +82,25 @@
     margin: 0;
 }
 
+/* The system styles every table row with a light background (sidebar.css);
+   inside a dialog that hides the dialog's own text colour. */
+.ilaris-sephrasto .ilaris-sephrasto-rows tr {
+    background-color: transparent;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rows thead tr {
+    border-bottom: 1px solid var(--color-border, #7a7971);
+}
+
 .ilaris-sephrasto .ilaris-sephrasto-rows th {
     text-align: left;
+    color: inherit;
+    text-shadow: none;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rows th,
+.ilaris-sephrasto .ilaris-sephrasto-rows td {
+    padding: 0.3rem 0.4rem;
 }
 
 .ilaris-sephrasto .ilaris-sephrasto-rows td:first-child,

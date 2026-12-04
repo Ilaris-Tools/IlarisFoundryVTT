@@ -67,6 +67,7 @@ function partOptions(parts, { canUpload = true, keys = Object.keys(PART_LABELS) 
 export function buildGroupView(plan) {
     const isImport = !plan.folder
     const baseRules = plan.ruleSets.find((ruleSet) => ruleSet.basis)
+    const houseRuleCount = plan.ruleSets.filter((ruleSet) => !ruleSet.basis).length
     return {
         isImport,
         gruppe: plan.manifest.gruppe,
@@ -76,11 +77,9 @@ export function buildGroupView(plan) {
             ...(plan.manifest.kreaturen.length > 0
                 ? [counted(plan.manifest.kreaturen.length, 'Kreatur', 'Kreaturen')]
                 : []),
-            counted(
-                plan.ruleSets.filter((ruleSet) => !ruleSet.basis).length,
-                'Hausregelwerk',
-                'Hausregelwerke',
-            ),
+            ...(houseRuleCount > 0
+                ? [counted(houseRuleCount, 'Hausregelwerk', 'Hausregelwerke')]
+                : []),
         ].join(', '),
         ruleSets: plan.ruleSets.map((ruleSet) => ({
             label: ruleSetLabel(ruleSet),

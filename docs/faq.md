@@ -35,6 +35,9 @@ Auf [sephrasto.de](https://sephrasto.de) kann eine Sammlung von Charakteren übe
 **Sync-Link** freigegeben werden. Mit diesem Link holt die SL die ganze Gruppe in die Welt
 und hält sie aktuell.
 
+Eine bebilderte Schritt-für-Schritt-Anleitung liegt in Foundry im Kompendium **Guides & Tutorials**
+unter **Übersicht: Sephrasto-Web-Sync**.
+
 1. Die SL klickt im Akteure-Verzeichnis auf **Gruppe von sephrasto.de** und fügt den Sync-Link ein.
 2. Eine Vorschau zeigt Gruppe, Charaktere und Hausregelwerke. Erst nach **Importieren** wird etwas angelegt.
 3. Das System legt einen Ordner für die Gruppe mit ihren Unterordnern an, importiert jeden Charakter
