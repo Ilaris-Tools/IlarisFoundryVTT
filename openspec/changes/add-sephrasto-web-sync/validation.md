@@ -171,7 +171,7 @@ Notes for the reviewer:
 - Deviations from the reviewed proposal are listed in the last notes of `proposal.md`.
 - The changelog entry sits under a new heading `### v14.3`, because 14.2 ships without this change; `system.json` still says 14.1.0. Version and heading are the maintainers' call at release.
 - Rule packs created before this change carry no rule-import flag. Their entries that are missing from a newer XML are reported as kept instead of deleted.
-- House rules are imported as an overlay (the house-rule file only) since the independent review. The issue planned a complete copy per rule set; the choice was put to the maintainer and the overlay is what the code does.
+- House rules are imported as an overlay (the house-rule file only) since the independent review. The issue planned a complete copy per rule set; the maintainer chose the overlay on 2026-12-04.
 - Creature import, first planned as follow-up issue #532, is part of this change (task group 9); the pull request closes the issue.
 - The screenshots in the tutorial show invented characters on a local instance; they contain no data from sephrasto.de.
 
