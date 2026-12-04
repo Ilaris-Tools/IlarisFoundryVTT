@@ -28,6 +28,7 @@ export const IlarisGameSettingNames = {
     expandWeaponDamageMultipliers: 'expandWeaponDamageMultipliers',
     lastSeenBreakingChangesVersion: 'lastSeenBreakingChangesVersion',
     lastAnnouncedMajorRelease: 'lastAnnouncedMajorRelease',
+    lastAnnouncedPreEffectBeta: 'lastAnnouncedPreEffectBeta',
     lepSystem: 'lepSystem',
     damageTypes: 'damageTypes',
     sideEffectDefinitions: 'sideEffectDefinitions',

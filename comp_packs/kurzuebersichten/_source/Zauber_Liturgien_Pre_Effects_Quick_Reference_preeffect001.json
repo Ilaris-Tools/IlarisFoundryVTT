@@ -1,10 +1,10 @@
 {
   "name": "Übersicht: Zauber, Liturgien & Pre-Effects",
   "type": "JournalEntry",
-  "_id": "kurzpreffect001",
+  "_id": "kurzpreffect0001",
   "pages": [
     {
-      "_id": "kurzprepage001",
+      "_id": "kurzprepage00001",
       "name": "Zauber, Liturgien & Pre-Effects - Übersicht",
       "type": "text",
       "title": {
@@ -26,7 +26,7 @@
         "default": -1
       },
       "flags": {},
-      "_key": "!journal.pages!kurzpreffect001.kurzprepage001"
+      "_key": "!journal.pages!kurzpreffect0001.kurzprepage00001"
     },
     {
       "_id": "preeffectguide01",
@@ -51,7 +51,7 @@
         "default": -1
       },
       "flags": {},
-      "_key": "!journal.pages!kurzpreffect001.preeffectguide01"
+      "_key": "!journal.pages!kurzpreffect0001.preeffectguide01"
     },
     {
       "_id": "preeffectguide02",
@@ -76,7 +76,7 @@
         "default": -1
       },
       "flags": {},
-      "_key": "!journal.pages!kurzpreffect001.preeffectguide02"
+      "_key": "!journal.pages!kurzpreffect0001.preeffectguide02"
     },
     {
       "_id": "preeffectguide03",
@@ -101,7 +101,7 @@
         "default": -1
       },
       "flags": {},
-      "_key": "!journal.pages!kurzpreffect001.preeffectguide03"
+      "_key": "!journal.pages!kurzpreffect0001.preeffectguide03"
     },
     {
       "_id": "preeffectguide04",
@@ -126,7 +126,7 @@
         "default": -1
       },
       "flags": {},
-      "_key": "!journal.pages!kurzpreffect001.preeffectguide04"
+      "_key": "!journal.pages!kurzpreffect0001.preeffectguide04"
     },
     {
       "_id": "preeffectguide05",
@@ -151,7 +151,7 @@
         "default": -1
       },
       "flags": {},
-      "_key": "!journal.pages!kurzpreffect001.preeffectguide05"
+      "_key": "!journal.pages!kurzpreffect0001.preeffectguide05"
     },
     {
       "_id": "preeffectguide06",
@@ -176,7 +176,7 @@
         "default": -1
       },
       "flags": {},
-      "_key": "!journal.pages!kurzpreffect001.preeffectguide06"
+      "_key": "!journal.pages!kurzpreffect0001.preeffectguide06"
     },
     {
       "_id": "preeffectguide07",
@@ -201,10 +201,10 @@
         "default": -1
       },
       "flags": {},
-      "_key": "!journal.pages!kurzpreffect001.preeffectguide07"
+      "_key": "!journal.pages!kurzpreffect0001.preeffectguide07"
     },
     {
-      "_id": "kurzprepage002",
+      "_id": "kurzprepage00002",
       "name": "Widerstands-Proben",
       "type": "text",
       "title": {
@@ -226,7 +226,7 @@
         "default": -1
       },
       "flags": {},
-      "_key": "!journal.pages!kurzpreffect001.kurzprepage002"
+      "_key": "!journal.pages!kurzpreffect0001.kurzprepage00002"
     },
     {
       "_id": "summoncreature01",
@@ -251,7 +251,7 @@
         "default": -1
       },
       "flags": {},
-      "_key": "!journal.pages!kurzpreffect001.summoncreature01"
+      "_key": "!journal.pages!kurzpreffect0001.summoncreature01"
     }
   ],
   "folder": null,
@@ -270,5 +270,5 @@
     "compendiumSource": null,
     "duplicateSource": null
   },
-  "_key": "!journal!kurzpreffect001"
+  "_key": "!journal!kurzpreffect0001"
 }

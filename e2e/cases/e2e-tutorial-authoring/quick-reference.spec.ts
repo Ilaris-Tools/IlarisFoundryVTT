@@ -26,7 +26,7 @@ test('packed quick reference renders the illustrated German tutorial in game', a
         }
         await expect(pack).toBeVisible()
         await pack.locator('[data-action="activateEntry"]').click()
-        const entry = page.locator('.application [data-entry-id="kurzpreffect001"]')
+        const entry = page.locator('.application [data-entry-id="kurzpreffect0001"]')
         await expect(entry).toBeVisible()
         await entry.locator('[data-action="activateEntry"]').click()
 

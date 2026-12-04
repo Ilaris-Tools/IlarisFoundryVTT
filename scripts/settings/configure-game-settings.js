@@ -128,6 +128,16 @@ export const registerIlarisGameSettings = () => {
             default: '',
         },
         {
+            // Register pre-effect beta chat announcement state (world-scoped and hidden)
+            settingsName: IlarisGameSettingNames.lastAnnouncedPreEffectBeta,
+            name: 'Zuletzt angekündigte Pre-Effect-Beta-Einführung',
+            hint: 'Interne Einstellung zur Verfolgung der einmaligen Pre-Effect-Beta-Ankündigung im Chat.',
+            config: false,
+            type: String,
+            scope: 'world',
+            default: '',
+        },
+        {
             // Register default ranged dodge talent setting
             settingsName: IlarisGameSettingNames.defaultRangedDodgeTalent,
             name: 'Alternativ Fernkampf-Ausweichen Talent',

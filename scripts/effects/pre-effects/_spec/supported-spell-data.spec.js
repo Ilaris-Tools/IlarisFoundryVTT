@@ -71,7 +71,10 @@ test('the in-game quick reference contains illustrated tutorials and states curr
         'Zauber_Liturgien_Pre_Effects_Quick_Reference_preeffect001.json',
     )
     const journal = JSON.parse(readFileSync(journalPath, 'utf8'))
-    const overview = journal.pages.find((page) => page._id === 'kurzprepage001').text.content
+    for (const document of [journal, ...journal.pages]) {
+        expect(document._id).toMatch(/^[a-zA-Z0-9]{16}$/)
+    }
+    const overview = journal.pages.find((page) => page._id === 'kurzprepage00001').text.content
     expect(overview).toContain('Bebilderte Anleitung')
     const tutorials = journal.pages.filter((page) => page.name.startsWith('Übung '))
     expect(tutorials.map((page) => page.name)).toEqual([

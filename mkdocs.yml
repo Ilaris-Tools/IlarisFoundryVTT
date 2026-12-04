@@ -16,7 +16,8 @@ theme:
 
 nav:
     - FoundryVTT: index.md
-    - Pre-Effect-Beta: pre-effect-beta.md
+    - Pre-Effect-Beta – Einstieg: pre-effect-beta-guide.md
+    - Pre-Effect-Abdeckung: pre-effect-beta.md
     - Pre-Effect-Tutorials: pre-effect-authoring-tutorials.md
     - Grundlagen: foundry-basics.md
     - FAQ: faq.md

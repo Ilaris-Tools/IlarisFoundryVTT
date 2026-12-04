@@ -1,3 +1,7 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+
 const release = ({
     importRequired = 'Ja',
     tutorials = true,
@@ -17,9 +21,11 @@ ${body}
 
 describe('generate-breaking-changes release parser', () => {
     let parseReleaseMetadata
+    let writeBetaTutorialMetadata
 
     beforeAll(async () => {
         ;({ parseReleaseMetadata } = await import('../changelog-parser.js'))
+        ;({ writeBetaTutorialMetadata } = await import('../release-tutorial-metadata.js'))
     })
 
     it('parses the major release, import status, and existing tutorial reference', () => {
@@ -70,5 +76,57 @@ describe('generate-breaking-changes release parser', () => {
         expect(() => parseReleaseMetadata(release({ tutorials: false }), '14.0.0')).toThrow(
             'must reference at least one existing tutorial',
         )
+    })
+
+    it('extracts the v14.2 beta tutorial independently of the current release section', () => {
+        const changelog = `## v14\n\n### v14.2\n#### Breaking Changes\nImport erforderlich: Nein\nHinweis.\n<!-- Beta-Tutorial: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzpreffect0001]{Übersicht: Zauber, Liturgien & Pre-Effects} -->\n\n### v14.1\n#### Breaking Change\nImport erforderlich: Nein\n\nHinweis.`
+        const metadata = parseReleaseMetadata(changelog, '14.1.0')
+
+        expect(metadata.markdown).toContain('Hinweis.')
+        expect(metadata.markdown).not.toContain('Beta-Tutorial')
+        expect(metadata.betaTutorial).toEqual({
+            introducedIn: '14.2.0',
+            tutorial:
+                '@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzpreffect0001]{Übersicht: Zauber, Liturgien & Pre-Effects}',
+        })
+
+        const v142Metadata = parseReleaseMetadata(changelog, '14.2.0')
+        expect(v142Metadata.markdown).toContain('Hinweis.')
+        expect(v142Metadata.markdown).toContain(
+            '@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzpreffect0001]',
+        )
+        expect(v142Metadata.markdown.indexOf('Ein Hinweis.')).toBeLessThan(
+            v142Metadata.markdown.indexOf('@UUID['),
+        )
+    })
+
+    it('returns no beta tutorial when the historical release declaration is absent', () => {
+        expect(parseReleaseMetadata(release(), '14.0.0').betaTutorial).toBeNull()
+    })
+
+    it('retains the beta tutorial metadata for a later release without breaking changes', () => {
+        const changelog = `## v14\n\n### v14.3\n\n- Weitere Verbesserung.\n\n### v14.2\n<!-- Beta-Tutorial: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzpreffect0001]{Übersicht} -->`
+        const metadata = parseReleaseMetadata(changelog, '14.3.0')
+
+        expect(metadata.hasBreakingChanges).toBe(false)
+        expect(metadata.betaTutorial).toEqual({
+            introducedIn: '14.2.0',
+            tutorial:
+                '@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzpreffect0001]{Übersicht}',
+        })
+    })
+
+    it('writes durable beta tutorial metadata with the release contract shape', () => {
+        const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ilaris-beta-metadata-'))
+        const outputPath = path.join(outputDir, 'release-tutorial-pre-effect-beta.json')
+        const betaTutorial = {
+            introducedIn: '14.2.0',
+            tutorial:
+                '@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzpreffect0001]{Übersicht: Zauber, Liturgien & Pre-Effects}',
+        }
+
+        expect(writeBetaTutorialMetadata(betaTutorial, outputPath)).toBe(outputPath)
+        expect(JSON.parse(fs.readFileSync(outputPath, 'utf-8'))).toEqual(betaTutorial)
+        fs.rmSync(outputDir, { recursive: true, force: true })
     })
 })

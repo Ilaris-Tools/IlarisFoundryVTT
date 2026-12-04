@@ -1,5 +1,9 @@
 # Showcase runtime verification
 
+## Release handoff: publication pending
+
+The release guidance names the existing [Screencasts playlist](https://www.youtube.com/playlist?list=PLgv_FQFVPJ-6vOKI3jrfy9d2xfqzQSE-X) as the optional showcase destination. The current revised cut remains a local draft: complete normal-size playback and creative review, clean-world verification, and documented public-use rights for the visible background and character assets are still open (see tasks 5.2, 7.1, and 7.2). Do not add a public showcase link or publish the video until those checks are recorded as accepted. The beta guide and community announcement can ship without it.
+
 ## Revised story (in progress)
 
 - The original draft evidence below predates the revised story and does not validate it.

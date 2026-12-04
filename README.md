@@ -30,6 +30,10 @@ https://raw.githubusercontent.com/Ilaris-Tools/IlarisFoundryVTT/refs/heads/main/
 
 ## Aktueller Entwicklungsstand
 
+### Pre-Effects in der Beta
+
+Der [bebilderte Einstieg in die Pre-Effect-Beta](docs/pre-effect-beta-guide.md) zeigt anhand konkreter Beispiele, was Zauber- und Liturgieeffekte bereits automatisieren und was weiterhin die Spielrunde entscheidet. Prüft vor der Nutzung eure Hausregeln und selbst bearbeiteten Inhalte; vorhandene Charaktere können über **Charakter mit Kompendium synchronisieren** aktualisiert oder neu importiert werden. Die [vollständige Abdeckungsliste](docs/pre-effect-beta.md) und die [Tutorials zum Erstellen eigener Effekte](docs/pre-effect-authoring-tutorials.md) bieten weitere Details.
+
 Für nicht allzu anspruchsvolle Spieler/innen ist das System ausgereift genug um die ein oder andere Session spielen zu können.
 Es ist noch nicht jede kleine Regel implementiert und kleinere Fehler können immer wieder auftreten.
 Um einen Überblick zu bekommen, woran gerade gearbeitet wird kannst du einen Blick auf die [offenen Issues](https://github.com/Ilaris-Tools/IlarisFoundryVTT/issues?q=is%3Aissue%20state%3Aopen%20-label%3Awontfix) werfen.

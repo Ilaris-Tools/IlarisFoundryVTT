@@ -7,7 +7,9 @@
 
 import { expect, test } from '@playwright/test'
 
+import { E2E_BASELINE } from '../../shared/baseline'
 import { foundryConfig, loginAndJoinWorld } from '../../shared/fixtures/foundry'
+import { classifyUIRuntimeDiagnostics } from '../../shared/ui-diagnostics'
 
 test.describe('E2E-033 · Changelog notification scrolling', () => {
     test('keeps the acknowledgement action visible while generated content scrolls', async ({
@@ -83,3 +85,66 @@ test.describe('E2E-033 · Changelog notification scrolling', () => {
         await page.waitForFunction(() => !document.querySelector('.ilaris-changelog-notification'))
     })
 })
+
+if (process.env.E2E_PRE_EFFECT_RELEASE === '14.2') {
+    test('opens the bundled journal from the real v14.2 upgrade dialog', async ({
+        page,
+    }, testInfo) => {
+        const diagnostics: string[] = []
+        page.on('pageerror', (error) => diagnostics.push(error.message))
+        page.on('console', (message) => {
+            if (['warning', 'error'].includes(message.type())) diagnostics.push(message.text())
+        })
+        await loginAndJoinWorld(page, { ...foundryConfig, username: E2E_BASELINE.users.player })
+        const dialog = page.locator('.ilaris-changelog-notification')
+        await page.removeLocatorHandler(dialog)
+        const previous = await page.evaluate(async () => {
+            const key = 'lastSeenBreakingChangesVersion'
+            const previous = game.settings.get('Ilaris', key)
+            await game.settings.set('Ilaris', key, '14.1')
+            return previous
+        })
+        try {
+            await page.reload({ waitUntil: 'domcontentloaded' })
+            await expect(dialog).toBeVisible()
+            const heading = dialog.getByRole('heading', { name: 'v14.2' })
+            await expect(heading).toBeVisible()
+            const title = 'Übersicht: Zauber, Liturgien & Pre-Effects'
+            const link = dialog.locator('a.content-link[data-link]')
+            await expect(link).toBeVisible()
+            await expect(link).toHaveText(title)
+            await expect(link).toHaveAttribute('data-uuid', /\.kurzpreffect0001$/)
+            const linkFollowsAdvice = await link.evaluate((element) => {
+                const advice = Array.from(
+                    element.closest('.ilaris-changelog-body')!.querySelectorAll('li'),
+                ).find((item) => item.textContent?.includes('Pre-Effekte sind eine Beta.'))
+                return Boolean(
+                    advice?.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
+                )
+            })
+            expect(linkFollowsAdvice).toBe(true)
+            const acknowledge = dialog.getByRole('button', { name: 'Verstanden' })
+            await expect(acknowledge).toBeVisible()
+            await link.scrollIntoViewIfNeeded()
+            await dialog.screenshot({ path: testInfo.outputPath('beta-upgrade-journal-link.png') })
+            await link.click()
+            const journal = page.locator('.journal-entry').filter({ hasText: title })
+            await expect(journal).toBeVisible()
+            await expect(journal.getByText('Übung 1: Sofortiger Schaden').first()).toBeVisible()
+            await journal.locator('.window-header [data-action="close"]').click()
+            await acknowledge.click()
+            await expect(dialog).toBeHidden()
+            expect(
+                await page.evaluate(() =>
+                    game.settings.get('Ilaris', 'lastSeenBreakingChangesVersion'),
+                ),
+            ).toBe('14.2')
+            expect(classifyUIRuntimeDiagnostics(diagnostics).unexpected).toEqual([])
+        } finally {
+            await page.evaluate(
+                (value) => game.settings.set('Ilaris', 'lastSeenBreakingChangesVersion', value),
+                previous,
+            )
+        }
+    })
+}

@@ -2,6 +2,8 @@
 
 Dieser Leitfaden zeigt die wichtigsten Fälle mit Bild und Text. Der **Beta-Stand im Item-Blatt** beschreibt den geprüften mitgelieferten Kompendiumseintrag. Bei einer Kopie auf dem Charakter ist er als _Stand der Kompendiumvorlage_ gekennzeichnet: Eigene Änderungen an Regeln oder Effekten musst du zusätzlich prüfen. Die [vollständige Liste aller 814 Zauber und Liturgien](pre-effect-beta.md) nennt jeden geprüften Eintrag.
 
+In Foundry findest du die bebilderten Übungen unter **Hilfe & Dokumentation → Guides & Tutorials → Übersicht: Zauber, Liturgien & Pre-Effects**. Prüfe vor dem Synchronisieren, welche eigenen Anpassungen du behalten möchtest.
+
 Du möchtest einen eigenen Effekt Schritt für Schritt anlegen? Die [bebilderten Pre-Effect-Tutorials](pre-effect-authoring-tutorials.md) führen vom bearbeitbaren Zauber bis zum Test im Spiel.
 
 ## Vollständig oder bereits umgesetzt und geprüft
