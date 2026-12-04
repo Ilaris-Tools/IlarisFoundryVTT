@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Schlaf",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erhältst einen kurzen Einblick in den Traum deines Ziels. Über den Inhalt musst du anderen gegenüber schweigen.",
+    "text": "Du erhältst einen kurzen Einblick in den Traum deines Ziels. Über den Inhalt musst du anderen gegenüber schweigen.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Einblick in den Traum, Schweigepflicht und die Modifikationen Traumreise und Große Traumreise bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Traumreise (–4, 8 KaP; du kannst in den Traum des Schlafenden reisen.)\nGroße Traumreise (–8, 16 KaP; du kannst mit einigen Gefährten in den Traum reisen.)",
@@ -16,7 +16,19 @@
     "kosten": "4 KaP",
     "erlernen": "Brn 12",
     "pw": 0,
-    "gruppe": 21
+    "gruppe": 21,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

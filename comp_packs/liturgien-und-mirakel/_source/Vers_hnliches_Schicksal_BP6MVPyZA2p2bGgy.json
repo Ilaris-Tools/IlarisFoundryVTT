@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Stiller Wanderer",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Wenn eine mit glücklicher Fügung verbesserte Probe misslingt, erhältst du bei 1–2 auf dem W6 den Schicksalspunkt zurück.",
+    "text": "Wenn eine mit glücklicher Fügung verbesserte Probe misslingt, erhältst du bei 1–2 auf dem W6 den Schicksalspunkt zurück.\n\nAutomatisierung: Sichtbarer Marker bei dir. Manuell: Rückgewinnung eines Schicksalspunktes bei 1–2 auf W6 nach misslungener Glückliche-Fügung-Probe; Modifikationen: Zweite Chance; Ende des Markers.",
     "maechtig": "",
     "schwierigkeit": "12\nMächtige Liturgie: Erhöht die Chance um 1 auf dem W6.",
     "modifikationen": "Zweite Chance (–8; die Liturgie wirkt auch, wenn eine mit einem Schicksalspunkt wiederholte Probe misslingt. Das gilt nur für die erste solche Wiederholung.)",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP, davon 2 gKaP",
     "erlernen": "Aves 16",
     "pw": 0,
-    "gruppe": 53
+    "gruppe": 53,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

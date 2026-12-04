@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Wind und Wogen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du stärkst die Selbstbeherrschung deines Zieles. Willenskraft-Proben, um sich zu beruhigen oder Zorn zu unterdrücken, sind um +4 erleichtert.",
+    "text": "Du stärkst die Selbstbeherrschung deines Zieles. Willenskraft-Proben, um sich zu beruhigen oder Zorn zu unterdrücken, sind um +4 erleichtert.\n\nAutomatisierung: Willenskraft-Proben zum Beruhigen oder Unterdrücken von Zorn sind manuell um +4, je Stufe Mächtige Liturgie um weitere +2 zu erleichtern.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 KaP",
     "erlernen": "Swa 12",
     "pw": 0,
-    "gruppe": 26
+    "gruppe": 26,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

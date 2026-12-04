@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Neubeginn, Wachstum",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das neugeborene Tier ist immun gegen Krankheiten.",
+    "text": "Das neugeborene Tier ist immun gegen Krankheiten.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Krankheitsimmunität des neugeborenen Tiers bleibt manuell; ein Monat ist als 30 Tage hinterlegt.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "1 KaP",
     "erlernen": "Per 12, Tsa 14",
     "pw": 0,
-    "gruppe": 36
+    "gruppe": 36,
+    "preEffects": [
+      {
+        "baseDuration": 691200,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

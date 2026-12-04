@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Fröhlicher Wanderer, Sichere Heimkehr",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Im Laufe des Tages fliegt dir eine Wildgans (Tra) oder ein Zugvogel (Aves) zu, die dich fortan begleitet. Das Tier hat äußerst scharfe Sinne (Wachsamkeit 12) und schlägt lautstark Alarm, sobald sich jemand deinem Nachtlager in böser Absicht nähert. Es verlässt dich, wenn du es schlecht behandelst, oder die Wirkungsdauer endet. Die Wirkung endet auch, wenn das Tier stirbt (WS 2).",
+    "text": "Im Laufe des Tages fliegt dir eine Wildgans (Tra) oder ein Zugvogel (Aves) zu, die dich fortan begleitet. Das Tier hat äußerst scharfe Sinne (Wachsamkeit 12) und schlägt lautstark Alarm, sobald sich jemand deinem Nachtlager in böser Absicht nähert. Es verlässt dich, wenn du es schlecht behandelst, oder die Wirkungsdauer endet. Die Wirkung endet auch, wenn das Tier stirbt (WS 2).\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Erscheinen, Begleitung, Wachsamkeit samt Mächtiger Magie, Alarm, Tod des Vogels und Permanenz bleiben manuell.",
     "maechtig": "Die Wachsamkeit des Tiers steigt um +4.",
     "schwierigkeit": "12",
     "modifikationen": "Permanenz (–4, Wirkungsdauer bis die Bindung gelöst wird, 8 KaP, davon 2 gKaP)",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Aves 14; Tra 16",
     "pw": 0,
-    "gruppe": 49
+    "gruppe": 49,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

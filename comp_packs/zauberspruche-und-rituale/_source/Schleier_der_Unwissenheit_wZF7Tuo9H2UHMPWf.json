@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Antimagie, Kraft",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du schützt die magische Aura des Ziels vor der Entdeckung. Der Analysegrad jeder Analyse auf das Ziel sinkt um eins.",
+    "text": "Du schützt die magische Aura des Ziels vor der Entdeckung. Der Analysegrad jeder Analyse auf das Ziel sinkt um eins.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Verringerter Analysegrad samt Mächtiger Magie bleibt manuell; für Einzelobjekte erzeugt dieses Profil keinen Item-Marker.",
     "maechtig": "Der Analysegrad sinkt um einen weiteren Punkt.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 12; Mag 16; Dru 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 3840,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

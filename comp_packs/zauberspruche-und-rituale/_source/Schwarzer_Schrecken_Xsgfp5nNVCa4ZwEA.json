@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Opfer leidet an einer Angst vor einer Farbe oder Form deiner Wahl, meist wird die Farbe Schwarz gewählt. Wird die Angst ausgelöst, steht es unter einem Furcht-Effekt Stufe 1.",
+    "text": "Das Opfer leidet an einer Angst vor einer Farbe oder Form deiner Wahl, meist wird die Farbe Schwarz gewählt. Wird die Angst ausgelöst, steht es unter einem Furcht-Effekt Stufe 1.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: Angstauslöser und Furcht-Effekt Stufe 1; Mächtige-Wirkung: Der Furcht-Effekt steigt um eine Stufe.",
     "maechtig": "Der Furcht-Effekt steigt um eine Stufe.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "2 Aktionen",
     "ziel": "Einzelperson",
@@ -16,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Bor 12; Mag 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

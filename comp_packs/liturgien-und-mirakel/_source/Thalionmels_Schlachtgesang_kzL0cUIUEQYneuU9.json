@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Schutz der Gläubigen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du rufst Thalionmels Segen auf dich herab und erleidest keine Wundabzüge. Kannst du Wundabzüge ohnehin ignorieren, sind Proben gegen Wundschmerz um deine Wundabzüge erleichtert. Außerdem kannst du eine (weitere) VT zwischen zwei Initiativephasen als freie Reaktion ausführen. Erlaubt Aufrechterhalten.",
+    "text": "Du rufst Thalionmels Segen auf dich herab und erleidest keine Wundabzüge. Kannst du Wundabzüge ohnehin ignorieren, sind Proben gegen Wundschmerz um deine Wundabzüge erleichtert. Außerdem kannst du eine (weitere) VT zwischen zwei Initiativephasen als freie Reaktion ausführen. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: keine Wundabzüge, bedingte Wundschmerz-Erleichterung und zusätzliche freie VT; Modifikationen: Thalionmels Opfer.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Thalionmels Opfer (Wirkungsdauer 1 Stunde; du bis zusätzlich immun gegen Entwaffnen-, Niederwerfen- oder Betäubungseffekte und bleibst kampffähig, bis du 16 Wunden erlitten hast. Am Ende der Wirkungsdauer ruft dich Rondra zu sich.)",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Ron 16",
     "pw": 0,
-    "gruppe": 47
+    "gruppe": 47,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Hellsicht, Geister rufen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erhältst den Vorteil Prophezeien (S. 30) und erleidest keine Erschöpfung durch den Einsatz dieser Gabe. Besitzt du die Gabe bereits, sind entsprechende Proben um +4 erleichtert. Notwendige Proben kannst du auf Geister rufen statt auf Willenskraft ablegen.",
+    "text": "Du erhältst den Vorteil Prophezeien (S. 30) und erleidest keine Erschöpfung durch den Einsatz dieser Gabe. Besitzt du die Gabe bereits, sind entsprechende Proben um +4 erleichtert. Notwendige Proben kannst du auf Geister rufen statt auf Willenskraft ablegen.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Prophezeien, Erschöpfungsfreiheit, +4 bei vorhandener Gabe und Probenersatz durch Geister rufen.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Smn 12",
     "pw": 0,
-    "gruppe": 7
+    "gruppe": 7,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

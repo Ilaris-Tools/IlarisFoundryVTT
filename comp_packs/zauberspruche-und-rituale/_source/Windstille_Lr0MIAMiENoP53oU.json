@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Luft, Umwelt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "In einem Radius von 32 Schritt senkst du die Windstärke auf einer Skala von windstill/leichte Brise/steife Brise/Sturm/Orkan um zwei Stufen.",
+    "text": "In einem Radius von 32 Schritt senkst du die Windstärke auf einer Skala von windstill/leichte Brise/steife Brise/Sturm/Orkan um zwei Stufen.\n\nAutomatisierung: Sichtbarer Marker bei dir für 4 Minuten. Manuell: Windstärke im 32-Schritt-Radius um zwei Stufen senken; Mächtige-Wirkung: Du senkst die Windstärke um eine weitere Stufe; Modifikationen: Anderes Zentrum.",
     "maechtig": "Du senkst die Windstärke um eine weitere Stufe.",
     "schwierigkeit": "12",
     "modifikationen": "Anderes Zentrum (–4, Zone, 16 Schritt)",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Elf 12; Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

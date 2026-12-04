@@ -25,6 +25,7 @@ export function registerDefenseButtonHook() {
                     const weaponId = this.dataset.weaponId
                     const attackerId = this.dataset.attackerId
                     const attackType = this.dataset.attackType
+                    const attackMessageId = this.dataset.attackMessageId
 
                     // Validate required data attributes before parsing
                     if (!this.dataset.rollResult) {
@@ -72,7 +73,15 @@ export function registerDefenseButtonHook() {
                         return
                     }
 
-                    const actor = game.actors.get(actorId)
+                    const ballistic = rollResult.ilarisBallisticSpell
+                    const actor = ballistic?.targetTokenId
+                        ? (ballistic.targetSceneId
+                              ? game.scenes
+                                    .get(ballistic.targetSceneId)
+                                    ?.tokens.get(ballistic.targetTokenId)
+                              : canvas.tokens.get(ballistic.targetTokenId)
+                          )?.actor
+                        : game.actors.get(actorId)
                     const attackingActor = game.actors.get(attackerId)
                     if (!actor) {
                         ui.notifications.warn('Akteur wurde nicht gefunden.')
@@ -98,6 +107,7 @@ export function registerDefenseButtonHook() {
                         rollResult,
                         attackType,
                         htmlDOM,
+                        attackMessageId,
                     )
                 })
             })

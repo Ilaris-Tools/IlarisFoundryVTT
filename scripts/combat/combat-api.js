@@ -6,6 +6,8 @@ import {
     ConfigureGameSettingsCategories,
 } from '../settings/configure-game-settings.model.js'
 import { callIlarisHookWithGlobalMirror } from './hooks/global_combat_hooks.js'
+import { dispatchBallisticDefenseOutcome } from './ballistic-spell-resolution.js'
+import { dispatchArmedDefenseOutcome } from './armed-defense-resolution.js'
 
 /**
  * Opens a combat dialog for the given actor and item.
@@ -270,6 +272,16 @@ export async function handleAkrobatikDefense(actor, rollResult, html) {
                         sound: CONFIG.sounds.dice,
                         rollMode: rollmode,
                     })
+                    if (rollResult.ilarisBallisticSpell) {
+                        await dispatchBallisticDefenseOutcome({
+                            ...rollResult.ilarisBallisticSpell,
+                            defended: success,
+                        })
+                    }
+                    await dispatchArmedDefenseOutcome({
+                        ...rollResult.ilarisArmedAttackResolution,
+                        defended: success,
+                    })
                 },
             },
             {
@@ -308,7 +320,21 @@ export async function openDefenseForTarget(
     rollResult,
     attackType,
     htmlDOM,
+    attackMessageId = '',
 ) {
+    if (weaponId === 'no-defense' && attackType === 'ranged') {
+        if (rollResult.ilarisBallisticSpell)
+            await dispatchBallisticDefenseOutcome({
+                ...rollResult.ilarisBallisticSpell,
+                defended: false,
+            })
+        await dispatchArmedDefenseOutcome({
+            ...rollResult.ilarisArmedAttackResolution,
+            defended: false,
+        })
+        return null
+    }
+
     // Akrobatik defense manages its own UI state
     if (weaponId === 'akrobatik') {
         await handleAkrobatikDefense(actor, rollResult, htmlDOM)
@@ -346,5 +372,6 @@ export async function openDefenseForTarget(
         isDefenseMode: true,
         attackingActor: attackingActor,
         attackRoll: effectiveRollResult,
+        attackMessageId,
     })
 }

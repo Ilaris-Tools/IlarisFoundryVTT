@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Heim und Herd, Wildnis",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du rufst den Mantel der Heiligen Matscha und schneidest für den Gesegneten ein Stück ab. Der Mantel verleiht ihm Immunität gegen Kälteschaden, bis er an angemessene Kleidung gelangen kann.",
+    "text": "Du rufst den Mantel der Heiligen Matscha und schneidest für den Gesegneten ein Stück ab. Der Mantel verleiht ihm Immunität gegen Kälteschaden, bis er an angemessene Kleidung gelangen kann.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person. Manuell: Immunität gegen Kälteschaden bis zur Beschaffung angemessener Kleidung; Ende des Markers.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Ifi 12; Tra 14",
     "pw": 0,
-    "gruppe": 28
+    "gruppe": 28,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

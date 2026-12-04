@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Geister der Stärkung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Verdoppelt das DH* (S. 34) deines Ziels und das Intervall, in dem körperliche Anstrengung Erschöpfung verursacht. Proben, um natürliche Hindernisse zu überwinden, sind um +4 erleichtert.",
+    "text": "Verdoppelt das DH* (S. 34) deines Ziels und das Intervall, in dem körperliche Anstrengung Erschöpfung verursacht. Proben, um natürliche Hindernisse zu überwinden, sind um +4 erleichtert.\n\nAutomatisierung: DH* wird mit Mächtige-Steigerung multipliziert. Manuell: Das allgemeine Erschöpfungsintervall und +4 auf Proben zum Überwinden natürlicher Hindernisse.",
     "maechtig": "Der Bonus steigt um +2 und je zwei Stufen verdreifachen/vervierfachen das DH* und das Intervall.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,27 @@
     "kosten": "8 AsP",
     "erlernen": "Smn 16",
     "pw": 0,
-    "gruppe": 5
+    "gruppe": 5,
+    "preEffects": [
+      {
+        "baseDuration": 23040,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "operation": "multiply",
+            "phase": "prepare",
+            "target": "dh",
+            "value": "2",
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigIncrement": 1,
+            "maechtigEvery": 2,
+            "maechtigMaxFactor": 4
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

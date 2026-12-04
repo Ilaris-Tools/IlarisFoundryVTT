@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Neubeginn",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das gesegnete Lebewesen ist für die Wirkungsdauer deutlich fruchtbarer.",
+    "text": "Das gesegnete Lebewesen ist für die Wirkungsdauer deutlich fruchtbarer.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Erhöhte Fruchtbarkeit des gesegneten Lebewesens bleibt manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "1 KaP",
     "erlernen": "Tsa 12",
     "pw": 0,
-    "gruppe": 51
+    "gruppe": 51,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

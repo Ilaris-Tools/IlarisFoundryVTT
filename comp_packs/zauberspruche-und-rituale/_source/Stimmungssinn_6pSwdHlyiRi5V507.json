@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Hellsicht, Vertrautenmagie",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Vertrautentier starrt das Ziel an und gibt dir seine Eindrücke weiter. Menschenkenntnis-Proben gegen das Ziel sind um +4 erleichtert.",
+    "text": "Dein Vertrautentier starrt das Ziel an und gibt dir seine Eindrücke weiter. Menschenkenntnis-Proben gegen das Ziel sind um +4 erleichtert.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Eindrücke des Vertrautentiers und +4 Menschenkenntnis nur gegen dieses Ziel; Mächtige-Wirkung: Der Bonus steigt um +2.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "0 Aktionen",
     "ziel": "Einzelperson",
@@ -16,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 12, Geo 16",
     "pw": 0,
-    "gruppe": 17
+    "gruppe": 17,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

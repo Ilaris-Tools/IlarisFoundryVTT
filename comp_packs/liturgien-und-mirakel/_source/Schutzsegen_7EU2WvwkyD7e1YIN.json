@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Schutz der Gläubigen, Zwölfgöttlicher Ritus",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du ziehst einen Kreis von maximal 8 Schritt Radius und nennst eine Kreaturenklasse (Dämon, Daimonoid oder Untoter). Liegt die Beschwörungsschwierigkeit eines dieser Wesen bei maximal 20, kann es die Zone nicht betreten. Der Boden innerhalb des Schutzkreises gilt als geweihter Boden.",
+    "text": "Du ziehst einen Kreis von maximal 8 Schritt Radius und nennst eine Kreaturenklasse (Dämon, Daimonoid oder Untoter). Liegt die Beschwörungsschwierigkeit eines dieser Wesen bei maximal 20, kann es die Zone nicht betreten. Der Boden innerhalb des Schutzkreises gilt als geweihter Boden.\n\nAutomatisierung: Der Schutzkreis mit 8 Schritt Radius und 1 Stunde Dauer wird als Zone platziert. Manuell: Kreaturenklasse wählen, Beschwörungsschwierigkeit bis 20 (+4 je Mächtige-Stufe) prüfen, Betreten verhindern, geweihten Boden beachten und Universeller Schutz.",
     "maechtig": "Erhöht die Beschwörungsschwierigkeit um 4.",
     "schwierigkeit": "12",
     "modifikationen": "Universeller Schutz (–4; der Segen wirkt gegen alle unheiligen Wesen.)",
@@ -16,7 +16,29 @@
     "kosten": "4 KaP",
     "erlernen": "Ron 4; Ang, Brn, Eff, Fir, Ifi, Kor, Pra, Swa 8; Aves, Hes, Ing, Nan, Per, Phe, Rah, Tsa, Tra 12",
     "pw": 0,
-    "gruppe": 20
+    "gruppe": 20,
+    "zone": {
+      "shape": "circle",
+      "distance": 8,
+      "placement": {
+        "anchor": "caster",
+        "range": 0,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 960,
+        "originalValue": 960
+      },
+      "trigger": {
+        "triggerOnCreate": false,
+        "onEnter": false
+      },
+      "targeting": {
+        "includeCaster": false
+      }
+    }
   },
   "effects": [],
   "folder": null,

@@ -1,5 +1,10 @@
 import { PACK_DEFINITIONS } from '../constants.js'
 import { CompendiumCreator } from './compendium-creator.js'
+import {
+    SUPERNATURAL_TYPES,
+    XML_SUPERNATURAL_FIELDS,
+    preserveAutomationText,
+} from '../../../items/supernatural-field-policy.js'
 
 /**
  * Compendium Updater utility for updating existing Foundry compendium packs
@@ -78,6 +83,19 @@ export class CompendiumUpdater {
      * @returns {Object} Merged item data
      */
     static mergeItemData(existingItem, xmlItem) {
+        if (existingItem && SUPERNATURAL_TYPES.has(xmlItem.type)) {
+            const system = {}
+            for (const field of XML_SUPERNATURAL_FIELDS) {
+                if (xmlItem.system?.[field] === undefined) continue
+                system[field] =
+                    field === 'text'
+                        ? preserveAutomationText(xmlItem.system.text, existingItem.system?.text)
+                        : xmlItem.system[field]
+            }
+            // A partial Item.update leaves all Foundry-authored fields and effects intact.
+            return { _id: existingItem._id, system }
+        }
+
         const merged = { ...xmlItem }
 
         if (existingItem) {

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Schlaf",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Ziel fällt in einen tiefen Schlaf, während dem Gifte und Krankheiten nicht wirken und es nicht von Albträumen geplagt wird. Alle Versuche, in den Traum des Ziels einzudringen oder sie zu manipulieren, sind um –4 erschwert.",
+    "text": "Das Ziel fällt in einen tiefen Schlaf, während dem Gifte und Krankheiten nicht wirken und es nicht von Albträumen geplagt wird. Alle Versuche, in den Traum des Ziels einzudringen oder sie zu manipulieren, sind um –4 erschwert.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 8 Stunden. Manuell: Tiefschlaf, ausgesetzte Gifte/Krankheiten, Schutz vor Albträumen und −4 auf Traum-Eingriffe; Mächtige-Wirkung: Der Malus steigt um –2.",
     "maechtig": "Der Malus steigt um –2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "2 KaP",
     "erlernen": "Brn 4",
     "pw": 0,
-    "gruppe": 21
+    "gruppe": 21,
+    "preEffects": [
+      {
+        "baseDuration": 7680,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

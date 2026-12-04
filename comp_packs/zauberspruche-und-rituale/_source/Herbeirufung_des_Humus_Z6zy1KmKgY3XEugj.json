@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Humus",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Ruft ein Elementarwesen des jeweiligen Elements herbei (mehr zu Herbeirufungen S. 81), das in deiner unmittelbaren Nähe erscheint.",
+    "text": "Ruft ein Elementarwesen des jeweiligen Elements herbei (mehr zu Herbeirufungen S. 81), das in deiner unmittelbaren Nähe erscheint.\n\nAutomatisierung: Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element wählen, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.",
     "maechtig": "",
     "schwierigkeit": "16/24/32 (Diener/Dschinn/Meister)",
     "modifikationen": "",
@@ -16,7 +16,27 @@
     "kosten": "16/32/64 AsP (Diener/Dschinn/Meister)",
     "erlernen": "Geo 14; Ach, Dru, Mag 16; Alch 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [],
+        "summonCreature": {
+          "enabled": true,
+          "kreaturentypen": ["elementar"],
+          "boundResourceCost": {
+            "enabled": false,
+            "resource": "gasp",
+            "amount": 0
+          },
+          "dominationChecks": {
+            "enabled": false
+          }
+        }
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Verständigung, Zaubertänze",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Mit diesem Tanz kannst du in die Träume eines schlafenden Zieles eindringen und ihm dort Botschaften überbringen. Woran sich das Ziel erinnern kann, ist Spielleiterentscheid. Du musst eine emotionale Beziehung zum Ziel haben.",
+    "text": "Mit diesem Tanz kannst du in die Träume eines schlafenden Zieles eindringen und ihm dort Botschaften überbringen. Woran sich das Ziel erinnern kann, ist Spielleiterentscheid. Du musst eine emotionale Beziehung zum Ziel haben.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Traumeintritt, Botschaft, emotionale Beziehung und Erinnerung des Ziels bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "1 Stunde",
     "ziel": "Einzelperson",
@@ -16,7 +19,19 @@
     "kosten": "8 AsP",
     "erlernen": "Ztz 18",
     "pw": 0,
-    "gruppe": 19
+    "gruppe": 19,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

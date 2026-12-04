@@ -1,41 +1,83 @@
 <section class="tab duration {{tab.cssClass}}" data-group="sheet" data-tab="duration">
-    <legend>Ilaris Runden-Dauer</legend>
-    <div class="form-group">
-        <label>Dauer-Typ</label>
-        <div class="form-fields">
-            <select name="system.ilarisTiming.durationType">
-                {{selectOptions ilarisDurationTypes selected=ilarisTiming.durationType}}
-            </select>
+    <fieldset>
+        <legend>Zählung</legend>
+        <div class="form-group">
+            <label for="{{rootId}}-ilaris-duration-type">Dauer-Typ</label>
+            <div class="form-fields">
+                <select id="{{rootId}}-ilaris-duration-type" name="system.ilarisTiming.durationType">
+                    {{selectOptions ilarisDurationTypes selected=ilarisTiming.durationType}}
+                </select>
+            </div>
+            <p class="hint">„Eigener Zug“ verringert die Dauer nur im Zug des Trägers; „Unbegrenzt“ zählt nicht herunter.</p>
         </div>
-        <p class="hint">"Eigener Zug" verringert die Dauer nur im Zug des Trägers.</p>
-    </div>
+        <div class="form-group">
+            <label for="{{rootId}}-ilaris-original-value">Ursprüngliche Initiativephasen</label>
+            <div class="form-fields">
+                <input id="{{rootId}}-ilaris-original-value" type="number" name="system.ilarisTiming.originalValue" value="{{ilarisTiming.originalValue}}" min="0" step="1">
+            </div>
+            {{#if ilarisTiming.humanReadableOriginal}}<p class="hint">Entspricht: {{ilarisTiming.humanReadableOriginal}}</p>{{/if}}
+        </div>
+        <div class="form-group">
+            <label for="{{rootId}}-ilaris-remaining">Verbleibende Initiativephasen</label>
+            <div class="form-fields">
+                <input id="{{rootId}}-ilaris-remaining" type="number" name="system.ilarisTiming.remaining" value="{{ilarisTiming.remaining}}" min="0" step="1">
+            </div>
+            <p class="hint">Im Zug des Trägers wird die verbleibende Anzahl um 1 verringert. Bei 0 läuft der Effekt aus.</p>
+            {{#if ilarisTiming.humanReadableRemaining}}<p class="hint">Entspricht: {{ilarisTiming.humanReadableRemaining}}</p>{{/if}}
+        </div>
+    </fieldset>
 
-    <div class="form-group">
-        <label>Ursprüngliche Runden</label>
-        <div class="form-fields">
-            <input type="number" name="system.ilarisTiming.originalValue"
-                   value="{{ilarisTiming.originalValue}}" min="0" step="1">
+    <fieldset>
+        <legend>Ablauf</legend>
+        <div class="form-group">
+            <label for="{{rootId}}-ilaris-expires-on">Ablaufzeitpunkt</label>
+            <div class="form-fields">
+                <select id="{{rootId}}-ilaris-expires-on" name="system.ilarisTiming.expiresOn">
+                    {{selectOptions ilarisExpiresOnOptions selected=ilarisTiming.expiresOn}}
+                </select>
+            </div>
+            <p class="hint">„Rundenbeginn“: Der Effekt endet bei 0. „Rundenende“: Er wirkt noch in der letzten Runde.</p>
         </div>
-        <p class="hint">Die ursprüngliche Anzahl Runden, bevor der Effekt zu zählen beginnt.</p>
-    </div>
+    </fieldset>
 
-    <div class="form-group">
-        <label>Verbleibende Runden</label>
-        <div class="form-fields">
-            <input type="number" name="system.ilarisTiming.remaining"
-                   value="{{ilarisTiming.remaining}}" min="0" step="1">
+    {{#if start}}
+    <fieldset class="start-data">
+        <legend>{{localize "EFFECT.START.Header"}}</legend>
+        <div class="form-group">
+            <span class="label">{{localize "EFFECT.FIELDS.start.time.label"}}</span>
+            <div class="form-fields">{{start.time}}</div>
         </div>
-        <p class="hint">Wird im Zug des Trägers um 1 verringert. Bei 0 läuft der Effekt aus.</p>
-    </div>
+        {{#if start.combat}}
+        <div class="form-group">
+            <span class="label">{{localize "DOCUMENT.Combat"}}</span>
+            <div class="form-fields">{{localize "EFFECT.START.Combat" round=start.round turn=start.turn}}</div>
+        </div>
+        {{#if start.combatant}}
+        <div class="form-group">
+            <span class="label">{{localize "DOCUMENT.Combatant"}}</span>
+            <div class="form-fields">{{localize "EFFECT.START.Combatant" combatant=start.combatantName initiative=start.combatantInitiative}}</div>
+        </div>
+        {{/if}}
+        {{/if}}
+    </fieldset>
+    {{/if}}
 
-    <div class="form-group">
-        <label>Ablaufzeitpunkt</label>
-        <div class="form-fields">
-            <select name="system.ilarisTiming.expiresOn">
-                {{selectOptions ilarisExpiresOnOptions selected=ilarisTiming.expiresOn}}
-            </select>
+    <fieldset class="foundry-duration">
+        <legend>Foundry-Dauer</legend>
+        <div class="foundry-duration-warning" role="note">
+            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+            <p>Diese Werte haben keine Wirkung auf die Ilaris-Mechanik. Ilaris rechnet ausschließlich mit den Initiativephasen oben. Foundry und Module können die Werte dennoch verwenden.</p>
         </div>
-        <p class="hint">"Rundenbeginn": Effekt endet sofort wenn verbleibende Runden = 0.
-        "Rundenende": Effekt wirkt noch die letzte Runde.</p>
-    </div>
+        <div class="form-group slim duration" data-duration>
+            <label class="flexrow" for="{{rootId}}-duration.value">
+                <span>{{localize "EFFECT.DURATION.Label"}}</span>
+                <span class="warning" hidden><i class="fa-duotone fa-triangle-exclamation"></i></span>
+            </label>
+            <div class="form-fields">
+                {{formInput fields.duration.fields.value value=source.duration.value id=(concat rootId "-duration.value") aria=(object label=(localize "EFFECT.FIELDS.duration.value.label"))}}
+                {{formInput fields.duration.fields.units value=source.duration.units id=(concat rootId "-duration.units") options=durationUnits aria=(object label=(localize "EFFECT.FIELDS.duration.units.label"))}}
+            </div>
+        </div>
+        {{formGroup fields.duration.fields.expiry choices=expiryEvents value=source.duration.expiry rootId=rootId}}
+    </fieldset>
 </section>

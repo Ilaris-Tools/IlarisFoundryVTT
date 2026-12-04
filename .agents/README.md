@@ -25,6 +25,7 @@ This directory contains comprehensive, AI-tool-agnostic documentation for agents
 ### Orchestration
 
 - [HANDOFFS_AND_STANDARDS.md](HANDOFFS_AND_STANDARDS.md) — Handoff contracts, output templates, QA checklists
+- [CODE_REVIEW_WORKFLOW.md](CODE_REVIEW_WORKFLOW.md) — Shared risk-based review method for Codex and Copilot
 
 ## Related Documentation
 
@@ -48,11 +49,12 @@ This directory contains comprehensive, AI-tool-agnostic documentation for agents
 
 ### Agent Skills
 
-| Directory                       | Purpose                            |
-| ------------------------------- | ---------------------------------- |
-| `.github/skills/planning/`      | Structured task decomposition      |
-| `.github/skills/review/`        | Code review with gate decisions    |
-| `.github/skills/foundry-setup/` | Environment setup and verification |
+| Directory                           | Purpose                                          |
+| ----------------------------------- | ------------------------------------------------ |
+| `.github/skills/planning/`          | Structured task decomposition                    |
+| `.github/skills/review/`            | Code review with gate decisions                  |
+| `.github/skills/foundry-setup/`     | Environment setup and verification               |
+| `.codex/skills/ilaris-code-review/` | Codex entry point for the shared review workflow |
 
 ### Root-Level
 

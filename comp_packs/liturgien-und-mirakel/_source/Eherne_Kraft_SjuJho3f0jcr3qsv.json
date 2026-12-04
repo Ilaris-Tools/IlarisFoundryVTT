@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Heiliges Erz",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die Erde bebt. Alle Ziele in einem Radius von 4 Schritt werden niedergeschmettert, wenn eine Konterprobe (KK, 16) misslingt.",
+    "text": "Die Erde bebt. Alle Ziele in einem Radius von 4 Schritt werden niedergeschmettert, wenn eine Konterprobe (KK, 16) misslingt.\n\nAutomatisierung: Der betroffene Kreis mit 4 Schritt Radius wird markiert. Manuell: KK-16-Konterprobe und Niederschmettern, Radiusverdopplung durch Mächtige Magie, Schäden an Gegenständen und Bauwerken sowie Erdbeben.",
     "maechtig": "Verdoppelt jeweils den Radius und richtet Schäden an loser Keramik/Möbeln/Holzbauten/Steinbauten an.",
     "schwierigkeit": "12",
     "modifikationen": "Erdbeben (–8, 1 Stunde, 1 Meile, Wirkungsdauer 8 Initiativphasen, 32 KaP; Ingerimms Zorn fügt Gebäuden in einem Radius von 128 Schritt schwerste Schäden zu.)",
@@ -16,7 +16,23 @@
     "kosten": "8 KaP",
     "erlernen": "Ang, Ing 18",
     "pw": 0,
-    "gruppe": 32
+    "gruppe": 32,
+    "zone": {
+      "shape": "circle",
+      "distance": 4,
+      "placement": {
+        "anchor": "free",
+        "range": 4,
+        "pivot": "center"
+      },
+      "lifecycle": "instant",
+      "trigger": {
+        "triggerOnCreate": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

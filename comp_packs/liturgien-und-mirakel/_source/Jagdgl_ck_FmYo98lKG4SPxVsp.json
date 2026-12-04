@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Jagd",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Im Laufe der Wirkungsdauer findest du das nächste Tier, das firungefällig erjagt werden kann. Dadurch sinkt die Schwierigkeit einer Jagd auf 12 (entsprechend eines wildreichen Gebiets, S. 68).",
+    "text": "Im Laufe der Wirkungsdauer findest du das nächste Tier, das firungefällig erjagt werden kann. Dadurch sinkt die Schwierigkeit einer Jagd auf 12 (entsprechend eines wildreichen Gebiets, S. 68).\n\nAutomatisierung: Sichtbarer Marker bei dir für 4 Stunden. Manuell: firungefälliges Tier finden und Jagdschwierigkeit 12; Mächtige-Wirkung: Verdoppelt die Zahl der gefundenen Tiere.",
     "maechtig": "Verdoppelt die Zahl der gefundenen Tiere.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Fir, Ifi 12",
     "pw": 0,
-    "gruppe": 27
+    "gruppe": 27,
+    "preEffects": [
+      {
+        "baseDuration": 3840,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Friede, Harmonie",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Alle Lebewesen in einer Zone von 4 Schritt Radius verfallen in eine friedfertige Stimmung. Aggressive Handlungen erfordern eine Konterprobe (Willenskraft, 20). Erfordert Konzentration, erlaubt Aufrechterhalten.",
+    "text": "Alle Lebewesen in einer Zone von 4 Schritt Radius verfallen in eine friedfertige Stimmung. Aggressive Handlungen erfordern eine Konterprobe (Willenskraft, 20). Erfordert Konzentration, erlaubt Aufrechterhalten.\n\nAutomatisierung: Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Willenskraft-20-Konterprobe vor aggressiven Handlungen, Konzentration, Aufrechterhalten und Heiliger Friedensschluss.",
     "maechtig": "Verdoppelt den Radius.",
     "schwierigkeit": "12",
     "modifikationen": "Heiliger Friedensschluss (–16, 1 Stunde, Wirkungsdauer 1 Woche, 32 KaP; du rufst das Joborner Friedenslicht (Rah) oder das Eidechsenauge (Tsa) herbei, das ganze Armeen in eine friedliche Stimmung versetzt und meist in einem großes Fest (Rah) oder eifrige Diskussionen über die Zukunft (Tsa) enden. Die Liturgie wirkt nicht, wenn eine der Seiten von dämonischen Kräften getrieben wird.)",
@@ -16,7 +16,32 @@
     "kosten": "8 KaP",
     "erlernen": "Tsa 12, Rah 14",
     "pw": 0,
-    "gruppe": 43
+    "gruppe": 43,
+    "zone": {
+      "shape": "circle",
+      "distance": 4,
+      "scaling": {
+        "distancePerQs": 4
+      },
+      "placement": {
+        "anchor": "free",
+        "range": 0,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 960,
+        "originalValue": 960
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

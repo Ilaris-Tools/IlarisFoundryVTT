@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Harmonie, Heilung, Schlaf, Stiller Wanderer",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel sinkt in einen tiefen Schlaf, während dem es 2 zusätzliche Wunden regeneriert.",
+    "text": "Dein Ziel sinkt in einen tiefen Schlaf, während dem es 2 zusätzliche Wunden regeneriert.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 8 Stunden. Manuell: Tiefschlaf und zwei zusätzliche regenerierte Wunden; Mächtige-Wirkung: Das Ziel regeneriert 1 weitere Wunde.",
     "maechtig": "Das Ziel regeneriert 1 weitere Wunde.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 KaP",
     "erlernen": "Brn, Per 12; Aves, Rah 16",
     "pw": 0,
-    "gruppe": 21
+    "gruppe": 21,
+    "preEffects": [
+      {
+        "baseDuration": 7680,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Illusion",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Ein bestimmtes Geräusch, welches das Ziel erzeugt, klingt wie ein anderes Geräusch ähnlicher Lautstärke. Illusion (Gehör).",
+    "text": "Ein bestimmtes Geräusch, welches das Ziel erzeugt, klingt wie ein anderes Geräusch ähnlicher Lautstärke. Illusion (Gehör).\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Austausch des Geräuschs samt Lautstärkegrenze, Orchester, Spieluhr und Permanenz bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Orchester (–4; du kannst ein weiteres Geräusch des gleichen Zieles verändern. Mehrfach wählbar.)\nSpieluhr (–4, Einzelobjekt)\nPermanenz (–4, Wirkungsdauer bis die Bindung gelöst wird, 8 AsP, davon 2 gAsP)",
@@ -16,7 +16,19 @@
     "kosten": "4 AsP",
     "erlernen": "Srl 12; Mag 14; Sch 18; Alch 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 7680,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

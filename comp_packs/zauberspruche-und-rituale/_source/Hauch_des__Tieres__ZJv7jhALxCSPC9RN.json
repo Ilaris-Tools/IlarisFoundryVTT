@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Gaben des Odun",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Tiergeist stärkt und unterstützt dich. Du erhältst einen Bonus von +2 auf alle bei deinem Tier angegebenen Werte (S. 160).",
+    "text": "Der Tiergeist stärkt und unterstützt dich. Du erhältst einen Bonus von +2 auf alle bei deinem Tier angegebenen Werte (S. 160).\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: +2 auf die Werte des gewählten Tieres; Mächtige-Wirkung: Der Bonus steigt um +1.",
     "maechtig": "Der Bonus steigt um +1.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 AsP",
     "erlernen": "Dur 4",
     "pw": 0,
-    "gruppe": 4
+    "gruppe": 4,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

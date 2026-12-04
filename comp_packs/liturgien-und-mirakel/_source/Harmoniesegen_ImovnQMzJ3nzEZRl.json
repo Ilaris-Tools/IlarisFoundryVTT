@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Harmonie, Zwölfgöttlicher Ritus",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Gesegnete empfindet tiefe Harmonie und strahlt diese auch aus. Proben um Frieden und Harmonie zu stiften sind um +4 erleichtert.",
+    "text": "Der Gesegnete empfindet tiefe Harmonie und strahlt diese auch aus. Proben um Frieden und Harmonie zu stiften sind um +4 erleichtert.\n\nAutomatisierung: Welche Proben Frieden oder Harmonie stiften, entscheidet die Spielleitung; ihr Bonus von +4 ist manuell anzuwenden.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 KaP",
     "erlernen": "Rah 4; Aves, Brn, Eff, Fir, Hes, Ifi, Ing, Nan, Per, Phe, Pra, Ron, Tra, Tsa. Swa 8; Kor 18",
     "pw": 0,
-    "gruppe": 20
+    "gruppe": 20,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

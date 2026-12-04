@@ -1,0 +1,17 @@
+{
+  "images": [
+    {
+      "input": "docs/images/pre-effect-tutorial/raw/example.png",
+      "output": "docs/images/pre-effect-tutorial/example.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "Erkläre hier das markierte Feld und den erwarteten Wert.",
+          "box": { "x": 100, "y": 100, "width": 180, "height": 40 },
+          "badge": { "x": 75, "y": 120 },
+          "arrow": { "x": 98, "y": 120 }
+        }
+      ]
+    }
+  ]
+}

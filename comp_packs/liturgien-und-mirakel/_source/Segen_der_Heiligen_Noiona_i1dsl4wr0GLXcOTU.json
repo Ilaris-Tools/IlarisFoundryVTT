@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Heilung, Heim und Herd, Vergessen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erhältst während der Wirkungsdauer die Möglichkeit, mit deinem Probenwert in Heilkunde Gifte/Krankheiten auch Sucht- und Geisteskrankheiten zu heilen.",
+    "text": "Du erhältst während der Wirkungsdauer die Möglichkeit, mit deinem Probenwert in Heilkunde Gifte/Krankheiten auch Sucht- und Geisteskrankheiten zu heilen.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Heilen von Sucht- und Geisteskrankheiten mit dem Probenwert Heilkunde Gifte/Krankheiten bleibt manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Brn 14; Per, Tra 16",
     "pw": 0,
-    "gruppe": 23
+    "gruppe": 23,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

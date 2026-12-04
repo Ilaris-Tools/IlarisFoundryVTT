@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Friede, Heilung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Gesegnete erhält sofort 2W6+4 Heilpunkte, für jede Überschreitung der WS wird eine Wunde geheilt.",
+    "text": "Der Gesegnete erhält sofort 2W6+4 Heilpunkte, für jede Überschreitung der WS wird eine Wunde geheilt.\n\nAutomatisierung: Die Heilung wird angewendet; die Modifikation „Blutung stoppen“ muss manuell ausgeführt werden.",
     "maechtig": "Erhöht die Heilpunkte um 8.",
     "schwierigkeit": "12",
     "modifikationen": "Blutung stoppen (4 Aktionen, 4 KaP; hebt Blutungen auf.)",
@@ -16,7 +16,26 @@
     "kosten": "8 KaP",
     "erlernen": "Per 14; Tsa 16",
     "pw": 0,
-    "gruppe": 35
+    "gruppe": 35,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "instant": true,
+        "changes": [
+          {
+            "key": "system.gesundheit.wunden",
+            "type": "add",
+            "value": "2W6+4",
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "+8",
+            "damageType": "HEALING_WOUND",
+            "diminishedValue": "",
+            "diminishedMaechtigBonus": "",
+            "priority": null
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

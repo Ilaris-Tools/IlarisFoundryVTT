@@ -16,7 +16,25 @@
     "kosten": "8 KaP",
     "erlernen": "Ron 16",
     "pw": 0,
-    "gruppe": 47
+    "gruppe": 47,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "prepare",
+            "target": "rs",
+            "value": "2",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "+1",
+            "maechtigEvery": 2
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

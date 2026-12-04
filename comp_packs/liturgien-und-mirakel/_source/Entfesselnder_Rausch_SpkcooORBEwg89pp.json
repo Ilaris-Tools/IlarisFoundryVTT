@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Rausch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du genießt mit dem Gesegneten gemeinsam den Rausch (egal ob mit Alkohol, Drogen, Sex, Tanz, einem Ausritt oder einem reinen Adrenalinrausch). Dabei bekommt ihr einem tiefen Einblick in die Seele des Gegenübers: Ihr erfahrt von den Eigenheiten des jeweils anderen und Menschenkenntnis-Proben zwischen euch sind um +8 erleichtert, alle anderen Menschenkenntnis-Proben um +2.",
+    "text": "Du genießt mit dem Gesegneten gemeinsam den Rausch (egal ob mit Alkohol, Drogen, Sex, Tanz, einem Ausritt oder einem reinen Adrenalinrausch). Dabei bekommt ihr einem tiefen Einblick in die Seele des Gegenübers: Ihr erfahrt von den Eigenheiten des jeweils anderen und Menschenkenntnis-Proben zwischen euch sind um +8 erleichtert, alle anderen Menschenkenntnis-Proben um +2.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: gegenseitige Offenbarung von Eigenheiten und +8/+2 Menschenkenntnis je nach Gegenüber.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 KaP",
     "erlernen": "Rah 12",
     "pw": 0,
-    "gruppe": 44
+    "gruppe": 44,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

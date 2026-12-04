@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8" />
+        <title>Mockup 2 – Strukturierte Zaubermodifikationen</title>
+        <link rel="stylesheet" href="mockup.css" />
+    </head>
+    <body>
+        <div class="mk-banner">
+            <strong>MOCKUP – kein Produktivcode.</strong> Betroffene Datei:
+            <code>scripts/items/templates/pre-effects.hbs</code> (Abschnitt „Strukturierte
+            Zaubermodifikationen“). Problempunkte im Ist-Zustand: unbeschriftetes Zahlenfeld für
+            <code>profile.cost.value</code>, <code>Gruppe</code> als Freitextfeld mit Datalist, rohe
+            IDs als sichtbare Hauptfelder, inkonsistentes Umlaut-Handling.
+        </div>
+
+        <div class="mk-app">
+            <div class="mk-titlebar">
+                <span>Zauber: Kraftmagie neutralisieren</span>
+                <span class="mk-titlebar__dots"><i></i><i></i><i></i></span>
+            </div>
+
+            <div class="mk-header">
+                <h1>Kraftmagie neutralisieren</h1>
+                <p>Strukturierte Zaubermodifikationen</p>
+            </div>
+
+            <div class="mk-body">
+                <div class="mk-panel">
+                    <div class="mk-panel__header">
+                        <h2>Strukturierte Zaubermodifikationen</h2>
+                        <span class="mk-spacer"></span>
+                        <button class="mk-btn">+ Gruppe</button>
+                        <button class="mk-btn">+ Modifikation</button>
+                    </div>
+                    <div class="mk-panel__content">
+                        <p class="mk-note" style="margin-bottom: 14px">
+                            Diese Formen ersetzen nur die automatisch erzeugten
+                            Modifikationsmanöver. Der Regeltext oben bleibt erhalten.
+                        </p>
+
+                        <!-- Gruppe: Bezeichnung ist der Titel, nicht der Index -->
+                        <fieldset class="mk-fieldset">
+                            <legend>Gruppe</legend>
+                            <div class="mk-card" style="margin-bottom: 0">
+                                <div class="mk-card__header">
+                                    <span class="mk-card__title">Antimagieform</span>
+                                    <span class="mk-badge">Genau eine Auswahl erforderlich</span>
+                                    <span class="mk-spacer"></span>
+                                    <button class="mk-iconbtn" title="Gruppe nach oben">↑</button>
+                                    <button class="mk-iconbtn" title="Gruppe nach unten">↓</button>
+                                    <button
+                                        class="mk-iconbtn mk-iconbtn--danger"
+                                        title="Gruppe löschen"
+                                    >
+                                        ✕
+                                    </button>
+                                </div>
+                                <div class="mk-card__body">
+                                    <div class="mk-form-group">
+                                        <label for="g-label">Bezeichnung</label>
+                                        <input id="g-label" type="text" value="Antimagieform" />
+                                    </div>
+                                    <details
+                                        class="mk-fieldset mk-fieldset--sub"
+                                        style="margin-bottom: 0"
+                                    >
+                                        <summary style="cursor: default">
+                                            Erweitert – technische Kennung
+                                        </summary>
+                                        <div class="mk-form-group" style="margin-top: 10px">
+                                            <label for="g-id">ID</label>
+                                            <input id="g-id" type="text" value="antiMagicForm" />
+                                        </div>
+                                        <p class="mk-hint">
+                                            Wird automatisch aus der Bezeichnung erzeugt und nur
+                                            geändert, wenn eine bestehende Datenmigration das
+                                            erfordert.
+                                        </p>
+                                    </details>
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <!-- Form: Kopfzeile mit Name + Gruppenzuordnung -->
+                        <fieldset class="mk-fieldset">
+                            <legend>Modifikation</legend>
+                            <div class="mk-card" style="margin-bottom: 0">
+                                <div class="mk-card__header">
+                                    <span class="mk-card__title">Gegenzauber</span>
+                                    <span class="mk-badge">Gruppe: Antimagieform</span>
+                                    <span class="mk-badge">Effektmodus: Basis ersetzen</span>
+                                    <span class="mk-spacer"></span>
+                                    <button class="mk-iconbtn" title="Modifikation nach oben">
+                                        ↑
+                                    </button>
+                                    <button class="mk-iconbtn" title="Modifikation nach unten">
+                                        ↓
+                                    </button>
+                                    <button
+                                        class="mk-iconbtn mk-iconbtn--danger"
+                                        title="Modifikation löschen"
+                                    >
+                                        ✕
+                                    </button>
+                                </div>
+
+                                <div class="mk-card__body">
+                                    <div class="mk-fieldset mk-fieldset--sub">
+                                        <legend>Bezeichnung und Zuordnung</legend>
+                                        <div class="mk-cols">
+                                            <div class="mk-form-group">
+                                                <label for="f-name">Name</label>
+                                                <input
+                                                    id="f-name"
+                                                    type="text"
+                                                    value="Gegenzauber"
+                                                />
+                                            </div>
+                                            <div class="mk-form-group">
+                                                <label for="f-group">Gruppe</label>
+                                                <select id="f-group">
+                                                    <option selected>Antimagieform</option>
+                                                    <option>Schadensform</option>
+                                                    <option>— keiner Gruppe zugeordnet —</option>
+                                                </select>
+                                            </div>
+                                            <div class="mk-form-group">
+                                                <label for="f-mode">Effektmodus</label>
+                                                <select id="f-mode">
+                                                    <option>Basis übernehmen</option>
+                                                    <option>Basis erweitern</option>
+                                                    <option selected>Basis ersetzen</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="mk-form-group mk-form-group--stacked">
+                                            <label for="f-desc">Beschreibung</label>
+                                            <textarea id="f-desc">
+Vorbereitung 0 Aktionen. Konterprobe (12) gegen einen Zauber in Vorbereitung. Die weitere Abwicklung erfolgt durch Spielleitung und Spieler.</textarea
+                                            >
+                                        </div>
+                                        <p class="mk-hint">
+                                            Freitextfeld mit Auswahlliste ersetzt – die Gruppe wird
+                                            über den Anzeigenamen gewählt, nicht über eine rohe ID.
+                                        </p>
+                                    </div>
+
+                                    <div class="mk-fieldset mk-fieldset--sub">
+                                        <legend>Profil</legend>
+                                        <div class="mk-cols">
+                                            <div class="mk-form-group">
+                                                <label for="p-diff">Schwierigkeit</label>
+                                                <input id="p-diff" type="number" value="0" />
+                                            </div>
+                                            <div class="mk-form-group">
+                                                <label for="p-cost-mode">Kostenmodus</label>
+                                                <select id="p-cost-mode">
+                                                    <option selected>Setzen</option>
+                                                    <option>Addieren</option>
+                                                </select>
+                                            </div>
+                                            <div class="mk-form-group">
+                                                <label for="p-cost-value">Kostenwert</label>
+                                                <input id="p-cost-value" type="number" value="4" />
+                                            </div>
+                                            <div class="mk-form-group">
+                                                <label for="p-perm">Permanente Kosten</label>
+                                                <input id="p-perm" type="text" value="" />
+                                            </div>
+                                            <div class="mk-form-group">
+                                                <label for="p-target">Ziel</label>
+                                                <input id="p-target" type="text" value="" />
+                                            </div>
+                                            <div class="mk-form-group">
+                                                <label for="p-range">Reichweite</label>
+                                                <input id="p-range" type="text" value="" />
+                                            </div>
+                                            <div class="mk-form-group">
+                                                <label for="p-duration">Wirkungsdauer</label>
+                                                <input id="p-duration" type="text" value="" />
+                                            </div>
+                                        </div>
+                                        <div class="mk-checkrow">
+                                            <label
+                                                ><input type="checkbox" />
+                                                Ziel-Magieresistenz</label
+                                            >
+                                        </div>
+                                        <p class="mk-hint">
+                                            „Kostenwert“ bekommt ein eigenes Label – im Ist-Zustand
+                                            steht die Zahl unbeschriftet neben dem Kostenmodus.
+                                        </p>
+                                    </div>
+
+                                    <div class="mk-fieldset mk-fieldset--sub">
+                                        <legend>Zonenform</legend>
+                                        <div class="mk-callout mk-callout--info">
+                                            <span>ⓘ</span>
+                                            <span>
+                                                Keine eigene Zone konfiguriert. Die Modifikation
+                                                übernimmt die Zone des Basiszaubers (Wand/Rechteck ·
+                                                4 Schritt).
+                                            </span>
+                                        </div>
+                                        <div class="mk-actions" style="margin-top: 10px">
+                                            <button class="mk-btn">Zone überschreiben</button>
+                                            <button class="mk-btn mk-btn--danger">
+                                                Zonenübernahme deaktivieren
+                                            </button>
+                                        </div>
+                                        <p class="mk-hint">
+                                            Aktueller Zustand wird als Satz beschrieben; die
+                                            destruktive Variante ist als solche gekennzeichnet.
+                                        </p>
+                                    </div>
+
+                                    <div class="mk-fieldset mk-fieldset--sub">
+                                        <legend>Pre-Effekte dieser Modifikation</legend>
+                                        <ul class="mk-list">
+                                            <li>
+                                                <span class="mk-badge">Schaden</span>
+                                                <span>4W6 SP-Schaden</span>
+                                                <span class="mk-spacer"></span>
+                                                <button
+                                                    class="mk-iconbtn"
+                                                    title="Pre-Effekt bearbeiten"
+                                                >
+                                                    ✎
+                                                </button>
+                                                <button
+                                                    class="mk-iconbtn mk-iconbtn--danger"
+                                                    title="Pre-Effekt löschen"
+                                                >
+                                                    ✕
+                                                </button>
+                                            </li>
+                                        </ul>
+                                        <div class="mk-actions" style="margin-top: 10px">
+                                            <button class="mk-btn">+ Pre-Effekt hinzufügen</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+                    </div>
+                </div>
+
+                <div class="mk-legend">
+                    <h4>Was sich gegenüber dem Ist-Zustand ändert</h4>
+                    <ul>
+                        <li>
+                            <code>profile.cost.value</code> erhält ein eigenes Label statt
+                            unbeschriftet neben dem Kostenmodus zu stehen.
+                        </li>
+                        <li>
+                            <code>Gruppe</code> wird eine Auswahl mit Anzeigenamen statt eines
+                            Freitextfelds mit Datalist.
+                        </li>
+                        <li>
+                            Gruppen- und Formkarten werden über Bezeichnung/Name identifiziert,
+                            nicht über <code>Gruppe 0</code> / <code>Form 0</code>.
+                        </li>
+                        <li>IDs wandern in einen zugeklappten „Erweitert“-Bereich.</li>
+                        <li>
+                            Umlaute korrigiert: „lässt“, „unverändert“, „Zonenüberschreibung
+                            löschen“.
+                        </li>
+                        <li>
+                            „↑/↓/löschen“ bekommen Tooltips und konsistente Icon-Buttons statt
+                            nackter Zeichen.
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>

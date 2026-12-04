@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Humus",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Ziel kann in der Wildnis kann es natürliche Gefahren wie mit der Gabe Gefahreninstinkt erahnen. Beherrscht es die Gabe bereits, sind damit verbundene Proben um +4 erleichtert. Wirkt nicht unter der Erde, auf dem Meer oder in dämonisch pervertiertem Gebiet.",
+    "text": "Das Ziel kann in der Wildnis kann es natürliche Gefahren wie mit der Gabe Gefahreninstinkt erahnen. Beherrscht es die Gabe bereits, sind damit verbundene Proben um +4 erleichtert. Wirkt nicht unter der Erde, auf dem Meer oder in dämonisch pervertiertem Gebiet.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: Gefahreninstinkt nur in geeigneter Wildnis, +4 bei vorhandener Gabe und Gebietsausschlüsse; Mächtige-Wirkung: Überleben-Proben sind um +2 erleichtert.",
     "maechtig": "Überleben-Proben sind um +2 erleichtert.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Geo 8; Dru 14; Elf, Hex, Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

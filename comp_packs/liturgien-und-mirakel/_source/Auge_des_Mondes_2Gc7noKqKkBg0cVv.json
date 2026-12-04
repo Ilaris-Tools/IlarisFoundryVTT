@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Nächtlicher Schatten, Schlaf",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Ziel ignoriert eine Stufe Dunkelheit.",
+    "text": "Das Ziel ignoriert eine Stufe Dunkelheit.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: eine ignorierte Dunkelheitsstufe; Mächtige-Wirkung: Das Ziel ignoriert 2 Stufen/3 Stufen/absolute Dunkelheit.",
     "maechtig": "Das Ziel ignoriert 2 Stufen/3 Stufen/absolute Dunkelheit.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 KaP",
     "erlernen": "Phe 12, Brn 14",
     "pw": 0,
-    "gruppe": 21
+    "gruppe": 21,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

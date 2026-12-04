@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Luft, Umwelt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Vor dir entsteht eine Brücke aus Licht, die in allen Regenbogenfarben schillert. Die Brücke ist maximal 8 Schritt lang, 1 Schritt breit und kann einen Höhenunterschied von bis zu 1 Schritt pro 4 Schritt Länge überwinden. Von oben ist die Brücke undurchdringlich, aber von unten kann sie problemlos durchdrungen werden.",
+    "text": "Vor dir entsteht eine Brücke aus Licht, die in allen Regenbogenfarben schillert. Die Brücke ist maximal 8 Schritt lang, 1 Schritt breit und kann einen Höhenunterschied von bis zu 1 Schritt pro 4 Schritt Länge überwinden. Von oben ist die Brücke undurchdringlich, aber von unten kann sie problemlos durchdrungen werden.\n\nAutomatisierung: Es wird nur eine sichtbare Zone mit maximaler Grundfläche von 8 × 1 Schritt und 64 Encounter-Runden Dauer angelegt. Ablauf außerhalb eines Encounters, kürzere oder durch Mächtige Magie vergrößerte Maße, Höhenunterschied und Bogentreppe sowie Tragfähigkeit, Durchlässigkeit und Bewegungssperre bleiben manuell.",
     "maechtig": "Die Länge der Brücke steigt um bis zu 4 Schritt, die Breite um bis zu 1 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "Bogentreppe (–4; der maximale Höhenunterschied ist verdoppelt. Mehrfach wählbar.)",
@@ -16,7 +16,30 @@
     "kosten": "8 AsP",
     "erlernen": "Elf 16",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "zone": {
+      "shape": "rectangle",
+      "distance": 8,
+      "width": 1,
+      "placement": {
+        "anchor": "caster",
+        "range": 0,
+        "pivot": "topLeft"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 64,
+        "originalValue": 64
+      },
+      "trigger": {
+        "triggerOnCreate": false,
+        "onEnter": false
+      },
+      "targeting": {
+        "includeCaster": false
+      }
+    }
   },
   "effects": [],
   "folder": null,

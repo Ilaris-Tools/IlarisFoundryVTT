@@ -1,5 +1,10 @@
 import { IlarisItemSheet } from '../../items/sheets/item.js'
 import { migrateWeapon, isOldEigenschaftenFormat } from '../migrations/waffen-migration.js'
+import {
+    getWeaponDamageType,
+    getWeaponEnchantmentRows,
+    releaseWeaponEnchantment,
+} from '../../effects/pre-effects/weapon-enchantments.js'
 
 /**
  * Base class for weapon sheets (Nahkampfwaffe and Fernkampfwaffe)
@@ -8,11 +13,14 @@ import { migrateWeapon, isOldEigenschaftenFormat } from '../migrations/waffen-mi
 export class WaffeBaseSheet extends IlarisItemSheet {
     /** @override */
     static DEFAULT_OPTIONS = {
+        ...IlarisItemSheet.DEFAULT_OPTIONS,
         classes: ['ilaris', 'sheet', 'item', 'waffe'],
         actions: {
+            ...IlarisItemSheet.DEFAULT_OPTIONS.actions,
             migrateEigenschaften: WaffeBaseSheet.#onMigrateEigenschaften,
             addEigenschaft: WaffeBaseSheet.#onAddEigenschaft,
             removeEigenschaft: WaffeBaseSheet.#onRemoveEigenschaft,
+            releaseWeaponEnchantment: WaffeBaseSheet.onReleaseWeaponEnchantment,
         },
     }
 
@@ -22,6 +30,23 @@ export class WaffeBaseSheet extends IlarisItemSheet {
 
         // Add migration status flag
         context.needsMigration = isOldEigenschaftenFormat(this.document.system.eigenschaften)
+        context.canMigrateEigenschaften =
+            context.needsMigration &&
+            this.isEditable &&
+            (game.user?.isGM || this.document.isOwner === true)
+        context.weaponEnchantments = getWeaponEnchantmentRows(this.document)
+        const baseType = this.document._source?.system?.schadenstyp || 'PROFAN'
+        const effectiveType = getWeaponDamageType(this.document)
+        let damageTypes = []
+        try {
+            damageTypes = JSON.parse(game.settings.get('Ilaris', 'damageTypes') || '[]')
+        } catch (_error) {
+            damageTypes = []
+        }
+        const labels = Object.fromEntries(damageTypes.map((type) => [type.value, type.label]))
+        context.weaponDamageType = labels[effectiveType] || effectiveType
+        context.weaponBaseDamageType = labels[baseType] || baseType
+        context.weaponDamageTypeChanged = effectiveType !== baseType
 
         // Get available eigenschaften for the select
         context.availableEigenschaften = await this._getAvailableEigenschaften()
@@ -32,6 +57,16 @@ export class WaffeBaseSheet extends IlarisItemSheet {
         return context
     }
 
+    /** Release one persistent enchantment from the owner-authorized weapon sheet. */
+    static async onReleaseWeaponEnchantment(event, target) {
+        if (!this.isEditable || !this.document.actor?.isOwner) return
+        const released = await releaseWeaponEnchantment(this.document, target.dataset.applicationId)
+        if (released) {
+            ui.notifications.info('Die magische Bindung wurde gelöst.')
+            await this.render()
+        }
+    }
+
     /**
      * Enrich eigenschaften data with parameterSlots from eigenschaft items
      * @param {Object} context - The template context
@@ -39,6 +74,7 @@ export class WaffeBaseSheet extends IlarisItemSheet {
      */
     async _enrichEigenschaftenData(context) {
         const eigenschaften = context.document.system.eigenschaften
+        context.displayEigenschaften = []
         if (!Array.isArray(eigenschaften)) return
 
         // Import parser utilities
@@ -66,7 +102,7 @@ export class WaffeBaseSheet extends IlarisItemSheet {
         }
 
         // Update context with enriched eigenschaften
-        context.document.system.eigenschaften = normalized
+        context.displayEigenschaften = normalized
     }
 
     /**
@@ -279,21 +315,28 @@ export class WaffeBaseSheet extends IlarisItemSheet {
      * @private
      */
     static async #onMigrateEigenschaften(event, target) {
+        if (!this.isEditable || !(game.user?.isGM || this.document.isOwner === true)) return
+        const confirmed = await foundry.applications.api.DialogV2.confirm({
+            window: { title: 'Alte Waffeneigenschaften migrieren' },
+            content:
+                '<p>Die gespeicherten Waffeneigenschaften werden einmalig vom alten in das neue Format übertragen. Prüfe die Eigenschaften der Waffe danach.</p>',
+        })
+        if (!confirmed) return
         target.disabled = true
 
         try {
             const wasMigrated = await migrateWeapon(this.document)
 
             if (wasMigrated) {
-                ui.notifications.info(
-                    `Weapon "${this.document.name}" successfully migrated to new eigenschaften format`,
-                )
+                ui.notifications.info(`Eigenschaften von „${this.document.name}“ wurden migriert.`)
                 this.render(false)
             } else {
-                ui.notifications.warn(`Weapon "${this.document.name}" is already in new format`)
+                ui.notifications.warn(
+                    `Eigenschaften von „${this.document.name}“ sind bereits aktuell.`,
+                )
             }
         } catch (error) {
-            ui.notifications.error(`Error migrating weapon: ${error.message}`)
+            ui.notifications.error(`Fehler beim Migrieren der Waffe: ${error.message}`)
             console.error('Migration error:', error)
         } finally {
             target.disabled = false

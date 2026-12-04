@@ -1,10 +1,10 @@
 {
   "name": "Übersicht: Charakter Import",
   "type": "JournalEntry",
-  "_id": "kurzimport001",
+  "_id": "kurzimport000001",
   "pages": [
     {
-      "_id": "kurzimpage001",
+      "_id": "kurzimpage000001",
       "name": "Charakter Import - Übersicht",
       "type": "text",
       "title": {
@@ -26,7 +26,7 @@
         "default": -1
       },
       "flags": {},
-      "_key": "!journal.pages!kurzimport001.kurzimpage001"
+      "_key": "!journal.pages!kurzimport000001.kurzimpage000001"
     }
   ],
   "folder": null,
@@ -45,5 +45,5 @@
     "compendiumSource": null,
     "duplicateSource": null
   },
-  "_key": "!journal!kurzimport001"
+  "_key": "!journal!kurzimport000001"
 }

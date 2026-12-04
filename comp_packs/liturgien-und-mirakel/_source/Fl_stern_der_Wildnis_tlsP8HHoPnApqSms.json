@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Wildnis",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die von dir gesegnete Person erhält den Vorteil Tierempathie (Eisbären) und erleidet keine Erschöpfung durch den Einsatz dieser Gabe. Beherrscht sie die Gabe bereits, sind damit verbundene Proben um +4 erleichtert. Segnest du dich selbst, kannst du notwendige Proben auf Wildnis statt auf Überleben ablegen.",
+    "text": "Die von dir gesegnete Person erhält den Vorteil Tierempathie (Eisbären) und erleidet keine Erschöpfung durch den Einsatz dieser Gabe. Beherrscht sie die Gabe bereits, sind damit verbundene Proben um +4 erleichtert. Segnest du dich selbst, kannst du notwendige Proben auf Wildnis statt auf Überleben ablegen.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Tierempathie mit Eisbären, Erschöpfungsfreiheit, +4 bei vorhandener Gabe und Probenersatz durch Wildnis; Mächtige-Wirkung: Der Vorteil gilt für alle Bären/Hundeartigen/Raubtiere.",
     "maechtig": "Der Vorteil gilt für alle Bären/Hundeartigen/Raubtiere.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 KaP",
     "erlernen": "Fir 14",
     "pw": 0,
-    "gruppe": 28
+    "gruppe": 28,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

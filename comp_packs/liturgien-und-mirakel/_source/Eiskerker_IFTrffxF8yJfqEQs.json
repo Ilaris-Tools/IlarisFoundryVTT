@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Winter",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Ziel wird von einem Eiskerker mit einer Härte von 16 eingeschlossen, wenn ihm keine Konterprobe (KK, 20) gelingt.",
+    "text": "Das Ziel wird von einem Eiskerker mit einer Härte von 16 eingeschlossen, wenn ihm keine Konterprobe (KK, 20) gelingt.\n\nAutomatisierung: Sichtbarer Marker auf dem gewählten Wesen für 1 Stunde. Manuell: Eiskerker Härte 16 und KK-20-Konterprobe; Mächtige-Wirkung: Die Härte steigt um +8; Modifikationen: Eisgrab.",
     "maechtig": "Die Härte steigt um +8.",
     "schwierigkeit": "12",
     "modifikationen": "Eisgrab (–8, Wirkungsdauer bis die Bindung gelöst wird, Kosten 16 KaP, davon 2 gKaP; verdoppelt die Härte und erlaubt keine Konterprobe.)",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Fir 16",
     "pw": 0,
-    "gruppe": 29
+    "gruppe": 29,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Deine Stimmung überträgt sich auf jede Person in einem Umreis von 8 Schritt, der keine Konterprobe (Magieresistenz, 12) gelingt. Da Schelme grundsätzlich positiv gestimmt sind, sorgt dies meist für Massenhysterien.",
+    "text": "Deine Stimmung überträgt sich auf jede Person in einem Umreis von 8 Schritt, der keine Konterprobe (Magieresistenz, 12) gelingt. Da Schelme grundsätzlich positiv gestimmt sind, sorgt dies meist für Massenhysterien.\n\nAutomatisierung: Sichtbarer Marker bei dir für 16 Minuten. Manuell: Betroffene im Umkreis von 8 Schritt, ihre Konterproben und die übertragene Stimmung.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,16 @@
     "kosten": "16 AsP",
     "erlernen": "Sch 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 256,
+        "instant": false,
+        "marker": { "enabled": true },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

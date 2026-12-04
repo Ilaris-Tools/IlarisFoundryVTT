@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Erz, Ringrituale, Umwelt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Erdboden im Radius von 8 Schritt wirkt wie ein starker Magnet. Wenn eine Konterprobe (KK, 16) misslingt, werden Metallwaffen aus der Hand gerissen und kleben am Boden fest, während Kämpfer in Metallrüstungen zu Boden gehen und nicht mehr aufstehen können. Selbst bei einer gelungenen Konterprobe sind Kampfaktionen mit Metallwaffen um –4 erschwert.",
+    "text": "Der Erdboden im Radius von 8 Schritt wirkt wie ein starker Magnet. Wenn eine Konterprobe (KK, 16) misslingt, werden Metallwaffen aus der Hand gerissen und kleben am Boden fest, während Kämpfer in Metallrüstungen zu Boden gehen und nicht mehr aufstehen können. Selbst bei einer gelungenen Konterprobe sind Kampfaktionen mit Metallwaffen um –4 erschwert.\n\nAutomatisierung: Der feste Kreis mit 8 Schritt Radius für 16 Initiativephasen wird platziert. Manuell: KK-16-Konterprobe, Metallwaffen zu Boden ziehen, Sturz und Aufstehen in Metallrüstung sowie −4 auf Kampfaktionen trotz gelungener Probe.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,26 @@
     "kosten": "16 AsP",
     "erlernen": "Geo 16",
     "pw": 0,
-    "gruppe": 13
+    "gruppe": 13,
+    "zone": {
+      "shape": "circle",
+      "distance": 8,
+      "placement": {
+        "anchor": "caster",
+        "range": 0,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 16,
+        "originalValue": 16
+      },
+      "trigger": {
+        "triggerOnCreate": false,
+        "onEnter": false
+      }
+    }
   },
   "effects": [],
   "folder": null,

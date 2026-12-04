@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein nächster Fernkampfangriff ist um +4 erleichtert.",
+    "text": "Dein nächster Fernkampfangriff ist um +4 erleichtert.\n\nAutomatisierung: Der nächste passende Fernkampfangriff erhält +4 und +2 je Mächtige-Stufe; eine Ladung wird verbraucht. Manuell: Dauerndes Band mit Bonus auf alle Fernkampfangriffe während der Wirkungsdauer.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "Dauerndes Band (–8, 8 AsP; der Zauber wirkt auf alle Fernkampfangriffe während der Wirkungsdauer.)",
@@ -16,7 +16,30 @@
     "kosten": "4 AsP",
     "erlernen": "Elf 12",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 8,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [],
+        "armedCombat": {
+          "enabled": true,
+          "trigger": "nextSuccessfulAttack",
+          "scope": "ranged",
+          "attackBonus": 4,
+          "attackBonusAmplification": {
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": 2
+          },
+          "charges": {
+            "base": 1,
+            "amplifiedByMaechtigeMagie": false,
+            "maechtigBonus": 0
+          }
+        }
+      }
+    ]
   },
   "effects": [],
   "folder": null,

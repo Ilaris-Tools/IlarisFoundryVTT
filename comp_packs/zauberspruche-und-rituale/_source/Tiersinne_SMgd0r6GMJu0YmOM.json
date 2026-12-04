@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Verständigung, Vertrautenmagie",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Vertrautentier schließt seine Augen und leiht dir seine Sinne. Deine Wahrnehmung steigt um +4, zusätzlich erhältst du einen Bonus je nach Tier (Katze und Eule  Angepasst II (Dunkelheit), Rabe und Falke Sehsinn +4, Hund und Schlange Geruchssinn +4, Kröte Magiegespür, Affe Gehör +4, Spinne Tastsinn +4). Der Zauber endet, wenn der Vertraute seine Augen öffnet.",
+    "text": "Dein Vertrautentier schließt seine Augen und leiht dir seine Sinne. Deine Wahrnehmung steigt um +4, zusätzlich erhältst du einen Bonus je nach Tier (Katze und Eule  Angepasst II (Dunkelheit), Rabe und Falke Sehsinn +4, Hund und Schlange Geruchssinn +4, Kröte Magiegespür, Affe Gehör +4, Spinne Tastsinn +4). Der Zauber endet, wenn der Vertraute seine Augen öffnet.\n\nAutomatisierung: +4 Wahrnehmung mit +2 je Mächtige-Stufe; sichtbarer Marker bei dir für 1 Stunde. Manuell: tierabhängige Sinnesboni und Ende, sobald der Vertraute die Augen öffnet.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,29 @@
     "kosten": "8 AsP",
     "erlernen": "Geo, Hex 16",
     "pw": 0,
-    "gruppe": 17
+    "gruppe": 17,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "roll",
+            "target": "probe",
+            "value": "4",
+            "selector": {
+              "fertigkeit": "Wahrnehmung"
+            },
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "+2"
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

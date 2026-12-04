@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "List, Wissen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du bist unerfahren in einer beliebigen Schrift.",
+    "text": "Du bist unerfahren in einer beliebigen Schrift.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Kenntnis der gewählten Schrift und ihre Steigerung durch Mächtige Magie bleiben manuell.",
     "maechtig": "Je zwei Stufen steigern deine Schriftkenntnis auf erfahren/meisterlich.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Hes 14; Phe 18",
     "pw": 0,
-    "gruppe": 31
+    "gruppe": 31,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

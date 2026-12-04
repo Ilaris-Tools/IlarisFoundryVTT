@@ -3,12 +3,30 @@ import {
     ConfigureGameSettingsCategories,
 } from '../../settings/configure-game-settings.model.js'
 import { postRollToChat } from '../../dice/wuerfel_misc.js'
+import { signed } from '../../dice/chatutilities.js'
 import {
     callIlarisHookAllWithGlobalMirror,
     callIlarisHookWithGlobalMirror,
 } from '../hooks/global_combat_hooks.js'
+import { IlarisModifierPhase } from '../../effects/utils/ilaris-modifier-constants.js'
+import { resolveIlarisModifiers } from '../../effects/utils/ilaris-modifier-resolver.js'
+import { getArmedAttackContext } from '../../effects/pre-effects/armed-combat-effects.js'
+import { getGermanRollModes } from '../../dice/roll-mode-labels.js'
+import { resolveTargetActorForDamage } from './shared-dialog-helpers.js'
+
+export { getGermanRollModes } from '../../dice/roll-mode-labels.js'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
+
+/** Apply an armed-damage snapshot to the initiating dialog on this client. */
+export function applyArmedAttackResolutionToDialog({ dialogId, resolutionId, damageFormula } = {}) {
+    const dialog = globalThis.window?._ilarisCombatDialogs?.get(dialogId)
+    if (!dialog) return false
+    if (resolutionId && dialog.armedAttackResolutionId !== resolutionId) return false
+    if (damageFormula) dialog.armedDamageFormula = damageFormula
+    dialog.updateModifierDisplay?.()
+    return true
+}
 
 /**
  * Base class for all combat dialogs in Ilaris.
@@ -52,6 +70,10 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         this.item = item
         this.actor = actor
         this.dialogId = `dialog-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`
+        if (globalThis.window) {
+            window._ilarisCombatDialogs ??= new Map()
+            window._ilarisCombatDialogs.set(this.dialogId, this)
+        }
         this.summary = this.getDefaultSummaryContext()
 
         // Initialize selected actors from Foundry targets after actor/item are set
@@ -60,6 +82,12 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         this.speaker = ChatMessage.getSpeaker({ actor: this.actor })
         this.rollmode = game.settings.get('core', 'messageMode')
         this.fumble_val = 1
+    }
+
+    /** @override */
+    async close(options = {}) {
+        globalThis.window?._ilarisCombatDialogs?.delete(this.dialogId)
+        return super.close(options)
     }
 
     /**
@@ -127,6 +155,7 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
                     tokenId: token.id,
                     actorId: token.actor?.id,
                     actorLink: token.document?.actorLink ?? true,
+                    sceneId: token.document?.parent?.id || canvas.scene?.id || null,
                     name: token.actor?.name || token.name,
                     distance: distance,
                 })
@@ -161,12 +190,22 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         }
 
         // damit wird das template gefüttert
-        const maneuvers = this.item.manoever || []
+        const maneuvers = (this.item.manoever || []).map((maneuver) =>
+            maneuver.inputValue.field === 'NUMBER'
+                ? {
+                      ...maneuver,
+                      inputValue: {
+                          ...maneuver.inputValue,
+                          value: Number(maneuver.inputValue.value) || 0,
+                      },
+                  }
+                : maneuver,
+        )
         return {
             ...context,
             config: CONFIG.ILARIS,
             distance_choice: CONFIG.ILARIS.distance_choice,
-            rollModes: CONFIG.ChatMessage.modes,
+            rollModes: getGermanRollModes(CONFIG.ChatMessage.modes),
             rollmode: this.rollmode,
             trefferzonen: CONFIG.ILARIS.trefferzonen,
             item: this.item,
@@ -176,6 +215,8 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
             checked_schips: '0',
             dialogId: this.dialogId,
             maneuvers,
+            modifierValue: Number(this.item.system.manoever?.mod?.selected) || 0,
+            reactionCountValue: Number(this.item.system.manoever?.rkaz?.selected) || 0,
             selectedActors: this.selectedActors || [],
             useTargetSelection: game.settings.get(
                 ConfigureGameSettingsCategories.Ilaris,
@@ -281,9 +322,14 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
         header.classList.toggle('collapsed')
         grid.classList.toggle('collapsed')
+        header.setAttribute('aria-expanded', String(isCollapsed))
 
         if (toggleText) {
             toggleText.textContent = isCollapsed ? 'Einklappen' : 'Ausklappen'
+        }
+        const toggleLabel = header.querySelector('span')
+        if (toggleLabel) {
+            toggleLabel.textContent = isCollapsed ? 'Manöver verbergen' : 'Manöver anzeigen'
         }
     }
 
@@ -296,11 +342,26 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
      * Combat dialogs render summaries through the dedicated AppV2 summaries part.
      */
     async updateModifierDisplay() {
+        // A debounced input listener may run after an AppV2 dialog has closed.
+        // Do not read or rerender a detached application in that case.
+        if (!this.element) {
+            return
+        }
+
         try {
             // Temporarily parse values to calculate modifiers
-            await this.manoeverAuswaehlen()
+            await this.manoeverAuswaehlen({ notifyErrors: false })
+            if (!this.element) {
+                return
+            }
             await this.updateManoeverMods()
+            if (!this.element) {
+                return
+            }
             await this.updateStatusMods()
+            if (!this.element) {
+                return
+            }
 
             // Get base values (subclass specific)
             const baseValues = this.getBaseValues()
@@ -322,6 +383,9 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
             this.summary = this.getSummaryContext(baseValues, statusMods, nahkampfMods, diceFormula)
             await this.render({ parts: ['summaries'] })
         } catch (error) {
+            if (!this.element) {
+                return
+            }
             console.error('MODIFIER DISPLAY: Fehler beim Update:', error)
             this.summary = this.getErrorSummaryContext()
             await this.render({ parts: ['summaries'] })
@@ -343,6 +407,93 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
             isError: false,
             message: 'Wird berechnet...',
         }
+    }
+
+    /** Resolve semantic effect components for the equipped weapon context. */
+    getIlarisModifierResult(target, armedAttackSnapshot = null) {
+        const attackType = target === 'at' ? this.getIlarisAttackType() : null
+        const armedAttackContext =
+            attackType &&
+            (armedAttackSnapshot ||
+                getArmedAttackContext(this.actor, attackType, this.item?.id || null))
+        return resolveIlarisModifiers({
+            actor: this.actor,
+            phase: IlarisModifierPhase.Roll,
+            target,
+            fertigkeit: this.getIlarisFertigkeitContext(),
+            talent: this.item?.system?.talent || '',
+            situation: [
+                ...this.getIlarisSituationTags(),
+                ...(this.banishmentAgainstSummoned ? ['banishmentAgainstSummoned'] : []),
+            ],
+            itemId: this.item?.id || '',
+            attackType,
+            armedAttackContext,
+        })
+    }
+
+    getIlarisAttackType() {
+        return null
+    }
+
+    /** Start a new attack lifecycle and invalidate stale damage responses. */
+    startArmedAttackResolution() {
+        this.armedDamageFormula = ''
+        this.armedAttackResolutionId = foundry.utils.randomID(16)
+        return this.armedAttackResolutionId
+    }
+
+    getIlarisFertigkeitContext() {
+        const system = this.item?.system || {}
+        if (system.fertigkeit) return system.fertigkeit
+        if (system.fertigkeit_ausgewaehlt && system.fertigkeit_ausgewaehlt !== 'auto') {
+            return system.fertigkeit_ausgewaehlt
+        }
+        return String(system.fertigkeiten || '')
+            .split(',')
+            .map((fertigkeit) => fertigkeit.trim())
+            .filter(Boolean)
+    }
+
+    getIlarisSituationTags() {
+        return []
+    }
+
+    getIlarisModifierRows(result) {
+        return result.selected.map((entry) => ({
+            label: `Ilaris: ${entry.sourceName}`,
+            value: entry.parsed.raw,
+            cssClass: `modifier-item ${entry.parsed.expectedValue >= 0 ? 'positive' : 'negative'}`,
+        }))
+    }
+
+    getIlarisSuppressionContext(result) {
+        if (!result.hasSuppression) return null
+        return {
+            label: 'Unterdrückte Ilaris-Modifikatoren anzeigen',
+            entries: result.suppressed.map((entry) => ({
+                sourceName: entry.sourceName,
+                value: entry.parsed.raw,
+                reason: entry.reason,
+            })),
+        }
+    }
+
+    getIlarisModifierText(result) {
+        return result.selected
+            .map((entry) => `Ilaris – ${entry.sourceName}: ${entry.parsed.raw}`)
+            .join('\n')
+    }
+
+    /** Append a terminal effect-derived damage contribution after maneuvers. */
+    appendIlarisDamageFormula(formula, result = this.getIlarisModifierResult('damage')) {
+        const terms = [formula]
+        if (result.value) terms.push(signed(result.value))
+        for (const diceFormula of result.diceFormulas) {
+            const normalized = diceFormula.replace(/[Ww]/g, 'd')
+            terms.push(/^[+-]/.test(normalized) ? normalized : `+${normalized}`)
+        }
+        return terms.filter(Boolean).join(' ')
     }
 
     getErrorSummaryContext() {
@@ -476,6 +627,10 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
      * Note: Uses getElementById instead of querySelector to support IDs starting with digits.
      */
     async manoeverAuswaehlen() {
+        if (!this.element) {
+            return false
+        }
+
         this.rollmode =
             this.element.querySelector(`#rollMode-${this.dialogId}`)?.value ||
             game.settings.get('core', 'messageMode')
@@ -485,6 +640,8 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
             const element = document.getElementById(elementId)
             if (manoever.inputValue.field == 'CHECKBOX') {
                 manoever.inputValue.value = element?.checked || false
+            } else if (manoever.inputValue.field === 'NUMBER') {
+                manoever.inputValue.value = Number(element?.value) || 0
             } else {
                 manoever.inputValue.value = element?.value || false
             }
@@ -512,18 +669,21 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
             return
         const dialog = new TargetSelectionDialog(this.actor, (selectedActors) => {
             this.selectedActors = selectedActors
+            this.magicResistanceChallenge = null
             callIlarisHookAllWithGlobalMirror(
                 'Ilaris.targetSelectionComplete',
                 this,
                 this.selectedActors,
             )
-            this.updateSelectedActorsDisplay()
+            if (this._isAutomaticMagicResistance?.()) this.render()
+            else this.updateSelectedActorsDisplay()
         })
         dialog.render(true)
     }
 
     updateSelectedActorsDisplay() {
         // Update the target display DOM directly without full re-render (preserves form state)
+        if (!this.element) return
         const container = this.element.querySelector('.selected-actors-list')
         if (!container) return
 
@@ -544,6 +704,7 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     _updateSchipsStern() {
+        if (!this.element) return
         const schipsOption =
             Number(
                 this.element.querySelector(`input[name="schips-${this.dialogId}"]:checked`)?.value,
@@ -559,6 +720,9 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
      * Get dice formula based on schips selection.
      */
     getDiceFormula(xd20_choice = 1) {
+        if (!this.element) {
+            return `${xd20_choice}d20${xd20_choice == 1 ? '' : 'dl1dh1'}`
+        }
         let schipsOption =
             Number(
                 this.element.querySelector(`input[name="schips-${this.dialogId}"]:checked`)?.value,
@@ -679,6 +843,7 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
      * @param {'melee'|'ranged'} attackType - The type of attack.
      */
     async handleTargetSelection(rollResult, attackType) {
+        this.lastAttackMessageId = ''
         // Check if target selection feature is enabled
         const useTargetSelection = game.settings.get(
             ConfigureGameSettingsCategories.Ilaris,
@@ -714,12 +879,32 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
                 rollResult.templatePath,
                 templateData,
             )
-            await rollResult.roll.toMessage({
+            const targetActorUuids = this.selectedActors
+                .map((target) => resolveTargetActorForDamage(target).targetActor?.uuid)
+                .filter(Boolean)
+            const gmRecipients = game.users
+                .filter((user) => user.active && user.isGM)
+                .map((user) => user.id)
+            const attackMessage = await rollResult.roll.toMessage({
                 speaker: this.speaker,
                 flavor: html_roll,
                 blind: true,
-                whisper: [game.user.id],
+                whisper: Array.from(new Set([game.user.id, ...gmRecipients])),
+                ...(attackType === 'melee'
+                    ? {
+                          flags: {
+                              Ilaris: {
+                                  attackResolution: {
+                                      actorUuid: this.actor.uuid,
+                                      itemUuid: this.item.uuid,
+                                      targetActorUuids,
+                                  },
+                              },
+                          },
+                      }
+                    : {}),
             })
+            if (attackType === 'melee') this.lastAttackMessageId = attackMessage?.id || ''
         } else {
             await postRollToChat(rollResult, this.speaker, this.rollmode)
         }

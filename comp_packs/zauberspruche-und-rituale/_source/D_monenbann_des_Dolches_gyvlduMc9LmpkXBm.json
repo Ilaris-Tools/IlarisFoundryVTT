@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Antimagie, Dolchzauber",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du ziehst mit deinem Ritualgegenstand einen Kreis von maximal 8 Schritt Radius. Dämonen können diese Linie nicht übertreten, wenn ihre Beschwörungsschwierigkeit maximal 20 beträgt.",
+    "text": "Du ziehst mit deinem Ritualgegenstand einen Kreis von maximal 8 Schritt Radius. Dämonen können diese Linie nicht übertreten, wenn ihre Beschwörungsschwierigkeit maximal 20 beträgt.\n\nAutomatisierung: Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Dämonen bis Beschwörungsschwierigkeit 20 am Übertreten hindern; die um 4 je Mächtige-Stufe erhöhte Grenze prüfen.",
     "maechtig": "Erhöht die Beschwörungsschwierigkeit um 4.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,29 @@
     "kosten": "8 AsP",
     "erlernen": "Dru 18",
     "pw": 0,
-    "gruppe": 1
+    "gruppe": 1,
+    "zone": {
+      "shape": "circle",
+      "distance": 8,
+      "placement": {
+        "anchor": "free",
+        "range": 0,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 960,
+        "originalValue": 960
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Abu al'Mada, Magie, Magiebann",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du ignorierst bei allen auf dich gewirkten, schädlichen Zaubern zwei Stufen Mächtige Magie. Schädliche Zauber ohne Mächtige Magie haben auf dich keine Wirkung.",
+    "text": "Du ignorierst bei allen auf dich gewirkten, schädlichen Zaubern zwei Stufen Mächtige Magie. Schädliche Zauber ohne Mächtige Magie haben auf dich keine Wirkung.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Ignorieren von zwei Mächtige-Magie-Stufen schädlicher Zauber und Wirkungslosigkeit unmächtiger Schadenszauber; Mächtige-Wirkung: Du ignorierst eine weitere Stufe Mächtige Magie.",
     "maechtig": "Du ignorierst eine weitere Stufe Mächtige Magie.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Pra 14; Hes 16; Phe 18",
     "pw": 0,
-    "gruppe": 30
+    "gruppe": 30,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss, Illusion",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Zufällige Beobachter bemerken dich nicht und Umstehende verlieren das Interesse. Wenn jemand allein mit dir ist oder sich konzentriert, muss ihm eine Konterprobe (Wachsamkeit, 16) gelingen, um dich bewusst wahrzunehmen. Erlaubt Aufrechterhalten.",
+    "text": "Zufällige Beobachter bemerken dich nicht und Umstehende verlieren das Interesse. Wenn jemand allein mit dir ist oder sich konzentriert, muss ihm eine Konterprobe (Wachsamkeit, 16) gelingen, um dich bewusst wahrzunehmen. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Sichtbarer Marker bei dir für 16 Minuten. Manuell: Wahrnehmung durch Beobachter und Wachsamkeit-16-Konterproben; Aufrechterhalten.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Srl 16; Mag 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 256,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

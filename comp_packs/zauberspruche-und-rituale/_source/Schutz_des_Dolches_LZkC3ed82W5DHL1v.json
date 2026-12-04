@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Dolchzauber, Umwelt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dir steht die Natur schützend zur Seite. Du schwimmst leichter auf Wasser, Schnee bildet wärmende Höhlen und du findest überall Verstecke. Verbergen, Schwimmen,\nÜberleben oder andere mit der Natur zusammenhängende Proben sind um +4 erleichtert.",
+    "text": "Dir steht die Natur schützend zur Seite. Du schwimmst leichter auf Wasser, Schnee bildet wärmende Höhlen und du findest überall Verstecke. Verbergen, Schwimmen,\nÜberleben oder andere mit der Natur zusammenhängende Proben sind um +4 erleichtert.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: +4 auf naturbezogene Proben, insbesondere Verbergen, Schwimmen und Überleben; Mächtige-Wirkung: Der Bonus steigt um +2.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Geo 14; Dru 18",
     "pw": 0,
-    "gruppe": 1
+    "gruppe": 1,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

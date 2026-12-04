@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Illusion",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erzeugst einen kunterbunten Funkenschwarm in einfachen geometrischen Formen deiner Wahl, der eine Person umgibt. Er ist offensichtlich als Illusion (Sicht) erkennbar.",
+    "text": "Du erzeugst einen kunterbunten Funkenschwarm in einfachen geometrischen Formen deiner Wahl, der eine Person umgibt. Er ist offensichtlich als Illusion (Sicht) erkennbar.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Funkenschwarm, Beeinflussungsbonus, Angriffsmalus und Ausschluss gezielter Schläge der Modifikationen bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Subtiles Leuchten (–4, 4 AsP; alle Proben des Ziels auf Beeinflussung sind um +2 erleichtert.)\nLeuchtender Panzer (–4, 4 AsP; AT auf das Ziel sind um –2 erschwert, gezielte Schläge unmöglich.)",
@@ -16,7 +16,19 @@
     "kosten": "1 AsP",
     "erlernen": "Srl 12; Mag 14; Sch 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -1,12 +1,17 @@
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { classifyUIRuntimeDiagnostics } from '../../shared/ui-diagnostics'
 
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
     clearChatLog,
+    closeOpenApplications,
+    createE2ESession,
     foundryConfig,
     loginAndJoinWorld,
     openActorSheet,
+    openChatSidebar,
     openMeleeAttackDialogForWeapon,
     restoreActorFromDefaultSnapshot,
 } from '../../shared/fixtures/foundry'
@@ -38,10 +43,335 @@ const DICE_COMBINATIONS = [
 ] as const
 
 test.describe('E2E-006 Fertigkeit Wuerfeldialog Profan', () => {
-    test('Fertigkeiten-Tab, erste Fertigkeit oeffnen, alle Wuerfelkombinationen pruefen', async ({
-        page,
-    }) => {
-        await loginAndJoinWorld(page, foundryConfig)
+    let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
+
+    test.beforeAll(async ({ browser }) => {
+        session = await createE2ESession(browser)
+    })
+
+    test.afterAll(async () => {
+        await session?.close()
+    })
+
+    test.afterEach(async () => {
+        await clearChatLog(session!.page)
+    })
+
+    test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
+        await closeOpenApplications(session!.page).catch(() => {})
+    })
+
+    test('Talentwahl beendet die Warnung und übermittelt Hohe Qualität genau einmal', async ({}, testInfo) => {
+        const page = session!.page
+        const diagnostics: string[] = []
+        const onConsole = (message: import('@playwright/test').ConsoleMessage) => {
+            if (['warning', 'error'].includes(message.type())) diagnostics.push(message.text())
+        }
+        const onPageError = (error: Error) => diagnostics.push(error.message)
+        page.on('console', onConsole)
+        page.on('pageerror', onPageError)
+        const messageIdsBefore = await page.evaluate(() =>
+            game.messages.contents.map((message: any) => message.id),
+        )
+        try {
+            const skill = await page.evaluate(() => {
+                const actor = game.actors.getName('HatAlles') as any
+                const data = Object.values(actor.profan.fertigkeiten).find(
+                    (entry: any) => entry.system.talente?.length,
+                ) as any
+                if (!data) throw new Error('HatAlles benötigt eine Fertigkeit mit Talent.')
+                return { name: data.name, pw: data.system.pw, pwt: data.system.pwt }
+            })
+            const sheet = await openActorSheet(page, 'HatAlles')
+            await sheet.locator('nav [data-tab="fertigkeiten"]').click()
+            await sheet
+                .locator('section.tab.fertigkeiten tr.main-row')
+                .filter({ hasText: skill.name })
+                .first()
+                .locator('[data-action="rollable"][data-rolltype="fertigkeit_diag"]')
+                .click()
+            const dialog = page.locator('.application.fertigkeit-dialog').last()
+            await expect(dialog).toBeVisible()
+            const talent = dialog.locator('select[id^="talent-"]')
+            const warning = dialog.locator('.talent-warning')
+            await expect(talent).toHaveValue('-3')
+            await expect(warning).toBeVisible()
+            await talent.selectOption('-2')
+            await expect(warning).toBeHidden()
+            await expect(dialog.locator('.base-value')).toContainText(`Basis PW: ${skill.pw}`)
+            await talent.selectOption('-1')
+            await expect(warning).toBeHidden()
+            await expect(dialog.locator('.base-value')).toContainText(`Basis PW(T): ${skill.pwt}`)
+            const ownedOption = talent.locator('option').filter({ hasText: '· erworben' }).first()
+            await expect(ownedOption).toHaveCount(1)
+            await talent.selectOption((await ownedOption.getAttribute('value'))!)
+            await expect(warning).toBeHidden()
+            await expect(dialog.locator('.base-value')).toContainText(`Basis PW(T): ${skill.pwt}`)
+            const quality = dialog.locator('input[id^="hohequalitaet-"]')
+            await expect(quality).toHaveAttribute('name', 'hoheQualitaet')
+            await quality.fill('2')
+            await dialog.locator('input[name^="xd20-"][value="0"]').check()
+            await expect(
+                dialog.locator('.modifier-item').filter({ hasText: 'Hohe Qualität' }),
+            ).toContainText('-8')
+            await dialog.screenshot({ path: testInfo.outputPath('skill-dialog-quality.png') })
+            await dialog.locator('button[data-action="previewClick"]').click()
+            await openChatSidebar(page)
+            const chat = page.locator('.chat-message').last()
+            await expect(chat).toContainText('Hohe Qualität: 2')
+            const roll = await page.evaluate(() => {
+                const message = game.messages.contents.at(-1)
+                return { formula: message.rolls[0].formula, flavor: message.flavor }
+            })
+            expect(roll.formula).toMatch(/^1d20/)
+            expect(roll.formula.match(/-\s*8/g)).toHaveLength(1)
+            expect(roll.flavor.match(/Hohe Qualität: 2/g)).toHaveLength(1)
+        } finally {
+            await page.evaluate(async (before) => {
+                const ids = game.messages.contents
+                    .filter((message: any) => !before.includes(message.id))
+                    .map((message: any) => message.id)
+                if (ids.length) await foundry.documents.ChatMessage.deleteDocuments(ids)
+            }, messageIdsBefore)
+            page.off('console', onConsole)
+            page.off('pageerror', onPageError)
+        }
+        expect(classifyUIRuntimeDiagnostics(diagnostics).unexpected).toEqual([])
+    })
+
+    test('Nicht erworbenes zugeordnetes Talent nutzt PW und seinen Effektkontext', async ({}, testInfo) => {
+        const page = session!.page
+        const diagnostics: string[] = []
+        const onConsole = (message: import('@playwright/test').ConsoleMessage) => {
+            if (['warning', 'error'].includes(message.type())) diagnostics.push(message.text())
+        }
+        const onPageError = (error: Error) => diagnostics.push(error.message)
+        page.on('console', onConsole)
+        page.on('pageerror', onPageError)
+        let effectId: string | undefined
+        const messageIdsBefore = await page.evaluate(() =>
+            game.messages.contents.map((m: any) => m.id),
+        )
+        try {
+            const fixture = await page.evaluate(async () => {
+                const actor = game.actors.getName('HatAlles') as any
+                const packIds = JSON.parse(game.settings.get('Ilaris', 'talentePacks') || '[]')
+                const entries: any[] = []
+                for (const packId of packIds) {
+                    const pack = game.packs.get(packId)
+                    if (!pack) throw new Error(`Configured talent pack missing: ${packId}`)
+                    entries.push(
+                        ...Array.from(
+                            await pack.getIndex({ fields: ['type', 'system.fertigkeit'] }),
+                        ),
+                    )
+                }
+                const skills = Array.from(actor.profan.fertigkeiten ?? []) as any[]
+                const candidate = entries.find((entry) => {
+                    if (entry.type !== 'talent') return false
+                    const skill = skills.find((item) => item.name === entry.system?.fertigkeit)
+                    return (
+                        skill &&
+                        !(skill.system.talente || []).some((item: any) => item.name === entry.name)
+                    )
+                })
+                if (!candidate)
+                    throw new Error('Need an associated unpurchased talent in the test world')
+                const skill = skills.find((item) => item.name === candidate.system.fertigkeit)
+                return { skill: skill.name, talent: candidate.name, pw: skill.system.pw }
+            })
+            effectId = await page.evaluate(async ({ talent }) => {
+                const actor = game.actors.getName('HatAlles') as any
+                const [effect] = await actor.createEmbeddedDocuments('ActiveEffect', [
+                    {
+                        name: 'E2E Talentkontext',
+                        changes: [],
+                        system: {
+                            ilarisSource: 'uebernatuerlich',
+                            ilarisModifiers: [
+                                {
+                                    phase: 'roll',
+                                    target: 'talent',
+                                    value: '2',
+                                    selector: { talent: [talent] },
+                                },
+                            ],
+                        },
+                        flags: { ilaris: { sourceType: 'uebernatuerlich' } },
+                    },
+                ])
+                return effect.id
+            }, fixture)
+
+            const sheet = await openActorSheet(page, 'HatAlles')
+            await sheet.locator('nav [data-tab="fertigkeiten"]').click()
+            await sheet
+                .locator('section.tab.fertigkeiten tr.main-row')
+                .filter({ hasText: fixture.skill })
+                .first()
+                .locator('[data-action="rollable"][data-rolltype="fertigkeit_diag"]')
+                .click()
+            const dialog = page.locator('.application.fertigkeit-dialog').last()
+            await expect(dialog).toBeVisible()
+            const select = dialog.locator('select[id^="talent-"]')
+            const option = select
+                .locator('option')
+                .filter({ hasText: `${fixture.talent} · nicht erworben` })
+            await expect(option).toHaveCount(1)
+            await select.selectOption('-2')
+            await expect(dialog.locator('.base-value')).toContainText(`Basis PW: ${fixture.pw}`)
+            await expect(dialog).not.toContainText('Ilaris: E2E Talentkontext')
+            await select.selectOption((await option.getAttribute('value'))!)
+            await expect(dialog.locator('.base-value')).toContainText(`Basis PW: ${fixture.pw}`)
+            await expect(dialog).toContainText('Ilaris: E2E Talentkontext')
+            await dialog.screenshot({
+                path: testInfo.outputPath('skill-dialog-unpurchased-talent.png'),
+            })
+            await dialog.locator('button[data-action="previewClick"]').click()
+            await openChatSidebar(page)
+            await expect(page.locator('.chat-message').last()).toContainText(fixture.talent)
+            await expect(page.locator('.chat-message').last()).toContainText('E2E Talentkontext')
+            const lastRoll = await page.evaluate(
+                () => game.messages.contents.at(-1)?.rolls?.[0]?.formula,
+            )
+            expect(lastRoll).toContain(String(fixture.pw))
+        } finally {
+            await page.evaluate(
+                async ({ effectId, messageIdsBefore }) => {
+                    const actor = game.actors.getName('HatAlles') as any
+                    if (effectId && actor.effects.get(effectId)) {
+                        await actor.deleteEmbeddedDocuments('ActiveEffect', [effectId])
+                    }
+                    const ids = game.messages.contents
+                        .filter((message: any) => !messageIdsBefore.includes(message.id))
+                        .map((message: any) => message.id)
+                    if (ids.length) await foundry.documents.ChatMessage.deleteDocuments(ids)
+                },
+                { effectId, messageIdsBefore },
+            )
+            page.off('console', onConsole)
+            page.off('pageerror', onPageError)
+        }
+        expect(classifyUIRuntimeDiagnostics(diagnostics).unexpected).toEqual([])
+    })
+
+    test('Übernatürliche Probe und Talentprobe vergleichen sich bei Zähigkeit', async ({}, testInfo) => {
+        const page = session!.page
+        const diagnostics: string[] = []
+        const onConsole = (message: import('@playwright/test').ConsoleMessage) => {
+            if (['warning', 'error'].includes(message.type())) diagnostics.push(message.text())
+        }
+        const onPageError = (error: Error) => diagnostics.push(error.message)
+        page.on('console', onConsole)
+        page.on('pageerror', onPageError)
+        let createdIds: string[] = []
+        const messageIdsBefore = await page.evaluate(() =>
+            game.messages.contents.map((message: any) => message.id),
+        )
+        try {
+            createdIds = await page.evaluate(async () => {
+                const actor = game.actors.getName('HatAlles') as any
+                if (
+                    !Object.values(actor?.profan?.fertigkeiten || {}).some(
+                        (item: any) => item.name === 'Selbstbeherrschung',
+                    )
+                ) {
+                    throw new Error('HatAlles needs Selbstbeherrschung for overlap verification')
+                }
+                const modifiers = [
+                    {
+                        name: 'E2E Allgemeine Probe',
+                        target: 'probe',
+                        value: '1',
+                        selector: { fertigkeit: ['Selbstbeherrschung'] },
+                    },
+                    {
+                        name: 'E2E Talentprobe',
+                        target: 'talent',
+                        value: '10',
+                        selector: { talent: ['Zähigkeit'] },
+                    },
+                ]
+                const effects = await actor.createEmbeddedDocuments(
+                    'ActiveEffect',
+                    modifiers.map(({ name, target, value, selector }) => ({
+                        name,
+                        changes: [],
+                        system: {
+                            ilarisSource: 'uebernatuerlich',
+                            ilarisModifiers: [
+                                {
+                                    phase: 'roll',
+                                    target,
+                                    value,
+                                    selector,
+                                },
+                            ],
+                        },
+                        flags: { ilaris: { sourceType: 'uebernatuerlich' } },
+                    })),
+                )
+                return effects.map((effect: any) => effect.id)
+            })
+
+            const sheet = await openActorSheet(page, 'HatAlles')
+            await sheet.locator('nav [data-tab="fertigkeiten"]').click()
+            await sheet
+                .locator('section.tab.fertigkeiten tr.main-row')
+                .filter({ hasText: 'Selbstbeherrschung' })
+                .first()
+                .locator('[data-action="rollable"][data-rolltype="fertigkeit_diag"]')
+                .click()
+            const dialog = page.locator('.application.fertigkeit-dialog').last()
+            await expect(dialog).toBeVisible()
+            const talentOption = dialog
+                .locator('select[id^="talent-"] option')
+                .filter({ hasText: 'Zähigkeit' })
+                .first()
+            await expect(talentOption).toHaveCount(1)
+            await dialog
+                .locator('select[id^="talent-"]')
+                .selectOption((await talentOption.getAttribute('value'))!)
+            await expect(
+                dialog.locator('.modifier-item').filter({ hasText: 'Ilaris: E2E Talentprobe' }),
+            ).toContainText('+10')
+            await expect(
+                dialog
+                    .locator('.modifier-item')
+                    .filter({ hasText: 'Ilaris: E2E Allgemeine Probe' }),
+            ).toHaveCount(0)
+            await expect(dialog).toContainText(
+                'Ein stärkerer übernatürlicher Effekt wirkt bereits.',
+            )
+            await dialog.screenshot({ path: testInfo.outputPath('skill-dialog-overlap.png') })
+            await dialog.locator('button[data-action="previewClick"]').click()
+            await openChatSidebar(page)
+            const chat = page.locator('.chat-message').last()
+            await expect(chat).toContainText('E2E Talentprobe')
+        } finally {
+            await page.evaluate(
+                async ({ createdIds, messageIdsBefore }) => {
+                    const actor = game.actors.getName('HatAlles') as any
+                    const existing = createdIds.filter((id) => actor.effects.has(id))
+                    if (existing.length)
+                        await actor.deleteEmbeddedDocuments('ActiveEffect', existing)
+                    const messages = game.messages.contents
+                        .filter((message: any) => !messageIdsBefore.includes(message.id))
+                        .map((message: any) => message.id)
+                    if (messages.length)
+                        await foundry.documents.ChatMessage.deleteDocuments(messages)
+                },
+                { createdIds, messageIdsBefore },
+            )
+            page.off('console', onConsole)
+            page.off('pageerror', onPageError)
+        }
+        expect(classifyUIRuntimeDiagnostics(diagnostics).unexpected).toEqual([])
+    })
+
+    test('Fertigkeiten-Tab, erste Fertigkeit oeffnen, alle Wuerfelkombinationen pruefen', async () => {
+        const page = session!.page
         await clearChatLog(page)
 
         const actorDefaultSnapshot: ActorDefaultSnapshot = await captureActorDefaultSnapshot(
@@ -85,6 +415,18 @@ test.describe('E2E-006 Fertigkeit Wuerfeldialog Profan', () => {
                 )
                 .first()
             await expect(firstFertigkeitRollable).toBeVisible({ timeout: 15000 })
+            const expectedSkillId = await page.evaluate(() => {
+                const actor = game.actors?.getName('HatAlles') as any
+                return actor?.profan?.fertigkeiten?.[0]?.id ?? null
+            })
+            expect(
+                expectedSkillId,
+                'Die erste profane Fertigkeit muss eine Item-ID besitzen',
+            ).toBeTruthy()
+            await expect(firstFertigkeitRollable).toHaveAttribute(
+                'data-fertigkeit',
+                expectedSkillId!,
+            )
             await firstFertigkeitRollable.click()
 
             // Wait for the FertigkeitDialog to open
@@ -226,8 +568,8 @@ test.describe('E2E-006 Fertigkeit Wuerfeldialog Profan', () => {
         }
     })
 
-    test('Würfelmodus übernimmt den im Game Chat gewählten Standard', async ({ page }) => {
-        await loginAndJoinWorld(page, foundryConfig)
+    test('Würfelmodus übernimmt den im Game Chat gewählten Standard', async () => {
+        const page = session!.page
 
         const chatMessageMode = await page.evaluate(() => game.settings.get('core', 'messageMode'))
         expect(

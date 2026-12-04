@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Jagd",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du bittest den Heiligen Mikail um Treffsicherheit für den Schützen. Der nächste Fernkampfangriff ist um +4 erleichtert und ignoriert eine Stufe Deckung des Ziels (S. 46).",
+    "text": "Du bittest den Heiligen Mikail um Treffsicherheit für den Schützen. Der nächste Fernkampfangriff ist um +4 erleichtert und ignoriert eine Stufe Deckung des Ziels (S. 46).\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 8 Initiativphasen. Manuell: +4 auf den nächsten Fernkampfangriff und Ignorieren einer Deckungsstufe; Mächtige-Wirkung: Der Bonus steigt um +2; Modifikationen: Langer Segen.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "Langer Segen (–8, 8 KaP; die Liturgie wirkt auf alle Fernkampfangriffe während der Wirkungsdauer.)",
@@ -16,7 +16,18 @@
     "kosten": "4 KaP",
     "erlernen": "Fir 12, Ifi 14",
     "pw": 0,
-    "gruppe": 27
+    "gruppe": 27,
+    "preEffects": [
+      {
+        "baseDuration": 8,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

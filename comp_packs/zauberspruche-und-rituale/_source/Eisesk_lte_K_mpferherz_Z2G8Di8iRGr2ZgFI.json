@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Ziel empfindet keinerlei Schmerzen mehr. Es erhält den Vorteil Kalte Wut (S. 43). Proben zum Ignorieren von Wundschmerz sind um +4 erleichtert.",
+    "text": "Das Ziel empfindet keinerlei Schmerzen mehr. Es erhält den Vorteil Kalte Wut (S. 43). Proben zum Ignorieren von Wundschmerz sind um +4 erleichtert.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: Schmerzfreiheit, Kalte Wut und +4 beim Ignorieren von Wundschmerz; Mächtige-Wirkung: Der Bonus steigt um +2.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Ach, Elf 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

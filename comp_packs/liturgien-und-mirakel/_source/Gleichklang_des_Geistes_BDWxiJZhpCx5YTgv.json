@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Friede, Harmonie, Heilung, Wind und Wogen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erhältst einen Einblick in die Gefühle deines Gegenübers.",
+    "text": "Du erhältst einen Einblick in die Gefühle deines Gegenübers.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Einblick in die Gefühle des Gegenübers bleibt manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "1 KaP",
     "erlernen": "Swa 8; Eff, Rah, Tsa 12, Per 14",
     "pw": 0,
-    "gruppe": 26
+    "gruppe": 26,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

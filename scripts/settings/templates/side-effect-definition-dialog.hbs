@@ -1,0 +1,22 @@
+<div class="form-group">
+    <label for="side-effect-id">Key</label>
+    <input id="side-effect-id" name="id" value="{{definition.id}}" {{#if existing}}readonly{{/if}} required autofocus />
+    <p class="hint">Nur Kleinbuchstaben, Zahlen und Unterstrich; keine Leerzeichen. Nach dem Anlegen bleibt der Key fest.</p>
+</div>
+<div class="form-group">
+    <label for="side-effect-label">Anzeigename</label>
+    <input id="side-effect-label" name="label" value="{{definition.label}}" required />
+</div>
+<div class="form-group">
+    <label for="side-effect-behavior">Regelwirkung</label>
+    <select id="side-effect-behavior" name="behaviorKind" required>
+        {{#each behaviorOptions}}<option value="{{value}}" {{#if (ifEq value ../definition.behaviorKind)}}selected{{/if}}>{{label}}</option>{{/each}}
+    </select>
+    <p class="hint">Es stehen nur die sechs bereits umgesetzten Wirkungen zur Auswahl.</p>
+</div>
+<div class="form-group">
+    <label for="side-effect-attribute">Standard-Prüfattribut</label>
+    <select id="side-effect-attribute" name="attribute" required>
+        {{#each attributeOptions}}<option value="{{value}}" {{#if (ifEq value ../definition.attribute)}}selected{{/if}}>{{label}}</option>{{/each}}
+    </select>
+</div>

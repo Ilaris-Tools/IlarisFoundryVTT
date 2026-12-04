@@ -6,6 +6,7 @@ import {
     loginAndJoinWorld,
     openActorSheet,
 } from '../../shared/fixtures/foundry'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 type ImportedCreature = {
     actorId: string
@@ -279,10 +280,17 @@ test.describe('E2E-024 Kreaturen-Kompendium Belastungstest', () => {
     let importedCreatures: ImportedCreature[] = []
 
     test.afterEach(async ({ page }) => {
-        if (importedCreatures.length > 0) {
-            await cleanupImportedCreatures(page, importedCreatures)
-            importedCreatures = []
-        }
+        await runE2ECleanups([
+            {
+                name: 'imported creature Actors and Tokens',
+                run: async () => {
+                    if (importedCreatures.length === 0) return
+                    await cleanupImportedCreatures(page, importedCreatures)
+                    importedCreatures = []
+                },
+            },
+            { name: 'chat log', run: () => clearChatLog(page) },
+        ])
     })
 
     test('3 Kreaturen importieren, auf Szene platzieren, je 2 Wuerfelaktionen und Sheet-Edits validieren', async ({

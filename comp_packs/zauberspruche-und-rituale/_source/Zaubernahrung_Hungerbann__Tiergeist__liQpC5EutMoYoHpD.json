@@ -6,7 +6,7 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Für einen Tag spürst du keinerlei Hunger und die Kraft des Zaubers ernährt dich. Du musst spätestens vor vier Tagen echtes Essen zu dir genommen haben.",
+    "text": "Für einen Tag spürst du keinerlei Hunger und die Kraft des Zaubers ernährt dich. Du musst spätestens vor vier Tagen echtes Essen zu dir genommen haben.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Ernährung ohne Hunger, Frist der letzten Mahlzeit samt Mächtiger Magie und Durstbann bleiben manuell.",
     "maechtig": "Die letzte echte Mahlzeit kann bis zu zwei Tage länger her sein.",
     "schwierigkeit": "12",
     "modifikationen": "Durstbann (–4, 8 AsP; auch jeglicher Durst wird vom Zauber gestillt.)",
@@ -17,7 +17,19 @@
     "kosten": "4 AsP",
     "erlernen": "Elf 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 23040,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die GS deines Zieles erhöht sich um +4 und alle AT und VT sind um +2 erleichtert, Ausweichen um weitere +2.",
+    "text": "Die GS deines Zieles erhöht sich um +4 und alle AT und VT sind um +2 erleichtert, Ausweichen um weitere +2.\n\nAutomatisierung: GS, AT und VT werden erhöht. Die zusätzlichen +2 auf Ausweichen werden manuell berücksichtigt.",
     "maechtig": "Die GS steigt um weitere +2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -21,39 +21,40 @@
       {
         "baseDuration": 16,
         "instant": false,
-        "changes": [
+        "changes": [],
+        "ilarisModifiers": [
           {
-            "key": "system.abgeleitete.gs",
-            "type": "add",
+            "phase": "prepare",
+            "target": "gs",
             "value": "4",
+            "comparisonValue": "",
+            "selector": {},
             "amplifiedByMaechtigeMagie": true,
             "maechtigBonus": "+2",
-            "damageType": "PROFAN",
             "diminishedValue": "",
-            "diminishedMaechtigBonus": "",
-            "priority": null
+            "diminishedMaechtigBonus": ""
           },
           {
-            "key": "system.modifikatoren.nahkampfmod",
-            "type": "add",
+            "phase": "roll",
+            "target": "at",
             "value": "2",
+            "comparisonValue": "",
+            "selector": {},
             "amplifiedByMaechtigeMagie": false,
             "maechtigBonus": "",
-            "damageType": "PROFAN",
             "diminishedValue": "",
-            "diminishedMaechtigBonus": "",
-            "priority": null
+            "diminishedMaechtigBonus": ""
           },
           {
-            "key": "system.modifikatoren.verteidigungmod",
-            "type": "add",
+            "phase": "roll",
+            "target": "vt",
             "value": "2",
+            "comparisonValue": "",
+            "selector": {},
             "amplifiedByMaechtigeMagie": false,
             "maechtigBonus": "",
-            "damageType": "PROFAN",
             "diminishedValue": "",
-            "diminishedMaechtigBonus": "",
-            "priority": null
+            "diminishedMaechtigBonus": ""
           }
         ],
         "avoidTest": {

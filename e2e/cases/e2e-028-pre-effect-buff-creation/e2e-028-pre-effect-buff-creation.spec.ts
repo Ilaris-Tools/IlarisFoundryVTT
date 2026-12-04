@@ -16,29 +16,55 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { assertE2EBaseline } from '../../shared/baseline'
+import { runE2ECleanups } from '../../shared/isolation.js'
 import {
     ActorDefaultSnapshot,
     captureActorDefaultSnapshot,
+    captureDiceRandomUniform,
     clearChatLog,
-    foundryConfig,
+    closeOpenApplications,
+    createE2ESession,
     enableTargetSelectionForTest,
-    loginAndJoinWorld,
     openActorSheet,
     openSpellDialog,
     restoreActorFromDefaultSnapshot,
+    restoreDiceRandomUniform,
     restoreFoundrySetting,
+    setFoundrySettingForTest,
 } from '../../shared/fixtures/foundry'
 
 const ACTOR_NAME = 'HatAlles'
 const SPELL_NAME = 'Axxeleratus'
 
 test.describe('E2E-028 · Pre-Effect Buff ActiveEffect Creation', () => {
-    let snapshot: ActorDefaultSnapshot
-    let targetSelectionSetting: import('../../shared/fixtures/foundry').FoundrySettingSnapshot
-    let initialEffectIds: string[]
+    let snapshot: ActorDefaultSnapshot | undefined
+    let targetSelectionSetting:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
+    let supernaturalStackingSetting:
+        | import('../../shared/fixtures/foundry').FoundrySettingSnapshot
+        | undefined
+    let initialEffectIds: string[] | undefined
+    let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
 
-    test.beforeEach(async ({ page }) => {
-        await loginAndJoinWorld(page, foundryConfig)
+    test.beforeAll(async ({ browser }) => {
+        session = await createE2ESession(browser)
+    })
+
+    test.afterAll(() => {
+        session?.close()
+    })
+
+    test.beforeEach(async () => {
+        await assertE2EBaseline(session!.page)
+        const page = session!.page
+        snapshot = undefined
+        targetSelectionSetting = undefined
+        initialEffectIds = undefined
+        supernaturalStackingSetting = undefined
+        await captureDiceRandomUniform(page)
+        await closeOpenApplications(page).catch(() => {})
         targetSelectionSetting = await enableTargetSelectionForTest(page)
         snapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
         initialEffectIds = await page.evaluate(
@@ -61,32 +87,56 @@ test.describe('E2E-028 · Pre-Effect Buff ActiveEffect Creation', () => {
         await clearChatLog(page)
     })
 
-    test.afterEach(async ({ page }) => {
-        await page
-            .evaluate(() => {
-                delete CONFIG.Dice.randomUniform
-            })
-            .catch(() => {})
-        await restoreActorFromDefaultSnapshot(page, snapshot).catch(() => {})
-        await page
-            .evaluate(
-                async ({ name, effectIds }) => {
-                    const actor = game.actors.getName(name)
-                    const createdEffectIds = Array.from(actor?.effects ?? [])
-                        .filter((effect: any) => !effectIds.includes(effect.id))
-                        .map((effect: any) => effect.id)
-                    if (createdEffectIds.length > 0) {
-                        await actor?.deleteEmbeddedDocuments('ActiveEffect', createdEffectIds)
-                    }
-                },
-                { name: ACTOR_NAME, effectIds: initialEffectIds },
-            )
-            .catch(() => {})
-        await restoreFoundrySetting(page, targetSelectionSetting).catch(() => {})
-        await clearChatLog(page).catch(() => {})
+    test.afterEach(async () => {
+        const page = session!.page
+        await runE2ECleanups([
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            {
+                name: 'restore actor',
+                run: () =>
+                    snapshot ? restoreActorFromDefaultSnapshot(page, snapshot) : Promise.resolve(),
+            },
+            {
+                name: 'remove test effects',
+                run: () =>
+                    initialEffectIds
+                        ? page.evaluate(
+                              async ({ name, effectIds }) => {
+                                  const actor = game.actors.getName(name)
+                                  const createdEffectIds = Array.from(actor?.effects ?? [])
+                                      .filter((effect: any) => !effectIds.includes(effect.id))
+                                      .map((effect: any) => effect.id)
+                                  if (createdEffectIds.length > 0) {
+                                      await actor?.deleteEmbeddedDocuments(
+                                          'ActiveEffect',
+                                          createdEffectIds,
+                                      )
+                                  }
+                              },
+                              { name: ACTOR_NAME, effectIds: initialEffectIds },
+                          )
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore target selection',
+                run: () =>
+                    targetSelectionSetting
+                        ? restoreFoundrySetting(page, targetSelectionSetting)
+                        : Promise.resolve(),
+            },
+            {
+                name: 'restore stacking setting',
+                run: () =>
+                    supernaturalStackingSetting
+                        ? restoreFoundrySetting(page, supernaturalStackingSetting)
+                        : Promise.resolve(),
+            },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+        ])
     })
 
-    test('Buff spell creates ActiveEffect with correct properties', async ({ page }) => {
+    test('Buff spell creates ActiveEffect with correct properties', async () => {
+        const page = session!.page
         const actorWindow = await openActorSheet(page, ACTOR_NAME)
         await openSpellDialog(actorWindow, SPELL_NAME)
 
@@ -211,8 +261,17 @@ test.describe('E2E-028 · Pre-Effect Buff ActiveEffect Creation', () => {
                     remaining: latest.system?.ilarisTiming?.remaining ?? null,
                     original: latest.system?.ilarisTiming?.originalValue ?? null,
                     changes: (latest._source?.changes ?? latest.changes ?? []).map(normalizeChange),
+                    ilarisSource: latest.system?.ilarisSource ?? null,
+                    ilarisModifiers: latest.system?.ilarisModifiers ?? [],
                     sourceType: latest.flags?.ilaris?.sourceType ?? null,
                     expectedChanges: (source?.changes ?? []).map(normalizeChange),
+                    expectedIlarisModifiers: (source?.ilarisModifiers ?? []).map(
+                        (modifier: any) => ({
+                            phase: modifier.phase,
+                            target: modifier.target,
+                            value: modifier.value,
+                        }),
+                    ),
                     expectedDuration: (source?.baseDuration ?? 0) + 1,
                 }
             },
@@ -222,9 +281,201 @@ test.describe('E2E-028 · Pre-Effect Buff ActiveEffect Creation', () => {
         expect(effectInfo).not.toBeNull()
         expect(effectInfo!.name).toContain(SPELL_NAME)
         expect(effectInfo!.durationType).toBe('ownerTurns')
+        expect(effectInfo!.ilarisSource).toBe('uebernatuerlich')
+        expect(effectInfo!.sourceType).toBe('uebernatuerlich')
         expect(effectInfo!.changes).toEqual(effectInfo!.expectedChanges)
+        expect(effectInfo!.ilarisModifiers).toEqual(
+            expect.arrayContaining(effectInfo!.expectedIlarisModifiers),
+        )
         expect(effectInfo!.turns).toBe(effectInfo!.expectedDuration)
         expect(effectInfo!.remaining).toBe(effectInfo!.expectedDuration)
         expect(effectInfo!.original).toBe(effectInfo!.expectedDuration)
+    })
+
+    test('materializes semantic amplification, keeps native changes, and redirects main attributes', async () => {
+        const page = session!.page
+        const effectData = await page.evaluate(async (actorName) => {
+            const actor = game.actors.getName(actorName)
+            const spell = actor?.items.find((item: any) => item.name?.includes('Axxeleratus'))
+            if (!actor || !spell) throw new Error('Actor or Axxeleratus not found')
+            const existingEffectIds = new Set(actor.effects.map((effect: any) => effect.id))
+
+            const { createActiveEffectFromPreEffect } =
+                await import('/systems/Ilaris/scripts/effects/pre-effects/pre-effects-processor.js')
+            await createActiveEffectFromPreEffect(
+                actor,
+                {
+                    baseDuration: 3,
+                    instant: false,
+                    changes: [
+                        {
+                            key: 'system.attribute.GE.wert',
+                            type: 'add',
+                            value: '1',
+                            amplifiedByMaechtigeMagie: true,
+                            maechtigBonus: '+1',
+                        },
+                        {
+                            key: 'system.modifikatoren.manuellermod',
+                            type: 'add',
+                            value: '2',
+                        },
+                    ],
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'at',
+                            value: '2',
+                            amplifiedByMaechtigeMagie: true,
+                            maechtigBonus: '+1',
+                            diminishedValue: '-2',
+                            diminishedMaechtigBonus: '-1',
+                        },
+                    ],
+                },
+                actor,
+                spell,
+                3,
+                2,
+            )
+
+            const latest = actor.effects.find((effect: any) => !existingEffectIds.has(effect.id))
+            if (!latest) throw new Error('Materialized effect not found')
+            return {
+                changes: Array.from(latest.changes ?? latest._source?.changes ?? []).map(
+                    (change: any) => ({ ...change }),
+                ),
+                ilarisModifiers: Array.from(latest.system?.ilarisModifiers ?? []).map(
+                    (modifier: any) => ({ ...modifier }),
+                ),
+            }
+        }, ACTOR_NAME)
+
+        expect(effectData.changes).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    key: 'system.modifikatoren.manuellermod',
+                    type: 'add',
+                    value: 2,
+                }),
+            ]),
+        )
+        expect(effectData.changes).not.toEqual(
+            expect.arrayContaining([expect.objectContaining({ key: 'system.attribute.GE.wert' })]),
+        )
+        expect(effectData.ilarisModifiers).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ target: 'ge', value: '1+1+1' }),
+                expect.objectContaining({ target: 'at', value: '2+1+1' }),
+            ]),
+        )
+    })
+
+    // Existing actor and setting fixtures are sufficient; no new e2e/shared helper is needed.
+    test('recasts retain in Ilaris mode, replace their whole source in Foundry mode, and resolve semantic MR', async () => {
+        const page = session!.page
+        supernaturalStackingSetting = await setFoundrySettingForTest(
+            page,
+            'Ilaris',
+            'supernaturalEffectStacking',
+            'ilaris',
+        )
+
+        const recastInfo = await page.evaluate(async (actorName) => {
+            const actor = game.actors.getName(actorName)
+            const spell = actor?.items.find((item: any) => item.name?.includes('Axxeleratus'))
+            if (!actor || !spell) throw new Error('Actor or Axxeleratus not found')
+            const { createActiveEffectFromPreEffect } =
+                await import('/systems/Ilaris/scripts/effects/pre-effects/pre-effects-processor.js')
+            const { resolveIlarisModifiers } =
+                await import('/systems/Ilaris/scripts/effects/utils/ilaris-modifier-resolver.js')
+            const preEffect = {
+                instant: false,
+                changes: [],
+                ilarisModifiers: [
+                    {
+                        phase: 'prepare',
+                        target: 'mr',
+                        value: '4',
+                    },
+                ],
+            }
+            const matching = () =>
+                actor.effects.filter(
+                    (effect: any) => effect.flags?.ilaris?.spellUuid === spell.uuid,
+                )
+
+            await createActiveEffectFromPreEffect(
+                actor,
+                preEffect,
+                actor,
+                spell,
+                3,
+                0,
+                0,
+                'ilaris-first',
+            )
+            await createActiveEffectFromPreEffect(
+                actor,
+                preEffect,
+                actor,
+                spell,
+                3,
+                0,
+                0,
+                'ilaris-second',
+            )
+            const ilarisCount = matching().filter(
+                (effect: any) => effect.flags?.ilaris?.preEffectIndex === 0,
+            ).length
+            const ilarisMr = resolveIlarisModifiers({ actor, phase: 'prepare', target: 'mr' }).value
+
+            await game.settings.set('Ilaris', 'supernaturalEffectStacking', 'foundry')
+            await createActiveEffectFromPreEffect(
+                actor,
+                preEffect,
+                actor,
+                spell,
+                4,
+                0,
+                0,
+                'foundry-cast',
+            )
+            await createActiveEffectFromPreEffect(
+                actor,
+                preEffect,
+                actor,
+                spell,
+                4,
+                0,
+                1,
+                'foundry-cast',
+            )
+            const foundryReplacementCount = matching().length
+            const foundryApplicationIds = matching().map(
+                (effect: any) => effect.flags?.ilaris?.applicationId,
+            )
+            const foundryMr = resolveIlarisModifiers({
+                actor,
+                phase: 'prepare',
+                target: 'mr',
+            }).value
+
+            return {
+                ilarisCount,
+                ilarisMr,
+                foundryReplacementCount,
+                foundryApplicationIds,
+                foundryMr,
+            }
+        }, ACTOR_NAME)
+
+        expect(recastInfo).toEqual({
+            ilarisCount: 2,
+            ilarisMr: 4,
+            foundryReplacementCount: 2,
+            foundryApplicationIds: ['foundry-cast', 'foundry-cast'],
+            foundryMr: 8,
+        })
     })
 })

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Ordnung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du nimmst dem Ziel eine von Praios‘ Gaben: Für den Rest der Wirkungsdauer ist das Ziel entweder unfähig zu sehen, sich zu orientieren oder Wahrheit von Lügen zu unterscheiden. Entsprechende Proben sind um –4 erschwert.",
+    "text": "Du nimmst dem Ziel eine von Praios‘ Gaben: Für den Rest der Wirkungsdauer ist das Ziel entweder unfähig zu sehen, sich zu orientieren oder Wahrheit von Lügen zu unterscheiden. Entsprechende Proben sind um –4 erschwert.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: gewählte verlorene Gabe und −4 auf betroffene Proben; Mächtige-Wirkung: Der Malus steigt um –2.",
     "maechtig": "Der Malus steigt um –2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Pra 14",
     "pw": 0,
-    "gruppe": 42
+    "gruppe": 42,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

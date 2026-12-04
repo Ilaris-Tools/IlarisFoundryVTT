@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Humus, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel erhält 2W6+4 Heilpunkte, für jede Überschreitung der WS heilst du eine Wunde.",
+    "text": "Dein Ziel erhält 2W6+4 Heilpunkte, für jede Überschreitung der WS heilst du eine Wunde.\n\nAutomatisierung: Heilpunkte werden sofort in geheilte Wunden umgerechnet; Mächtige Magie wird berücksichtigt. Manuell: Blutung stoppen.",
     "maechtig": "Erhöht die Heilpunkte um 4.",
     "schwierigkeit": "12+Wund-Mod. des Ziels",
     "modifikationen": "Blutung stoppen (Probenschwierigkeit 16, 8 Aktionen; stoppt eine Blutung), Geheime Zutat (–4, Einzelobjekt, Wirkungsdauer 1 Stunde; der Zauber heilt den Esser des verzauberten Gerichts.)",

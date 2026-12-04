@@ -1,0 +1,854 @@
+# Pre-Effect-Beta: Zauber und Liturgien
+
+<!-- Erstellt mit: node utils/generate-pre-effect-beta-coverage.mjs. Grundlage: OpenSpec-Coverage-Ledger und die mitgelieferten Quell-Items. -->
+
+> Stand: 14. Oktober 2026. Diese Liste beschreibt die mitgelieferten Kompendiumseinträge dieses Beta-Branches. Zaubertricks sind nicht enthalten. Jede Variante zählt als eigener Eintrag.
+
+Die Beta prüft und beschreibt **814** Zauber und Liturgien. **7** Einträge sind vollständig abgedeckt, **10** vorhandene Wirkungen wurden geprüft, **282** sind teilweise umgesetzt und **93** setzen nur einen Marker. Die übrigen **422** Einträge haben keine zusätzliche Pre-Effect-Automatisierung. Die Liste unten nennt für jeden Eintrag den tatsächlichen Stand; „teilweise“ bedeutet ausdrücklich nicht, dass die gesamte Regel automatisch abgewickelt wird.
+
+Der Status beschreibt die **Wirkung nach der Zauber- oder Liturgieprobe**. Eine normale Probe und ihre Kosten können auch bei „Manuell“ oder „Zurückgestellt“ im System abgewickelt werden; die anschließende Regelwirkung übernimmt dann die Runde.
+
+Eine kurze Einführung mit Bildern steht im [bebilderten Beta-Leitfaden](pre-effect-beta-guide.md).
+
+## Was die Angaben bedeuten
+
+- **Vollständig (7):** Die geprüfte mechanische Regelwirkung ist umgesetzt.
+- **Bereits umgesetzt und geprüft (10):** Ein vorhandener Effekt wurde gegen die Regel geprüft und beibehalten.
+- **Teilweise (282):** Nur die unter „Automatisierung“ genannte Wirkung läuft in Foundry; der dort genannte Rest bleibt manuell.
+- **Nur Marker (93):** Foundry zeigt Ziel oder Fläche und gegebenenfalls die Dauer. Entscheidungen und erzählerische Folgen übernimmt die Runde.
+- **Manuell (71):** Die erzählerische oder einmalige Wirkung wird am Spieltisch abgewickelt.
+- **Zurückgestellt (269):** Die geprüfte Regel lässt sich mit der aktuellen Beta nicht verlässlich abbilden.
+- **Neue Logik nötig (75):** Die Kernregel erfordert zusätzliche Laufzeitlogik; der Eintrag wurde in diesem Durchgang nicht verändert.
+- **Ohne zusätzlichen Effekt (7):** Für diesen Eintrag ist kein sinnvoller Pre-Effect oder Marker vorgesehen.
+
+## Hausregeln und bestehende Charaktere
+
+Diese Einstufung gilt für die **mitgelieferten** Zauber und Liturgien. Ein gleichnamiger Zauber aus einem Hausregel-Kompendium übernimmt die Automatisierung nicht allein durch seinen Namen. Entscheidend ist die Effektkonfiguration des Items, das der Charakter tatsächlich verwendet. Eigene Varianten können die vorhandenen Pre-Effects übernehmen und anpassen; abweichende Regeln müssen dabei erneut geprüft werden.
+
+Bereits auf Charakteren liegende Items erhalten geänderte Kompendiumsdaten nicht automatisch. Die Aktion **Charakter mit Kompendium synchronisieren** übernimmt Regeltext und Automatisierungsfelder für Zauber, Liturgien und Anrufungen aus ihrem eindeutig zugeordneten Kompendium, während die am Charakter gewählte Fertigkeit, PW und Gruppe erhalten bleiben. Bei mehreren gleichnamigen Einträgen ohne erkennbare Herkunft wird kein Kompendium stillschweigend ausgewählt; importiere das gewünschte Item dann gezielt neu. Der XML-Regelimport erzeugt für Hausregel-Zauber und -Liturgien keine Pre-Effects. Beim Aktualisieren vorhandener Kompendiumseinträge bewahrt er jedoch Foundry-Automatisierung und den Abschnitt **Automatisierung:** im Itemtext. Bei teilweise umgesetzten Einträgen steht dort weiterhin die genaue Grenze.
+
+Zeitlich laufende Effekte und beständige Zonen orientieren sich am Foundry-Encounter. Außerhalb eines Encounters muss die Runde Dauer und Ende selbst verfolgen. Ein Marker erzwingt weder Bewegung noch Handlungssperren oder erzählerische Entscheidungen.
+
+## Vollständige Liste
+
+Die Einträge sind nach Name sortiert. Die Angabe hinter dem Status ist bei **Teilweise** und **Nur Marker** der deutsche `Automatisierung:`-Text aus dem mitgelieferten Item.
+
+### Zauber (553)
+
+- **Abvenenum reine Speise** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Abvenenum reine Speise (Tiergeist)** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Accuratum Zaubernadel** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Adamantium Erzstruktur** — **Teilweise:** Härte, Waffenschaden und RS eigener Waffen und Rüstungen bis 16 Stein werden berechnet. Adamantenquader, Kristallglanz und Zauberklinge bleiben Spielleiterentscheid.
+- **Adlerauge Luchsenohr** — **Teilweise:** Der Bonus auf Sinnenschärfe und Wachsamkeit wirkt automatisch. Die Modifikation Einzelsinn und ihre Einschränkung auf einen Sinn werden manuell verwaltet.
+- **Adlerauge Luchsenohr (Tiergeist)** — **Teilweise:** Der Bonus auf Sinnenschärfe und Wachsamkeit wirkt automatisch. Die Modifikation Einzelsinn und ihre Einschränkung auf einen Sinn werden manuell verwaltet.
+- **Adlerschwinge Wolfsgestalt** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Aeolitus Windgebraus** — **Teilweise:** Zone und Konterprobe werden abgewickelt. Niederwerfen und Zurückstoßen als Tokenbewegung, Konzentration und vorzeitiges Ende von Langer Atem sowie Duft oder Gestank von Winde der anderen Art bleiben manuell.
+- **Aerofugo Vakuum** — **Teilweise:** Die feste Vakuumzone mit 4 Schritt Radius für 4 Initiativephasen wird platziert. Manuell: Flammen erlöschen lassen, 1 Erschöpfung nach jeweils DH\* Phasen bei Lebewesen und 1 Wunde je Phase bei Luftelementaren.
+- **Aerogelo Atemqual** — **Teilweise:** Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Schwimmen statt Gehen und die Erschwernis −8 für Kämpfer in der dichten Luft.
+- **Aeropulvis sanfter Fall** — **Teilweise:** Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: effektive Sturz- und Sprunghöhe halbieren und mit Akrobatik verrechnen.
+- **Aeropulvis sanfter Fall (Tiergeist)** — **Teilweise:** Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: effektive Sturz- und Sprunghöhe halbieren und mit Akrobatik verrechnen.
+- **Allegorische Analyse (passiv)** — **Ohne zusätzlichen Effekt:** Kein zusätzlicher Effekt oder Marker in dieser Beta vorgesehen.
+- **Alpgestalt** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 4 Minuten. Manuell: Angst und Handlungsunfähigkeit des Opfers; Ende bei unterbrochenem Sichtkontakt; Modifikationen: Fremdgestalt.
+- **Analys Arcanstruktur** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Ängste lindern** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Ängste lindern (Tiergeist)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Ängste mehren** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: gewählten Angstauslöser, Furcht-Effekt Stufe 1 und Steigerung bei vorhandener Angst; Mächtige-Wirkung: Der Furcht-Effekt steigt um eine Stufe.
+- **Animatio stummer Diener** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Applicatus Zauberspeicher** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Apport der Keule** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Apport der Kugel** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Apport der Schale** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Apport des Dolches** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Apport des Iama** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Apport des Schuppenbeutels** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Apport des Stabs** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Aquafaxius** — **Teilweise:** Schaden und Ertränken werden abgewickelt. Die Trefferzone bei Gezielter Strahl wird manuell bestimmt.
+- **Aquasphaero** — **Teilweise:** Die Explosion bei Zünden, Wirkungsende oder Konzentrationsverlust wird abgewickelt. Bewegung, Blickkontaktverlust und Vorgegebene Bewegung bleiben manuell.
+- **Arachnea Krabbeltier** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Arcanovi Artefakt** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Archofaxius** — **Teilweise:** Schaden und Niederschmettern werden abgewickelt. Die Trefferzone bei Gezielter Strahl wird manuell bestimmt.
+- **Archosphaero** — **Teilweise:** Die Explosion bei Zünden, Wirkungsende oder Konzentrationsverlust wird abgewickelt. Bewegung, Blickkontaktverlust und Vorgegebene Bewegung bleiben manuell.
+- **Armatrutz** — **Teilweise:** Der allgemeine RS-Bonus wirkt automatisch. Körperschild und die Beschränkung auf eine Trefferzone bleiben manuell.
+- **Armatrutz (Tiergeist)** — **Teilweise:** Der allgemeine RS-Bonus wird angewendet. Die Modifikation „Körperschild“ mit Beschränkung auf eine Trefferzone muss manuell abgewickelt werden.
+- **Arngrimms Höhle** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Astrale Aufladung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Astralspeicher (passiv)** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Atemnot** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Atemnot (Tiergeist)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Attributo** — **Vollständig:** Acht wählbare Attribute: +2 auf die Attributsprobe und +1 auf zugehörige Fertigkeitsproben; Mächtige Magie skaliert beide Boni.
+- **Attributo (Tiergeist)** — **Vollständig:** Acht wählbare Attribute: +2 auf die Attributsprobe und +1 auf zugehörige Fertigkeitsproben; Mächtige Magie skaliert beide Boni.
+- **Aufgeblasen abgehoben** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Aufsteigen, Winddrift, sanftes Absinken sowie Höhenbegrenzung, Fesselballon, Tierballons und Kunstflug bleiben manuell.
+- **Aufmerksamer Wächter** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Aufpeitschender Klang** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Auge des Limbus** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Aura des Stabes (passiv)** — **Ohne zusätzlichen Effekt:** Kein zusätzlicher Effekt oder Marker in dieser Beta vorgesehen.
+- **Aureolus Güldenglanz** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Auris Nasus Oculus** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Axxeleratus Blitzgeschwind** — **Teilweise:** GS, AT und VT werden erhöht. Die zusätzlichen +2 auf Ausweichen werden manuell berücksichtigt.
+- **Axxeleratus Blitzgeschwind (Tiergeist)** — **Teilweise:** GS, AT und VT werden erhöht. Die zusätzlichen +2 auf Ausweichen werden manuell berücksichtigt.
+- **Balsam Salabunde** — **Teilweise:** Die sofortige Wundheilung wird abgewickelt. Blutung stoppen und Sofortige Regeneration bleiben manuell.
+- **Band und Fessel** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 8 Stunden. Manuell: 4-Schritt-Barriere; MU-16-Befreiungsprobe alle zwei Stunden; Ende beim gewaltsamen Hinaustragen.
+- **Bann der Keule (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Bannbaladin** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Die Immunität gegen ungewohnte Umgebung, die Einstufung des Vorhabens durch Mächtige Magie im Rededuell und die Modifikation Gemeinsame Erinnerung werden manuell berücksichtigt.
+- **Bannschwert** — **Teilweise:** Eine ausgewählte eigene Waffe erhält die Schadensart magisch und +2 auf Bannungsangriffe gegen beschworene Wesenheiten; die Reichweite aus Mächtiger Magie wird bei der Auswahl berücksichtigt. Fremde Waffen und Voraussetzungen des Objektrituals werden manuell geprüft.
+- **Bärenruhe Winterschlaf** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 1 Tag. Manuell: Tiefschlaf, fehlender Nahrungs- und Wasserbedarf, Schutz vor Giften, Krankheiten und Kälte sowie ausbleibende Regeneration; Modifikationen: Der lange Schlaf.
+- **Bärenruhe Winterschlaf (Tiergeist)** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 1 Tag. Manuell: Tiefschlaf, fehlender Nahrungs- und Wasserbedarf, Schutz vor Giften, Krankheiten und Kälte sowie ausbleibende Regeneration; Modifikationen: Der lange Schlaf.
+- **Beute!** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: aggressives Tierverhalten, −4 beim Umgang mit Nutztieren und +1 TP von Raubtieren; Mächtige-Wirkung: Der Malus steigt um –2, die TP um +1.
+- **Bildergalerie** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Bilderspiel** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Bindung der Kugel** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Bindung der Schale** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Bindung des Dolches** — **Teilweise:** Die ausgewählte eigene Nahkampfwaffe verursacht magischen Schaden. Die Beschränkung auf Dolch oder Sichel, Unzerbrechlichkeit und die Voraussetzung für weitere Talente sind manuell zu prüfen.
+- **Bindung des Iama** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Bindung des Ringes** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Bindung des Schuppenbeutels** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Bindung des Stabs** — **Teilweise:** Die ausgewählte eigene Nahkampfwaffe verursacht magischen Schaden. Die Beschränkung auf den Ritualstab, Unzerbrechlichkeit und die Voraussetzung für weitere Talente sind manuell zu prüfen.
+- **Bindung des Vertrauten** — **Teilweise:** Sichtbarer Marker auf dem Vertrautentier. Manuell: Vertrautenzauber, Sprachverständnis und Telepathie des Tieres; Ende des Markers.
+- **Bindungspartner finden** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Blendwerk** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Blick aufs Wesen** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Blick aufs Wesen (Tiergeist)** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Blick durch fremde Augen** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Geteilte Sicht, Voraussetzungen der Zielkenntnis, weitere Sinne, Fremder Zauber und Mächtige Magie bleiben manuell.
+- **Blick in die Gedanken** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: Gedankenbilder, Willenskraft-20-Täuschung und den verbesserten Einblick durch Mächtige Liturgie; Modifikationen: Kampfsinn, Traumreise, Verhandlungssinn.
+- **Blick in die Vergangenheit** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Blick in Liskas Augen** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Prophezeien, Erschöpfungsfreiheit, +4 bei vorhandener Gabe und Probenersatz durch Geister rufen.
+- **Blick ins Geisterreich** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Magische Wahrnehmung, Analysegrad samt Mächtiger Magie, Strukturanalyse, ihr Erschöpfungspunkt und Orientierung im Limbus bleiben manuell.
+- **Blitz dich find** — **Bereits umgesetzt und geprüft:** Alle Proben des Ziels −2, je Mächtige-Stufe weitere −1, für vier eigene Initiativephasen; Blindheit ist als Effekt benannt.
+- **Blut des (Tieres)** — **Teilweise:** Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: MU-16-Konterproben der Beobachter und Schreckgestalt II.
+- **Blut des Dolches (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Blutgeist aufnehmen** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Blutsbund** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Böser Blick** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 1 Stunde. Manuell: Furcht-Effekt Stufe 2; Mächtige-Wirkung: Der Furcht-Effekt steigt um eine Stufe.
+- **Brazoraghs Hieb** — **Teilweise:** Die ausgewählte eigene Nahkampfwaffe gilt als magisch; Mächtige Magie erhöht ihren Waffenschaden um je 1. Manuell: Niederwerfen bei einem Treffer und die Bindung an eine fremde Waffe.
+- **Brenne toter Stoff!** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Brennglas und Prisma** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Caldofrigo heiß und kalt** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Chamaelioni Mimikry** — **Teilweise:** Sichtbarer Marker bei dir für 4 Minuten. Manuell: Tarnung nur bei Stillstand, +4 Heimlichkeit und Aufrechterhalten; Mächtige-Wirkung: Der Bonus steigt um +2; Modifikationen: Tarnung, Dinge Tarnen, Andere Tarnen.
+- **Chimaeroform Hybridgestalt** — **Teilweise:** Eine Chimären-Kreatur wird ausgewählt und als Token beschworen. Manuell: Komponenten der Chimäre, möglicher Dämonenanteil, Kontrolle und die Stunde bis zur Einsatzfähigkeit.
+- **Chronoklassis Urfossil** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Chrononautos Zeitenfahrt** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Chymische Hochzeit (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Claudibus Clavistibor** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Corpofesso Gliederschmerz** — **Teilweise:** Berechtigte Encounter-Phasen werden gegen das aktuelle DH\*-Intervall gezählt. Manuell: Außerhalb eines Encounters einen Kampf eröffnen; Anstrengung und Erschöpfung außerhalb des Encounters am Tisch beurteilen.
+- **Corpofrigo Kälteschock** — **Bereits umgesetzt und geprüft:** Geschwindigkeit und bewegungsbezogene Athletikproben erhalten den vorgesehenen Malus samt Mächtige-Skalierung.
+- **Cryptographo Zauberschrift** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Custodosigil Diebesbann** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Dämon der Keule (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Dämonenbann** — **Teilweise:** Die Form Magie unterdrücken platziert eine Fertigkeitszone mit dem Probenmalus aus Mächtiger Magie. Manuell: Gegenzauber, Zauber aufheben und Wesenheit bannen mit Zielwahl, Konterprobe, Kosten und Ergebnis.
+- **Dämonenbann des Dolches** — **Teilweise:** Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Dämonen bis Beschwörungsschwierigkeit 20 am Übertreten hindern; die um 4 je Mächtige-Stufe erhöhte Grenze prüfen.
+- **Delicioso Gaumenschmaus** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Desintegratus Pulverstaub** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Destructibo Arcanitas** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Dichter und Denker** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Reimzwang bei Sprache und Zaubern wird am Spieltisch durchgesetzt.
+- **Dinge aufspüren** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Disharmonischer Klang** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Dunkelheit** — **Teilweise:** Eine feste Zone mit 4 Schritt Radius und die Markierung der Betroffenen bleiben 64 Phasen bestehen. Manuell: Helligkeitsstufe und die bewegte Variante Begleiter.
+- **Duplicatus** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Ecliptifactus Schattenkraft** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Eigene Ängste quälen dich!** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Sinnesverlust, Furcht-Effekt Stufe 1 und mögliche langfristige Nachwirkungen; Mächtige-Wirkung: Du raubst deinem Opfer einen weiteren Sinn und der Furcht-Effekt steigt um eine Stufe.
+- **Eigenschaft wiederherstellen** — **Teilweise:** Die Form Magie unterdrücken platziert eine Fertigkeitszone mit dem Probenmalus aus Mächtiger Magie. Manuell: Gegenzauber, Zauber aufheben und Wesenheit bannen mit Zielwahl, Konterprobe, Kosten und Ergebnis.
+- **Einfluss bannen** — **Teilweise:** Die Form Magie unterdrücken platziert eine Fertigkeitszone mit dem Probenmalus aus Mächtiger Magie. Manuell: Gegenzauber, Zauber aufheben und Wesenheit bannen mit Zielwahl, Konterprobe, Kosten und Ergebnis.
+- **Eins mit der Natur** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: Gefahreninstinkt nur in geeigneter Wildnis, +4 bei vorhandener Gabe und Gebietsausschlüsse; Mächtige-Wirkung: Überleben-Proben sind um +2 erleichtert.
+- **Eins mit der Natur (Tiergeist)** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: Gefahreninstinkt nur in geeigneter Wildnis, +4 bei vorhandener Gabe und Gebietsausschlüsse; Mächtige-Wirkung: Überleben-Proben sind um +2 erleichtert.
+- **Eisenrost und Patina** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Eiseskälte Kämpferherz** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: Schmerzfreiheit, Kalte Wut und +4 beim Ignorieren von Wundschmerz; Mächtige-Wirkung: Der Bonus steigt um +2.
+- **Eiseskälte Kämpferherz (Tiergeist)** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: Schmerzfreiheit, Kalte Wut und +4 beim Ignorieren von Wundschmerz; Mächtige-Wirkung: Der Bonus steigt um +2.
+- **Elementar der Keule (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Elementarbann** — **Teilweise:** Die Form Magie unterdrücken platziert eine Fertigkeitszone mit dem Probenmalus aus Mächtiger Magie. Manuell: Gegenzauber, Zauber aufheben und Wesenheit bannen mit Zielwahl, Konterprobe, Kosten und Ergebnis.
+- **Erinnerung verlasse dich!** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Erinnerungsverlust während und nach der Wirkung wird am Spieltisch abgewickelt.
+- **Erinnerungsmelodie** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Ernte des Dolches** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Erster unter gleichen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Essenzkonzentration** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Ewige Flamme** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Ewige Wegzehrung (passiv)** — **Ohne zusätzlichen Effekt:** Kein zusätzlicher Effekt oder Marker in dieser Beta vorgesehen.
+- **Exposami Lebenskraft** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Exposami Lebenskraft (Tiergeist)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Falkenauge Meisterschuss** — **Teilweise:** Der nächste passende Fernkampfangriff erhält +4 und +2 je Mächtige-Stufe; eine Ladung wird verbraucht. Manuell: Dauerndes Band mit Bonus auf alle Fernkampfangriffe während der Wirkungsdauer.
+- **Falkenauge Meisterschuss (Tiergeist)** — **Teilweise:** Der Bonus auf den nächsten passenden Fernkampfangriff wird angewendet und als verbraucht dargestellt. Die Modifikation „Dauerndes Band“ mit Bonus auf alle Fernkampfangriffe während der Wirkungsdauer muss manuell abgewickelt werden.
+- **Favilludo Funkentanz** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Funkenschwarm, Beeinflussungsbonus, Angriffsmalus und Ausschluss gezielter Schläge der Modifikationen bleiben manuell.
+- **Federleichter Beutel (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Fesselranken** — **Teilweise:** GS 0, −4 auf Proben und der konfigurierte Befreiungsablauf werden angewendet. Manuell: Physisches Festhalten des Tokens und 2W6 TP bei misslungener Befreiung mit Dornenfessel.
+- **Feuer und Eis** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Firnlauf** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Tragfähigkeit von Eis und Schnee, entfallende Erschwernisse und GS-Abzüge sowie Verankerung bleiben manuell.
+- **Firnlauf (Tiergeist)** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Tragfähigkeit von Eis und Schnee, entfallende Erschwernisse und GS-Abzüge sowie Verankerung bleiben manuell.
+- **Flammenschwert** — **Teilweise:** Das Flammenschwert mit skaliertem Waffenschaden wird erschaffen. Manuell: Vorzeitiges Ende beim Loslassen des Stabs und Schwebendes Schwert mit Fernsteuerung, Angriffswert und Konzentration.
+- **Flim Flam Funkel** — **Teilweise:** Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Helligkeitsstufe, Aufrechterhalten, variable Helligkeit, bewegte Kugel, Leuchtturm und Lichtblitz.
+- **Flirrender Funkelglanz** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Fluch der Pestilenz** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Fluch der Verwirrung** — **Teilweise:** Ein fester Kreis mit 2 Schritt Radius und 8 Initiativphasen Dauer wird markiert. Manuell: MR-16-Gegenprobe je Humanoidem, Verwirrung und −2 auf Proben (je Mächtige-Stufe −1) sowie Verdopplung des Radius.
+- **Fluch der Wandlung** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Gestaltwechsel über eine Woche, Gedächtnisverlust, Rückverwandlung und Permanenz bleiben manuell; ein Monat ist als 30 Tage hinterlegt.
+- **Fluch des (Tieres)** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: −2 auf die Werte des gewählten Tieres; Mächtige-Wirkung: Der Malus steigt um –1; Modifikationen: Permanenz.
+- **Fluch des Gewürms** — **Teilweise:** Willenskraft 16 entscheidet zwischen Handlungsunfähig-Marker und −4 auf Proben. Manuell: Die Handlungsunfähigkeit als tatsächliche Aktionssperre durchsetzen.
+- **Fluch des Siechtums** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Fluch des Unglücks** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: um 1 erhöhte Patzerchance; Mächtige-Wirkung: Je zwei Stufen steigern die Chance auf einen Patzer um einen weiteren Punkt; Modifikationen: Permanenz.
+- **Foramen Foraminor** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Foramen Foraminor (Tiergeist)** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Fortifex arkane Wand** — **Teilweise:** Die feste Wand als 2x2 Schritt große Zone für 4 Minuten wird platziert. Manuell: Undurchdringlichkeit nach Gewicht und Mächtiger Magie, tatsächliche Kollision sowie Begleiter und Schimmernder Schild.
+- **Friedenslied** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Frigifaxius** — **Teilweise:** Eisschaden und Erfrieren folgen der Regel der Schadensart. Manuell: Trefferzone bei Gezielter Strahl auswählen.
+- **Frigisphaero** — **Teilweise:** Explosion, Eisschaden, Entfernungsabfall und Konzentrationsabbruch werden abgewickelt. Manuell: Kontrollierte Bewegung, Blickkontaktverlust und Vorgegebene Bewegung.
+- **Fulminictus Donnerkeil** — **Teilweise:** Sofortige 2W6 SP und die Steigerung durch Mächtige Magie werden berechnet. Manuell: Wundschmerzfreiheit sowie Welle des Schmerzes und Welle der Reinigung am Tisch prüfen.
+- **Gardianum Zauberschild** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Gedankenbilder Elfenruf** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Gefunden!** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Richtung und zulässige Größe des gesuchten Gegenstands sowie Fremdbesitz und Hörensagen bleiben manuell.
+- **Geist der Keule** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Geister austreiben** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Geisterbann** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Geisterbann des Dolches** — **Teilweise:** Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Geister am Übertreten der Kreislinie hindern.
+- **Geisterbote** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Geisterklinge** — **Teilweise:** Die ausgewählte eigene Waffe verursacht magischen Schaden. Fremde Waffen, Personalisierung, die zusätzliche Wunde der Namenssigille und Permanenz müssen manuell abgewickelt werden.
+- **Geisterruf** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Geistertausch** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Geistheilung** — **Teilweise:** Heilpunkte werden sofort in geheilte Wunden umgerechnet; Mächtige Magie wird berücksichtigt. Manuell: Siechtum heilen mit Gift- oder Krankheitsstufe.
+- **Geräumiger Schuppenbeutel (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Gesang der Wölfe** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Gespür der Keule** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Gespür des Dolches** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Glacioflumen Fluss aus Eis** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Gletscherwand** — **Teilweise:** Zone, KO 12 beim Betreten und Erfrieren bei Misslingen werden verwaltet. Manuell: Härte, tatsächliche Bewegungssperre und andere Annäherungen als das Betreten.
+- **Granit und Marmor** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Versteinerung, Verlust der Lebewesen-Eigenschaft, Umrechnung von Statuenschäden, Rückverwandlung sowie Statuenträume und Permanenz bleiben manuell; ein Monat ist als 30 Tage hinterlegt.
+- **Große Geistheilung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Große Gier** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Das Verlangen, die Erleichterung durch Charakterschwächen und die Risikobereitschaft durch Mächtige Magie bleiben manuell.
+- **Große Verwirrung** — **Teilweise:** −4 auf KL/IN und −2 auf Fertigkeiten mit KL oder IN (Mächtige-Steigerung eingeschlossen); sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Konzentrationsverlust.
+- **Großer Geisterbann** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **H‘Szints Auge (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Halluzination** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Die Halluzination, Ohnmacht nach scheinbarem Tod, Rücknahme scheinbarer Wunden und Traumbilder bleiben manuell.
+- **Hammer des Magus** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Harmlose Gestalt** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Erscheinungsbild, Sinnesillusion, Grenzen für Kleidung und Gegenstände sowie Aufrechterhalten bleiben manuell.
+- **Harmlose Gestalt (Tiergeist)** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Erscheinungsbild, Sinnesillusion, Grenzen für Kleidung und Gegenstände sowie Aufrechterhalten bleiben manuell.
+- **Hartes schmelze!** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Haselbusch und Ginsterkraut** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Hauch des (Tieres)** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: +2 auf die Werte des gewählten Tieres; Mächtige-Wirkung: Der Bonus steigt um +1.
+- **Hauch des Elements** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Haut des (Tieres)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Heimführung der Herde** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Hellsicht trüben** — **Teilweise:** Die Form Magie unterdrücken platziert eine Fertigkeitszone mit dem Probenmalus aus Mächtiger Magie. Manuell: Gegenzauber, Zauber aufheben und Wesenheit bannen mit Zielwahl, Konterprobe, Kosten und Ergebnis.
+- **Herbeirufung der Luft** — **Teilweise:** Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element wählen, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.
+- **Herbeirufung des Eises** — **Teilweise:** Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element wählen, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.
+- **Herbeirufung des Erzes** — **Teilweise:** Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element wählen, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.
+- **Herbeirufung des Feuers** — **Teilweise:** Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element wählen, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.
+- **Herbeirufung des Humus** — **Teilweise:** Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element wählen, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.
+- **Herbeirufung des Wassers** — **Teilweise:** Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element wählen, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.
+- **Herr der Flammen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Herr über das Tierreich** — **Teilweise:** Sichtbarer Marker auf dem gewählten Tier für 1 Stunde. Manuell: Loyalität und Befehle des Tieres; MU-16-Widerstand bei instinktwidrigen Befehlen; Modifikationen: Herr der Fliegen.
+- **Herzschlag ruhe!** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Hexenblick** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Hexengalle** — **Teilweise:** 2W6 SP und Zähigkeit 16 mit Handlungsunfähig-Marker werden abgewickelt. Manuell: Die tatsächliche Aktionssperre und Drachenspeichel.
+- **Hexenholz** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Hexenknoten** — **Teilweise:** Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: MR-16-Konterprobe, furchteinflößenden Anblick und die Entscheidung über das Durchschreiten der Barriere.
+- **Hexenkrallen** — **Bereits umgesetzt und geprüft:** Eine Handwaffe mit 2W6 Schaden und Mächtige-Skalierung wird beschworen.
+- **Hexenkrallen (Tiergeist)** — **Vollständig:** Eine Handwaffe mit 2W6 Schaden und Mächtige-Skalierung wird beschworen.
+- **Hexenschuss** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 4 Stunden. Manuell: wahlweise −2 auf körperliche oder geistige Tätigkeiten; Mächtige-Wirkung: Der Malus steigt um –1.
+- **Hexenspeichel** — **Teilweise:** Heilpunkte werden sofort in geheilte Wunden umgerechnet; Mächtige Magie wird berücksichtigt. Manuell: Blutung stoppen.
+- **Hilferuf** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Hilfreiche Tatze, rettende Schwinge** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Hilfreiche Tatze, rettende Schwinge (Tiergeist)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Höllenpein zerreiße dich!** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 16 Initiativphasen. Manuell: Handlungsunfähigkeit, 2 Erschöpfung am Ende und vorzeitiges Ende bei Schaden; Mächtige-Wirkung: Das Opfer erleidet einen weiteren Punkt Erschöpfung.
+- **Holterdipolter** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Horriphobus Schreckgestalt** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 1 Stunde. Manuell: Furcht-Effekt Stufe 2; Mächtige-Wirkung: Der Furcht-Effekt steigt um eine Stufe.
+- **Horriphobus Schreckgestalt (Tiergeist)** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 1 Stunde. Manuell: Furcht-Effekt Stufe 2; Mächtige-Wirkung: Der Furcht-Effekt steigt um eine Stufe.
+- **Humofaxius** — **Teilweise:** Humusschaden und Fesseln folgen der Regel der Schadensart. Manuell: Trefferzone bei Gezielter Strahl auswählen.
+- **Humosphaero** — **Teilweise:** Explosion, Humusschaden, Entfernungsabfall und Konzentrationsabbruch werden abgewickelt. Manuell: Kontrollierte Bewegung, Blickkontaktverlust und Vorgegebene Bewegung.
+- **Ignifaxius Flammenstrahl** — **Teilweise:** Feuerschaden und Nachbrennen folgen der Regel der Schadensart. Manuell: Trefferzone bei Gezielter Strahl auswählen.
+- **Ignifugo Feuerbann** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Ignimorpho Feuerform** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Igniplano Flächenbrand** — **Teilweise:** Der Kreis wird platziert; 4W6 Feuerschaden (+2W6 je Mächtige-Stufe) und Nachbrennen werden bei den getroffenen Wesen abgewickelt. Manuell: Brennbare Gegenstände in der Zone in Brand setzen.
+- **Ignisphaero** — **Teilweise:** Explosion, Feuerschaden, Entfernungsabfall und Konzentrationsabbruch werden abgewickelt. Manuell: Kontrollierte Bewegung, Blickkontaktverlust und Vorgegebene Bewegung.
+- **Ignorantia Ungesehen** — **Teilweise:** Sichtbarer Marker bei dir für 16 Minuten. Manuell: Wahrnehmung durch Beobachter und Wachsamkeit-16-Konterproben; Aufrechterhalten.
+- **Illusion auflösen** — **Teilweise:** Die Form Magie unterdrücken platziert eine Fertigkeitszone mit dem Probenmalus aus Mächtiger Magie. Manuell: Gegenzauber, Zauber aufheben und Wesenheit bannen mit Zielwahl, Konterprobe, Kosten und Ergebnis.
+- **Imperavi Handlungszwang** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 8 Stunden oder bis der Befehl erfüllt ist. Manuell: Befehlsausführung, Willenskraft-16-Widerstand und Verbot verschachtelter Befehle; Modifikationen: Sofort, Später, Dauerhafter Diener.
+- **Impersona Maskenbild** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Gesichtsillusion, Zielkenntnis, Mächtige Magie sowie die Modifikationen Mal tarnen und Karikatur bleiben manuell.
+- **Invercano Spiegeltrick** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Invocatio** — **Teilweise:** Eine Dämonen-Kreatur wird ausgewählt und als Token beschworen. Manuell: Beschwörungsvoraussetzungen, Beherrschung und Handlungen des Dämons.
+- **Juckreiz, dämlicher!** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Karnifilo Raserei** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: Kalte Wut, Offensiver Kampfstil, volle Offensive und Angriff auf Verbündete; Mächtige-Wirkung: Die AT steigt um +1.
+- **Katzenaugen** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: eine ignorierte Dunkelheitsstufe, −2 bei grellem Licht und Wirkungslosigkeit in absoluter Dunkelheit; Mächtige-Wirkung: Du ignorierst 2/3 Stufen Dunkelheit.
+- **Katzenaugen (Tiergeist)** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: eine ignorierte Dunkelheitsstufe, −2 bei grellem Licht und Wirkungslosigkeit in absoluter Dunkelheit; Mächtige-Wirkung: Du ignorierst 2/3 Stufen Dunkelheit.
+- **Klarum Purum** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Klickeradomms** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Koboldgeschenk** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Die nur vom Opfer wahrgenommene Gegenstandsillusion und dessen Reaktionen bleiben manuell.
+- **Koboldvision** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Der Blick in die Feenwelt oder entrückte Globulen und die Nähe eines Übergangs bleiben manuell.
+- **Komm Kobold komm** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Kontrolle der Miniatur** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Körper des Blutgeists** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Körperlose Reise** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Krabbelnder Schrecken** — **Teilweise:** Willenskraft 16 entscheidet zwischen Handlungsunfähig-Marker und −4 auf Proben. Manuell: Die tatsächliche Aktionssperre und Objekt verfluchen.
+- **Kraft der Keule** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Kraft des Erzes** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Kraft des Humus** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Kräfte der Natur** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Kraftmagie neutralisieren** — **Teilweise:** Die Form Magie unterdrücken platziert eine Fertigkeitszone mit dem Probenmalus aus Mächtiger Magie. Manuell: Gegenzauber, Zauber aufheben und Wesenheit bannen mit Zielwahl, Konterprobe, Kosten und Ergebnis.
+- **Krähenruf** — **Bereits umgesetzt und geprüft:** Der Krähenschwarm wird mit skalierender WS, AT und TP beschworen.
+- **Krähenruf (Tiergeist)** — **Bereits umgesetzt und geprüft:** Der Krähenschwarm wird mit skalierender WS, AT und TP beschworen.
+- **Kristallbindung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Kristallkraft bündeln (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Krötenkuss** — **Vollständig:** Überreden und Rhetorik −4, Betören −8; Mächtige Magie verstärkt beide Mali für die Wirkungsdauer.
+- **Krötensprung** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Der Verbrauch beim nächsten Sprung, Sprungweite und -höhe, verringerte Sturzhöhe, Mächtige Magie und Krötengang bleiben manuell; Marker danach entfernen.
+- **Krötensprung (Tiergeist)** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Der Verbrauch beim nächsten Sprung, Sprungweite und -höhe, verringerte Sturzhöhe, Mächtige Magie und Krötengang bleiben manuell; Marker danach entfernen.
+- **Kugel des Astrologen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Kugel des Hellsehers (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Kugel des Illusionisten (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Kulminatio Kugelblitz** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Kusch!** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Die Flucht des Tiers und Schrecken des Schwarms bleiben manuell.
+- **Kusch! (Tiergeist)** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Die Flucht des Tiers und Schrecken des Schwarms bleiben manuell.
+- **Lach dich gesund** — **Teilweise:** Heilpunkte werden sofort in geheilte Wunden umgerechnet; Mächtige Magie wird berücksichtigt. Manuell: Vertrauen des Ziels, Selbstzauberverbot und Erschöpfungsheilung durch Tanz dich wach.
+- **Lachkrampf** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 16 Minuten. Manuell: Ausschluss aus Rededuellen und Willenskraft-16-Befreiungsprobe nach einer Minute; Modifikationen: Schluckauf, Blähungen.
+- **Langer Arm** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Langer Lulatsch** — **Teilweise:** Der Größenwechsel ist darzustellen; der Malus von –4 auf körperliche Tätigkeiten und die Modifikation Langfinger/Wurstfinger sind bei passenden Proben manuell anzuwenden.
+- **Last des Alters** — **Nur Marker:** Nur Marker; Endbedingung und Entfernen manuell. Alterung um acht Jahre samt Mächtiger Magie, Folgen nach Spielleiterentscheid und Verschrumpelte Glieder bleiben manuell; Marker bei gelöster Bindung entfernen.
+- **Launen des Windes** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Aufstieg, Winddrift, Steuerung durch Abstoßen und allmähliches Absinken bleiben manuell.
+- **Lebenskraft des Dolches** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Leib der Erde** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Gifte und Humusschaden; Modifikationen: Reise in die Erde, Begleiter, Leib aus Humus.
+- **Leib der Wogen** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Wasserschaden sowie Strömungs- und Druckeffekte; Modifikationen: Reise ins Wasser, Begleiter, Leib aus Wasser.
+- **Leib des Dolches (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Leib des Eises** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Kälte und Eisschaden; Modifikationen: Reise ins Eis, Begleiter, Leib aus Eis.
+- **Leib des Erzes** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Erzschaden und +1 RS gegen Metallwaffen; Modifikationen: Reise ins Element, Begleiter, Leib aus Erz.
+- **Leib des Feuers** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Hitze und Feuerschaden; Modifikationen: Reise ins Feuer, Begleiter, Leib aus Feuer.
+- **Leib des Windes** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Luftschaden, halbiertes Gewicht und Windunempfindlichkeit; Modifikationen: Reise im Wind, Begleiter, Leib aus Luft.
+- **Leidensbund** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Letzter Ausweg** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Levthans Feuer** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Einstellungsstufen einschließlich Mächtiger Magie und Übertragung oder Entzug der Regeneration bleiben manuell.
+- **Licht des Dolches** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: eine ignorierte Dunkelheitsstufe, −2 bei grellem Licht und Wirkungslosigkeit in absoluter Dunkelheit; Mächtige-Wirkung: Du ignorierst 2/3 Stufen Dunkelheit.
+- **Lied der Feen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Lied der Flammen** — **Teilweise:** Feste Zone mit 4 Schritt Radius für 1 Stunde. Manuell: Betroffene Flammen und Temperaturstufe; Modifikation Innere Wärme für Zuhörer ohne Feuer.
+- **Lied der Heilung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Lied der Lieder** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Lied der Reinheit** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Lied des Trostes** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Lied des Wanderers** — **Teilweise:** Ein von der Spielleitung gewählter Zuhörer erhält verdoppeltes DH\*. Manuell: Zuhörer mit dem geringsten DH und Gleichstand bestimmen; allgemeines Erschöpfungsintervall.
+- **Limbus versiegeln** — **Teilweise:** Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Wechsel zwischen Limbus und dritter Sphäre im Bereich verhindern.
+- **Lockruf (Wesen)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Lockruf und Feenfüße** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Macht der Luft** — **Teilweise:** Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.
+- **Macht der Ungeformten** — **Teilweise:** Eine Dämonen-Kreatur wird ausgewählt und als Token beschworen. Manuell: Beschwörungsvoraussetzungen, Beherrschung und Handlungen des Dämons.
+- **Macht des Blutes** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 8 Initiativphasen. Manuell: körperlichen Zwangsbefehl, Willenskraft-16-Widerstand und selbst zugefügte Wunde.
+- **Macht des Erzes** — **Teilweise:** Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.
+- **Macht des Feuers** — **Teilweise:** Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.
+- **Macht des Humus** — **Teilweise:** Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.
+- **Macht des Lebens** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Macht des Wassers** — **Teilweise:** Eine Elementar-Kreatur wird ausgewählt und als Token beschworen. Manuell: Passendes Element, Beschwörungsvoraussetzungen, Beherrschung und Einsatzbereitschaft.
+- **Macht über den Regen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Madas Spiegel** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: Mondspiegelbild, Hintergrunddetails und Gefühlseindrücke.
+- **Magischer Raub** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Magnetismus** — **Teilweise:** Der feste Kreis mit 8 Schritt Radius für 16 Initiativephasen wird platziert. Manuell: KK-16-Konterprobe, Metallwaffen zu Boden ziehen, Sturz und Aufstehen in Metallrüstung sowie −4 auf Kampfaktionen trotz gelungener Probe.
+- **Mahlstrom** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Manifesto Element** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Matrixstabilisierung (passiv)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Meister minderer Geister** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Melodie der Beruhigung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Melodie der Besänftigung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Melodie der Ermutigung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Melodie der Kunstfertigkeit** — **Teilweise:** Die Proben zur Herstellung des gewählten Handwerksstücks sind manuell um +2, je Stufe Mächtige Magie um weitere +1 zu erleichtern. Nach Fertigstellung ist der Marker manuell zu entfernen.
+- **Melodie der Versöhnung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Melodie der Verwirrung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Melodie des Einlullens** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Melodie des Windes** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Melodie des Zauberschutzes** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Memorabia Falsifir** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Auswahl und Tilgung des Erinnerungszeitraums, Mächtige Magie, falsche Erinnerung und Permanenz bleiben manuell.
+- **Memorans Gedächtniskraft** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Das dauerhafte Einprägen von Wahrnehmungen, die Seitenzeit und Drachengedächtnis bleiben manuell.
+- **Memorans Gedächtniskraft (Tiergeist)** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Das dauerhafte Einprägen von Wahrnehmungen, die Seitenzeit und Drachengedächtnis bleiben manuell.
+- **Menetekel Flammenschrift** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Metamorpho Gletscherform** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Miniatur der Herrschaft** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Motoricus Geisterhand** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Motoricus Geisterhand (Tiergeist)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Movimento Dauerlauf** — **Teilweise:** DH\* wird mit Mächtige-Steigerung multipliziert. Manuell: Das allgemeine Erschöpfungsintervall bei körperlicher Anstrengung.
+- **Movimento Dauerlauf (Tiergeist)** — **Teilweise:** DH\* wird mit Mächtige-Steigerung multipliziert. Manuell: Das allgemeine Erschöpfungsintervall bei körperlicher Anstrengung.
+- **Mut der Ahnen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Nackedei** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Nebelleib** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Nebelwand und Morgendunst** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Nekropathia Seelenreise** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Nekropathia Seelenreise (Tiergeist)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Nihilogravo Schwerelos** — **Teilweise:** Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Schwerelosigkeit und Verhalten beim Verlassen der Zone sowie die bewegte Variante Begleiter und die Selbstverwandlung Levitation.
+- **Nuntiovolo Botenvogel** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Objecto Obscuro** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Objectofixo** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Objectovoco** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Oculus Astralis** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Magische Wahrnehmung, Analysegrad samt Mächtiger Magie, Strukturanalyse, ihr Erschöpfungspunkt und Orientierung im Limbus bleiben manuell.
+- **Odem Arcanum** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Opferdolch (passiv)** — **Ohne zusätzlichen Effekt:** Kein zusätzlicher Effekt oder Marker in dieser Beta vorgesehen.
+- **Optikstein** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Orbitarium** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Orcanofaxius** — **Teilweise:** Luftschaden und Zurückstoßen folgen der Regel der Schadensart. Manuell: Trefferzone bei Gezielter Strahl und das Verschieben des Tokens.
+- **Orcanosphaero** — **Teilweise:** Explosion, Luftschaden, Entfernungsabfall und Konzentrationsabbruch werden abgewickelt. Manuell: Kontrollierte Bewegung, Blickkontaktverlust, Vorgegebene Bewegung und das Verschieben des Tokens.
+- **Orkanwand** — **Teilweise:** Zone, KK 16 beim Betreten, Zurückstoßen als Effekt und Erschöpfung bei erkannter Durchquerung werden verwaltet. Manuell: Token nach Zurückstoßen versetzen, Bewegungssperre und unbeabsichtigte erneute Auslösung beim Zurücksetzen korrigieren.
+- **Pandämonium** — **Teilweise:** Gefilterte Zone, periodischer Schaden und GE-Probe zur Bewegung werden abgewickelt. Manuell: Tokenbewegung und weitere Auswirkungen der Klauen, Mäuler und Tentakel.
+- **Panik überkomme euch!** — **Teilweise:** Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: Sichtkontakt, Konterprobe der Betrachter, Schreckgestalt II und Modifikation Objekt.
+- **Papperlapapp** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Annäherung auf 4 Schritt, Konterprobe und Phantasiesprache samt 1W20-Verständigung.
+- **Paralysis starr wie Stein** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 1 Stunde. Manuell: Statue, Unzerstörbarkeit, Schutz vor Giften und Krankheiten sowie eingeschränkte Sinne.
+- **Pech an den Hals wünschen** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: um 1 erhöhte Patzerchance; Mächtige-Wirkung: Je zwei Stufen steigern die Chance auf einen Patzer um einen weiteren Punkt.
+- **Pectetondo Zauberhaar** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Haar- und Bartänderung, gehemmtes Wachstum sowie Farbtopf, Ohne Kamm und Winterpelz und Katzenfell bleiben manuell.
+- **Penetrizzel Tiefenblick** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Durchblick durch geeignete Wände und die erhöhte Dicke durch Mächtige Magie bleiben manuell.
+- **Pestilenz erspüren** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Pfeil der Luft** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Pfeil der Luft (Tiergeist)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Pfeil des Eises** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Pfeil des Erzes** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Pfeil des Feuers** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Pfeil des Humus** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Pfeil des Wassers** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Plumbumbarum schwerer Arm** — **Teilweise:** AT −4 und die Steigerung durch Mächtige Magie wirken automatisch. Manuell: Demotivation auf Zauberproben.
+- **Projektimago Ebenbild** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Protectionis Kontrabann** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Psychostabilis** — **Teilweise:** MR +4 mit Mächtige-Steigerung wird angewendet. Manuell: Schnellsteigerung mit kürzerer Dauer/verdoppeltem Bonus und die erneute MR-Probe durch Stabilisierung.
+- **Psychostabilis (Tiergeist)** — **Teilweise:** MR +4 mit Mächtige-Steigerung wird angewendet. Manuell: Schnellsteigerung mit kürzerer Dauer/verdoppeltem Bonus und die erneute MR-Probe durch Stabilisierung.
+- **Radau** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Rat der Ahnen** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Raub der Geisterkraft** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Reflectimago Spiegelschein** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Regentanz** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Reines Wasser** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Reinigung** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Reitender Geist** — **Teilweise:** Der Marker zeigt die Bindung des gewählten Tieres an. Der Bonus auf Proben im Umgang mit genau diesem Tier (+4, je Stufe Mächtige Magie +2), die Stufen Freier Fertigkeiten, ein anderer Reiter und das Lösen der Bindung sind manuell zu handhaben.
+- **Reptilea Natternnest** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Respondami Wahrheitszwang** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Wahrheitsgemäße Antwort, 1W6 SP bei ungeeigneter Frage und Zusatzfragen durch Mächtige Magie bleiben manuell.
+- **Rhythmen der Ermutigung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Rhythmen der Güte** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Rhythmen der Jagd** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Rhythmen der Reinigung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Rhythmen des gottgefälligen Zornes** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Rhythmen des Krieges** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Rhythmen des Schutzes** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Rhythmen des Sturmes** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Rikais Fluch** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Ruf des (Tieres)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Ruf des Schamanen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Ruhe Körper, Ruhe Geist** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 8 Stunden. Manuell: Tiefschlaf, gewaltsames Wecken und zwei zusätzliche Wunden bei ungestörter Regeneration; Mächtige-Wirkung: Regeneriert eine weitere Wunde.
+- **Ruhe Körper, Ruhe Geist (Tiergeist)** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 8 Stunden. Manuell: Tiefschlaf, gewaltsames Wecken und zwei zusätzliche Wunden bei ungestörter Regeneration; Mächtige-Wirkung: Regeneriert eine weitere Wunde.
+- **Rundschliff** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Salander Mutander** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Sanftmut** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Angriffslust des Tiers, Reaktion auf Reizung oder Verletzung und Mächtige Magie bleiben manuell.
+- **Sanftmut (Tiergeist)** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Angriffslust des Tiers, Reaktion auf Reizung oder Verletzung und Mächtige Magie bleiben manuell.
+- **Sapefacta Zauberschwamm** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Satuarias Herrlichkeit** — **Teilweise:** Der Betören-Bonus von +4, je Stufe Mächtige Magie weitere +2, ist nur gegenüber an Geschlecht und Spezies interessierten Individuen manuell anzuwenden.
+- **Schabernack** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Schelmenkleister** — **Teilweise:** Eine feste Zone mit Wirkungsdauer und GS-Senkung wird verwaltet. Manuell: Klebrigkeit und Festkleben bei GS 0 sowie Schelmenschleim; die GS-Senkung im Grundzauber wirkt automatisch.
+- **Schelmenlaune** — **Teilweise:** Sichtbarer Marker bei dir für 16 Minuten. Manuell: Betroffene im Umkreis von 8 Schritt, ihre Konterproben und die übertragene Stimmung.
+- **Schelmenmaske** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Körperillusion, Voraussetzungen der kopierten Gestalt, Mächtige Magie und Tier-Modifikation bleiben manuell.
+- **Schelmenrausch** — **Teilweise:** −4 auf alle Proben; sichtbarer Marker auf der gewählten Person für 4 Minuten. Manuell: Erwachen aus dem Rausch bei direkter Lebensgefahr.
+- **Schlaf rauben** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Schleier der Unwissenheit** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Verringerter Analysegrad samt Mächtiger Magie bleibt manuell; für Einzelobjekte erzeugt dieses Profil keinen Item-Marker.
+- **Schmerzen der Miniatur** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Schneide des Dolches** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Schriller Klang** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Schutz der Jurte** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Schutz des Dolches** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: +4 auf naturbezogene Proben, insbesondere Verbergen, Schwimmen und Überleben; Mächtige-Wirkung: Der Bonus steigt um +2.
+- **Schutz gegen Untote** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Schützende Rotte** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Schutzgeist (Tier)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Schutzkreis gegen Daimonide** — **Teilweise:** Eine skalierte, gefilterte Zone für die jeweilige Kreaturenart wird platziert. Manuell: Beschwörungsschwierigkeit prüfen, Betreten tatsächlich verhindern und Bannkreis.
+- **Schutzkreis gegen Dämonen** — **Teilweise:** Eine skalierte, gefilterte Zone für die jeweilige Kreaturenart wird platziert. Manuell: Beschwörungsschwierigkeit prüfen, Betreten tatsächlich verhindern und Bannkreis.
+- **Schutzkreis gegen Elementare** — **Teilweise:** Eine skalierte, gefilterte Zone für die jeweilige Kreaturenart wird platziert. Manuell: Beschwörungsschwierigkeit prüfen, Betreten tatsächlich verhindern und Bannkreis.
+- **Schutzkreis gegen Untote** — **Teilweise:** Eine skalierte, gefilterte Zone für die jeweilige Kreaturenart wird platziert. Manuell: Beschwörungsschwierigkeit prüfen, Betreten tatsächlich verhindern und Bannkreis.
+- **Schwarz und Rot** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Schwarzer Schrecken** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: Angstauslöser und Furcht-Effekt Stufe 1; Mächtige-Wirkung: Der Furcht-Effekt steigt um eine Stufe.
+- **Seele des (Tieres)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Seelenfeuer** — **Teilweise:** Der Schaden von 2W6 SP (+4 je Mächtige-Stufe) kann bisher nur auf das gewählte Einzelziel angewendet werden. Manuell: freie Form und Radius des Seelenfeuers, weitere berührte Humanoide sowie 2W6 SP pro Initiativephase während der vier Phasen.
+- **Seelentier erkennen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Seelentier erkennen (Tiergeist)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Seelenwanderung** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Segen der Erdgeister** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Seidenweich Schuppengleich** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Seidenzunge Elfenwort** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: +4 auf Überreden gegen dieses Ziel und dessen Überzeugtheit; Mächtige-Wirkung: Der Bonus steigt um +2.
+- **Seidenzunge Elfenwort (Tiergeist)** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: +4 auf Überreden gegen dieses Ziel und dessen Überzeugtheit; Mächtige-Wirkung: Der Bonus steigt um +2.
+- **Sensattaco Meisterstreich** — **Teilweise:** +2 AT mit +1 je Mächtige-Stufe; sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: um 1 erhöhte Triumphchance bei AT.
+- **Sensattaco Meisterstreich (Tiergeist)** — **Teilweise:** +2 AT mit +1 je Mächtige-Stufe; sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: um 1 erhöhte Triumphchance bei AT.
+- **Sensibar Empathicus** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Gefühle lesen und +4 Menschenkenntnis nur gegen dieses Ziel; Mächtige-Wirkung: Der Bonus steigt um +2.
+- **Sensibar Empathicus (Tiergeist)** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Gefühle lesen und +4 Menschenkenntnis nur gegen dieses Ziel; Mächtige-Wirkung: Der Bonus steigt um +2.
+- **Serpentialis Schlangenleib** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Serpentialis Schlangenleib (Tiergeist)** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Sichere Aufbewahrung (passiv)** — **Ohne zusätzlichen Effekt:** Kein zusätzlicher Effekt oder Marker in dieser Beta vorgesehen.
+- **Silentium Schweigekreis** — **Teilweise:** Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: vertikale Ausdehnung der Kugel, Geräuschdämpfung und −4 auf passende Wahrnehmungsproben (weitere −2 je Mächtige-Stufe) sowie Begleiter und Fremdbegleiter.
+- **Silentium Schweigekreis (Tiergeist)** — **Teilweise:** Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: vertikale Ausdehnung der Kugel, Geräuschdämpfung und −4 auf passende Wahrnehmungsproben (weitere −2 je Mächtige-Stufe) sowie Begleiter und Fremdbegleiter.
+- **Sinesigill Unerkannt** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Verbergen des Gildensiegels vor Sicht und ungezielter Hellsicht sowie Fremde Hand bleiben manuell.
+- **Sinn trüben** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: gewählten Sinn und −4 nur auf Tätigkeiten, die ihn benötigen; Mächtige-Wirkung: Der Malus steigt um –4.
+- **Skelettarius Totenherr** — **Teilweise:** Eine Untoten-Kreatur kann als Token beschworen werden. Manuell: Leichenvoraussetzung, zwei Phasen bis zur Einsatzbereitschaft, Beherrschung und Schnelle Erhebung.
+- **Smaragdschliff** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Solidirid Weg aus Licht** — **Nur Marker:** Es wird nur eine sichtbare Zone mit maximaler Grundfläche von 8 × 1 Schritt und 64 Encounter-Runden Dauer angelegt. Ablauf außerhalb eines Encounters, kürzere oder durch Mächtige Magie vergrößerte Maße, Höhenunterschied und Bogentreppe sowie Tragfähigkeit, Durchlässigkeit und Bewegungssperre bleiben manuell.
+- **Somnigravis** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 4 Stunden. Manuell: Tiefschlaf nur in Ruheposition sowie Wecken durch Lärm oder Schmerz; Modifikationen: Beliebiges Wesen, Ohnmacht.
+- **Sorgenlied** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Spinnenlauf** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 4 Minuten. Manuell: Haften an Wänden/Decken, Klettern mit GS 1 und Aufrechterhalten; Mächtige-Wirkung: Erhöht die GS um +1.
+- **Spinnenlauf (Tiergeist)** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 4 Minuten. Manuell: Haften an Wänden/Decken, Klettern mit GS 1 und Aufrechterhalten; Mächtige-Wirkung: Erhöht die GS um +1.
+- **Spurlos Trittlos** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: −4 auf Proben zur Verfolgung deiner Fährte; Mächtige-Wirkung: Der Malus steigt um –2; Modifikationen: Andere Person, Zone.
+- **Spurlos Trittlos (Tiergeist)** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: −4 auf Proben zur Verfolgung deiner Fährte; Mächtige-Wirkung: Der Malus steigt um –2; Modifikationen: Andere Person, Zone.
+- **Standfest Katzengleich** — **Teilweise:** Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: +4 zum Auf-den-Beinen-Bleiben und um 1 verringerte Kampf-Patzerchance; Mächtige-Wirkung: Der Bonus steigt um +2.
+- **Standfest Katzengleich (Tiergeist)** — **Teilweise:** Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: +4 zum Auf-den-Beinen-Bleiben und um 1 verringerte Kampf-Patzerchance; Mächtige-Wirkung: Der Bonus steigt um +2.
+- **Stärke des Blutgeists** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: +2 auf die Werte des gewählten Blutgeist-Tieres; Mächtige-Wirkung: Der Bonus steigt um +1.
+- **Staub wandle!** — **Teilweise:** Der Kreaturentyp Golem ist für die Beschwörung auswählbar. Manuell: Material und Stunde bis zur Einsatzbereitschaft; ein passender Golem-Actor muss selbst bereitgestellt werden.
+- **Stein wandle!** — **Teilweise:** Der Kreaturentyp Golem ist für die Beschwörung auswählbar. Manuell: Material und Stunde bis zur Einsatzbereitschaft; ein passender Golem-Actor muss selbst bereitgestellt werden.
+- **Stillstand** — **Teilweise:** Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Verlust der nächsten Aktion nach einer anderen Aktion als Konzentration, halbierter Waffenschaden, Ausnahme des Zaubernden und die bewegte Variante Begleiter.
+- **Stimme des Nipakau** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Stimmungssinn** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Eindrücke des Vertrautentiers und +4 Menschenkenntnis nur gegen dieses Ziel; Mächtige-Wirkung: Der Bonus steigt um +2.
+- **Suchende Finger** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Sumpfstrudel** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Sumus Elixiere** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tabu** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tafelschliff** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Tairachs Krieger** — **Teilweise:** Eine Untoten-Kreatur kann als Token beschworen werden. Manuell: Leichenvoraussetzung, zwei Phasen bis zur Einsatzbereitschaft, Beherrschung und Schnelle Erhebung.
+- **Tairachs Sklaven** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Tanz der Betörung** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Steigerung der Einstellung des Ziels und die Zonen-Modifikation Tanz des Begehrens bleiben manuell.
+- **Tanz der Bilder** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tanz der Erholung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tanz der Erlösung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tanz der Ermutigung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tanz der Freude** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tanz der Jagd** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tanz der Unantastbarkeit** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Körperbeherrschung und Erschöpfungsfreiheit bei vorhandener Gabe.
+- **Tanz der Wahrheit** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Gedankenbilder und deren Klarheit durch Mächtige Magie, Irreführung durch Willenskraft, Konzentration, Aufrechterhalten, Ende beim Tanzabbruch und Tanz des Wahrheitssinns bleiben manuell.
+- **Tanz der Weisheit** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tanz des Mondes** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Traumeintritt, Botschaft, emotionale Beziehung und Erinnerung des Ziels bleiben manuell.
+- **Tanz des Ungehorsams** — **Bereits umgesetzt und geprüft:** MR +4 mit Mächtige-Skalierung für die Wirkungsdauer.
+- **Tanz ohne Ende** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tarnung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tauschplatz** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tauschrausch** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Tempus Stasis** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Thesiskristall** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tiere besprechen** — **Teilweise:** 4W6+8 Heilpunkte werden in geheilte Wunden umgerechnet; Mächtige Magie wird berücksichtigt. Manuell: Blutung stoppen und Bann des Siechtums.
+- **Tiergedanken** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Gedankenbilder des Tiers und Gefallen durch Mächtige Magie samt Entscheidung des Tiers bleiben manuell.
+- **Tierischer Helfer** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Gedankenbilder des Tiers und Gefallen durch Mächtige Magie samt Entscheidung des Tiers bleiben manuell.
+- **Tiersinne** — **Teilweise:** +4 Wahrnehmung mit +2 je Mächtige-Stufe; sichtbarer Marker bei dir für 1 Stunde. Manuell: tierabhängige Sinnesboni und Ende, sobald der Vertraute die Augen öffnet.
+- **Tlalucs Odem Pestgestank** — **Teilweise:** Kegelschaden und Zähigkeit-16-Probe gegen −4 auf Proben werden abgewickelt. Manuell: Miasmasphaero und Miasmafaxius.
+- **Totes handle!** — **Teilweise:** Der Kreaturentyp Untoter ist für die Beschwörung auswählbar. Manuell: Leiche und Material, Stunde bis zur Einsatzbereitschaft und Beherrschung.
+- **Transformatio Formgestalt** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Transmutare Körperform** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Änderung des Aussehens bei gleicher Größe und gleichem Gewicht sowie Neues Leben bleiben manuell; ein Monat ist als 30 Tage hinterlegt.
+- **Transmutation der Elemente** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Transversalis Teleport** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Traumgestalt** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Traumeintritt, Botschaft, Erinnerung, Körperteil-Voraussetzung sowie Marionettenspiel und Traumgestalten bleiben manuell.
+- **Tropfenschliff** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Umbraporta Schattensprung** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Unberührt von Satinav** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Ungesehener Beobachter** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Unsichtbarer Jäger** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Unsichtbarkeit samt Ausrüstung und Ende bei Aktion Konflikt oder Voller Offensive; Modifikationen: Unhörbar Geruchlos.
+- **Veränderung aufheben** — **Teilweise:** Die Form Magie unterdrücken platziert eine Fertigkeitszone mit dem Probenmalus aus Mächtiger Magie. Manuell: Gegenzauber, Zauber aufheben und Wesenheit bannen mit Zielwahl, Konterprobe, Kosten und Ergebnis.
+- **Verletzung der Miniatur** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Verschwindibus** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Verständigung stören** — **Teilweise:** Die Form Magie unterdrücken platziert eine Fertigkeitszone mit dem Probenmalus aus Mächtiger Magie. Manuell: Gegenzauber, Zauber aufheben und Wesenheit bannen mit Zielwahl, Konterprobe, Kosten und Ergebnis.
+- **Verwandlung beenden** — **Teilweise:** Die Form Magie unterdrücken platziert eine Fertigkeitszone mit dem Probenmalus aus Mächtiger Magie. Manuell: Gegenzauber, Zauber aufheben und Wesenheit bannen mit Zielwahl, Konterprobe, Kosten und Ergebnis.
+- **Verwandlung des Iama (passiv)** — **Ohne zusätzlichen Effekt:** Kein zusätzlicher Effekt oder Marker in dieser Beta vorgesehen.
+- **Vipernblick** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 4 Minuten. Manuell: Angst und Handlungsunfähigkeit des Opfers; Ende bei unterbrochenem Sichtkontakt; Modifikationen: Fremdgestalt.
+- **Vipernblick (Tiergeist)** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 4 Minuten. Manuell: Angst und Handlungsunfähigkeit des Opfers; Ende bei unterbrochenem Sichtkontakt; Modifikationen: Fremdgestalt.
+- **Visibili Vanitar** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 4 Minuten. Manuell: Unsichtbarkeit des Zieles ohne Kleidung/Gegenstände und Aufrechterhalten.
+- **Vocolimbo hohler Klang** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Vogelzwitschern Glockenspiel** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Austausch des Geräuschs samt Lautstärkegrenze, Orchester, Spieluhr und Permanenz bleiben manuell.
+- **Wachende Kugel** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Wachender Stein** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Wachsame Augen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Wand aus Dornen** — **Teilweise:** Zone, GE 16 und 2W6 TP bei erkannter Durchquerung werden verwaltet. Manuell: vier Initiativephasen Wartezeit vor dem Verlassen, Härte, Regeneration und tatsächliche Bewegungssperre.
+- **Wand aus Erz** — **Teilweise:** Die Wand wird in Größe und Wirkungsdauer als Zone platziert. Manuell: Härte, Klettern-20-Probe in 8 Aktionen und tatsächliche Bewegungssperre.
+- **Wand aus Flammen** — **Teilweise:** Zone, KO 12 mit Nachbrennen beim Betreten und 4W6 SP bei erkannter Durchquerung werden verwaltet. Manuell: tatsächliche Bewegungssperre und Annäherungen ohne Betreten.
+- **Wandlung des Stabs** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Warmes Blut** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Wahrnehmung und Deutung von Wärmestrahlung bleiben manuell.
+- **Warmes Blut (Tiergeist)** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Wahrnehmung und Deutung von Wärmestrahlung bleiben manuell.
+- **Warmes gefriere!** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Warnende Kugel** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Warnender Klang** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Warnender Stein** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Warzen sprießen** — **Teilweise:** −2 auf Autorität, Beeinflussung und Gebräuche mit −1 je Mächtige-Stufe; sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: Aufhebung der Vorteile Eindrucksvoll I und II.
+- **Wasseratem** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Atmen unter Wasser, fehlendes Atmen an Land und Aufrechterhalten bleiben manuell.
+- **Wasseratem (Tiergeist)** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Atmen unter Wasser, fehlendes Atmen an Land und Aufrechterhalten bleiben manuell.
+- **Wasserbann** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Wasserschutz, Atmen, Druck und Strömung, Absinken, Fortbewegung und Ausdehnung durch Mächtige Magie bleiben manuell.
+- **Wasserwand** — **Teilweise:** Zone und erste KO-16-Probe beim Betreten werden verwaltet. Manuell: weitere Befreiungsversuche alle zwei Initiativephasen, je 1 Punkt Erschöpfung unabhängig vom Ergebnis und tatsächliche Bewegungssperre.
+- **Weg des Dolches** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Weg des Windes** — **Teilweise:** DH\* wird mit Mächtige-Steigerung multipliziert. Manuell: Das allgemeine Erschöpfungsintervall und +4 auf Proben zum Überwinden natürlicher Hindernisse.
+- **Weg durch Sumus Leib** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Wegzeichen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Weiches Erstarre!** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Weidegründe Finden** — **Teilweise:** Die passenden Überleben-Proben sind manuell um +4, je Stufe Mächtige Magie um weitere +2 zu erleichtern; welche Proben und Weidegründe passen, entscheidet die Spielleitung.
+- **Weihe der Keule** — **Teilweise:** Die ausgewählte eigene Nahkampfwaffe verursacht magischen Schaden. Die Beschränkung auf die Ritualkeule, Unzerbrechlichkeit, die Voraussetzung für weitere Talente und die Modifikation „Geerbte Keule“ sind manuell zu handhaben.
+- **Weihrauchwolke Wohlgeruch** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Geruchsillusion, Gestank, künstliche Gerüche und die längere Wirkungsdauer bleiben manuell; Geruchsspender erzeugt keinen Item-Marker.
+- **Weisheit der Bäume** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Weisung des Dolches** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Wellenlauf** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Laufen auf Wasser, entfallende Positionsabzüge, Wellen und Strömung, Aufrechterhalten sowie Sinken und Wasserwand bleiben manuell.
+- **Wellenlauf (Tiergeist)** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Laufen auf Wasser, entfallende Positionsabzüge, Wellen und Strömung, Aufrechterhalten sowie Sinken und Wasserwand bleiben manuell.
+- **Wesen des (Tieres)** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Gedankenbilder des Tiers und Gefallen durch Mächtige Magie samt Entscheidung des Tiers bleiben manuell.
+- **Wettermeisterschaft** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Widerwille Ungemach** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Wild Finden** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Windgeflüster** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Windhose** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Windstille** — **Teilweise:** Sichtbarer Marker bei dir für 4 Minuten. Manuell: Windstärke im 32-Schritt-Radius um zwei Stufen senken; Mächtige-Wirkung: Du senkst die Windstärke um eine weitere Stufe; Modifikationen: Anderes Zentrum.
+- **Wipfellauf** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Bewegung durch Baumkronen und Unterholz, entfallende Erschwernisse und GS-Abzüge sowie Kopfüber bleiben manuell.
+- **Wipfellauf (Tiergeist)** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Bewegung durch Baumkronen und Unterholz, entfallende Erschwernisse und GS-Abzüge sowie Kopfüber bleiben manuell.
+- **Wirbelnder Luftschild** — **Teilweise:** Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: Abwehr gezielter/ungezielter Geschosse und −4 auf Fernkampfangriffe gegen dich; Mächtige-Wirkung: Der Malus steigt um –2.
+- **Xenographus Schriftenkunde** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Xenographus Schriftenkunde (Tiergeist)** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Zagibu Ubigaz** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Zappenduster** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Zauberklinge Geisterspeer** — **Teilweise:** Die ausgewählte eigene Waffe verursacht magischen Schaden. Fremde Waffen, Schnellverzauberung, Personalisierung, die zusätzliche Wunde der Namenssigille und Permanenz müssen manuell abgewickelt werden.
+- **Zaubermelodie** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: +2 auf allgemeine Zauber; Mächtige-Wirkung: Der Bonus steigt um +1.
+- **Zaubernahrung Hungerbann** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Ernährung ohne Hunger, Frist der letzten Mahlzeit samt Mächtiger Magie und Durstbann bleiben manuell.
+- **Zaubernahrung Hungerbann (Tiergeist)** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Ernährung ohne Hunger, Frist der letzten Mahlzeit samt Mächtiger Magie und Durstbann bleiben manuell.
+- **Zaubersiegel** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Zauberwesen der Natur** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Zauberzwang** — **Teilweise:** Sichtbarer Marker auf der gewählten Person. Manuell: Aufgabe, Willenskraft-16-Widerstand und wöchentliche nicht heilbare Wunde bei Verweigerung; Ende des Markers.
+- **Zorn der Elemente** — **Teilweise:** 2W6 ballistischer Schaden mit Mächtige-Steigerung werden abgewickelt. Manuell: Element, passende Schadensart und zugehörigen elementaren Nebeneffekt auswählen.
+- **Zunge lähmen** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Sprachunfähigkeit und Auswirkungen auf gesprochene Formeln/Gebete.
+- **Zungenschwellung** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: Sinnenschärfe-16-Verstehen und Verhinderung gesprochener Zauberformeln.
+- **Zwingtanz** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 4 Minuten. Manuell: erzwungener Tanz, 2 Erschöpfung am Ende und Angriffsschwierigkeit 16; Mächtige-Wirkung: Das Opfer erleidet einen weiteren Punkt Erschöpfung.
+
+### Liturgien und Mirakel (261)
+
+- **Aitheokles‘ Klageruf** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Aller Welt Freund** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Angroschs Opfergabe** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Anrufung der Winde** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Anrufung Kaucas** — **Teilweise:** Sichtbarer Marker bei dir für 4 Minuten. Manuell: Geschossabwehr, −4 Fernkampf gegen dich und ungezielte Geschosse; Mächtige-Wirkung: Der Malus steigt um –2; Modifikationen: Im Auge des Sturms.
+- **Anrufung Nuiannas** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Argelions bannende Hand** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Argelions Mantel** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Ignorieren von zwei Mächtige-Magie-Stufen schädlicher Zauber und Wirkungslosigkeit unmächtiger Schadenszauber; Mächtige-Wirkung: Du ignorierst eine weitere Stufe Mächtige Magie.
+- **Argelions Spiegel** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Auge des Händlers** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Auge des Jägers** — **Teilweise:** Die Beute wird am Spieltisch bestimmt. Sinnenschärfe-, Überleben- und andere Proben zum Auffinden genau dieser Beute sind manuell um +2, je Stufe Mächtige Liturgie um weitere +1 zu erleichtern.
+- **Auge des Mondes** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: eine ignorierte Dunkelheitsstufe; Mächtige-Wirkung: Das Ziel ignoriert 2 Stufen/3 Stufen/absolute Dunkelheit.
+- **Auge für die Schönheit** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Aura der Form** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Aura des Regenbogens** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Licht im 8-Schritt-Radius, geweihter Boden und Furcht Stufe 2 für Chimären; Mächtige-Wirkung: Mit zwei Stufen gilt der Boden als heilig.
+- **Bannfluch des Heiligen Khalid** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Begehen der heiligen Wasser** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Gehen auf Wasser, entfallende Positions-, Wellen- und Strömungsabzüge sowie Aufrechterhalten bleiben manuell.
+- **Bishdariels Auge** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Einblick in den Traum, Schweigepflicht und die Modifikationen Traumreise und Große Traumreise bleiben manuell.
+- **Bishdariels Warnung** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: nächtliche Warnungen und ausbleibende Regeneration; Mächtige-Wirkung: Ab dem folgenden Tag sind alle Proben des Ziels sind um –1/–2/ –3/–4 erschwert.
+- **Blendstrahl aus Alveran** — **Teilweise:** Der allgemeine Probenmalus wird angewendet. Bei Zaubern sind weitere –2 und je Stufe Mächtige Magie weitere –1 manuell zu berücksichtigen, damit der gesamte Zaubermalus –4 beziehungsweise –2 pro Stufe beträgt.
+- **Blick der Weberin** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Blick des Kartographen** — **Teilweise:** Sichtbarer Marker bei dir für 1 Woche. Manuell: Landmarken merken, später +4 Orientierung und Ende der Erinnerung nach Kartierung.
+- **Blick in die Flammen** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Blut für Blut** — **Teilweise:** Sichtbarer Marker bei dir für 8 Initiativphasen. Manuell: sofortigen Passierschlag nach Nahkampf-Wunde und +1 je zwei Wunden.
+- **Blutiger Schnitter** — **Teilweise:** Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: keine Wundabzüge, bedingte AT/VT-Erleichterung und +1 TP je zwei Wunden.
+- **Bootssegen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Borons süße Gnade** — **Teilweise:** Sichtbarer Marker auf der gewählten Person. Manuell: Erinnerungsänderung bis eine Woche und KL-20-Konterprobe; Mächtige-Wirkung: Der Zeitraum beträgt maximal 1 Monat/Jahr/Jahrzehnt/unbegrenzt; Ende des Markers.
+- **Buchprüfung** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Bund der Schwerter** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Conagas Ruf** — **Teilweise:** Feste Zone mit 100 Schritt Radius für 1 Stunde. Manuell: Meeresungeheuer bestimmen und Furcht-Effekt Stufe 2 vergeben; Radiusverdopplung und Furcht-Steigerung durch Mächtige Liturgie berücksichtigen.
+- **Daradors Bann der Schatten** — **Teilweise:** Feste Zone mit 8 Schritt Radius für 4 Minuten. Manuell: Dunkelheit und entsprechende Zauber aufheben; Lichtscheu, Beschwörungsschwierigkeit, Konterprobe MU 16 und Furcht-Effekt Stufe 2 prüfen; Mächtige Liturgie erhöht die zulässige Beschwörungsschwierigkeit.
+- **Das schwarze Fell durch das rote Blut** — **Teilweise:** +1 RS und +1 RS je zwei Mächtige-Stufen; sichtbarer Marker bei dir für 1 Stunde. Manuell: zusätzlicher RS je zwei erlittene Wunden.
+- **Dreifacher Saatsegen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Efferdanes Reinigung** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Eherne Kraft** — **Teilweise:** Der betroffene Kreis mit 4 Schritt Radius wird markiert. Manuell: KK-16-Konterprobe und Niederschmettern, Radiusverdopplung durch Mächtige Magie, Schäden an Gegenständen und Bauwerken sowie Erdbeben.
+- **Ehrenhafter Kampf** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: rondragefälliges Zweikampfverhalten, Ausschluss Dritter und Willenskraft-20-Widerstand; Modifikationen: Ehre der Schlacht.
+- **Eidsegen** — **Teilweise:** Sichtbarer Marker auf der gewählten Person. Manuell: −4 auf Versuche zum Eidbruch und Ende bei bewusstem Eidbruch; Ende des Markers.
+- **Ein Bild für die Ewigkeit** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Dauerhaftes Einprägen der Sinneseindrücke während der Wirkungsdauer bleibt manuell.
+- **Ein Freund in der Not** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Weg zum Helfer, dessen Wahl und Verhalten, Reichweite durch Mächtige Magie und Aktiver Helfer bleiben manuell.
+- **Eiskerker** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 1 Stunde. Manuell: Eiskerker Härte 16 und KK-20-Konterprobe; Mächtige-Wirkung: Die Härte steigt um +8; Modifikationen: Eisgrab.
+- **Entfesselnder Rausch** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: gegenseitige Offenbarung von Eigenheiten und +8/+2 Menschenkenntnis je nach Gegenüber.
+- **Entzug von Nandus' Gaben** — **Vollständig:** KL und IN −4 sowie Fertigkeitsproben mit KL oder IN −2 samt Mächtige-Skalierung; sichtbarer Zielmarker.
+- **Entzug von Travias Gaben** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: Willenskraft-20-Konterprobe, −4 auf Beeinflussung/Gebräuche/Autorität und verweigerte Gastfreundschaft; Mächtige-Wirkung: Der Malus steigt um –2; Modifikationen: Permanenz.
+- **Erneuerung des Geborstenen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Erneuerung des Landes** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Erwachen des Stromes** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Etilias Gnade** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Schmerzlinderung und die Todesverzögerung der Modifikation Marbos Aufschub bleiben manuell.
+- **Ewige Jugend** — **Nur Marker:** Nur Marker; Endbedingung und Entfernen manuell. Jugendliches Aussehen, Frevel und erneute Alterung sowie Ewige Schönheit bleiben manuell; Marker bei gelöster Bindung entfernen.
+- **Exorzismus** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Fest der Freude** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Feuersegen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Firuns Einsicht** — **Teilweise:** Firuns Ring wird als Gegenstand beschworen. Manuell: Lebewesen im Radius von 16 Meilen orten und Tiere von Humanoiden unterscheiden.
+- **Firuns Fluch** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 1 Woche. Manuell: +2 Fernkampf gegen dieses Ziel und um 1 erhöhte Triumphchance; Mächtige-Wirkung: Der Bonus steigt um +1; Modifikationen: Permanenz.
+- **Fluch des Verräters** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: Willenskraft-20-Konterprobe und Furcht Stufe 1 in jedem Kampf; Mächtige-Wirkung: Je zwei Stufen erhöhen den Furcht-Effekt um eine Stufe; Modifikationen: Permanenz.
+- **Flüstern der Fluten** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Vage Wahrnehmung von Meereslebewesen und Gegenständen im strömungsabhängigen Radius sowie Konzentration bleiben manuell.
+- **Flüstern der Wildnis** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Tierempathie mit Eisbären, Erschöpfungsfreiheit, +4 bei vorhandener Gabe und Probenersatz durch Wildnis; Mächtige-Wirkung: Der Vorteil gilt für alle Bären/Hundeartigen/Raubtiere.
+- **Freundliche Aufnahme** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Für die Göttin, für Rondra!** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Fürbitten des Heiligen Therbûn** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Gabe der Ewigjungen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Gänsegeschnatter** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Erscheinen, Begleitung, Wachsamkeit samt Mächtiger Magie, Alarm, Tod des Vogels und Permanenz bleiben manuell.
+- **Garafans gleißende Schwingen** — **Teilweise:** Ein Greif-Token wird auf der Szene erstellt. Ankunftszeit, Verhalten und spätere Entfernung entscheidet die Spielleitung manuell.
+- **Gebet der verborgenen Halle** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Geburtssegen** — **Nur Marker:** Nur Marker; Endbedingung und Entfernen manuell. Immunität gegen dämonische und koboldische Einflüsterungen bleibt manuell; Marker zum zwölften Geburtstag entfernen.
+- **Geläutert sei Erz und Goldgestein** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Gemeinschaft treuer Gefährten** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Gesang der Delphine** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Tierempathie mit Delphinen/Pottwalen, Erschöpfungsfreiheit, +4 bei vorhandener Gabe und Probenersatz durch Wind und Wogen; Mächtige-Wirkung: Der Vorteil gilt für alle Walartigen/Fische/Meeresbewohner.
+- **Gesegneter Fang** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Gespür des Heimsteins** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Geteiltes Leid** — **Teilweise:** Sichtbarer Marker auf der gewählten Person. Manuell: Immunität gegen Kälteschaden bis zur Beschaffung angemessener Kleidung; Ende des Markers.
+- **Gift der Erkenntnis** — **Teilweise:** Sichtbarer Marker bei dir. Manuell: Gedankeneindruck solange das Gift wirkt und Willenskraft-20-Täuschung des Gegenübers; Mächtige-Wirkung: Du erhältst einen deutlichen/klaren/vollständigen Eindruck in die Gedanken deines Ziels; Modifikationen: Tiefentelepathie; Ende des Markers.
+- **Gleichklang des Geistes** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Einblick in die Gefühle des Gegenübers bleibt manuell.
+- **Glückssegen** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Goldene Rüstung** — **Teilweise:** Sichtbarer Marker bei dir für 4 Minuten. Manuell: −2 auf Nahkampf, Fernkampf und Zauber gegen dich; Mächtige-Wirkung: Erhöht den Malus um –1.
+- **Goldener Blick** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Göttliche Freiheit** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 1 Tag. Manuell: Befreiung aus körperlichen/geistigen Fesseln und Konterprobe 8 gegen Fesselzauber.
+- **Göttliche Inspiration** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Wahl der Freien Fertigkeit, göttergefällige Eignung und Stufenerhöhung samt Mächtiger Magie bleiben manuell.
+- **Göttliche Verständigung** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Grabsegen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Graues Siegel** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Großer Eidsegen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Großer Giftbann** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Handwerkssegen** — **Teilweise:** Die Proben zur Herstellung des gewählten Handwerksstücks sind manuell um +2, je Stufe Mächtige Liturgie um weitere +1 zu erleichtern. Nach Fertigstellung ist der Marker manuell zu entfernen.
+- **Harmoniesegen** — **Teilweise:** Welche Proben Frieden oder Harmonie stiften, entscheidet die Spielleitung; ihr Bonus von +4 ist manuell anzuwenden.
+- **Harmonischer Rausch** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: gemeinsamen Rausch und um eine Stufe verringerte Furcht-Effekte.
+- **Hashnabiths Flehen** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Kürzester Weg zur Wasserquelle sowie Quellsegen und Azilas Quellgesang bleiben manuell.
+- **Hauch Borons** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Hausfrieden** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Haut des Chamäleons** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Änderung des Aussehens und Spielleiterdetails, Kulturkreis oder Geschlecht durch Mächtige Magie sowie Fremdverwandlung bleiben manuell.
+- **Heilige Schmiedeglut** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Heiliger Befehl** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: gottgefälligen Befehl und Willenskraft-20-Konterprobe.
+- **Heilungssegen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Herr über Feuer und Glut** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Hilfe der Gemeinschaft** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Immerwährender Kampf** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Ingalfs Alchemie** — **Teilweise:** Der Heilige Trichter wird als Gegenstand beschworen. Manuell: Alchemische Zerlegung, seltene Zutaten und +2 Analysegrad (+1 je Mächtige-Stufe).
+- **Ingerimms Zorn verschone uns** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Innere Ruhe** — **Bereits umgesetzt und geprüft:** Selbstbeherrschung +4 mit Mächtige-Skalierung für die Wirkungsdauer.
+- **Jagdglück** — **Teilweise:** Sichtbarer Marker bei dir für 4 Stunden. Manuell: firungefälliges Tier finden und Jagdschwierigkeit 12; Mächtige-Wirkung: Verdoppelt die Zahl der gefundenen Tiere.
+- **Kälbchensegen** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Krankheitsimmunität des neugeborenen Tiers bleibt manuell; ein Monat ist als 30 Tage hinterlegt.
+- **Kirschblütenregen** — **Teilweise:** Sichtbarer Marker bei dir für 4 Minuten. Manuell: −4 auf Nah- und Fernkampfangriffe gegen dich, solange du nicht angreifst; Mächtige-Wirkung: Der Malus steigt um –1.
+- **Kleiner Giftbann** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Kraft des Lebens** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Kunstverstand** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Largorax‘ Hammer** — **Teilweise:** Largorax‘ Hammer wird mit Waffenschaden und Mächtige-Steigerung beschworen. Manuell: +2 auf Schmieden an einem bestimmten Werkstück, zulässige Ziele aus Drache/Erz/Fels und Verschwinden nach einem Angriff.
+- **Levthans Fesselung** — **Teilweise:** Sichtbarer Marker auf dem gewählten Wesen für 1 Tag. Manuell: Kreaturenklasse/Beschwörungsschwierigkeit prüfen, Handlungsunfähigkeit und Schutz vor Angriffen/Zaubern/Liturgien; Mächtige-Wirkung: Erhöht die Beschwörungsschwierigkeit um 4.
+- **Liaiellas Orakel** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Licht des Herrn** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Sonnenlicht im 16-Schritt-Radius, geweihter Boden und Konterprobe 12 gegen Dunkelheitszauber; Mächtige-Wirkung: Mit zwei Stufen gilt der Boden als heilig.
+- **Licht des verborgenen Pfades** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Liturgische Bindung** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Lodernder Zorn** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Lohn der Unverzagten** — **Teilweise:** Proben zur Abwehr von Krankheiten sind manuell um +4, je Stufe Mächtige Liturgie um weitere +2 zu erleichtern.
+- **Mannschaftssegen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Marbos Geleit** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Märtyrersegen** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: um eine Stufe verringerte Furcht-Effekte.
+- **Meisterstück** — **Nur Marker:** Nur Marker; Endbedingung und Entfernen manuell. Vorteil Meisterwerk beziehungsweise zusätzliche Qualitätsstufe und Ende bei Fertigstellung bleiben manuell.
+- **Mirakel: Alchemie** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Athletik** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Autorität** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Beeinflussung** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: CH** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Derekunde** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Erste Fertigkeit nach Wahl** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: FF** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: GE** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Gebräuche** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Handgemenge** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Handwerk** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Heilkunde** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Heimlichkeit** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Hiebwaffen** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: IN** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: KK** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: KL** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Klingenwaffen** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: KO** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Magiekunde** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: MR** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: MU** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Mythenkunde** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Schusswaffen** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Selbstbeherrschung** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Stangenwaffen** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Überleben** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Verschlagenheit** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Wahrnehmung** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Wurfwaffen** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mirakel: Zweite Fertigkeit nach Wahl** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Mondsilberzunge** — **Bereits umgesetzt und geprüft:** Überreden +4 mit Mächtige-Skalierung für die Wirkungsdauer.
+- **Neckeratem** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Atmen und Sehen im Wasser sowie die Zonen-Modifikation Gruß des Versunkenen bleiben manuell.
+- **Nemekaths Geisterblick** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Sicht auf unsichtbare Wesen und Hören, Sprechen oder Hilfe durch Mächtige Magie bleiben manuell.
+- **Neun Streiche in einem** — **Teilweise:** Der nächste Angriff verbraucht eine Ladung und erhält Schaden nach eingegebener Trefferzahl. Manuell: Bisherige Treffer gegen genau dieses Ziel zählen und eingeben.
+- **Objektsegen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Orakel des Mantikors** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Parinors Vermächtnis** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Peraines Pflanzengespür** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Pfeil des Heiligen Isegrein** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Phexens Augenzwinkern** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Phexens Elsterflug** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Phexens Meisterschlüssel** — **Teilweise:** Phexens Meisterschlüssel wird als Gegenstand beschworen. Manuell: Schloss öffnen und Konterprobe 8 gegen magisch gesicherte Schlösser.
+- **Phexens Nebelleib** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Phexens Sternenwurf** — **Teilweise:** Phexens Wurfstern wird mit 2W20 TP, +4 auf die Fernkampfprobe und Mächtige-Steigerung beschworen. Manuell: Verschwinden nach dem Wurf.
+- **Praios‘ Magiebann** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Praios‘ Mahnung** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: gewählte verlorene Gabe und −4 auf betroffene Proben; Mächtige-Wirkung: Der Malus steigt um –2.
+- **Purgation** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Rahjalinas Kuss** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Einblick in den Traum, Schweigepflicht und die Modifikationen Traumreise und Große Traumreise bleiben manuell.
+- **Rahjas geheiligter Wein** — **Ohne zusätzlichen Effekt:** Kein zusätzlicher Effekt oder Marker in dieser Beta vorgesehen.
+- **Rahjas Sinnlichkeit** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Resistenz I gegen profan/magisch/geweiht und Wundschmerzprobe bereits bei einer Wunde; Mächtige-Wirkung: Je zwei Stufen erhöhen die Resistenz um eine Stufe.
+- **Rahjas Wohlgefallen** — **Bereits umgesetzt und geprüft:** Menschenkenntnis und Betören +4 mit Mächtige-Skalierung für die Wirkungsdauer.
+- **Rauschsegen** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Reichung des Amethyst** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Reisesegen** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 2 Tage. Manuell: Gefahreninstinkt für zivilisatorische Gefahren, +4 bei vorhandener Gabe und Gebietsausschluss; Mächtige-Wirkung: Gebräuche-Proben sind um +2 erleichtert.
+- **Ritus der Schlachthilfe** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Rondragabunds Führung** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 16 Initiativphasen. Manuell: bei Verteidigungen wahlweise PW 8 verwenden; Mächtige-Wirkung: Der Gesegnete kann einen PW von 10/12/14/16 verwenden.
+- **Rondras Hochzeit** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Rondras wundersame Rüstung** — **Vollständig:** RS +2 für eine Stunde, je zwei Mächtige-Stufen zusätzlich +1.
+- **Ruf der Gefährten** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Ruf des Asainyf** — **Teilweise:** Sichtbarer Marker bei dir für 8 Stunden. Manuell: Immunität gegen Eis- und Kälteschaden; Modifikationen: Erweiterter Schutz.
+- **Ruf in Borons Arme** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 8 Stunden. Manuell: Tiefschlaf, ausgesetzte Gifte/Krankheiten, Schutz vor Albträumen und −4 auf Traum-Eingriffe; Mächtige-Wirkung: Der Malus steigt um –2.
+- **Ruf zur Ruhe** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: Schweigen und Willenskraft-20-Konterprobe, solange du selbst nicht sprichst.
+- **Salajanas Segen** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Milderung des Wehenschmerzes und der Krankheitsschutz durch Salajanas Schutz bleiben manuell.
+- **Schicksalsgemeinschaft** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Schild der Ehre** — **Teilweise:** Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: Schutz vor ungezielten Geschossen und −4 auf Fernkampfangriffe/Zauber gegen dich; Mächtige: weiterer −2-Malus.
+- **Schlaf des Gesegneten** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 8 Stunden. Manuell: Tiefschlaf und zwei zusätzliche regenerierte Wunden; Mächtige-Wirkung: Das Ziel regeneriert 1 weitere Wunde.
+- **Schlangenstab** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Schneesturm** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Schrifttum ferner Lande** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Kenntnis der gewählten Schrift und ihre Steigerung durch Mächtige Magie bleiben manuell.
+- **Schutzsegen** — **Teilweise:** Der Schutzkreis mit 8 Schritt Radius und 1 Stunde Dauer wird als Zone platziert. Manuell: Kreaturenklasse wählen, Beschwörungsschwierigkeit bis 20 (+4 je Mächtige-Stufe) prüfen, Betreten verhindern, geweihten Boden beachten und Universeller Schutz.
+- **Schwingen des Sturms** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Zwei Sturmritt-Aktionen samt Zusatznutzungen durch Mächtige Magie, Bewegung und Angriff bleiben manuell; verbrauchte Nutzungen am Tisch zählen.
+- **Sechs Leben des Mungo** — **Teilweise:** Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: effektive Sturz- und Sprunghöhe halbieren und mit Akrobatik verrechnen.
+- **Seelengefährte** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Seelenprüfung** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Segen der Heiligen Ardare** — **Bereits umgesetzt und geprüft:** Das Armalion-Schwert wird mit seinen Werten beschworen.
+- **Segen der Heiligen Noiona** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Heilen von Sucht- und Geisteskrankheiten mit dem Probenwert Heilkunde Gifte/Krankheiten bleibt manuell.
+- **Segen der Heiligen Velvenya** — **Teilweise:** Sichtbarer Marker auf der gewählten Person. Manuell: Schutz vor Schlafstörungen/Albträumen/Todesängsten/Erinnerungen und um eine Stufe verringerte Furcht; Modifikationen: Permanenz; Ende des Markers.
+- **Segen der Roten Schwester** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Zähigkeit-20-Konterprobe, Rausch und Aufwachen bei einer Wunde.
+- **Segen des Flussvaters** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Atmen und Bewegung im Fluss, Strömungsschutz und Geschwindigkeit samt Mächtiger Magie bleiben manuell.
+- **Segen des Heiligen Hlûthar** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Segen des Heiligen Isegrein** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 2 Tage. Manuell: Gefahreninstinkt nur in geeigneter Wildnis, +4 bei vorhandener Gabe und Gebietsausschlüsse; Mächtige-Wirkung: Überleben-Proben sind um +2 erleichtert.
+- **Segen des Plättlings** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Segensreicher Neuanfang** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Eigenheit Euphorisch, schicksalspunktfreie Einsätze samt Mächtiger Magie und NSC-Behandlung bleiben manuell.
+- **Segensreiches Wasser** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Segnung der stählernen Stirn** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 8 Stunden. Manuell: um zwei Stufen verringerte Furcht-Effekte; Mächtige-Wirkung: Je zwei Stufen senken Furcht-Effekte um eine weitere Stufe.
+- **Segnung des Heiligen Mikail** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 8 Initiativphasen. Manuell: +4 auf den nächsten Fernkampfangriff und Ignorieren einer Deckungsstufe; Mächtige-Wirkung: Der Bonus steigt um +2; Modifikationen: Langer Segen.
+- **Sichere Wanderung im Schnee** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Laufen auf Schnee und Eis sowie Eiskletterer bleiben manuell.
+- **Sicherer Weg durch den Fels** — **Teilweise:** Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: unterirdischen Gefahreninstinkt, +4 bei vorhandener Gabe und +4 Überleben; Mächtige-Wirkung: Der Bonus steigt um +2.
+- **Sicht auf Madas Welt** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Erkennung magischer Kraft und Analysegrad samt Mächtiger Magie bleiben manuell.
+- **Siegel Borons** — **Teilweise:** Sichtbarer Marker auf der gewählten Person. Manuell: Verschwiegenheit zu gewähltem Wissen/Ereignis und Willenskraft-20-Konterprobe; Modifikationen: Umfassendes Siegel; Ende des Markers.
+- **Speisesegen** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Speisung der Bedürftigen** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Sprechende Symbole** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Stärke des Waldläufers** — **Teilweise:** Sichtbarer Marker bei dir für 2 Tage. Manuell: verdoppeltes DH\* und Anstrengungsintervall; Mächtige-Wirkung: Verdreifacht/vervierfacht/verünffacht/versechsfacht dein DH\* und das Intervall.
+- **Sterne funkeln immerfort** — **Teilweise:** Die Sicht auf die Sterne ist erzählerisch darzustellen; passende Orientierungsproben sind manuell um +4 zu erleichtern.
+- **Sternenglanz** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Sternenspur** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Setzen und Sichtbarkeit der Sterne, aktives Limit samt Mächtiger Magie und deren Entfernung bleiben manuell.
+- **Sternenstaub** — **Teilweise:** Sichtbarer Marker bei dir für 4 Minuten. Manuell: −2 auf Nah- und Fernkampfangriffe gegen dich und eine Stufe weniger Dunkelheitsabzug; Mächtige-Wirkung: Der Malus steigt um –1.
+- **Sulvas Gnade** — **Teilweise:** Sichtbarer Marker auf dem gewählten Tier. Manuell: +4 Umgang mit diesem Pferd, eine Stufe höhere Freie Fertigkeiten, Tierempathie/Erschöpfungsfreiheit und alternativen Probenweg; Mächtige-Wirkung: Erhöht den Bonus um +2; Ende des Markers.
+- **Swafnirs Ruhelied** — **Teilweise:** Willenskraft-Proben zum Beruhigen oder Unterdrücken von Zorn sind manuell um +4, je Stufe Mächtige Liturgie um weitere +2 zu erleichtern.
+- **Tanz der Schwerter** — **Teilweise:** GS +4 sowie AT/VT +2 mit Mächtige-Steigerung der GS werden angewendet. Manuell: Fliegender Tanz.
+- **Thalionmels Schlachtgesang** — **Teilweise:** Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: keine Wundabzüge, bedingte Wundschmerz-Erleichterung und zusätzliche freie VT; Modifikationen: Thalionmels Opfer.
+- **Tharvuns Schwingen** — **Teilweise:** +4 GS mit +2 je Mächtige-Stufe; sichtbarer Marker auf dem gewählten Tier für 1 Stunde. Manuell: unendliches DH und −4 auf Versuche, die Pferdebewegung einzuschränken.
+- **Tierempathie** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Tierempathie, Erschöpfungsfreiheit, alternativen Probenweg und +4 bei vorhandener Gabe.
+- **Tiergestalt** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tränen des Milden** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tranksegen** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Travinians Segen der Schwelle** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Travinians Segen des Lagerfeuers** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Trophäe erhalten** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tsas Fruchtbarkeit** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Erhöhte Fruchtbarkeit des gesegneten Lebewesens bleibt manuell.
+- **Tsas lachende Gefolgschaft** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Tsas Lebensschutz** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Tsas wunderbare Erneuerung** — **Manuell:** Keine Pre-Effect-Automatisierung; die erzählerische oder einmalige Wirkung bleibt am Spieltisch.
+- **Über die Wolken** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Flugbewegung, Traglast, besondere Manöver, Aufrechterhalten und Steigerungen durch Mächtige Magie bleiben manuell.
+- **Ucuris Geleit** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Das wegweisende Licht und die Wahl des nächsten Geweihten oder Tempels bleiben manuell.
+- **Unschuldiger Geist** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Vorübergehender Erinnerungs- und Eigenheitsverlust sowie Tipps samt Mächtiger Magie bleiben manuell.
+- **Unterpfand des Heiligen Rhys** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Unverstellter Blick** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Erkennen von Illusionen an ihrem farbigen Schimmer bleibt manuell.
+- **Urischars ordnender Blick** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Verborgen wie der Neumond** — **Teilweise:** +4 Heimlichkeit mit +2 je Mächtige-Stufe; sichtbarer Marker bei dir für 1 Stunde. Manuell: Anwendung des Vorteils Tarnung und seine Voraussetzungen am Spieltisch.
+- **Verbrüderung der Feinde** — **Teilweise:** Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Willenskraft-20-Konterprobe vor aggressiven Handlungen, Konzentration, Aufrechterhalten und Heiliger Friedensschluss.
+- **Versöhnliches Schicksal** — **Teilweise:** Sichtbarer Marker bei dir. Manuell: Rückgewinnung eines Schicksalspunktes bei 1–2 auf W6 nach misslungener Glückliche-Fügung-Probe; Modifikationen: Zweite Chance; Ende des Markers.
+- **Vertrauter der Flamme** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Feuerschaden und Hitze; Modifikationen: Erweiterter Schutz.
+- **Vertrauter des Felsens** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Erzschaden, Steinschlag und Steinwaffen; Modifikationen: Erweiterter Schutz.
+- **Waffenweihe** — **Teilweise:** Eine ausgewählte eigene Waffe verursacht geweihten Schaden. Die Weihe einer fremden Waffe muss manuell eingetragen werden.
+- **Waliburias Wehr** — **Teilweise:** Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: Schreckgestalt II gegenüber feindlichen Humanoiden, Tieren, Feenwesen und Mythenwesen.
+- **Weg des Fuchses** — **Teilweise:** Sichtbarer Marker bei dir für 1 Stunde. Manuell: Bewegung wie auf normaler Straße und +4 bei Verfolgungen/schwierigen Bedingungen; Mächtige-Wirkung: Der Bonus steigt um +2.
+- **Weihe der letzten Ruhestatt** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Weihe des Heimsteins** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Weihesegen der Waffe** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Weisheitssegen** — **Vollständig:** KL-Attributsproben +4 und KL-basierte Fertigkeitsproben +2 für eine Stunde.
+- **Wille zum Frieden** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Wille zur Wahrheit** — **Teilweise:** Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Wahrheitsgebot und −4 auf Lügenproben (weitere −2 je Mächtige-Stufe) für Zuhörer.
+- **Winterschlaf** — **Teilweise:** Sichtbarer Marker auf der gewählten Person. Manuell: Winterschlaf ohne Nahrung/Atemluft, Schutz vor Temperatur/Giften/Krankheiten, Regeneration nur wöchentlich und Erwachen bei Wunde; Ende des Markers.
+- **Wohlverdiente Rast** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Wundersame Verständigung** — **Nur Marker:** Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Kenntnis der gewählten Sprache samt Mächtiger Magie und Hoftag der Sprachen bleiben manuell.
+- **Wundersames Teilen des Martyriums** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Wundsegen** — **Teilweise:** Die Heilung wird angewendet; die Modifikation „Blutung stoppen“ muss manuell ausgeführt werden.
+- **Zerschmetternder Bannstrahl** — **Neue Logik nötig:** Keine Pre-Effect-Automatisierung; für die Regelwirkung fehlt neue Laufzeitlogik.
+- **Zorn der Sturmherrin** — **Zurückgestellt:** Keine Pre-Effect-Automatisierung; die Regelwirkung bleibt vorerst manuell.
+- **Zorn des Heiligen Firungald** — **Teilweise:** Eine ausgewählte eigene Nahkampfwaffe verursacht für 1 Tag geweihten Schaden; Mächtige Liturgie erhöht ihren Waffenschaden um je 1. Manuell: Erfrieren bei einem Treffer und die Segnung einer fremden Waffe.
+- **Zuflucht finden** — **Teilweise:** Die sichere Lagerstätte bestimmt die Spielleitung; entsprechende Überleben-Proben sind manuell um +4, je Stufe Mächtige Liturgie um weitere +2 zu erleichtern.

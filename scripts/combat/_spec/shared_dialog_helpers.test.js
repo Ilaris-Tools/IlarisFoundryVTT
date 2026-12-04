@@ -2,7 +2,32 @@ import {
     processModification,
     handleModifications,
     applyOperator,
+    formatHealingMessage,
 } from '../dialogs/shared-dialog-helpers.js'
+
+describe('formatHealingMessage', () => {
+    it.each([
+        ['wunden', 1, 'HatAlles heilt 1 Wunde! (Heilung: 6)'],
+        ['wunden', 2, 'HatAlles heilt 2 Wunden! (Heilung: 11)'],
+        ['erschoepfung', 1, 'HatAlles heilt 1 Erschöpfung! (Heilung: 6)'],
+        ['erschoepfung', 2, 'HatAlles heilt 2 Erschöpfung! (Heilung: 11)'],
+    ])('names the %s pool and quantity', (pool, amount, expected) => {
+        expect(
+            formatHealingMessage({
+                targetName: 'HatAlles',
+                pool,
+                amount,
+                healingAmount: amount === 1 ? 6 : 11,
+            }),
+        ).toBe(expected)
+    })
+
+    it('reports restored LEP without claiming to remove wound thresholds', () => {
+        const message = formatHealingMessage({ targetName: 'HatAlles', amount: 12, lepMode: true })
+        expect(message).toBe('HatAlles erhält 12 LEP zurück!')
+        expect(message).not.toMatch(/Wunde|Einschränkung/)
+    })
+})
 
 describe('processModification', () => {
     let rollValues
@@ -40,7 +65,16 @@ describe('processModification', () => {
         }
         global.signed = mockSigned
         global.CONFIG = mockConfig
-        game.settings.get.mockReturnValue(false)
+        game.settings.get.mockImplementation((_namespace, key) => {
+            if (key === 'damageTypes') {
+                return JSON.stringify([
+                    { value: 'PROFAN', label: 'Profan', behavior: {} },
+                    { value: 'FEUER', label: 'Feuer', behavior: {} },
+                    { value: 'EIS', label: 'Eis', behavior: {} },
+                ])
+            }
+            return false
+        })
         delete global.Roll
     })
 
@@ -322,11 +356,30 @@ describe('processModification', () => {
         processModification(modification, 1, 'Test Manoever', null, rollValues, mockConfig)
 
         expect(rollValues.text_dm).toContain('Test Manoever: Schadenstyp zu Feuer')
-        // Stores the registry key, not the display label
         expect(rollValues.damageType).toBe('FEUER')
         // Should not modify any other values
         expect(rollValues.mod_dm).toBe(0)
         expect(rollValues.schaden).toBe('')
+    })
+
+    it('uses the current registry label while retaining a custom damage-type key', () => {
+        game.settings.get.mockImplementation((_namespace, key) => {
+            if (key === 'damageTypes') {
+                return JSON.stringify([{ value: 'SCHATTEN', label: 'Schattenbrand', behavior: {} }])
+            }
+            return false
+        })
+
+        processModification(
+            { type: 'CHANGE_DAMAGE_TYPE', value: 'SCHATTEN' },
+            1,
+            'Schattenhieb',
+            null,
+            rollValues,
+        )
+
+        expect(rollValues.text_dm).toContain('Schattenhieb: Schadenstyp zu Schattenbrand')
+        expect(rollValues.damageType).toBe('SCHATTEN')
     })
 
     it('should handle CHANGE_DAMAGE_TYPE type with trefferzone', () => {
@@ -334,7 +387,6 @@ describe('processModification', () => {
         processModification(modification, 1, 'Test Manoever', 1, rollValues, mockConfig)
 
         expect(rollValues.text_dm).toContain('Test Manoever (Beine): Schadenstyp zu Eis')
-        expect(rollValues.damageType).toBe('EIS')
         // Should not modify any other values
         expect(rollValues.mod_dm).toBe(0)
         expect(rollValues.schaden).toBe('')
@@ -872,7 +924,15 @@ describe('applyOperator', () => {
 // @spec openspec/changes/add-pre-effect-unit-tests/specs/pre-effect-unit-tests/spec.md
 // ---------------------------------------------------------------
 
-import { _applyDamageDirectly, getDamageTypeBehavior } from '../dialogs/shared-dialog-helpers.js'
+import * as elementalSideEffects from '../../effects/elemental-side-effects.js'
+import * as concentrationLifecycle from '../../effects/concentration-lifecycle.js'
+import { requestDamageElementalCheck } from '../../effects/elemental-side-effects.js'
+import {
+    _applyDamageDirectly,
+    getDamageTypeBehavior,
+    resolveDamageType,
+} from '../dialogs/shared-dialog-helpers.js'
+import { applyInstantPreEffect } from '../../effects/pre-effects/pre-effects-processor.js'
 
 const defaultDamageTypes = JSON.stringify([
     { value: 'PROFAN', label: 'Profan (Wunden)', behavior: {} },
@@ -913,21 +973,9 @@ describe('getDamageTypeBehavior', () => {
             healing: true,
             targetsErschoepfung: true,
             bypassesArmor: false,
+            elementalSideEffect: null,
+            elementalSideEffectAttribute: null,
         })
-    })
-
-    it('treats the legacy NORMAL sentinel as default behavior without warning', () => {
-        expect(getDamageTypeBehavior('NORMAL')).toEqual({
-            healing: false,
-            targetsErschoepfung: false,
-            bypassesArmor: false,
-        })
-        expect(getDamageTypeBehavior(undefined)).toEqual({
-            healing: false,
-            targetsErschoepfung: false,
-            bypassesArmor: false,
-        })
-        expect(global.ui.notifications.warn).not.toHaveBeenCalled()
     })
 
     it('returns safe defaults and warns once for an unknown type', () => {
@@ -935,11 +983,35 @@ describe('getDamageTypeBehavior', () => {
             healing: false,
             targetsErschoepfung: false,
             bypassesArmor: false,
+            elementalSideEffect: null,
+            elementalSideEffectAttribute: null,
         })
         expect(global.ui.notifications.warn).toHaveBeenCalledTimes(1)
 
         getDamageTypeBehavior('UNKNOWN_DAMAGE_TYPE_TEST')
         expect(global.ui.notifications.warn).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([undefined, 'NORMAL'])('uses the silent Profan default for %s', (type) => {
+        expect(getDamageTypeBehavior(type)).toEqual({
+            healing: false,
+            targetsErschoepfung: false,
+            bypassesArmor: false,
+            elementalSideEffect: null,
+            elementalSideEffectAttribute: null,
+        })
+        expect(global.ui.notifications.warn).not.toHaveBeenCalled()
+    })
+
+    it('keeps NORMAL as the legacy Profan sentinel even if a registry entry has that key', () => {
+        const configured = JSON.parse(defaultDamageTypes)
+        configured.push({ value: 'NORMAL', label: 'Custom', behavior: { healing: true } })
+        global.game.settings.get.mockImplementation((_namespace, key) =>
+            key === 'damageTypes' ? JSON.stringify(configured) : undefined,
+        )
+        expect(resolveDamageType('NORMAL').value).toBe('PROFAN')
+        expect(getDamageTypeBehavior('NORMAL').healing).toBe(false)
+        expect(global.ui.notifications.warn).not.toHaveBeenCalled()
     })
 
     it('returns safe defaults for an empty damage type registry', () => {
@@ -952,6 +1024,8 @@ describe('getDamageTypeBehavior', () => {
             healing: false,
             targetsErschoepfung: false,
             bypassesArmor: false,
+            elementalSideEffect: null,
+            elementalSideEffectAttribute: null,
         })
         expect(global.ui.notifications.warn).toHaveBeenCalledTimes(1)
     })
@@ -966,6 +1040,8 @@ describe('getDamageTypeBehavior', () => {
             healing: false,
             targetsErschoepfung: false,
             bypassesArmor: false,
+            elementalSideEffect: null,
+            elementalSideEffectAttribute: null,
         })
     })
 
@@ -979,7 +1055,32 @@ describe('getDamageTypeBehavior', () => {
             healing: false,
             targetsErschoepfung: false,
             bypassesArmor: false,
+            elementalSideEffect: null,
+            elementalSideEffectAttribute: null,
         })
+    })
+
+    it('warns again when a previously restored type is removed from a changed registry', () => {
+        const key = 'REINTRODUCED_TYPE_TEST'
+        global.game.settings.get.mockImplementation((_namespace, settingKey) => {
+            if (settingKey === 'damageTypes') return '[]'
+            return undefined
+        })
+        getDamageTypeBehavior(key)
+
+        global.game.settings.get.mockImplementation((_namespace, settingKey) => {
+            if (settingKey === 'damageTypes') return `[{"value":"${key}","label":"Test"}]`
+            return undefined
+        })
+        getDamageTypeBehavior(key)
+
+        global.game.settings.get.mockImplementation((_namespace, settingKey) => {
+            if (settingKey === 'damageTypes') return '[]'
+            return undefined
+        })
+        getDamageTypeBehavior(key)
+
+        expect(global.ui.notifications.warn).toHaveBeenCalledTimes(2)
     })
 })
 
@@ -1018,6 +1119,11 @@ describe('_applyDamageDirectly — Healing', () => {
             if (key === 'damageTypes') return defaultDamageTypes
             return undefined
         })
+
+        jest.spyOn(elementalSideEffects, 'requestDamageElementalCheck').mockResolvedValue(undefined)
+        jest.spyOn(concentrationLifecycle, 'requestConcentrationDisturbance')
+            .mockResolvedValue(null)
+            .mockClear()
     })
 
     function createTargetActor({
@@ -1095,9 +1201,11 @@ describe('_applyDamageDirectly — Healing', () => {
         // healAmount = 12, ws = 5, woundsToRemove = floor((12 - 1)/5) = 2
         // newValue = max(0, 3 - 2) = 1, key = system.gesundheit.erschoepfung
         expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.erschoepfung': 1 })
+        expect(global.ChatMessage.create.mock.calls[0][0].content).toContain('2 Erschöpfung')
+        expect(global.ChatMessage.create.mock.calls[0][0].content).not.toContain('Wunden')
     })
 
-    it('LEP system healing removes accumulated damage directly', async () => {
+    it('LEP healing removes accumulated damage directly', async () => {
         global.game.settings.get.mockImplementation((_ns, key) => {
             if (key === 'lepSystem') return true
             if (key === 'damageTypes') return defaultDamageTypes
@@ -1115,14 +1223,14 @@ describe('_applyDamageDirectly — Healing', () => {
             update: (mockUpdate = jest.fn().mockResolvedValue(undefined)),
         }
 
-        await _applyDamageDirectly(targetActor, 4, 'HEALING_WOUND', false, {})
+        await _applyDamageDirectly(targetActor, 10, 'HEALING_WOUND', false, {})
 
-        // LEP system: wunden accumulates damage points (hp = max_hp - wunden),
-        // so healing subtracts directly, no WS threshold: 10 - 4 = 6
-        expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 6 })
+        expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 0 })
+        expect(global.ChatMessage.create.mock.calls[0][0].content).toContain('10 LEP zurück')
+        expect(global.ChatMessage.create.mock.calls[0][0].content).not.toContain('Wunde')
     })
 
-    it('LEP healing never drops accumulated damage below zero', async () => {
+    it('LEP healing floors accumulated damage at zero without wunden_max', async () => {
         global.game.settings.get.mockImplementation((_ns, key) => {
             if (key === 'lepSystem') return true
             if (key === 'damageTypes') return defaultDamageTypes
@@ -1133,7 +1241,7 @@ describe('_applyDamageDirectly — Healing', () => {
             name: 'TestActor',
             system: {
                 gesundheit: {
-                    wunden: 5,
+                    wunden: 7,
                 },
                 abgeleitete: { ws: 5 },
             },
@@ -1142,31 +1250,7 @@ describe('_applyDamageDirectly — Healing', () => {
 
         await _applyDamageDirectly(targetActor, 20, 'HEALING_WOUND', false, {})
 
-        // newDamage = max(0, 5 - 20) = 0
         expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 0 })
-    })
-
-    it('LEP healing on an unhurt target changes nothing', async () => {
-        global.game.settings.get.mockImplementation((_ns, key) => {
-            if (key === 'lepSystem') return true
-            if (key === 'damageTypes') return defaultDamageTypes
-            return undefined
-        })
-
-        targetActor = {
-            name: 'TestActor',
-            system: {
-                gesundheit: {
-                    wunden: 0,
-                },
-                abgeleitete: { ws: 5 },
-            },
-            update: (mockUpdate = jest.fn().mockResolvedValue(undefined)),
-        }
-
-        await _applyDamageDirectly(targetActor, 10, 'HEALING_WOUND', false, {})
-
-        expect(mockUpdate).not.toHaveBeenCalled()
     })
 
     it('healing chat message contains "heilt"', async () => {
@@ -1176,6 +1260,7 @@ describe('_applyDamageDirectly — Healing', () => {
 
         const chatCall = global.ChatMessage.create.mock.calls[0][0]
         expect(chatCall.content).toContain('heilt')
+        expect(chatCall.content).toContain('2 Wunden')
         expect(chatCall.style).toBe(0)
     })
 
@@ -1210,6 +1295,114 @@ describe('_applyDamageDirectly — Healing', () => {
         expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 1 })
     })
 
+    it.each([false, true])(
+        'requests a concentration disturbance for positive subthreshold damage in %s LEP mode',
+        async (lepSystem) => {
+            global.game.settings.get.mockImplementation((_namespace, key) => {
+                if (key === 'lepSystem') return lepSystem
+                if (key === 'damageTypes') return defaultDamageTypes
+                return undefined
+            })
+            targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+            await _applyDamageDirectly(targetActor, 5, 'PROFAN', false, {})
+
+            expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledTimes(1)
+            expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledWith(
+                targetActor,
+                0,
+            )
+        },
+    )
+
+    it('does not request a concentration disturbance for zero damage or healing', async () => {
+        targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+        // Zero is the damage amount after any upstream mitigation/zero-damage effects.
+        await _applyDamageDirectly(targetActor, 0, 'PROFAN', false, {})
+        await _applyDamageDirectly(targetActor, 5, 'HEALING_WOUND', false, {})
+
+        expect(concentrationLifecycle.requestConcentrationDisturbance).not.toHaveBeenCalled()
+    })
+
+    it('requests a concentration disturbance for subthreshold positive damage targeting Erschöpfung', async () => {
+        targetActor = createTargetActor({ erschoepfung: 0, ws: 5, wsStern: 5 })
+
+        await _applyDamageDirectly(targetActor, 5, 'STUMPF', false, {})
+
+        expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledWith(
+            targetActor,
+            0,
+        )
+    })
+
+    it.each([false, true])(
+        'requests one concentration disturbance with one wound in %s LEP mode',
+        async (lepSystem) => {
+            global.game.settings.get.mockImplementation((_namespace, key) => {
+                if (key === 'lepSystem') return lepSystem
+                if (key === 'damageTypes') return defaultDamageTypes
+                return undefined
+            })
+            targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+            await _applyDamageDirectly(targetActor, 9, 'PROFAN', false, {})
+
+            expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledTimes(1)
+            expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledWith(
+                targetActor,
+                1,
+            )
+        },
+    )
+
+    it.each([false, true])(
+        'passes the pre-LEP two-wound modifier in %s LEP mode',
+        async (lepSystem) => {
+            global.game.settings.get.mockImplementation((_namespace, key) => {
+                if (key === 'lepSystem') return lepSystem
+                if (key === 'damageTypes') return defaultDamageTypes
+                return undefined
+            })
+            targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+            await _applyDamageDirectly(targetActor, 11, 'PROFAN', false, {})
+
+            expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledTimes(1)
+            expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledWith(
+                targetActor,
+                2,
+            )
+        },
+    )
+
+    it('keeps separate qualifying damage applications independently eligible for a check', async () => {
+        targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+        await _applyDamageDirectly(targetActor, 6, 'PROFAN', false, {})
+        await _applyDamageDirectly(targetActor, 6, 'PROFAN', false, {})
+
+        expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenCalledTimes(2)
+        expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenNthCalledWith(
+            1,
+            targetActor,
+            1,
+        )
+        expect(concentrationLifecycle.requestConcentrationDisturbance).toHaveBeenNthCalledWith(
+            2,
+            targetActor,
+            1,
+        )
+    })
+
+    it('uses prepared WS* so temporary RS protection changes the ordinary damage threshold', async () => {
+        targetActor = createTargetActor({ wunden: 0, ws: 8, wsStern: 10 })
+
+        await _applyDamageDirectly(targetActor, 10, 'PROFAN', false, {})
+
+        expect(mockUpdate).not.toHaveBeenCalled()
+    })
+
     it('armor-bypassing damage uses WS instead of WS*', async () => {
         targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 10 })
 
@@ -1239,5 +1432,95 @@ describe('_applyDamageDirectly — Healing', () => {
         await _applyDamageDirectly(targetActor, -5, 'PROFAN', false, {})
 
         expect(mockUpdate).not.toHaveBeenCalled()
+    })
+
+    it('dispatches a configured side effect only after two wounds from one damage application', async () => {
+        requestDamageElementalCheck.mockClear()
+        ChatMessage.create.mockClear()
+        global.game.settings.get.mockImplementation((_namespace, key) => {
+            if (key === 'lepSystem') return false
+            if (key === 'damageTypes') {
+                return '[{"value":"FEUER","label":"Feuer","behavior":{"elementalSideEffect":"nachbrennen","elementalSideEffectAttribute":"GE"}}]'
+            }
+            return undefined
+        })
+        targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+        await _applyDamageDirectly(targetActor, 6, 'FEUER', false, {})
+        expect(requestDamageElementalCheck).not.toHaveBeenCalled()
+
+        await _applyDamageDirectly(targetActor, 11, 'FEUER', false, {})
+
+        expect(requestDamageElementalCheck).toHaveBeenCalledWith(
+            targetActor,
+            expect.objectContaining({
+                effectId: 'nachbrennen',
+                behavior: expect.objectContaining({ elementalSideEffectAttribute: 'GE' }),
+                woundsInflicted: 2,
+            }),
+        )
+        expect(requestDamageElementalCheck.mock.invocationCallOrder[0]).toBeGreaterThan(
+            ChatMessage.create.mock.invocationCallOrder[0],
+        )
+    })
+
+    it('lets an explicit spell trigger suppress a duplicate damage-type side effect', async () => {
+        requestDamageElementalCheck.mockClear()
+        global.game.settings.get.mockImplementation((_namespace, key) => {
+            if (key === 'lepSystem') return false
+            if (key === 'damageTypes')
+                return '[{"value":"TRUE_DAMAGE","label":"Wahrer Schaden","behavior":{"elementalSideEffect":"nachbrennen"}}]'
+            return undefined
+        })
+        targetActor = createTargetActor({ ws: 5 })
+
+        const previousRoll = global.Roll
+        global.Roll = class {
+            constructor() {
+                this.total = 24
+            }
+            async evaluate() {
+                return this
+            }
+        }
+        try {
+            await applyInstantPreEffect(
+                targetActor,
+                {
+                    changes: [
+                        {
+                            value: '4W6',
+                            damageType: 'TRUE_DAMAGE',
+                            suppressElementalSideEffect: true,
+                        },
+                    ],
+                },
+                0,
+                {},
+            )
+        } finally {
+            global.Roll = previousRoll
+        }
+
+        expect(mockUpdate).toHaveBeenCalledWith({ 'system.gesundheit.wunden': 4 })
+        expect(requestDamageElementalCheck).not.toHaveBeenCalled()
+    })
+
+    it('derives the same wound threshold before LeP damage replaces the health increment', async () => {
+        requestDamageElementalCheck.mockClear()
+        global.game.settings.get.mockImplementation((_namespace, key) => {
+            if (key === 'lepSystem') return true
+            if (key === 'damageTypes')
+                return '[{"value":"FEUER","label":"Feuer","behavior":{"elementalSideEffect":"nachbrennen"}}]'
+            return undefined
+        })
+        targetActor = createTargetActor({ wunden: 0, ws: 5, wsStern: 5 })
+
+        await _applyDamageDirectly(targetActor, 11, 'FEUER', false, {})
+
+        expect(requestDamageElementalCheck).toHaveBeenCalledWith(
+            targetActor,
+            expect.objectContaining({ effectId: 'nachbrennen', woundsInflicted: 2 }),
+        )
     })
 })

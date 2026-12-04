@@ -9,6 +9,10 @@ import {
 } from '../../shared/fixtures/foundry'
 
 test.describe('E2E-001 Nahkampf Angriffsdialog', () => {
+    test.afterEach(async ({ page }) => {
+        if (page.url().includes('/game')) await clearChatLog(page)
+    })
+
     test('Held oeffnen, Kampf-Tab, Kurzschwert-Angriff, Chat validieren', async ({ page }) => {
         await loginAndJoinWorld(page, foundryConfig)
 

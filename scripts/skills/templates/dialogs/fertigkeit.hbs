@@ -1,6 +1,6 @@
 <div class="left-column">
-    <div>
-        <label>Anzahl W20:</label>
+    <fieldset class="skill-dice-selection">
+        <legend>Anzahl W20</legend>
         <label>
             <input type="radio" name="xd20-{{dialogId}}" value="0" 
                 {{#if (ifEq checked_xd20 "0")}}checked{{/if}} autofocus /> 1W20
@@ -8,7 +8,7 @@
         <label>
             <input type="radio" name="xd20-{{dialogId}}" value="1" {{#if (ifEq checked_xd20 "1")}}checked{{/if}} /> 3W20
         </label>
-    </div>
+    </fieldset>
 
     {{#if (ifEq actor.type "held")}}
     <div>
@@ -32,25 +32,39 @@
     <hr />
 
     {{#if hasTalents}}
-    <div class="talent-warning" style="color: #b8860b; font-style: italic; margin-bottom: 0.5em;">
-        <i class="fas fa-exclamation-triangle"></i> Hinweis: Kein Talent ausgewählt
-    </div>
     <div class="flexrow">
-        <label>Talent:</label>
-        <select id="talent-{{dialogId}}" style="max-width: 200px;">
-            <option value="-2" {{#if (ifEq selectedTalentKey "-2")}}selected{{/if}}>ohne Talent</option>
-            <option value="-1" {{#if (ifEq selectedTalentKey "-1")}}selected{{/if}}>mit Talent</option>
-            {{#each talentList as |talentName key|}}
-            <option value="{{key}}" {{#if (ifEq key ../selectedTalentKey)}}selected{{/if}}>{{talentName}}</option>
+        <label for="talent-{{dialogId}}">Talent:</label>
+        <select id="talent-{{dialogId}}" style="max-width: 320px; width: 100%;">
+            <option value="-3" {{#if (ifEq selectedTalentKey "-3")}}selected{{/if}}>Bitte Talentwahl treffen</option>
+            <option value="-2" {{#if (ifEq selectedTalentKey "-2")}}selected{{/if}}>Fertigkeitsprobe ohne Talent (PW)</option>
+            {{#if hasOwnedTalents}}
+            <option value="-1" {{#if (ifEq selectedTalentKey "-1")}}selected{{/if}}>Talentprobe mit allgemeinem Talent (PW(T))</option>
+            {{/if}}
+            {{#each talentOptions as |talent|}}
+            <option value="{{talent.key}}" {{#if (ifEq talent.key ../selectedTalentKey)}}selected{{/if}}>{{talent.label}}</option>
             {{/each}}
         </select>
     </div>
+    <p class="talent-warning hint" {{#unless noTalentSelected}}hidden{{/unless}}>
+        <i class="fas fa-exclamation-triangle"></i> Hinweis: Kein Talent ausgewählt
+    </p>
     {{/if}}
+
+    <div class="flexrow">
+        <label>Situation:</label>
+        <select id="situation-{{dialogId}}" style="max-width: 260px;">
+            <option value="" {{#if (ifEq selectedSituation "")}}selected{{/if}}>Keine besondere Situation</option>
+            {{#each situationOptions}}
+            <option value="{{this.id}}" {{#if (ifEq this.id ../selectedSituation)}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+        </select>
+    </div>
 
     <div class="flexrow">
         <label>Hohe Qualität:</label>
         <input
             id="hohequalitaet-{{dialogId}}"
+            name="hoheQualitaet"
             type="number"
             value="0"
             data-dtype="Number"
@@ -75,7 +89,7 @@
     <div class="flexrow">
         <label>Würfelmodus:</label>
         <select id="rollMode-{{dialogId}}">
-            {{selectOptions rollModes selected=defaultRollMode localize=true}}
+            {{selectOptions rollModes selected=defaultRollMode}}
         </select>
     </div>
 </div>

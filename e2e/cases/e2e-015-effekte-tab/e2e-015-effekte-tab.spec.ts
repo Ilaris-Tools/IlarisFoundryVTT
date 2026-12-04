@@ -5,7 +5,7 @@ import {
     captureActorDefaultSnapshot,
     foundryConfig,
     loginAndJoinWorld,
-    openActorSheet,
+    openEffectsTab,
     restoreActorFromDefaultSnapshot,
 } from '../../shared/fixtures/foundry'
 
@@ -55,11 +55,7 @@ test.describe('E2E-015 Effekte-Tab', () => {
 
         // ── Phase 1: Effekte-Tab öffnen ───────────────────────────────────
 
-        const actorWindow = await openActorSheet(page, ACTOR_NAME)
-
-        await actorWindow.locator('nav [data-tab="effekte"]').click()
-        const effekteTab = actorWindow.locator('section.tab.effekte')
-        await expect(effekteTab).toBeVisible({ timeout: 10000 })
+        const { actorWindow, section: effekteTab } = await openEffectsTab(page, ACTOR_NAME)
 
         // ── Phase 1b: Vorteil-Effekt-Discovery ───────────────────────────
 
@@ -76,19 +72,23 @@ test.describe('E2E-015 Effekte-Tab', () => {
             throw new Error(`Actor "${ACTOR_NAME}" hat keinen Vorteil-Effekt im Tab`)
         }
 
-        // Vorteil-Effekt-Link ist sichtbar
-        const vorteilEditLink = effekteTab.locator(
-            `a[data-action="itemEdit"][data-itemid="${vorteilEffectId}"]`,
-        )
-        await expect(vorteilEditLink).toBeVisible({ timeout: 10000 })
+        // Vorteil-Effekt-Zeile ist sichtbar
+        const vorteilRow = effekteTab.locator(`tr.effekt-row[data-itemid="${vorteilEffectId}"]`)
+        await expect(vorteilRow).toBeVisible({ timeout: 10000 })
+        await expect(
+            vorteilRow.locator(`[data-action="itemEdit"][data-itemid="${vorteilEffectId}"]`),
+        ).toBeVisible()
 
         // Negativprüfung: kein Löschen-Button für Vorteil-Effekt
         await expect(
-            effekteTab.locator(`a[data-action="itemDelete"][data-itemid="${vorteilEffectId}"]`),
+            effekteTab.locator(`[data-action="itemDelete"][data-itemid="${vorteilEffectId}"]`),
         ).toHaveCount(0)
 
+        // Stattdessen eine erklärte Sperre
+        await expect(vorteilRow.locator('.effekt-locked')).toBeVisible()
+
         // Vorteil-Effekt hat keine Dauer-Anzeige ("Runden")
-        await expect(vorteilEditLink).not.toContainText('Runden')
+        await expect(vorteilRow).not.toContainText('Runden')
 
         // ── Phase 2: Testeffekt mit Ilaris-Timing anlegen ────────────────
 
@@ -144,29 +144,32 @@ test.describe('E2E-015 Effekte-Tab', () => {
 
         // ── Phase 3: Testeffekt sichtbar & Dauer-Anzeige ─────────────────
 
-        const testEffectEditLink = effekteTab.locator(
-            `a[data-action="itemEdit"][data-itemid="${testEffectId}"]`,
-        )
-        await expect(testEffectEditLink).toBeVisible({ timeout: 10000 })
+        const testEffectRow = effekteTab.locator(`tr.effekt-row[data-itemid="${testEffectId}"]`)
+        await expect(testEffectRow).toBeVisible({ timeout: 10000 })
+        await expect(
+            testEffectRow.locator(`[data-action="itemEdit"][data-itemid="${testEffectId}"]`),
+        ).toBeVisible()
 
-        // Dauer-Anzeige: "2 Runden"
-        await expect(testEffectEditLink).toContainText(`${TEST_EFFECT_TURNS} Runden`, {
-            timeout: 5000,
-        })
+        // Zeitlich begrenzter Effekt: eigene Spalte "Art" und Restdauer
+        await expect(testEffectRow.locator('.effekt-art')).toContainText('Temporär')
+        await expect(testEffectRow.locator('.effekt-dauer')).toContainText(
+            `${TEST_EFFECT_TURNS} Runden`,
+            { timeout: 5000 },
+        )
 
         // ── Phase 4: Testeffekt löschen ───────────────────────────────────
 
         const deleteBtn = effekteTab.locator(
-            `a[data-action="itemDelete"][data-itemid="${testEffectId}"]`,
+            `[data-action="itemDelete"][data-itemid="${testEffectId}"]`,
         )
         await expect(deleteBtn).toBeVisible({ timeout: 5000 })
 
         await deleteBtn.click()
 
         // Kein Bestätigungsdialog — direktes Löschen
-        // Testeffekt-Link nicht mehr vorhanden
+        // Testeffekt-Zeile nicht mehr vorhanden
         await expect(
-            effekteTab.locator(`a[data-action="itemEdit"][data-itemid="${testEffectId}"]`),
+            effekteTab.locator(`tr.effekt-row[data-itemid="${testEffectId}"]`),
         ).toHaveCount(0, { timeout: 10000 })
 
         testEffectId = null

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Elfenlieder, Kraft",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die Melodie erleichtert alle allgemeinen Zauber um +2.",
+    "text": "Die Melodie erleichtert alle allgemeinen Zauber um +2.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: +2 auf allgemeine Zauber; Mächtige-Wirkung: Der Bonus steigt um +1.",
     "maechtig": "Der Bonus steigt um +1.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Elf 16",
     "pw": 0,
-    "gruppe": 2
+    "gruppe": 2,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

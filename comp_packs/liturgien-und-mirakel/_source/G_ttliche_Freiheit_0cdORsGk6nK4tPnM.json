@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Fröhlicher Wanderer, Neubeginn, Rausch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Gesegnete wird von einer Fessel befreit, zum Beispiel von einer Eisenkette, von einer Sucht oder einem Einflusszauber. Körperliche Fesseln verschwinden dabei, geistige Fesseln werden während der Wirkungsdauer unterdrückt. Handelt sich es bei der Fessel um einen Zauber, wirkt die Liturgie als Konterprobe (8) gegen diesen Zauber. Bei einer gelungenen Probe wird der Zauber aufgehoben.",
+    "text": "Der Gesegnete wird von einer Fessel befreit, zum Beispiel von einer Eisenkette, von einer Sucht oder einem Einflusszauber. Körperliche Fesseln verschwinden dabei, geistige Fesseln werden während der Wirkungsdauer unterdrückt. Handelt sich es bei der Fessel um einen Zauber, wirkt die Liturgie als Konterprobe (8) gegen diesen Zauber. Bei einer gelungenen Probe wird der Zauber aufgehoben.\n\nAutomatisierung: Sichtbarer Marker auf dem gewählten Wesen für 1 Tag. Manuell: Befreiung aus körperlichen/geistigen Fesseln und Konterprobe 8 gegen Fesselzauber.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Aves, Rah, Tsa 12",
     "pw": 0,
-    "gruppe": 44
+    "gruppe": 44,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

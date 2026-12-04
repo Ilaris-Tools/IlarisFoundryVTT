@@ -6,7 +6,7 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der nächste Sprung deines Zieles ist gewaltig. Er kann bis zu 8 Schritt Weite und 4 Schritt Höhe überwinden und die effektive Sturzhöhe (S. 35) sinkt um 4 Schritt.",
+    "text": "Der nächste Sprung deines Zieles ist gewaltig. Er kann bis zu 8 Schritt Weite und 4 Schritt Höhe überwinden und die effektive Sturzhöhe (S. 35) sinkt um 4 Schritt.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Der Verbrauch beim nächsten Sprung, Sprungweite und -höhe, verringerte Sturzhöhe, Mächtige Magie und Krötengang bleiben manuell; Marker danach entfernen.",
     "maechtig": "Die Weite steigt um +4 Schritt,  die (Sturz-)Höhe um +2 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "Krötengang (–4, Wirkungsdauer 16 Initiativphasen, 8 AsP; dein Ziel kann beliebig oft springen.)",
@@ -17,7 +17,19 @@
     "kosten": "4 AsP",
     "erlernen": "Hex 16; Ach, Elf 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

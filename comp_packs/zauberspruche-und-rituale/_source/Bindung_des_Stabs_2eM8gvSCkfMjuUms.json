@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Kraft, Stabzauber",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du stellst eine enge magische Bindung zu deinem Ritualgegenstand her, welche die Voraussetzung für alle weiteren Talente dieser Fertigkeit ist. Außerdem wird der Ritualgegenstand unzerbrechlich und gilt als magische Waffe.",
+    "text": "Du stellst eine enge magische Bindung zu deinem Ritualgegenstand her, welche die Voraussetzung für alle weiteren Talente dieser Fertigkeit ist. Außerdem wird der Ritualgegenstand unzerbrechlich und gilt als magische Waffe.\n\nAutomatisierung: Die ausgewählte eigene Nahkampfwaffe verursacht magischen Schaden. Die Beschränkung auf den Ritualstab, Unzerbrechlichkeit und die Voraussetzung für weitere Talente sind manuell zu prüfen.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,20 @@
     "kosten": "16 AsP",
     "erlernen": "Mag 8",
     "pw": 0,
-    "gruppe": 15
+    "gruppe": 15,
+    "preEffects": [
+      {
+        "itemTarget": {
+          "enabled": true,
+          "types": ["nahkampfwaffe"],
+          "lifecycle": { "type": "persistent" },
+          "changes": [{ "key": "system.schadenstyp", "type": "override", "value": "MAGISCH" }],
+          "ilarisModifiers": []
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

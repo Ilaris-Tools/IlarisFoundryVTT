@@ -557,6 +557,216 @@
   border: none;
 }
 
+/* --- Effekte Tab (Held) --- */
+/* Only colours the Held sheet already uses elsewhere are reused here. */
+
+.ilaris.sheet.actor.helden .effekte-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.ilaris.sheet.actor.helden .effekte-toolbar h2 {
+  margin: 0;
+  border-bottom: 0;
+}
+
+.ilaris.sheet.actor.helden .effekte-create {
+  margin-left: auto;
+  border: 1px solid #B87333;
+  border-radius: 0;
+  background-color: #ece3cd;
+  color: black;
+}
+
+.ilaris.sheet.actor.helden .effekte-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid #B87333;
+  background-color: #00000011;
+}
+
+.ilaris.sheet.actor.helden .effekte-segments {
+  display: flex;
+}
+
+.ilaris.sheet.actor.helden .effekte-segments button {
+  border: 2px solid #B87333;
+  border-radius: 0;
+  background-color: #ece3cd;
+  color: black;
+}
+
+.ilaris.sheet.actor.helden .effekte-segments button[aria-pressed='true'] {
+  border-color: #c97628;
+  background-color: #e5c4a9;
+  font-weight: bold;
+}
+
+.ilaris.sheet.actor.helden .effekte-origin,
+.ilaris.sheet.actor.helden .effekte-search {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.ilaris.sheet.actor.helden .effekte-origin select,
+.ilaris.sheet.actor.helden .effekte-search input {
+  height: auto;
+  border: 1px solid #B87333;
+  border-radius: 0;
+  background-color: #f5f5dc;
+  color: black;
+}
+
+.ilaris.sheet.actor.helden .effekte-result {
+  margin-left: auto;
+  color: #7f7e75;
+}
+
+.ilaris.sheet.actor.helden .effekte-reset {
+  border: 1px solid #B87333;
+  border-radius: 0;
+  background-color: #ece3cd;
+  color: black;
+}
+
+.ilaris.sheet.actor.helden .effekte-reset:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ilaris.sheet.actor.helden .effekte-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.ilaris.sheet.actor.helden .effekte-table th {
+  padding: 0.25rem 0.4rem;
+  border-bottom: 2px solid #B87333;
+  color: black;
+  text-align: left;
+  text-shadow: none;
+}
+
+.ilaris.sheet.actor.helden .effekte-table td {
+  padding: 0.25rem 0.4rem;
+  color: black;
+  vertical-align: top;
+}
+
+.ilaris.sheet.actor.helden .effekte-col-name {
+  width: 25%;
+}
+
+.ilaris.sheet.actor.helden .effekte-col-art {
+  width: 16%;
+}
+
+.ilaris.sheet.actor.helden .effekte-col-dauer {
+  width: 16%;
+}
+
+.ilaris.sheet.actor.helden .effekte-col-ladungen {
+  width: 11%;
+}
+
+.ilaris.sheet.actor.helden .effekte-col-herkunft {
+  width: 15%;
+}
+
+.ilaris.sheet.actor.helden .effekte-col-aktionen {
+  width: 17%;
+}
+
+.ilaris.sheet.actor.helden .effekt-name,
+.ilaris.sheet.actor.helden .effekt-dauer,
+.ilaris.sheet.actor.helden .effekt-ladungen,
+.ilaris.sheet.actor.helden .effekt-herkunft {
+  overflow-wrap: anywhere;
+}
+
+.ilaris.sheet.actor.helden .effekt-name {
+  font-weight: bold;
+}
+
+.ilaris.sheet.actor.helden .effekt-art-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.35rem;
+  border: 1px solid #B87333;
+  border-radius: 0;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.ilaris.sheet.actor.helden .effekt-art-badge--temporaer {
+  background-color: #f5f5dc;
+}
+
+.ilaris.sheet.actor.helden .effekt-art-badge--permanent {
+  background-color: #00000011;
+  color: #7f7e75;
+}
+
+.ilaris.sheet.actor.helden .effekt-empty,
+.ilaris.sheet.actor.helden .effekt-note {
+  display: block;
+  color: #7f7e75;
+  font-size: 0.85em;
+}
+
+.ilaris.sheet.actor.helden .effekt-aktionen {
+  white-space: nowrap;
+}
+
+/* Foundry renders buttons as block-level flex boxes, which would stack the
+   action icons onto separate lines inside a table cell. */
+.ilaris.sheet.actor.helden .effekt-aktionen button,
+.ilaris.sheet.actor.helden .effekt-locked {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.ilaris.sheet.actor.helden .effekt-aktionen button {
+  border: 1px solid brown;
+  border-radius: 0;
+  background-color: #f5f5dc;
+  color: black;
+  cursor: pointer;
+}
+
+.ilaris.sheet.actor.helden .effekt-aktionen button + button,
+.ilaris.sheet.actor.helden .effekt-aktionen button + .effekt-locked {
+  margin-left: 0.25rem;
+}
+
+.ilaris.sheet.actor.helden .effekt-aktionen button[data-action='itemDelete'] {
+  color: #ac3100;
+}
+
+.ilaris.sheet.actor.helden .effekt-locked {
+  color: #7f7e75;
+  cursor: default;
+}
+
+.ilaris.sheet.actor.helden .effekte-empty,
+.ilaris.sheet.actor.helden .effekte-hidden-hint {
+  padding: 0.25rem 0.5rem;
+  color: #7f7e75;
+}
+
 /* [UNUSED] - Class "plus-button" defined in CSS but not found in HBS files.
    Review before deletion. */
 .ilaris.sheet.actor.kreaturen .kreatur-sheet .plus-button {
@@ -624,6 +834,102 @@
 
 .ilaris.sheet.actor.kreaturen .kreatur-select-narrow {
   max-width: 150px;
+}
+
+/* Spell spheres are creature Actors but have a focused action sheet. */
+.ilaris.sheet.actor.kreaturen .spell-sphere-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  color: var(--color-text-dark-primary, #2b211c);
+  border-bottom: 1px solid currentColor;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-header h1 {
+  margin: 0;
+  color: var(--color-text-dark-primary, #2b211c);
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-header p {
+  margin: 0.25rem 0 0;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-eyebrow {
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-image {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  flex: none;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-body {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  color: var(--color-text-dark-primary, #2b211c);
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-blast {
+  padding: 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-blast h2 {
+  margin: 0 0 0.6rem;
+  color: var(--color-text-dark-primary, #2b211c);
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-blast dl {
+  margin: 0;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-blast dl > div {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) 2fr;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-blast dt {
+  font-weight: 700;
+  color: var(--color-text-dark-primary, #2b211c);
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-blast dd {
+  margin: 0;
+  color: var(--color-text-dark-primary, #2b211c);
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-action button {
+  flex: 1;
+  min-height: 2.5rem;
+  font-weight: 700;
+  color: var(--color-text-light-primary, #f7f1e5);
+  background: var(--color-text-dark-primary, #2b211c);
+  border: 1px solid currentColor;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-action {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-action button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.ilaris.sheet.actor.kreaturen .spell-sphere-action button[aria-pressed="true"] {
+  color: var(--color-text-dark-primary, #2b211c);
+  background: color-mix(in srgb, #ff6b35 35%, var(--color-background, #fff));
 }
 
 .ilaris.sheet.actor .darkgreen {

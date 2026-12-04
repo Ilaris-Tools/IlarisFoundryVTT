@@ -215,7 +215,7 @@ export async function evaluate_roll_with_crit(
     }
 }
 
-export async function postRollToChat(rollResult, speaker, messageMode) {
+export async function postRollToChat(rollResult, speaker, messageMode, chatData = {}) {
     const html_roll = await foundry.applications.handlebars.renderTemplate(
         rollResult.templatePath,
         rollResult.templateData,
@@ -225,6 +225,7 @@ export async function postRollToChat(rollResult, speaker, messageMode) {
         {
             speaker: speaker,
             flavor: html_roll,
+            ...chatData,
         },
         {
             messageMode: messageMode,

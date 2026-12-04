@@ -6,7 +6,7 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Verdoppelt das DH* (S. 34) des Ziels und das Intervall, in dem körperliche Anstrengung Erschöpfung verursacht.",
+    "text": "Verdoppelt das DH* (S. 34) des Ziels und das Intervall, in dem körperliche Anstrengung Erschöpfung verursacht.\n\nAutomatisierung: DH* wird mit Mächtige-Steigerung multipliziert. Manuell: Das allgemeine Erschöpfungsintervall bei körperlicher Anstrengung.",
     "maechtig": "Je zwei Stufen verdreifachen/vervierfachen das DH* und das Intervall.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -17,7 +17,27 @@
     "kosten": "8 AsP",
     "erlernen": "Elf 8; Alch, Dru, Hex, Mag, Sch 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 7680,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "operation": "multiply",
+            "phase": "prepare",
+            "target": "dh",
+            "value": "2",
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigIncrement": 1,
+            "maechtigEvery": 2,
+            "maechtigMaxFactor": 4
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

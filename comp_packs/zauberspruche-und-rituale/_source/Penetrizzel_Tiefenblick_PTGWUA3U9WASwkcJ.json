@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Hellsicht",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du kannst durch eine Wand von bis zu 1/2 Schritt Dicke sehen, solange die Wand nicht aus einem magischen oder magieabweisenden Material besteht.",
+    "text": "Du kannst durch eine Wand von bis zu 1/2 Schritt Dicke sehen, solange die Wand nicht aus einem magischen oder magieabweisenden Material besteht.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Durchblick durch geeignete Wände und die erhöhte Dicke durch Mächtige Magie bleiben manuell.",
     "maechtig": "Die mögliche Dicke steigt um 1/2 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "4 AsP",
     "erlernen": "Mag 14; Elf, Sch, Srl 16",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 8,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

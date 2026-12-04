@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Hellsicht, Verständigung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du blickst während der Wirkungsdauer durch die Augen deines Opfers, das davon nichts ahnt. Du kannst nur Opfer verzaubern, die du sehr gut kennst oder von denen du ein Körperteil besitzt.",
+    "text": "Du blickst während der Wirkungsdauer durch die Augen deines Opfers, das davon nichts ahnt. Du kannst nur Opfer verzaubern, die du sehr gut kennst oder von denen du ein Körperteil besitzt.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Geteilte Sicht, Voraussetzungen der Zielkenntnis, weitere Sinne, Fremder Zauber und Mächtige Magie bleiben manuell.",
     "maechtig": "Es reicht, wenn dir das Ziel persönlich bekannt ist/du es eine Weile beobachtet hast/du es vom Hörensagen kennst.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "Mehrere Sinne (–4; du teilst einen weiteren Sinn mit dem Opfer. Mehrfach wählbar.)\nFremder Zauber (–8; du kannst während der Wirkungsdauer aus den Augen deines Opfers zaubern. Du musst dabei selbstverständlich auf Gesten und Formeln verzichten.)",
     "vorbereitung": "4 Minuten",
     "ziel": "Einzelwesen",
@@ -16,7 +19,19 @@
     "kosten": "8 AsP",
     "erlernen": "Dru, Sch 18; Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

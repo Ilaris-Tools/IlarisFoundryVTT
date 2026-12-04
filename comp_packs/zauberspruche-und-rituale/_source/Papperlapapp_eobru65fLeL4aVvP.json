@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Jeder, der sich dir auf 4 Schritt nähert, muss eine Konterprobe (Magieresistenz, 12) ablegen. Misslingt sie, spricht er für den Rest der Wirkungsdauer nur noch in einer Phantasiesprache. Er würfelt 1W20 und kann sich nur noch mit jenen unterhalten, die ebenfalls dem Zauber unterliegen und das gleiche Ergebnis gewürfelt haben.",
+    "text": "Jeder, der sich dir auf 4 Schritt nähert, muss eine Konterprobe (Magieresistenz, 12) ablegen. Misslingt sie, spricht er für den Rest der Wirkungsdauer nur noch in einer Phantasiesprache. Er würfelt 1W20 und kann sich nur noch mit jenen unterhalten, die ebenfalls dem Zauber unterliegen und das gleiche Ergebnis gewürfelt haben.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Annäherung auf 4 Schritt, Konterprobe und Phantasiesprache samt 1W20-Verständigung.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,16 @@
     "kosten": "16 AsP",
     "erlernen": "Sch 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": { "enabled": true },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

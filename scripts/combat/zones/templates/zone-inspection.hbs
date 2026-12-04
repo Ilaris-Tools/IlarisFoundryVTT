@@ -1,0 +1,8 @@
+{{#each zones}}
+    <div class="ilaris-zone-inspection-entry" {{#if color}}style="--ilaris-zone-color: {{color}}"{{/if}}>
+        <strong>{{name}}</strong>
+        {{#each summary}}
+            <p>{{this}}</p>
+        {{/each}}
+    </div>
+{{/each}}

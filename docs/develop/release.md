@@ -9,6 +9,7 @@ Vieles davon gilt auch schon für kleinere Fixes im main-Branch. Wenn du im PR d
 - Falls nötig werden Spielwelten automatisch migriert?
 - Sind die migrations getested und gut dokumentiert? Hinweise/Anleitungen?
 - Sind sonstige Anpassungen der Dokumentation nötig?
+- Bei einer Pre-Effect-Beta: [Zauber- und Liturgienliste](../pre-effect-beta.md) mit `node utils/generate-pre-effect-beta-coverage.mjs --check` gegen die ausgelieferten Kompendien prüfen und auf Reimport sowie Hausregel-Abgleich hinweisen.
 - Ist das Update eine Erwähnung im Forum wert?
 - Branch `foundryvtt-v*` vom letzten kompatiblen stand anlegen wenn eine ältere FoundryVTT version nicht mehr supported wird.
 -   - In der system.json, die alte Versionsnummer verwenden und die download url anpassen
@@ -35,6 +36,12 @@ Die Templates können direkt bei der PR-Erstellung ausgewählt werden und erlaub
 ### Automatisierte Evidenz und Ergebnisbewertung
 
 Die Einträge der Release-Templates nennen jeweils die zugehörigen E2E-Test-IDs oder begründen, warum eine Prüfung manuell bleibt. Automatisierte Evidenz reduziert den manuellen Umfang, ersetzt aber die dort markierten Sicht-, Browser- und Fachprüfungen nicht.
+
+## Changelog und Major-Release-Kommunikation
+
+Jeder Release-Eintrag benötigt unter dem passenden `## v<Foundry-Major>`-Abschnitt einen `### v<Major>.<Minor>`-Abschnitt. Ein `#### Breaking Changes`-Abschnitt muss immer ausdrücklich `Import erforderlich: Ja` oder `Import erforderlich: Nein` enthalten. `Ja` darf nur verwendet werden, wenn bestehende Charaktere tatsächlich neu importiert werden müssen; reine Hinweise oder automatisch migrierbare Änderungen bleiben bei `Nein`.
+
+Bei einem Major-Release muss der Changelog außerdem mindestens einen `Tutorials:`-Verweis auf eine bereits gepflegte Kurzübersicht enthalten. Die Tutorial-Inhalte werden nicht im Changelog dupliziert. Der Build prüft diese Struktur und erzeugt daraus das statische Breaking-Changes-Template. Vor dem Release muss `npm run generate-breaking-changes` erfolgreich laufen.
 
 Für Erweiterungen des Effekt- und Schadenstypsystems liefert E2E-030 die automatisierte Evidenz für Heilung und E2E-031 die Evidenz für das Bearbeiten und Speichern von Schadenstypen. Diese Fälle ersetzen nicht die im Major-Release-Template genannten manuellen Prüfungen weiterer Heilungsarten, Sonderfälle und übriger Welteinstellungen.
 

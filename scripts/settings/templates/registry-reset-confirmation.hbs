@@ -1,0 +1,18 @@
+<div class="ilaris-reset-confirmation">
+    <p>{{title}} betrifft nur diese Liste. Eigene Einträge bleiben erhalten. Die Änderung wird erst mit <strong>Einstellungen speichern</strong> gespeichert.</p>
+    {{#if isRestore}}
+        <p>Nur fehlende Standardeinträge werden ergänzt. Vorhandene Einträge bleiben unverändert.</p>
+    {{else}}
+        <p>Vorhandene Standardeinträge werden mit allen Feldern auf ihre Standardwerte gesetzt. Gelöschte Standards bleiben gelöscht.</p>
+    {{/if}}
+    {{#if changed.length}}
+        <p>Betroffene Einträge:</p>
+        <ul>{{#each changed}}<li>{{label}} ({{key}})</li>{{/each}}</ul>
+    {{else}}
+        <p>Es gibt derzeit keine betroffenen Einträge.</p>
+    {{/if}}
+    {{#if dependencies.length}}
+        <p><strong>Achtung:</strong> Diese Zuordnungen verweisen auf fehlende Nebeneffekte. Ihre Regelwirkung bleibt aus, bis der jeweilige Nebeneffekt wiederhergestellt wird:</p>
+        <ul>{{#each dependencies}}<li>{{damageType}} ({{damageTypeKey}}) → {{sideEffect}} ({{sideEffectKey}})</li>{{/each}}</ul>
+    {{/if}}
+</div>
