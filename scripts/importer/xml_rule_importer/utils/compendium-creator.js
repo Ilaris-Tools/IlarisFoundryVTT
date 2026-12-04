@@ -72,6 +72,15 @@ export class CompendiumCreator {
             system: game.system.id,
         })
 
+        // Foundry 14 does not place a new pack in the folder named at creation.
+        if (folderId && typeof pack.setFolder === 'function') {
+            try {
+                await pack.setFolder(folderId)
+            } catch (error) {
+                console.warn(`Ilaris | Kompendium ${label} nicht in den Ordner verschoben:`, error)
+            }
+        }
+
         const itemsToCreate = items.map((item) => this.toPackItemData(item))
         await Item.createDocuments(itemsToCreate, { pack: pack.collection })
 

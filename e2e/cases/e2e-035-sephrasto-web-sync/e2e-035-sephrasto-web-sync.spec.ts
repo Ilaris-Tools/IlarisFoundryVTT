@@ -54,6 +54,7 @@ type ServerState = {
     manifestRequests: Array<{ ifNoneMatch: string | null; status: number }>
     imageRequests: number
     ruleRequests: number
+    databaseRequests: number
 }
 
 function characterXml(state: ServerState, name: string): string {
@@ -88,8 +89,8 @@ function manifest(state: ServerState) {
                 name: RULE_NAME,
                 datei: 'regeln/Krokodil.xml',
                 url: `${BASE}/regeln/${RULE_REF}/1.xml`,
-                hausregeln_datei: null,
-                hausregeln_url: null,
+                hausregeln_datei: 'regeln/Krokodil.hausregeln.xml',
+                hausregeln_url: `${BASE}/regeln/${RULE_REF}/1/hausregeln.xml`,
             },
         ],
         charaktere: [
@@ -168,7 +169,11 @@ async function serveSephrasto(context: BrowserContext, state: ServerState): Prom
                 contentType: 'image/webp',
                 body: fs.readFileSync(path.join(FIXTURES, path.basename(url))),
             })
-        } else if (url.includes('/regeln/')) {
+        } else if (url.endsWith(`/regeln/${RULE_REF}/1.xml`)) {
+            // The complete rule database: the sync has no use for it.
+            state.databaseRequests += 1
+            await route.fulfill({ status: 404, headers: CORS })
+        } else if (url.endsWith(`/regeln/${RULE_REF}/1/hausregeln.xml`)) {
             state.ruleRequests += 1
             await route.fulfill({
                 headers: CORS,
@@ -370,6 +375,7 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
             manifestRequests: [],
             imageRequests: 0,
             ruleRequests: 0,
+            databaseRequests: 0,
         }
 
         const gmContext = await browser.newContext()
@@ -537,6 +543,7 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
             expect(updated!.wunden).toBe(3)
             expect(updated!.folderPath).toEqual([GROUP_NAME, 'Helden', 'Veteranen'])
             expect(state.ruleRequests).toBe(1) // known rule-set version is skipped
+            expect(state.databaseRequests).toBe(0) // only the house-rule file is fetched
 
             // ── Phase 5: Spieler aktualisiert seinen Gruppencharakter ────────
             // The player owns the group's character and its creature.

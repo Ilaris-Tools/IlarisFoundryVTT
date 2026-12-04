@@ -165,13 +165,16 @@ describe('CompendiumUpdater', () => {
     })
 
     describe('packs of a rule set that grows', () => {
+        const setFolder = jest.fn(async () => {})
         const install = (packs) => {
+            setFolder.mockClear()
             installPacks(packs)
             global.Folder = { create: jest.fn(async () => ({ id: 'folder-neu' })) }
             global.CompendiumCollection = {
                 createCompendium: jest.fn(async (metadata) => ({
                     collection: `world.${metadata.name}`,
                     metadata,
+                    setFolder,
                 })),
             }
         }
@@ -204,6 +207,8 @@ describe('CompendiumUpdater', () => {
                 folder: 'folder-alt',
             })
             expect(Folder.create).not.toHaveBeenCalled()
+            // Foundry 14 ignores `folder` at creation: the pack is moved afterwards.
+            expect(setFolder).toHaveBeenCalledWith('folder-alt')
             const [created, options] = Item.createDocuments.mock.calls[0]
             expect(created.map((item) => item.name)).toEqual(['Boote fahren'])
             expect(created[0].flags.ilaris.ruleImport).toBe(true)
@@ -256,6 +261,7 @@ describe('CompendiumUpdater', () => {
 
             expect(ui.notifications.warn).not.toHaveBeenCalled()
             expect(Folder.create).toHaveBeenCalledTimes(1)
+            expect(setFolder).toHaveBeenCalledWith('folder-neu')
         })
 
         it('announces new compendiums of a manual update', async () => {
