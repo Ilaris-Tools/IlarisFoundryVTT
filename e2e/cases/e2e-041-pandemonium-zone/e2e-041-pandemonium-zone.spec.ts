@@ -328,4 +328,223 @@ test.describe('E2E-041 · Pandämonium passive Zone', () => {
             }, fixture)
         }
     })
+
+    test('keeps the circle and native square-grid coverage together through placement and drag', async ({
+        page,
+    }, testInfo) => {
+        const fixture = await page.evaluate(async () => {
+            const originalSceneId = canvas.scene.id
+            const activeSceneId = game.scenes.active.id
+            const scene = await Scene.create({
+                name: 'E2E Pandämonium square coverage',
+                width: 1800,
+                height: 1400,
+                padding: 0,
+                grid: { type: CONST.GRID_TYPES.SQUARE, size: 100, distance: 1, units: 'Schritt' },
+            })
+            return { originalSceneId, activeSceneId, sceneId: scene.id }
+        })
+        try {
+            await page.evaluate((id) => game.scenes.get(id).activate(), fixture.sceneId)
+            await page.waitForFunction(
+                (id) => canvas.ready && canvas.scene.id === id,
+                fixture.sceneId,
+            )
+            await page.evaluate(() => canvas.animatePan({ x: 800, y: 600, scale: 1 }))
+            const pointer = ({ x, y }: { x: number; y: number }) =>
+                page.evaluate(
+                    (point) => {
+                        const { x, y } = canvas.stage.worldTransform.apply(point)
+                        return { x, y }
+                    },
+                    { x, y },
+                )
+            const origin = await pointer({ x: 800, y: 600 })
+
+            // Start the real adapter's placement with the packed spell profile. Pointer
+            // input and Escape drive Foundry's preview, confirmation, and cancellation.
+            const beginPlacement = () =>
+                page.evaluate(async (packId) => {
+                    const pack = game.packs.get(packId)
+                    const spell = (await pack.getDocument('veNTD1rnQURhqGjs')) as any
+                    const { placeZonePreview } =
+                        await import('/systems/Ilaris/scripts/combat/zones/zone-region-adapter.js')
+                    delete (window as any).__e2eCirclePlacement
+                    void placeZonePreview(spell.system.zone, { center: { x: 800, y: 600 } }).then(
+                        (result) => {
+                            ;(window as any).__e2eCirclePlacement = result
+                        },
+                    )
+                }, SPELL_PACK)
+            const readDisplay = (regionId?: string) =>
+                page.evaluate((id) => {
+                    // The native renderer consumes these exact cell offsets. Inspect them
+                    // directly instead of duplicating Foundry's coverage algorithm.
+                    const preview = canvas.regions.preview.children.find(
+                        (child: any) => child.document?.shapes?.[0]?.type === 'circle',
+                    ) as any
+                    const region = id ? (canvas.regions.get(id) as any) : preview
+                    const shape = region?.animationState?.shapes?.[0]
+                    const outline = region
+                        ?.getChildByName('ilaris-zone-circle-outline')
+                        ?.getLocalBounds()
+                    if (!shape || !outline || outline.width <= 0) return null
+                    const offsets = region._getCoveredGridSpaceOffsets() as Array<{
+                        i: number
+                        j: number
+                    }>
+                    const keys = offsets.map(({ i, j }) => `${i},${j}`).sort()
+                    const partial = offsets.find((offset) => {
+                        const center = canvas.grid.getCenterPoint(offset)
+                        const dx = Math.abs(center.x - shape.x)
+                        const dy = Math.abs(center.y - shape.y)
+                        return (
+                            Math.hypot(dx, dy) < shape.radius &&
+                            Math.hypot(dx + 50, dy + 50) > shape.radius
+                        )
+                    })
+                    const excluded = canvas.grid.getOffset({ x: shape.x + 300, y: shape.y })
+                    return {
+                        x: shape.x,
+                        y: shape.y,
+                        radius: shape.radius,
+                        outlineX: outline.x + outline.width / 2,
+                        outlineY: outline.y + outline.height / 2,
+                        outlineWidth: outline.width,
+                        mode: region.document.highlightMode,
+                        selected: region.controlled,
+                        partialIncluded: Boolean(partial),
+                        excludedAbsent: !keys.includes(`${excluded.i},${excluded.j}`),
+                        keys,
+                    }
+                }, regionId)
+            const expectCircle = async (regionId?: string) => {
+                await expect
+                    .poll(() => readDisplay(regionId))
+                    .toMatchObject({
+                        radius: 200,
+                        mode: 'coverage',
+                        partialIncluded: true,
+                        excludedAbsent: true,
+                    })
+                const display = (await readDisplay(regionId))!
+                expect(display.outlineWidth).toBeGreaterThanOrEqual(400)
+                expect(display.outlineWidth).toBeLessThan(410)
+                expect(display.outlineX).toBeCloseTo(display.x)
+                expect(display.outlineY).toBeCloseTo(display.y)
+                return display
+            }
+            await beginPlacement()
+            await page.waitForFunction(() => Boolean((canvas.regions as any)._placementContext))
+            await page.mouse.move(origin.x, origin.y)
+            await expectCircle()
+            await page.keyboard.press('Escape')
+            await expect
+                .poll(() => page.evaluate(() => (window as any).__e2eCirclePlacement))
+                .toBeNull()
+            await expect.poll(() => readDisplay()).toBeNull()
+
+            await page.mouse.move(origin.x - 100, origin.y)
+            await beginPlacement()
+            await page.waitForFunction(() => Boolean((canvas.regions as any)._placementContext))
+            await page.mouse.move(origin.x, origin.y)
+            const placed = await expectCircle()
+            await page.mouse.click(origin.x, origin.y)
+            await page.waitForFunction(() =>
+                Boolean((window as any).__e2eCirclePlacement?.regionData),
+            )
+            const regionId = await page.evaluate(async (packId) => {
+                const { regionData } = (window as any).__e2eCirclePlacement
+                const spell = (await game.packs.get(packId).getDocument('veNTD1rnQURhqGjs')) as any
+                const [region] = await canvas.scene.createEmbeddedDocuments('Region', [
+                    {
+                        ...regionData,
+                        name: 'E2E Pandämonium coverage',
+                        flags: {
+                            Ilaris: {
+                                zone: {
+                                    spellUuid: spell.uuid,
+                                    profile: spell.system.zone,
+                                    applicationId: 'e2e-circle-coverage',
+                                    durationType: 'sceneRounds',
+                                    remaining: 4,
+                                },
+                            },
+                        },
+                    },
+                ])
+                return region.id
+            }, SPELL_PACK)
+            await page
+                .locator('#scene-controls button.layer[data-control="regions"]')
+                .first()
+                .click()
+            await page
+                .locator('#scene-controls-tools [data-tool="ilarisZoneAdministration"]')
+                .click()
+            const manager = page.locator('.zone-administration-dialog').last()
+            await manager.locator(`[data-zone-id="${regionId}"] [data-action="selectZone"]`).click()
+            await expect.poll(() => readDisplay(regionId)).toMatchObject({ selected: true })
+            await manager.locator('.window-header [data-action="close"]').click()
+            await expect(manager).toBeHidden()
+            const original = await expectCircle(regionId)
+            expect(original.keys).toEqual(placed.keys)
+            await page.screenshot({ path: testInfo.outputPath('selected-circle-coverage.png') })
+
+            const end = await pointer({ x: placed.x + 200, y: placed.y })
+            const start = await pointer({ x: placed.x + 100, y: placed.y })
+            const startDrag = async () => {
+                await page.mouse.move(start.x, start.y)
+                await page.mouse.down()
+                await page.mouse.move(end.x, end.y, { steps: 20 })
+                await expect
+                    .poll(() => readDisplay())
+                    .toMatchObject({ x: original.x + 100, y: original.y })
+                const moving = await expectCircle()
+                expect(moving.keys).not.toEqual(original.keys)
+                return moving
+            }
+            await startDrag()
+            await page.keyboard.press('Escape')
+            await page.mouse.up()
+            await expect.poll(() => readDisplay()).toBeNull()
+            await expect
+                .poll(() => readDisplay(regionId))
+                .toMatchObject({
+                    x: original.x,
+                    y: original.y,
+                    keys: original.keys,
+                })
+            const moving = await startDrag()
+            await page.mouse.up()
+            await expect
+                .poll(() => readDisplay(regionId))
+                .toMatchObject({
+                    x: moving.x,
+                    y: moving.y,
+                    keys: moving.keys,
+                })
+            await page.reload()
+            await page.waitForFunction(
+                (id) => game.ready && canvas.ready && canvas.scene.id === id,
+                fixture.sceneId,
+            )
+            await expect
+                .poll(() => readDisplay(regionId))
+                .toMatchObject({
+                    x: moving.x,
+                    y: moving.y,
+                    keys: moving.keys,
+                })
+            await expectCircle(regionId)
+        } finally {
+            await page.mouse.up()
+            await page.evaluate(async ({ originalSceneId, activeSceneId, sceneId }) => {
+                await game.scenes.get(activeSceneId)?.activate()
+                await game.scenes.get(originalSceneId)?.view()
+                await game.scenes.get(sceneId)?.delete()
+                delete (window as any).__e2eCirclePlacement
+            }, fixture)
+        }
+    })
 })

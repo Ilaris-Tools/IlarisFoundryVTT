@@ -14,6 +14,6 @@
 
 ## 4. E2E Tests
 
-- [ ] 4.1 Extend the Pandämonium coverage in `e2e/cases/e2e-041-pandemonium-zone/e2e-041-pandemonium-zone.spec.ts` or add a focused companion spec. Verify square-grid placement, selection, drag, cancel and reload with both the circle and native coverage, including a partially covered cell that Foundry counts and an excluded cell.
+- [x] 4.1 Extend the Pandämonium coverage in `e2e/cases/e2e-041-pandemonium-zone/e2e-041-pandemonium-zone.spec.ts` or add a focused companion spec. Verify square-grid placement, selection, drag, cancel and reload with both the circle and native coverage, including a partially covered cell that Foundry counts and an excluded cell.
 - [x] 4.2 Verify hex and gridless display, visibility cleanup and cone regression in the isolated v14 world. Capture the selected two-step Pandämonium Zone for visual review.
 - [x] 4.3 Run applicable checks and record the result. The separate showcase change can use the corrected appearance when recapturing Pandämonium.
