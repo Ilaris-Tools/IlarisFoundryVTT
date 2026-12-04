@@ -99,14 +99,14 @@ describe('validateManifest', () => {
     it('lists an unknown kind and a creature without a file as not supported', () => {
         const raw = rawManifest()
         raw.charaktere[2].json_url = null
-        raw.charaktere.push({ id: 'x-1', art: 'fahrzeug', name: 'Kutsche', ordner: 'Tross' })
+        raw.charaktere.push({ id: IDS.fahrzeug, art: 'fahrzeug', name: 'Kutsche', ordner: 'Tross' })
 
         const manifest = validateManifest(raw)
 
         expect(manifest.charaktere.map((entry) => entry.name)).toEqual(['Test', 'Alrik'])
         expect(manifest.nichtUnterstuetzt).toEqual([
             { id: IDS.kreatur, name: 'Sumpfkrokodil', ordner: 'Kreaturen', art: 'kreatur' },
-            { id: 'x-1', name: 'Kutsche', ordner: 'Tross', art: 'fahrzeug' },
+            { id: IDS.fahrzeug, name: 'Kutsche', ordner: 'Tross', art: 'fahrzeug' },
         ])
     })
 
@@ -166,5 +166,64 @@ describe('ruleSetKey', () => {
     it('maps the base rules to a fixed key', () => {
         expect(ruleSetKey(null)).toBe(BASE_RULES_KEY)
         expect(ruleSetKey(IDS.krokodilRef)).toBe(IDS.krokodilRef)
+    })
+})
+
+describe('validateManifest: what a manifest may point at', () => {
+    const ORIGIN = 'https://sephrasto.de'
+
+    it('keeps the address of the house-rule file of a rule set', () => {
+        const manifest = validateManifest(rawManifest(), { origin: ORIGIN })
+
+        expect(manifest.regelwerke[0].hausregelnUrl).toBeNull()
+        expect(manifest.regelwerke[1].hausregelnUrl).toBe(
+            `https://sephrasto.de/api/sammlungs-link/testtoken/regeln/${IDS.krokodilRef}/3/hausregeln.xml`,
+        )
+    })
+
+    it.each([
+        ['xml_url', (raw) => raw.charaktere[0]],
+        ['portrait_url', (raw) => raw.charaktere[0]],
+        ['token_url', (raw) => raw.charaktere[0]],
+        ['json_url', (raw) => raw.charaktere[2]],
+        ['url', (raw) => raw.regelwerke[1]],
+        ['hausregeln_url', (raw) => raw.regelwerke[1]],
+    ])('rejects a %s on another server than the manifest', (field, entryOf) => {
+        const raw = rawManifest()
+        entryOf(raw)[field] = 'https://example.org/datei'
+
+        expect(codeOf(() => validateManifest(raw, { origin: ORIGIN }))).toBe('invalid-manifest')
+    })
+
+    it.each(['../../welt', 'a/b', '__proto__', 'x'.repeat(80), 7])(
+        'rejects the entry id %p',
+        (id) => {
+            const raw = rawManifest()
+            raw.charaktere[0].id = id
+
+            expect(codeOf(() => validateManifest(raw))).toBe('invalid-manifest')
+        },
+    )
+
+    it.each(['ilaris', '__proto__', 'constructor', 'kein uuid'])(
+        'rejects the rule-set ref %p',
+        (ref) => {
+            const raw = rawManifest()
+            raw.regelwerke[1].ref = ref
+            raw.charaktere[0].regelwerk.ref = ref
+
+            expect(codeOf(() => validateManifest(raw))).toBe('invalid-manifest')
+        },
+    )
+
+    it.each([
+        ['aktualisiert_am', 20261130],
+        ['portrait_etag', { a: 1 }],
+        ['token_etag', 5],
+    ])('rejects %s that is neither text nor empty', (field, value) => {
+        const raw = rawManifest()
+        raw.charaktere[0][field] = value
+
+        expect(codeOf(() => validateManifest(raw))).toBe('invalid-manifest')
     })
 })

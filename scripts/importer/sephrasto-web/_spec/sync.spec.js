@@ -46,15 +46,38 @@ const ALL_PARTS = { werte: true, ausruestung: true, notizen: true, bilder: true 
 
 let world
 let ruleImport
+/** Packs the stubbed rule import creates instead of empty ones. */
+let rulePacks = []
 
-function install(options) {
+/** Pack ids as the rule importer derives them from a rule file's name. */
+function packIdsFor(fileName) {
+    const prefix = fileName
+        .replace(/\.xml$/, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+    return Object.fromEntries(
+        Object.entries(KROKODIL_PACK_IDS).map(([key, id]) => [
+            key,
+            id.replace('world.krokodil-', `world.${prefix}-`),
+        ]),
+    )
+}
+
+function install({ rulePacks: prepared = [], ...options } = {}) {
+    rulePacks = prepared
     world = installWorld(options)
     ruleImport = jest.fn(async (file) => {
         world.events.push(`regelwerk:${file.name}`)
+        // The rule importer names the packs after the file and leaves them behind.
+        const packIds = packIdsFor(file.name)
+        for (const id of Object.values(packIds)) {
+            const prepared = rulePacks.find((pack) => pack.collection === id)
+            if (!world.packMap.has(id)) world.packMap.set(id, prepared ?? createPack(id))
+        }
         return {
             success: true,
             results: { updated: [], created: [], deleted: [], kept: [], errors: [] },
-            packIds: { ...KROKODIL_PACK_IDS },
+            packIds,
         }
     })
     XMLRuleImporter.mockImplementation(() => ({ updateAndSyncPacks: ruleImport }))
@@ -455,7 +478,9 @@ describe('group update', () => {
         expect(plan.ruleSets.find((rule) => rule.ref === IDS.krokodilRef).status).toBe('aktuell')
         expect(Actor.create).toHaveBeenCalledTimes(2)
         expect(ruleImport).toHaveBeenCalledTimes(1)
-        expect(world.fetchedUrls().filter((url) => url.endsWith('/3.xml'))).toHaveLength(1)
+        expect(world.fetchedUrls().filter((url) => url.endsWith('/3/hausregeln.xml'))).toHaveLength(
+            1,
+        )
         expect(JSON.parse(world.settingValues.talentePacks)).toHaveLength(2)
     })
 
@@ -865,7 +890,7 @@ describe('owner update', () => {
 
     /** A world as a group import left it, then seen by an owning player. */
     async function importedAsPlayer({ packs = [] } = {}) {
-        install({ packs })
+        install({ rulePacks: packs })
         await importGroup()
         Object.assign(game.user, player)
         test = byName('Test')
@@ -904,7 +929,7 @@ describe('owner update', () => {
             effects: [{ changes: [{ key: 'system.abgeleitete.asp', value: 8 }] }],
         }
         install({
-            packs: Object.values(KROKODIL_PACK_IDS).map((id) =>
+            rulePacks: Object.values(KROKODIL_PACK_IDS).map((id) =>
                 createPack(id, id === KROKODIL_PACK_IDS.vorteile ? [zauberer] : []),
             ),
         })
@@ -1062,5 +1087,184 @@ describe('owner update', () => {
         const error = await failure(prepareActorUpdate(test))
 
         expect(error.message).toBe('Link ungültig oder widerrufen.')
+    })
+})
+
+describe('rule sets of a group', () => {
+    const OVERLAY_URL = rawManifest().regelwerke[1].hausregeln_url
+    const DATABASE_URL = rawManifest().regelwerke[1].url
+    const registryEntry = () => world.settingValues.sephrastoRegelwerke[IDS.krokodilRef]
+
+    /** The manifest with the fixture rule set at another version. */
+    function bumped(version) {
+        const manifest = rawManifest()
+        const ruleSet = manifest.regelwerke[1]
+        ruleSet.version = version
+        ruleSet.url = ruleSet.url.replace('/3.xml', `/${version}.xml`)
+        ruleSet.hausregeln_url = ruleSet.hausregeln_url.replace('/3/', `/${version}/`)
+        manifest.charaktere[0].regelwerk.version = version
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: `"manifest-v${version}"` } })
+        world.serve(ruleSet.hausregeln_url, { body: '<Datenbank/>' })
+        return manifest
+    }
+
+    const importResult = (overrides = {}) => ({
+        success: true,
+        results: { updated: [], created: [], deleted: [], kept: [], errors: [] },
+        packIds: { ...KROKODIL_PACK_IDS },
+        ...overrides,
+    })
+
+    beforeEach(() => install())
+    afterEach(uninstallWorld)
+
+    it('fetches what the house rules change, not the complete database', async () => {
+        await importGroup()
+
+        expect(world.fetchedUrls()).toContain(OVERLAY_URL)
+        expect(world.fetchedUrls()).not.toContain(DATABASE_URL)
+    })
+
+    it('fetches the complete database when the manifest names no house-rule file', async () => {
+        const manifest = rawManifest()
+        manifest.regelwerke[1].hausregeln_url = null
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-1"' } })
+
+        await importGroup()
+
+        expect(world.fetchedUrls()).toContain(DATABASE_URL)
+    })
+
+    it('does not record a rule set whose compendium could not be created', async () => {
+        ruleImport.mockResolvedValueOnce(
+            importResult({
+                results: {
+                    updated: [],
+                    created: [],
+                    deleted: [],
+                    kept: [],
+                    errors: [{ type: 'pack', name: 'Vorteile', error: 'nicht erlaubt' }],
+                },
+            }),
+        )
+
+        const { summary } = await importGroup()
+
+        expect(registryEntry()).toBeUndefined()
+        expect(summary.ausstehend).toContain('Test')
+        expect(summary.erstellt).toEqual(['Alrik'])
+        expect(summary.regelwerke).toEqual([{ name: 'Krokodil (Version 3)', status: 'fehler' }])
+        expect(summary.fehler[0].message).toContain('Vorteile')
+    })
+
+    it('imports a rule set again after entries failed, and says which', async () => {
+        ruleImport.mockImplementationOnce(async () => {
+            for (const id of Object.values(KROKODIL_PACK_IDS)) {
+                world.packMap.set(id, createPack(id))
+            }
+            return importResult({
+                results: {
+                    updated: [],
+                    created: [],
+                    deleted: [],
+                    kept: [],
+                    errors: [{ type: 'item', name: 'Zäh', error: 'kaputt' }],
+                },
+            })
+        })
+
+        const { summary, folder } = await importGroup()
+        const plan = await prepareGroupUpdate(folder)
+        await applyGroupPlan(plan, { selectedKeys: [] })
+
+        // The characters of the rule set are imported: only single entries failed.
+        expect(summary.erstellt).toEqual(['Test', 'Alrik'])
+        expect(summary.fehler[0].message).toContain('Zäh')
+        expect(fetch.mock.calls.at(-2)[1].headers).toEqual({})
+        expect(plan.ruleSets.find((rule) => rule.ref === IDS.krokodilRef).status).toBe(
+            'unvollstaendig',
+        )
+        expect(ruleImport).toHaveBeenCalledTimes(2)
+        expect(registryEntry()).toEqual({
+            version: 3,
+            name: 'Krokodil',
+            packIds: KROKODIL_PACK_IDS,
+        })
+    })
+
+    it('imports a rule set again when one of its compendiums was deleted', async () => {
+        const { folder } = await importGroup()
+        world.packMap.delete('world.krokodil-vorteile')
+
+        const plan = await prepareGroupUpdate(folder)
+        await applyGroupPlan(plan, { selectedKeys: [] })
+
+        expect(plan.ruleSets.find((rule) => rule.ref === IDS.krokodilRef).status).toBe(
+            'unvollstaendig',
+        )
+        expect(ruleImport).toHaveBeenCalledTimes(2)
+    })
+
+    it('leaves a pack alone that the game master removed from the settings', async () => {
+        const { folder } = await importGroup()
+        await game.settings.set('Ilaris', 'talentePacks', '["Ilaris.talente"]')
+        bumped(4)
+
+        const plan = await prepareGroupUpdate(folder)
+        await applyGroupPlan(plan, { selectedKeys: [IDS.test] })
+
+        expect(registryEntry().version).toBe(4)
+        expect(JSON.parse(world.settingValues.talentePacks)).toEqual(['Ilaris.talente'])
+    })
+
+    it('wires a compendium that a new version adds', async () => {
+        const { folder } = await importGroup()
+        await game.settings.set('Ilaris', 'talentePacks', '[]')
+        bumped(4)
+        ruleImport.mockImplementationOnce(async () => {
+            world.packMap.set('world.krokodil-waffen', createPack('world.krokodil-waffen'))
+            return importResult({
+                packIds: { ...KROKODIL_PACK_IDS, waffen: 'world.krokodil-waffen' },
+            })
+        })
+
+        const plan = await prepareGroupUpdate(folder)
+        await applyGroupPlan(plan, { selectedKeys: [IDS.test] })
+
+        expect(JSON.parse(world.settingValues.waffenPacks)).toEqual(['world.krokodil-waffen'])
+        expect(JSON.parse(world.settingValues.talentePacks)).toEqual([])
+    })
+
+    it('does not go back to an older version another group still uses', async () => {
+        const { folder } = await importGroup()
+        world.settingValues.sephrastoRegelwerke[IDS.krokodilRef].version = 5
+
+        const plan = await prepareGroupUpdate(folder, { force: true })
+        await applyGroupPlan(plan, { selectedKeys: [] })
+
+        expect(plan.ruleSets.find((rule) => rule.ref === IDS.krokodilRef).status).toBe('aktuell')
+        expect(ruleImport).toHaveBeenCalledTimes(1)
+        expect(registryEntry().version).toBe(5)
+    })
+
+    it('gives a rule set its own compendiums when a manual import used the name', async () => {
+        world.packMap.set('world.krokodil-vorteile', createPack('world.krokodil-vorteile'))
+
+        await importGroup()
+
+        expect(ruleImport.mock.calls[0][0].name).toBe('Krokodil aaaaaaaa.xml')
+    })
+
+    it('tells an owner that a compendium of the rule set is gone', async () => {
+        await importGroup()
+        world.packMap.delete('world.krokodil-vorteile')
+        Object.assign(game.user, { isGM: false, can: jest.fn(() => false) })
+
+        const error = await failure(prepareActorUpdate(byName('Test')))
+
+        expect(error.code).toBe('rules-missing')
+        expect(error.message).toBe(
+            'Dem Regelwerk „Krokodil“ fehlt in dieser Welt ein Kompendium. Bitte deine SL, die Gruppe zu aktualisieren.',
+        )
     })
 })

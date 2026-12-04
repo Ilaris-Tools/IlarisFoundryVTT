@@ -29,6 +29,9 @@ function ruleSetStatus(ruleSet) {
     if (ruleSet.status === RULE_STATUS.VERSION) {
         return `Version ${ruleSet.alteVersion ?? '?'} → ${ruleSet.version ?? '?'}`
     }
+    if (ruleSet.status === RULE_STATUS.UNVOLLSTAENDIG) {
+        return 'unvollständig, wird erneut importiert'
+    }
     return 'vorhanden'
 }
 

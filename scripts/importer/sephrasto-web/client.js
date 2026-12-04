@@ -93,7 +93,7 @@ export async function fetchManifest(url, { etag = null } = {}) {
     }
     return {
         status: 'ok',
-        manifest: validateManifest(raw),
+        manifest: validateManifest(raw, { origin: new URL(url).origin }),
         etag: response.headers?.get?.('ETag') ?? null,
     }
 }

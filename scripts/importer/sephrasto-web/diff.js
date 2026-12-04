@@ -36,7 +36,12 @@ export function reasonLabel(reason, art = ART.CHARAKTER) {
     return reason === 'werte' && art === ART.KREATUR ? 'Kreatur geändert' : REASON_LABELS[reason]
 }
 
-export const RULE_STATUS = Object.freeze({ NEU: 'neu', VERSION: 'version', AKTUELL: 'aktuell' })
+export const RULE_STATUS = Object.freeze({
+    NEU: 'neu',
+    VERSION: 'version',
+    UNVOLLSTAENDIG: 'unvollstaendig',
+    AKTUELL: 'aktuell',
+})
 
 /**
  * The rule sets a manifest asks for, one per `ref`. The world keeps one set of
@@ -61,17 +66,25 @@ export function neededRuleSets(manifest) {
 /**
  * Status of every rule set against the registry of imported rule sets.
  * @param {Object} manifest - Validated manifest
- * @param {Object} registry - `{ [key]: { version, name, packIds } }`
+ * @param {Object} registry - `{ [key]: { version, name, packIds, unvollstaendig } }`
  * @returns {Object[]} Needed rule sets with `status` and `alteVersion`
  */
 export function diffRuleSets(manifest, registry = {}) {
     return neededRuleSets(manifest).map((ruleSet) => {
-        const known = registry?.[ruleSet.key]
+        const known = registryEntry(registry, ruleSet.key)
         let status = RULE_STATUS.AKTUELL
         if (!known) status = RULE_STATUS.NEU
-        else if (known.version !== ruleSet.version) status = RULE_STATUS.VERSION
+        // The world keeps one set of compendiums per rule set. A group that is
+        // behind must not take them back to its older version.
+        else if ((known.version ?? 0) < (ruleSet.version ?? 0)) status = RULE_STATUS.VERSION
+        else if (known.unvollstaendig) status = RULE_STATUS.UNVOLLSTAENDIG
         return { ...ruleSet, status, alteVersion: known?.version ?? null }
     })
+}
+
+/** An entry of the rule-set registry, read by own key only. */
+export function registryEntry(registry, key) {
+    return registry && Object.hasOwn(registry, key) ? registry[key] : undefined
 }
 
 /**

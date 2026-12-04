@@ -40,7 +40,7 @@ function response({ status = 200, headers = {}, body = '' }) {
  */
 export function installWorld({ user = {}, settings = {}, packs = [], manifest } = {}) {
     const events = []
-    const { settingValues } = installFoundryGlobals({
+    const { settingValues, packMap } = installFoundryGlobals({
         packs,
         settings: { sephrastoRegelwerke: {}, ...settings },
         user,
@@ -171,6 +171,7 @@ export function installWorld({ user = {}, settings = {}, packs = [], manifest } 
     }
     for (const entry of served.regelwerke ?? []) {
         if (entry.url) serve(entry.url, { body: '<Datenbank/>' })
+        if (entry.hausregeln_url) serve(entry.hausregeln_url, { body: '<Datenbank/>' })
     }
     serve(XML_LINK, {
         body: characterXml('Alrik'),
@@ -188,6 +189,7 @@ export function installWorld({ user = {}, settings = {}, packs = [], manifest } 
     return {
         events,
         settingValues,
+        packMap,
         actors,
         folders,
         makeActor,

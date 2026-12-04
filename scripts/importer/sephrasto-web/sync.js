@@ -10,6 +10,7 @@
 import { XmlCharacterImporter } from '../xml_character_importer.js'
 import { XMLRuleImporter } from '../xml_rule_importer/index.js'
 import { CompendiumCreator } from '../xml_rule_importer/utils/compendium-creator.js'
+import { CompendiumUpdater } from '../xml_rule_importer/utils/compendium-updater.js'
 import {
     ConfigureGameSettingsCategories,
     IlarisGameSettingNames,
@@ -22,6 +23,7 @@ import {
     diffCharacters,
     diffRuleSets,
     hasPendingChange,
+    registryEntry,
 } from './diff.js'
 import { decideMove, ensureFolderChain, folderTree, planFolderPath } from './folders.js'
 import {
@@ -131,9 +133,24 @@ export function findGroupFolder(manifestUrl) {
     )
 }
 
-function getRegistry() {
+/** The rule-set registry as the world stores it. */
+function storedRegistry() {
     const registry = game.settings.get(SETTINGS_SCOPE, IlarisGameSettingNames.sephrastoRegelwerke)
     return registry && typeof registry === 'object' ? { ...registry } : {}
+}
+
+/**
+ * The rule-set registry as it holds now: a rule set that lost one of its
+ * compendiums counts as incomplete, like one whose import left entries out.
+ */
+function getRegistry() {
+    const registry = {}
+    for (const [key, entry] of Object.entries(storedRegistry())) {
+        if (!entry || typeof entry !== 'object') continue
+        const packMissing = Object.values(entry.packIds ?? {}).some((id) => !game.packs.get(id))
+        registry[key] = packMissing ? { ...entry, unvollstaendig: true } : entry
+    }
+    return registry
 }
 
 function readPackSetting(settingName) {
@@ -253,24 +270,28 @@ function resolutionPackIds(entry) {
 }
 
 function packOrderFor(ref, registry) {
-    return resolutionPackIds(registry[ruleSetKey(ref)])
+    return resolutionPackIds(registryEntry(registry, ruleSetKey(ref)))
 }
 
 /**
  * File name a rule set is imported under. It decides the pack ids, so a rule
- * set keeps the name of its first import, and a second rule set of the same
- * name gets a suffix from its `ref`.
+ * set keeps the name of its first import. A name that is taken gets a suffix
+ * from the rule set's `ref`: by another rule set of the same name, or by
+ * compendiums of a manual rule import, which must not be overwritten.
  */
 function ruleSetFileName(ruleSet, registry) {
-    const known = registry[ruleSet.key]
+    const known = registryEntry(registry, ruleSet.key)
     if (known?.name) return known.name
-    const taken = Object.entries(registry).some(
+    const takenByRuleSet = Object.entries(registry).some(
         ([key, entry]) =>
             key !== ruleSet.key &&
             CompendiumCreator.sanitizePackId(entry.name ?? '') ===
                 CompendiumCreator.sanitizePackId(ruleSet.name),
     )
-    return taken ? `${ruleSet.name} ${String(ruleSet.ref ?? 'basis').slice(0, 8)}` : ruleSet.name
+    const takenByPacks = Object.keys(CompendiumUpdater.getPackIds(ruleSet.name)).length > 0
+    return takenByRuleSet || takenByPacks
+        ? `${ruleSet.name} ${String(ruleSet.ref ?? 'basis').slice(0, 8)}`
+        : ruleSet.name
 }
 
 /** Add a rule set's packs to the world's pack settings, each at most once. */
@@ -296,8 +317,19 @@ async function wirePackSettings(packIds) {
     return changed
 }
 
+/** The packs of an import that the rule set did not have before, by pack key. */
+function newPackIds(packIds, known) {
+    const before = new Set(Object.values(known?.packIds ?? {}))
+    return Object.fromEntries(Object.entries(packIds ?? {}).filter(([, id]) => !before.has(id)))
+}
+
+const names = (entries) => entries.map((entry) => entry.name).join(', ')
+
 /**
  * Import every rule set whose `(ref, version)` the world does not have yet.
+ *
+ * For house rules the file with what they add or change is imported, not the
+ * complete database: everything else stays with the system's compendiums.
  * @returns {Promise<{registry: Object, failed: Set<string>}>}
  */
 async function syncRuleSets(ruleSets, { includeBaseRules, summary, onProgress }) {
@@ -313,40 +345,57 @@ async function syncRuleSets(ruleSets, { includeBaseRules, summary, onProgress })
             : ruleSet.name
         onProgress?.(`Importiere Regelwerk ${label}…`)
         try {
-            const { text } = await fetchText(ruleSet.url)
+            const { text } = await fetchText(ruleSet.hausregelnUrl ?? ruleSet.url)
+            const known = registryEntry(registry, ruleSet.key)
             const fileName = ruleSetFileName(ruleSet, registry)
             const file = new File([text], `${fileName}.xml`, { type: 'text/xml' })
             const result = await new XMLRuleImporter().updateAndSyncPacks(file, { notify: false })
             if (!result.success) throw new Error(result.error)
 
-            registry[ruleSet.key] = {
+            const details = result.results ?? {}
+            const errors = details.errors ?? []
+            // Without one of its compendiums the rule set is not there: it is
+            // not recorded, and its characters wait for the next run.
+            const packErrors = errors.filter((entry) => entry.type === 'pack')
+            if (packErrors.length > 0) {
+                throw new SephrastoSyncError(
+                    'rules-incomplete',
+                    `Diese Kompendien konnten nicht angelegt oder geschrieben werden: ${names(packErrors)}.`,
+                )
+            }
+            // Single entries that failed do not hold the characters back, but
+            // the rule set stays marked and is imported again next time.
+            const entryErrors = errors.filter((entry) => entry.type !== 'folder')
+
+            const entry = {
                 version: ruleSet.version,
                 name: fileName,
                 packIds: result.packIds ?? {},
             }
-            await game.settings.set(
-                SETTINGS_SCOPE,
-                IlarisGameSettingNames.sephrastoRegelwerke,
-                registry,
-            )
-            settingsChanged = (await wirePackSettings(result.packIds)) || settingsChanged
+            if (entryErrors.length > 0) entry.unvollstaendig = true
+            registry[ruleSet.key] = entry
+            await game.settings.set(SETTINGS_SCOPE, IlarisGameSettingNames.sephrastoRegelwerke, {
+                ...storedRegistry(),
+                [ruleSet.key]: entry,
+            })
+            // Only packs that are new to the rule set are added: a pack the
+            // game master took out of a setting stays out.
+            settingsChanged =
+                (await wirePackSettings(newPackIds(result.packIds, known))) || settingsChanged
 
-            const details = result.results ?? {}
             summary.regelwerke.push({
                 name: label,
                 status: ruleSet.status === RULE_STATUS.NEU ? 'importiert' : 'aktualisiert',
             })
             if (details.kept?.length) {
                 summary.hinweise.push(
-                    `Im Regelwerk „${ruleSet.name}“ fehlen Einträge in der neuen Fassung, die nicht aus dem Regelimport stammen. Sie wurden behalten: ${details.kept
-                        .map((entry) => entry.name)
-                        .join(', ')}.`,
+                    `Im Regelwerk „${ruleSet.name}“ fehlen Einträge in der neuen Fassung, die nicht aus dem Regelimport stammen. Sie wurden behalten: ${names(details.kept)}.`,
                 )
             }
-            if (details.errors?.length) {
+            if (entryErrors.length > 0) {
                 summary.fehler.push({
                     name: label,
-                    message: `${details.errors.length} Einträge des Regelwerks konnten nicht übernommen werden.`,
+                    message: `${entryErrors.length} Einträge des Regelwerks konnten nicht übernommen werden: ${names(entryErrors)}. Das Regelwerk wird beim nächsten Aktualisieren erneut importiert.`,
                 })
             }
         } catch (error) {
@@ -491,7 +540,14 @@ export async function prepareGroupUpdate(folder, { force = false } = {}) {
         )
     }
     const { linked } = collectWorldState(link.manifestUrl, folder)
-    const etag = force || hasPendingChange(linked) ? null : (link.manifestEtag ?? null)
+    // A rule set that has to be imported again is not a change of the manifest.
+    const registry = getRegistry()
+    const rulesPending = linked.some(
+        (entry) =>
+            registryEntry(registry, ruleSetKey(entry.link.regelwerk?.ref ?? null))?.unvollstaendig,
+    )
+    const etag =
+        force || rulesPending || hasPendingChange(linked) ? null : (link.manifestEtag ?? null)
     const result = await fetchManifest(link.manifestUrl, { etag })
     if (result.status === 'unchanged') return { status: 'unchanged', folder }
     return buildGroupPlan({ folder, manifestUrl: link.manifestUrl, ...result })
@@ -845,23 +901,28 @@ export async function applyGroupPlan(
  */
 function assertRulesAvailable(charakter) {
     if (charakter.regelwerk.ref === null) return
-    const known = getRegistry()[ruleSetKey(charakter.regelwerk.ref)]
+    const known = registryEntry(getRegistry(), ruleSetKey(charakter.regelwerk.ref))
+    const askFor = game.user.isGM
+        ? 'Aktualisiere zuerst die Gruppe über ihren Ordner.'
+        : 'Bitte deine SL, die Gruppe zu aktualisieren.'
     if (!known || (known.version ?? 0) < (charakter.regelwerk.version ?? 0)) {
         throw new SephrastoSyncError(
             'rules-missing',
-            `Das Regelwerk „${charakter.regelwerk.name}“ (Version ${charakter.regelwerk.version}) ist in dieser Welt noch nicht vorhanden. ${
-                game.user.isGM
-                    ? 'Aktualisiere zuerst die Gruppe über ihren Ordner.'
-                    : 'Bitte deine SL, die Gruppe zu aktualisieren.'
-            }`,
+            `Das Regelwerk „${charakter.regelwerk.name}“ (Version ${charakter.regelwerk.version}) ist in dieser Welt noch nicht vorhanden. ${askFor}`,
         )
     }
     for (const packId of resolutionPackIds(known)) {
         const pack = game.packs.get(packId)
-        if (!pack || !pack.testUserPermission(game.user, 'OBSERVER')) {
+        if (!pack) {
+            throw new SephrastoSyncError(
+                'rules-missing',
+                `Dem Regelwerk „${charakter.regelwerk.name}“ fehlt in dieser Welt ein Kompendium. ${askFor}`,
+            )
+        }
+        if (!pack.testUserPermission(game.user, 'OBSERVER')) {
             throw new SephrastoSyncError(
                 'pack-unreadable',
-                `Das Kompendium „${pack?.metadata?.label ?? packId}“ des Regelwerks „${charakter.regelwerk.name}“ ist für dich nicht lesbar. Bitte deine SL, es freizugeben.`,
+                `Das Kompendium „${pack.metadata?.label ?? packId}“ des Regelwerks „${charakter.regelwerk.name}“ ist für dich nicht lesbar. Bitte deine SL, es freizugeben.`,
             )
         }
     }

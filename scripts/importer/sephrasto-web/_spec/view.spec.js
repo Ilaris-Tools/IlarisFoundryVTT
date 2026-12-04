@@ -105,7 +105,7 @@ describe('buildGroupView', () => {
     it('speaks of characters only when the group has no creature', () => {
         const raw = rawManifest()
         raw.charaktere = raw.charaktere.filter((entry) => entry.art !== 'kreatur')
-        raw.charaktere.push({ id: 'x-1', art: 'fahrzeug', name: 'Kutsche', ordner: '' })
+        raw.charaktere.push({ id: IDS.fahrzeug, art: 'fahrzeug', name: 'Kutsche', ordner: '' })
         const manifest = validateManifest(raw)
         const view = buildGroupView(plan({ manifest, rows: diffCharacters(manifest) }))
 

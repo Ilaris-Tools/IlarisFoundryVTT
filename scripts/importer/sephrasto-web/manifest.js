@@ -93,23 +93,57 @@ function invalid(message) {
     return new SephrastoSyncError('invalid-manifest', `Das Manifest ist fehlerhaft: ${message}`)
 }
 
-function optionalUrl(value, what) {
+/** Ids and rule-set refs are UUIDs on sephrasto.de; nothing else is accepted. */
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+const isUuid = (value) => typeof value === 'string' && UUID.test(value)
+
+/** A change marker or ETag: text, or nothing. */
+function optionalText(value, what) {
     if (value === null || value === undefined) return null
-    if (!parseHttpUrl(value)) throw invalid(`${what} ist keine gültige Adresse.`)
+    if (typeof value !== 'string') throw invalid(`${what} ist ungültig.`)
     return value
+}
+
+/**
+ * Checks of the addresses a manifest names. A manifest may only point at the
+ * server it came from: a link that someone pasted must not make the client
+ * fetch files from anywhere else.
+ * @param {string|null} origin - Origin of the manifest address, if known
+ */
+function urlChecks(origin) {
+    const valid = (value) => {
+        const url = parseHttpUrl(value)
+        return !!url && (!origin || url.origin === origin)
+    }
+    const optional = (value, what) => {
+        if (value === null || value === undefined) return null
+        if (typeof value !== 'string' || !valid(value)) {
+            throw invalid(
+                `${what} ist keine gültige Adresse des Servers, von dem das Manifest stammt.`,
+            )
+        }
+        return value
+    }
+    return { valid: (value) => typeof value === 'string' && valid(value), optional }
 }
 
 /**
  * Validate a parsed manifest and reduce it to what the sync needs.
  * Nothing in the world is written before this passed.
  * @param {*} raw - Parsed JSON
+ * @param {Object} [options]
+ * @param {string} [options.origin] - Origin of the manifest address. When
+ *   given, every address in the manifest must have the same origin.
  * @returns {{gruppe: string, exportiertAm: string|null, regelwerke: Object[],
  *   charaktere: Object[], nichtUnterstuetzt: Object[]}} `charaktere` holds
  *   characters (`art` `charakter`, with `xmlUrl`) and creatures (`art`
  *   `kreatur`, with `jsonUrl`); `nichtUnterstuetzt` everything else
  * @throws {SephrastoSyncError} `schema` or `invalid-manifest`
  */
-export function validateManifest(raw) {
+export function validateManifest(raw, { origin = null } = {}) {
+    const urls = urlChecks(origin)
+    const optionalUrl = urls.optional
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
         throw new SephrastoSyncError(
             'invalid-manifest',
@@ -130,14 +164,20 @@ export function validateManifest(raw) {
     const regelwerke = (raw.regelwerke ?? []).map((entry) => {
         if (!entry || typeof entry !== 'object') throw invalid('Ein Regelwerk ist ungültig.')
         const ref = entry.ref ?? null
-        if (ref !== null && (typeof ref !== 'string' || !Number.isInteger(entry.version))) {
+        if (ref !== null && (!isUuid(ref) || !Number.isInteger(entry.version))) {
             throw invalid('Ein Regelwerk hat keine gültige Kennung oder Version.')
         }
         return {
             ref,
             version: ref === null ? null : entry.version,
             name: String(entry.name ?? (ref === null ? 'Ilaris' : 'Hausregeln')),
+            // The complete database, and for house rules the file that holds
+            // only what they add or change.
             url: optionalUrl(entry.url, 'Die Adresse eines Regelwerks'),
+            hausregelnUrl:
+                ref === null
+                    ? null
+                    : optionalUrl(entry.hausregeln_url, 'Die Adresse einer Hausregeldatei'),
         }
     })
     const findRuleSet = (ref, version) =>
@@ -147,8 +187,8 @@ export function validateManifest(raw) {
     const nichtUnterstuetzt = []
     const seen = new Set()
     for (const entry of raw.charaktere) {
-        if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !entry.id) {
-            throw invalid('Ein Eintrag hat keine Kennung.')
+        if (!entry || typeof entry !== 'object' || !isUuid(entry.id)) {
+            throw invalid('Ein Eintrag hat keine gültige Kennung.')
         }
         if (seen.has(entry.id)) throw invalid(`Die Kennung ${entry.id} kommt doppelt vor.`)
         seen.add(entry.id)
@@ -159,18 +199,25 @@ export function validateManifest(raw) {
         const images = {
             portraitUrl: optionalUrl(entry.portrait_url, `Das Portrait von „${name}“`),
             tokenUrl: optionalUrl(entry.token_url, `Das Token von „${name}“`),
-            portraitEtag: entry.portrait_etag ?? null,
-            tokenEtag: entry.token_etag ?? null,
+            portraitEtag: optionalText(entry.portrait_etag, `Das Portrait von „${name}“`),
+            tokenEtag: optionalText(entry.token_etag, `Das Token von „${name}“`),
         }
+        const aktualisiertAm = optionalText(
+            entry.aktualisiert_am,
+            `Der Änderungsstand von „${name}“`,
+        )
 
-        if (art === ART.KREATUR && parseHttpUrl(entry.json_url)) {
+        if (art === ART.KREATUR && entry.json_url) {
+            if (!urls.valid(entry.json_url)) {
+                throw invalid(`Die Adresse der Kreaturendatei von „${name}“ ist ungültig.`)
+            }
             // A creature file carries rule keys only: no rule set travels along.
             charaktere.push({
                 id: entry.id,
                 art,
                 name,
                 ordner,
-                aktualisiertAm: entry.aktualisiert_am ?? null,
+                aktualisiertAm,
                 regelwerk: { ref: null, version: null, name: '' },
                 xmlUrl: null,
                 jsonUrl: entry.json_url,
@@ -184,8 +231,8 @@ export function validateManifest(raw) {
             continue
         }
 
-        if (!parseHttpUrl(entry.xml_url)) {
-            throw invalid(`Für „${name}“ fehlt die Adresse der Charakterdatei.`)
+        if (!urls.valid(entry.xml_url)) {
+            throw invalid(`Für „${name}“ fehlt eine gültige Adresse der Charakterdatei.`)
         }
         const ref = entry.regelwerk?.ref ?? null
         const version = ref === null ? null : entry.regelwerk?.version
@@ -203,7 +250,7 @@ export function validateManifest(raw) {
             art,
             name,
             ordner,
-            aktualisiertAm: entry.aktualisiert_am ?? null,
+            aktualisiertAm,
             regelwerk: {
                 ref,
                 version,

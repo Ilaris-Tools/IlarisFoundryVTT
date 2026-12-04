@@ -160,9 +160,11 @@ describe('diffCharacters', () => {
 
     it('lists entries that are not supported, not selectable', () => {
         const raw = rawManifest()
-        raw.charaktere.push({ id: 'x-1', art: 'fahrzeug', name: 'Kutsche', ordner: '' })
+        raw.charaktere.push({ id: IDS.fahrzeug, art: 'fahrzeug', name: 'Kutsche', ordner: '' })
 
-        const row = diffCharacters(validateManifest(raw)).find((entry) => entry.key === 'x-1')
+        const row = diffCharacters(validateManifest(raw)).find(
+            (entry) => entry.key === IDS.fahrzeug,
+        )
 
         expect(row).toMatchObject({
             status: STATUS.NICHT_UNTERSTUETZT,
@@ -269,5 +271,28 @@ describe('hasPendingChange', () => {
     it('is true once a manual sync cleared a change marker', () => {
         expect(hasPendingChange([{ link: testLink() }])).toBe(false)
         expect(hasPendingChange([{ link: testLink({ aktualisiertAm: null }) }])).toBe(true)
+    })
+})
+
+describe('diffRuleSets with a registry that is ahead or incomplete', () => {
+    const statusOfRule = (registry) =>
+        diffRuleSets(manifest(), registry).find((rule) => rule.ref === IDS.krokodilRef).status
+
+    it('keeps a newer version the world already has', () => {
+        expect(statusOfRule({ [IDS.krokodilRef]: { version: 5 } })).toBe(RULE_STATUS.AKTUELL)
+    })
+
+    it('imports a rule set again that is marked as incomplete', () => {
+        expect(statusOfRule({ [IDS.krokodilRef]: { version: 3, unvollstaendig: true } })).toBe(
+            RULE_STATUS.UNVOLLSTAENDIG,
+        )
+    })
+
+    it('reads the registry by own keys only', () => {
+        const raw = rawManifest()
+        raw.regelwerke[1].ref = IDS.krokodilRef
+        const registry = Object.create({ [IDS.krokodilRef]: { version: 3 } })
+
+        expect(statusOfRule(registry)).toBe(RULE_STATUS.NEU)
     })
 })
