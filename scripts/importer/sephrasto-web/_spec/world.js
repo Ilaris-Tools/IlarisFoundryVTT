@@ -8,7 +8,7 @@ import {
     createCharacterData,
     installFoundryGlobals,
 } from '../../_spec/importer-test-helpers.js'
-import { IDS, MANIFEST_URL, rawManifest } from './fixtures.js'
+import { IDS, MANIFEST_URL, fixtureText, rawManifest } from './fixtures.js'
 
 export const XML_LINK = 'https://sephrasto.de/api/links/einzeltoken'
 
@@ -60,12 +60,21 @@ export function installWorld({ user = {}, settings = {}, packs = [], manifest } 
             name: data.name,
             system: data.system ?? {},
             flags: data.flags ?? {},
+            items: data.items ?? [],
         })
         actor.id = data.id ?? `actor-${nextId++}`
         actor.type = data.type ?? 'held'
         actor.isOwner = data.isOwner ?? true
         actor.img = data.img ?? 'icons/svg/mystery-man.svg'
-        actor.prototypeToken = { texture: { src: data.tokenImg ?? 'icons/svg/mystery-man.svg' } }
+        actor.prototypeToken = {
+            name: data.name,
+            texture: {
+                src:
+                    data.tokenImg ??
+                    data.prototypeToken?.texture?.src ??
+                    'icons/svg/mystery-man.svg',
+            },
+        }
         const folderId = typeof data.folder === 'string' ? data.folder : data.folder?.id
         actor.folder = folderId ? { id: folderId } : null
         const update = actor.update
@@ -152,6 +161,8 @@ export function installWorld({ user = {}, settings = {}, packs = [], manifest } 
     serve(MANIFEST_URL, { body: served, headers: { ETag: '"manifest-1"' } })
     for (const entry of served.charaktere) {
         if (entry.xml_url) serve(entry.xml_url, { body: characterXml(entry.name) })
+        if (entry.json_url)
+            serve(entry.json_url, { body: fixtureText('sumpfkrokodil.kreatur.json') })
         if (entry.portrait_url) serve(entry.portrait_url, { body: 'portrait' })
         if (entry.token_url) serve(entry.token_url, { body: 'token' })
     }

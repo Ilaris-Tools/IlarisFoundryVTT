@@ -263,10 +263,13 @@ export async function showGroupUpdateFlow(folder, { force = false } = {}) {
     }
 }
 
-/** Owner: update one linked character. */
+/** What the dialogs call an actor: a creature is not a character. */
+const nounOf = (actor) => (actor?.type === 'kreatur' ? 'Kreatur' : 'Charakter')
+
+/** Owner: update one linked character or creature. */
 export async function showActorUpdateFlow(actor) {
     try {
-        const plan = await withProgress('Lade Charakter von sephrasto.de…', () =>
+        const plan = await withProgress(`Lade ${nounOf(actor)} von sephrasto.de…`, () =>
             prepareActorUpdate(actor),
         )
         const content = await render('actor-dialog', buildActorView(plan))
@@ -288,7 +291,7 @@ export async function showActorUpdateFlow(actor) {
         })
         const choice = confirmed(result)
         if (!choice) return
-        const summary = await withProgress('Aktualisiere Charakter…', () =>
+        const summary = await withProgress(`Aktualisiere ${nounOf(actor)}…`, () =>
             applyActorUpdate(plan, choice),
         )
         ui.actors?.render()
@@ -334,8 +337,10 @@ export async function showUnlinkFlow(actor) {
         const yes = await dialogs().confirm({
             // The name goes into the title, which is set as text.
             window: { title: `Verknüpfung von „${actor.name}“ lösen` },
-            content:
-                '<p>Die Verknüpfung mit sephrasto.de wird entfernt. Der Charakter selbst bleibt unverändert.</p>',
+            // Fixed text; the noun is one of two constants.
+            content: `<p>Die Verknüpfung mit sephrasto.de wird entfernt. ${
+                actor?.type === 'kreatur' ? 'Die Kreatur' : 'Der Charakter'
+            } selbst bleibt unverändert.</p>`,
             rejectClose: false,
         })
         if (!yes) return

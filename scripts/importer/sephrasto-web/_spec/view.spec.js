@@ -29,8 +29,10 @@ describe('buildGroupView', () => {
             folderName: 'Die Krokodile',
             contents: '2 Charaktere, 1 Kreatur, 1 Hausregelwerk',
             offerBaseRules: true,
+            rowsLabel: 'Charaktere und Kreaturen',
             notice: LINK_NOTICES.gruppe,
         })
+        expect(view.partsHint).toMatch(/Für Kreaturen gelten nur „Werte und Fähigkeiten“/)
         expect(view.notice).toMatch(/für alle Spielerinnen und Spieler dieser Welt sichtbar/)
         expect(view.notice).toMatch(/lesenden Zugriff/)
         expect(view.notice).toMatch(/widerrufen/)
@@ -60,11 +62,62 @@ describe('buildGroupView', () => {
                 checked: false,
             }),
             expect.objectContaining({
-                status: STATUS.KREATUR,
-                statusLabel: 'Kreatur (nicht unterstützt)',
-                selectable: false,
+                key: IDS.kreatur,
+                statusLabel: 'neu',
+                detail: 'Kreatur',
+                ordner: 'Kreaturen',
+                checked: true,
+                selectable: true,
             }),
         ])
+    })
+
+    it('marks a changed creature and an adoptable creature as creatures', () => {
+        const manifest = validateManifest(rawManifest())
+        const link = { charakterId: IDS.kreatur, aktualisiertAm: null, ordner: 'Kreaturen' }
+        const changed = buildGroupView(
+            plan({
+                rows: diffCharacters(manifest, {
+                    linked: [{ actorId: 'k1', name: 'Sumpfkrokodil', link }],
+                }),
+            }),
+        )
+        const adoptable = buildGroupView(
+            plan({
+                rows: diffCharacters(manifest, {
+                    candidates: [
+                        { actorId: 'k1', name: 'Sumpfkrokodil', grund: 'ordner', art: 'kreatur' },
+                    ],
+                }),
+            }),
+        )
+
+        expect(changed.rows[2]).toMatchObject({
+            statusLabel: 'aktualisiert',
+            detail: 'Kreatur · Kreatur geändert',
+        })
+        expect(adoptable.rows[2]).toMatchObject({
+            statusLabel: 'verknüpfen?',
+            detail: 'Kreatur · vorhandener Akteur „Sumpfkrokodil“ im Ordner',
+        })
+    })
+
+    it('speaks of characters only when the group has no creature', () => {
+        const raw = rawManifest()
+        raw.charaktere = raw.charaktere.filter((entry) => entry.art !== 'kreatur')
+        raw.charaktere.push({ id: 'x-1', art: 'fahrzeug', name: 'Kutsche', ordner: '' })
+        const manifest = validateManifest(raw)
+        const view = buildGroupView(plan({ manifest, rows: diffCharacters(manifest) }))
+
+        expect(view.contents).toBe('2 Charaktere, 1 Hausregelwerk')
+        expect(view.rowsLabel).toBe('Charaktere')
+        expect(view.partsHint).not.toMatch(/Kreaturen/)
+        expect(view.rows[2]).toMatchObject({
+            status: STATUS.NICHT_UNTERSTUETZT,
+            statusLabel: 'nicht unterstützt',
+            name: 'Kutsche',
+            selectable: false,
+        })
     })
 
     it('labels rule sets and omits the import-only fields on an update', () => {
@@ -111,6 +164,21 @@ describe('buildActorView', () => {
         })
     })
 
+    it('offers a creature its two parts and names what is kept', () => {
+        const view = buildActorView({
+            art: 'gruppe',
+            actor: { name: 'Sumpfkrokodil' },
+            charakter: { art: 'kreatur' },
+            gruende: ['werte', 'token'],
+            canUpload: true,
+            parts: { ...DEFAULT_PARTS },
+        })
+
+        expect(view.status).toBe('Auf sephrasto.de geändert: Kreatur geändert, Token geändert.')
+        expect(view.parts.map((part) => part.key)).toEqual(['werte', 'bilder'])
+        expect(view.hint).toMatch(/in Foundry hinzugefügte Einträge bleiben erhalten/)
+    })
+
     it('offers no image part for an individual link', () => {
         const view = buildActorView({
             art: 'selbst',
@@ -138,7 +206,7 @@ describe('formatSummary', () => {
         ordnerGekuerzt: [],
         nichtVerschoben: [],
         entfernt: [],
-        kreaturen: [],
+        nichtUnterstuetzt: [],
         ausstehend: [],
         fehler: [],
         hinweise: [],
@@ -162,7 +230,7 @@ describe('formatSummary', () => {
             nichtGefunden: [{ name: 'Test', items: ['Tiergeist', 'Zauberer I'] }],
             preEffekte: [{ name: 'Test', items: ['Ignifaxius'] }],
             bilderHochgeladen: 2,
-            kreaturen: ['Sumpfkrokodil'],
+            nichtUnterstuetzt: ['Kutsche'],
             fehler: [{ name: 'Alrik', message: 'Link ungültig oder widerrufen.' }],
             hinweise: [MESSAGES.derivedValues],
         })
@@ -173,7 +241,7 @@ describe('formatSummary', () => {
             { label: 'Nicht in den Kompendien gefunden', items: ['Test: Tiergeist, Zauberer I'] },
             { label: 'Pre-Effekte vom Ilaris-Standard übernommen', items: ['Test: Ignifaxius'] },
             { label: 'Bilder', items: ['2 hochgeladen'] },
-            { label: 'Kreaturen (noch nicht unterstützt)', items: ['Sumpfkrokodil'] },
+            { label: 'Nicht unterstützt', items: ['Kutsche'] },
         ])
         expect(view.errors).toEqual(['Alrik: Link ungültig oder widerrufen.'])
         expect(view.notes).toEqual([MESSAGES.derivedValues])

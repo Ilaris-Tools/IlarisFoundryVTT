@@ -333,7 +333,7 @@ describe('individual XML link', () => {
             const summary = await applyGroupPlan(plan, { selectedKeys: [IDS.test] })
 
             expect(getLink(actor)).toEqual({ quelle: 'selbst', xmlUrl: XML_LINK })
-            expect(summary.ausstehend).toEqual(['Alrik'])
+            expect(summary.ausstehend).toEqual(['Alrik', 'Sumpfkrokodil'])
         })
 
         it('clears the change marker when a group character is synced manually', async () => {

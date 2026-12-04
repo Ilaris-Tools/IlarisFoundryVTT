@@ -3,7 +3,7 @@
  * with what the world recorded on its linked actors and in the rule-set
  * registry. Pure functions over plain data.
  */
-import { ruleSetKey } from './manifest.js'
+import { ART, ruleSetKey } from './manifest.js'
 
 export const STATUS = Object.freeze({
     NEU: 'neu',
@@ -11,7 +11,7 @@ export const STATUS = Object.freeze({
     UNVERAENDERT: 'unveraendert',
     VERKNUEPFEN: 'verknuepfen',
     ENTFERNT: 'entfernt',
-    KREATUR: 'kreatur',
+    NICHT_UNTERSTUETZT: 'nicht-unterstuetzt',
 })
 
 export const STATUS_LABELS = Object.freeze({
@@ -20,7 +20,7 @@ export const STATUS_LABELS = Object.freeze({
     [STATUS.UNVERAENDERT]: 'unverändert',
     [STATUS.VERKNUEPFEN]: 'verknüpfen?',
     [STATUS.ENTFERNT]: 'nicht mehr in der Gruppe',
-    [STATUS.KREATUR]: 'Kreatur (nicht unterstützt)',
+    [STATUS.NICHT_UNTERSTUETZT]: 'nicht unterstützt',
 })
 
 export const REASON_LABELS = Object.freeze({
@@ -30,6 +30,11 @@ export const REASON_LABELS = Object.freeze({
     token: 'Token geändert',
     ordner: 'Ordner geändert',
 })
+
+/** The label of a change reason; a creature is not called a character. */
+export function reasonLabel(reason, art = ART.CHARAKTER) {
+    return reason === 'werte' && art === ART.KREATUR ? 'Kreatur geändert' : REASON_LABELS[reason]
+}
 
 export const RULE_STATUS = Object.freeze({ NEU: 'neu', VERSION: 'version', AKTUELL: 'aktuell' })
 
@@ -107,15 +112,17 @@ function sameName(a, b) {
 }
 
 /**
- * Status per character of a group.
+ * Status per character and creature of a group.
  * @param {Object} manifest - Validated manifest
  * @param {Object} world
  * @param {Object[]} world.linked - Actors linked to this group: `{actorId, name, link}`
  * @param {Object[]} world.candidates - Actors that may be adopted by name:
- *   `{actorId, name, grund}` with `grund` `ordner` (unlinked actor in the group's
- *   folders) or `selbst` (individually linked actor anywhere in the world)
+ *   `{actorId, name, grund, art}` with `grund` `ordner` (unlinked actor in the
+ *   group's folders) or `selbst` (individually linked actor anywhere in the
+ *   world) and `art` `charakter` (default) or `kreatur`
  * @returns {Object[]} Rows `{key, status, charakter, actorId, actorName, gruende,
- *   grund, selectable, selected}` in manifest order, then removed actors, then creatures
+ *   grund, selectable, selected}` in manifest order, then removed actors, then
+ *   entries that are not supported
  */
 export function diffCharacters(manifest, { linked = [], candidates = [] } = {}) {
     const rows = []
@@ -140,7 +147,12 @@ export function diffCharacters(manifest, { linked = [], candidates = [] } = {}) 
             })
             continue
         }
-        const position = freeCandidates.findIndex((entry) => sameName(entry.name, charakter.name))
+        // A hero is never adopted for a creature of the same name, or the reverse.
+        const position = freeCandidates.findIndex(
+            (entry) =>
+                sameName(entry.name, charakter.name) &&
+                (entry.art ?? ART.CHARAKTER) === (charakter.art ?? ART.CHARAKTER),
+        )
         if (position >= 0) {
             // A name match is a guess: the game master has to confirm it.
             const [candidate] = freeCandidates.splice(position, 1)
@@ -172,13 +184,13 @@ export function diffCharacters(manifest, { linked = [], candidates = [] } = {}) 
         })
     }
 
-    for (const kreatur of manifest.kreaturen) {
+    for (const entry of manifest.nichtUnterstuetzt) {
         rows.push({
-            key: kreatur.id,
-            status: STATUS.KREATUR,
+            key: entry.id,
+            status: STATUS.NICHT_UNTERSTUETZT,
             charakter: null,
             actorId: null,
-            actorName: kreatur.name,
+            actorName: entry.name,
             gruende: [],
             selectable: false,
             selected: false,

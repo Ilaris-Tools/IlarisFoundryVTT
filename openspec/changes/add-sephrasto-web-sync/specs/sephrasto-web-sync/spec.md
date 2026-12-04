@@ -36,7 +36,12 @@ The system SHALL fetch the sync-link manifest with the browser `fetch` API, send
 
 #### Scenario: Creature entries
 
-- **WHEN** the manifest contains an entry with `art: "kreatur"`
+- **WHEN** the manifest contains an entry with `art: "kreatur"` and a `json_url`
+- **THEN** the entry SHALL be offered for import as a creature, without a rule set
+
+#### Scenario: Entries of an unknown kind
+
+- **WHEN** the manifest contains an entry whose `art` is neither `charakter` nor `kreatur`, or a creature without `json_url`
 - **THEN** the system SHALL list it as not supported in dialogs and summaries and SHALL NOT create or update an actor for it
 
 ### Requirement: Group import
@@ -119,16 +124,21 @@ The system SHALL offer game masters "Von sephrasto.de aktualisieren" on the link
 #### Scenario: Status per character
 
 - **WHEN** the update dialog opens
-- **THEN** each character SHALL be shown as neu, aktualisiert, unverändert, verknüpfen?, nicht mehr in der Gruppe, or Kreatur (nicht unterstützt), with changed and new characters preselected
+- **THEN** each character SHALL be shown as neu, aktualisiert, unverändert, verknüpfen?, nicht mehr in der Gruppe, or nicht unterstützt, with changed and new characters preselected; creatures SHALL be rows of the same table, marked as Kreatur
 
 #### Scenario: Changed character detected
 
-- **WHEN** a character's `aktualisiert_am`, `regelwerk.version`, `portrait_etag` or `token_etag` differs from the linked actor's flags
+- **WHEN** a character's `aktualisiert_am`, `regelwerk.version`, `portrait_etag`, `token_etag` or `ordner` differs from the linked actor's flags
 - **THEN** its status SHALL be aktualisiert
+
+#### Scenario: Character only moved to another folder
+
+- **WHEN** a member was moved to another folder of its collection, which leaves its `aktualisiert_am` unchanged
+- **THEN** the update dialog SHALL list it as aktualisiert with the reason "Ordner geändert" and preselect it
 
 #### Scenario: Same-named unlinked actor
 
-- **WHEN** no actor carries a character's id but a `held` actor of the same name exists in the folder tree
+- **WHEN** no actor carries a character's id but an actor of the same name and kind (`held` for a character, `kreatur` for a creature) exists in the folder tree
 - **THEN** the dialog SHALL offer to link and update that actor instead of creating a new one
 
 #### Scenario: Manual XML sync marks a group character as changed
@@ -263,6 +273,65 @@ The system SHALL let every owner of an unlinked `held` [Actor](https://foundryvt
 - **WHEN** a user who is not a game master opens the actions of a group-linked actor
 - **THEN** "Verknüpfung lösen" SHALL NOT be offered, and it SHALL be offered to a game master
 
+### Requirement: Creature import and update
+
+The system SHALL import a creature of a group as a `kreatur` actor from its `sephrasto-kreaturen` file and update it on later runs. A creature SHALL be linked, placed in folders, matched by id and given images like a character. The file SHALL be validated before an actor is written. Rule references SHALL be resolved from the shipped table of creature traits and from the world's compendiums; a reference that cannot be resolved SHALL still be imported by name and SHALL be reported.
+
+#### Scenario: Creature created
+
+- **WHEN** a game master imports a group that contains a creature
+- **THEN** a `kreatur` actor SHALL be created in the creature's folder with its description, creature type, attribute probe values, combat values, movement, energies, attacks, traits, free talents and text sections, linked to the group by the creature's id
+
+#### Scenario: Invalid creature file
+
+- **WHEN** the file is not `sephrasto-kreaturen` version 1 with one creature of `schema_version` 1
+- **THEN** no actor SHALL be created or changed for that entry, the summary SHALL name the creature with the reason, and the other entries SHALL still be processed
+
+#### Scenario: Trait with parameters
+
+- **WHEN** a creature has the trait `ilaris:resistenz` with `stufe` 2 and `schadensquelle` "Feuer"
+- **THEN** the actor SHALL get an `eigenschaft` item named "Resistenz II (Feuer)" with the rule text of the trait
+
+#### Scenario: Unresolved reference
+
+- **WHEN** a trait key is not in the shipped table, or a Vorteil is not in the world's Vorteil packs
+- **THEN** an item SHALL be created under the name from the file or the key, without text, and the summary SHALL list it for that creature
+
+#### Scenario: Supernatural skill with spells
+
+- **WHEN** a creature lists the skill "Dämonisch (Fesselranken)" with the value 16 and the packs know the übernatürliche Fertigkeit "Dämonisch"
+- **THEN** the actor SHALL get a non-profane free talent "Dämonisch" with the probe value 16 and a spell item "Fesselranken" bound to that skill, so that the sheet shows the spell with the skill's probe value
+
+#### Scenario: Order of imported items
+
+- **WHEN** a creature is created or updated
+- **THEN** its attacks, traits, talents and text sections SHALL appear on the sheet in the order of the file
+
+#### Scenario: Vorteile without scripts
+
+- **WHEN** a creature references a Vorteil that the packs know
+- **THEN** the item SHALL carry the name, text, group and prerequisite of the pack entry and SHALL NOT carry its script or effects
+
+#### Scenario: Creature updated
+
+- **WHEN** a linked creature's `aktualisiert_am` differs from the stored value and the game master updates it
+- **THEN** the mapped fields and the items created by the import SHALL be replaced from the file, and wounds, exhaustion, current energy and items added in Foundry SHALL be unchanged
+
+#### Scenario: Default image by creature type
+
+- **WHEN** a creature without portrait and token is created
+- **THEN** its image and token SHALL be the system icon of its creature type, and that icon SHALL count as "no image yet" for later image updates
+
+#### Scenario: Owner updates a creature
+
+- **WHEN** a user owns a linked creature and runs the owner update
+- **THEN** the creature SHALL be updated from its file under the same conditions as a linked character, without a rule-set check
+
+#### Scenario: Adoption by name respects the kind
+
+- **WHEN** an unlinked `held` actor in the group's folders has the name of a creature in the manifest
+- **THEN** it SHALL NOT be offered as "verknüpfen?" for that creature
+
 ### Requirement: Folder mirroring
 
 The system SHALL mirror each character's `ordner` path as a folder chain below the root folder, within [CONST.FOLDER_MAX_DEPTH](https://foundryvtt.com/api/v14/variables/CONST.FOLDER_MAX_DEPTH.html).
@@ -293,7 +362,7 @@ The system SHALL upload changed images with [FilePicker.upload](https://foundryv
 
 #### Scenario: Image updated
 
-- **WHEN** the manifest names an image, its ETag differs from the actor's flag, and the actor's current image is empty, a placeholder (Foundry's `icons/svg/mystery-man.svg` or the image the system gives a newly created `held` or `kreatur` actor), or the sync's own upload path
+- **WHEN** the manifest names an image and the actor's current image is empty or a placeholder (Foundry's `icons/svg/mystery-man.svg` or a creature-type icon of the system, which new actors get), or it is the sync's own upload and the image's ETag differs from the actor's flag
 - **THEN** the image SHALL be uploaded, the actor's image fields SHALL point to it, and the ETag SHALL be stored
 
 #### Scenario: Foreign image kept
@@ -305,6 +374,11 @@ The system SHALL upload changed images with [FilePicker.upload](https://foundryv
 
 - **WHEN** any sync finishes
 - **THEN** neither `img` nor `prototypeToken.texture.src` of any actor SHALL contain a sephrasto.de address
+
+#### Scenario: Upload without the permission to browse files
+
+- **WHEN** an owner holds `FILES_UPLOAD` but not `FILES_BROWSE`
+- **THEN** the image SHALL be uploaded without an attempt to create the upload directory, which a group run by a game master SHALL have created even when it uploaded nothing
 
 #### Scenario: Image absent in the manifest
 

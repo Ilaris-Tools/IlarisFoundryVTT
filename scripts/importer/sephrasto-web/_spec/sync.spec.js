@@ -12,6 +12,7 @@ import {
     prepareGroupImport,
     prepareGroupUpdate,
 } from '../sync.js'
+import { fixtureText } from './fixtures.js'
 import {
     IDS,
     KROKODIL_PACK_IDS,
@@ -28,6 +29,19 @@ jest.mock('../../xml_rule_importer/index.js', () => ({
 jest.mock('../../xml-character-import-dialogs.js', () => ({ XmlCharacterImportDialogs: {} }))
 
 const SELECT_ALL = [IDS.test, IDS.alrik]
+const WITH_CREATURE = [...SELECT_ALL, IDS.kreatur]
+const CREATURE_URL = rawManifest().charaktere[2].json_url
+const DAEMON_ICON = 'systems/Ilaris/assets/images/token/kreaturentypen/daemon.png'
+
+/** The fixture creature's file with changes applied to the creature. */
+function creatureFile(change = () => {}) {
+    const file = JSON.parse(fixtureText('sumpfkrokodil.kreatur.json'))
+    change(file.kreaturen[0])
+    return JSON.stringify(file)
+}
+
+const itemNames = (actor, type) =>
+    actor.items.filter((item) => item.type === type).map((item) => item.name)
 const ALL_PARTS = { werte: true, ausruestung: true, notizen: true, bilder: true }
 
 let world
@@ -73,7 +87,7 @@ describe('group import', () => {
         const plan = await prepareGroupImport(MANIFEST_URL)
 
         expect(plan.manifest.gruppe).toBe('Die Krokodile')
-        expect(plan.rows.map((row) => row.status)).toEqual([STATUS.NEU, STATUS.NEU, STATUS.KREATUR])
+        expect(plan.rows.map((row) => row.status)).toEqual([STATUS.NEU, STATUS.NEU, STATUS.NEU])
         expect(world.actors).toHaveLength(0)
         expect(world.folders).toHaveLength(0)
         expect(game.settings.set).not.toHaveBeenCalled()
@@ -121,11 +135,154 @@ describe('group import', () => {
         expect(summary.erstellt).toEqual(['Test', 'Alrik'])
     })
 
-    it('never creates an actor for a creature and reports it', async () => {
+    it('lists a creature the game master did not select as not synchronised', async () => {
         const { summary } = await importGroup()
 
         expect(world.actors.map((actor) => actor.name)).toEqual(['Test', 'Alrik'])
-        expect(summary.kreaturen).toEqual(['Sumpfkrokodil'])
+        expect(summary.ausstehend).toEqual(['Sumpfkrokodil'])
+    })
+
+    it('creates a linked kreatur actor in the folder of the creature', async () => {
+        const { summary, folder } = await importGroup({ selectedKeys: WITH_CREATURE })
+
+        const kreatur = byName('Sumpfkrokodil')
+        const kreaturen = world.folders.find((entry) => entry.name === 'Kreaturen')
+        expect(kreatur.type).toBe('kreatur')
+        expect(kreaturen.folder.id).toBe(folder.id)
+        expect(kreatur.folder.id).toBe(kreaturen.id)
+        expect(kreatur.system).toMatchObject({
+            kurzbeschreibung: 'Ein besessenes Krokodil aus dem Sumpf.',
+            kreaturentyp: 'daemon',
+            attribute: { KK: { pw: 18 } },
+            kampfwerte: { ws: 9, mr: 14, ini: 3, gs: 4, gs_schwimmend: 8, koloss: 2 },
+            energien: { asp: { max: 24, value: 24 } },
+        })
+        expect(itemNames(kreatur, 'angriff')).toEqual(['Biss', 'Schlammspucken'])
+        expect(itemNames(kreatur, 'eigenschaft')).toContain('Resistenz II (Feuer)')
+        expect(getLink(kreatur)).toMatchObject({
+            quelle: 'gruppe',
+            manifestUrl: MANIFEST_URL,
+            charakterId: IDS.kreatur,
+            aktualisiertAm: '2026-11-28T12:00:00+00:00',
+            regelwerk: { ref: null, version: null },
+            ordner: 'Kreaturen',
+            ordnerId: kreaturen.id,
+        })
+        expect(summary.erstellt).toEqual(['Test', 'Alrik', 'Sumpfkrokodil'])
+        expect(getLink(folder).manifestEtag).toBe('"manifest-1"')
+    })
+
+    it('gives a creature without images the icon of its type', async () => {
+        await importGroup({ selectedKeys: WITH_CREATURE })
+
+        const kreatur = byName('Sumpfkrokodil')
+        expect(kreatur.img).toBe(DAEMON_ICON)
+        expect(kreatur.prototypeToken.texture.src).toBe(DAEMON_ICON)
+    })
+
+    it('uploads the images of a creature over the icon of its type', async () => {
+        const manifest = rawManifest()
+        const base = `https://sephrasto.de/api/sammlungs-link/testtoken/charaktere/${IDS.kreatur}`
+        Object.assign(manifest.charaktere[2], {
+            portrait_url: `${base}/portrait.webp`,
+            portrait_etag: '"k-portrait-1"',
+        })
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-1"' } })
+        world.serve(`${base}/portrait.webp`, { body: 'portrait' })
+
+        const { summary } = await importGroup({ selectedKeys: [IDS.kreatur] })
+
+        const kreatur = byName('Sumpfkrokodil')
+        expect(kreatur.img).toBe(
+            `worlds/welt/sephrasto/${IDS.kreatur}-portrait.webp?v=k-portrait-1`,
+        )
+        expect(kreatur.prototypeToken.texture.src).toBe(DAEMON_ICON)
+        expect(summary.bilderHochgeladen).toBe(1)
+        expect(getLink(kreatur).portraitEtag).toBe('"k-portrait-1"')
+    })
+
+    it('resolves the rule references of a creature in the configured compendiums', async () => {
+        uninstallWorld()
+        install({
+            packs: [
+                createPack('Ilaris.vorteile', [
+                    {
+                        name: 'Standfest',
+                        type: 'vorteil',
+                        system: { text: 'Steht fest.', gruppe: 2, sephrastoScript: 'modifyWS(1)' },
+                    },
+                ]),
+                createPack('Ilaris.manover', [
+                    { name: 'Überrennen', type: 'manoever', system: { text: 'Durch den Gegner.' } },
+                ]),
+                createPack('Ilaris.ubernaturliche-fertigkeiten', [
+                    { name: 'Dämonisch', type: 'uebernatuerlicheFertigkeit', system: {} },
+                ]),
+                createPack('Ilaris.zauber', [
+                    { name: 'Fesselranken', type: 'zauber', system: { fertigkeiten: 'Humus' } },
+                ]),
+            ],
+            settings: {
+                vorteilePacks: '["Ilaris.vorteile"]',
+                manoeverPacks: '["Ilaris.manover"]',
+                fertigkeitenPacks: '["Ilaris.ubernaturliche-fertigkeiten"]',
+                talentePacks: '["Ilaris.zauber"]',
+            },
+        })
+
+        const { summary } = await importGroup({ selectedKeys: [IDS.kreatur] })
+
+        const kreatur = byName('Sumpfkrokodil')
+        const item = (name) => kreatur.items.find((entry) => entry.name === name)
+        expect(item('Standfest')).toMatchObject({
+            type: 'vorteil',
+            system: { text: 'Steht fest.', gruppe: 2 },
+        })
+        expect(item('Standfest').system.sephrastoScript).toBeUndefined()
+        expect(item('Überrennen')).toMatchObject({
+            type: 'eigenschaft',
+            system: { text: 'Durch den Gegner.' },
+        })
+        expect(item('Dämonisch')).toMatchObject({ type: 'freiesTalent', system: { pw: '16' } })
+        expect(item('Fesselranken')).toMatchObject({
+            type: 'zauber',
+            system: { fertigkeiten: 'Dämonisch', fertigkeit_ausgewaehlt: 'auto' },
+        })
+        // What no pack knows is created by name and named in the summary.
+        expect(summary.nichtGefunden).toEqual([
+            {
+                name: 'Sumpfkrokodil',
+                items: expect.arrayContaining(['hausregel:sumpfhaut', 'Sumpfläufer']),
+            },
+        ])
+        expect(summary.nichtGefunden[0].items).not.toContain('Standfest')
+    })
+
+    it('reports an invalid creature file and still imports the other entries', async () => {
+        world.serve(CREATURE_URL, { body: '{"format":"sephrasto-kreaturen","version":2}' })
+
+        const { summary, folder } = await importGroup({ selectedKeys: WITH_CREATURE })
+
+        expect(world.actors.map((actor) => actor.name)).toEqual(['Test', 'Alrik'])
+        expect(summary.ausstehend).toEqual(['Sumpfkrokodil'])
+        expect(summary.fehler).toEqual([
+            {
+                name: 'Sumpfkrokodil',
+                message: expect.stringMatching(/^Die Kreaturendatei ist fehlerhaft: /),
+            },
+        ])
+        expect(getLink(folder).manifestEtag).toBeNull()
+    })
+
+    it('reports a creature file that is no JSON', async () => {
+        world.serve(CREATURE_URL, { body: '<html>Wartung</html>' })
+
+        const { summary } = await importGroup({ selectedKeys: [IDS.kreatur] })
+
+        expect(world.actors).toHaveLength(0)
+        expect(summary.fehler[0].message).toBe(
+            'Die Kreaturendatei ist fehlerhaft: Sie ist kein JSON.',
+        )
     })
 
     it('records the rule set and wires its packs once, without derived values', async () => {
@@ -217,6 +374,19 @@ describe('group import', () => {
         expect(getLink(folder).letzterSync).toEqual(expect.any(String))
     })
 
+    it('imports a creature even when the base rules could not be imported', async () => {
+        ruleImport.mockResolvedValueOnce({ success: false, error: 'kaputt' })
+
+        const { summary } = await importGroup({
+            selectedKeys: WITH_CREATURE,
+            includeBaseRules: true,
+        })
+
+        // Alrik is built on the base rules and waits; the creature brings no rule set.
+        expect(world.actors.map((actor) => actor.name)).toEqual(['Test', 'Sumpfkrokodil'])
+        expect(summary.ausstehend).toEqual(['Alrik'])
+    })
+
     it('is offered to game masters only', async () => {
         uninstallWorld()
         install({ user: { isGM: false } })
@@ -230,9 +400,10 @@ describe('group import', () => {
     it('reports a failed rule set, skips its characters and keeps the ETag unset', async () => {
         ruleImport.mockResolvedValueOnce({ success: false, error: 'kaputt' })
 
-        const { summary, folder } = await importGroup()
+        const { summary, folder } = await importGroup({ selectedKeys: WITH_CREATURE })
 
-        expect(world.actors.map((actor) => actor.name)).toEqual(['Alrik'])
+        // A creature brings no rule set, so it does not wait for one.
+        expect(world.actors.map((actor) => actor.name)).toEqual(['Alrik', 'Sumpfkrokodil'])
         expect(summary.ausstehend).toEqual(['Test'])
         expect(summary.fehler.map((entry) => entry.name)).toEqual(['Krokodil (Version 3)', 'Test'])
         expect(getLink(folder).manifestEtag).toBeNull()
@@ -311,7 +482,7 @@ describe('group update', () => {
         expect(test.system.notes).toBe('Alte Notiz')
         expect(alrik.update.mock.calls.length).toBe(alrikWrites)
         expect(summary.aktualisiert).toEqual(['Test'])
-        expect(summary.ausstehend).toEqual(['Alrik'])
+        expect(summary.ausstehend).toEqual(['Alrik', 'Sumpfkrokodil'])
         expect(getLink(test).aktualisiertAm).toBe('2026-12-02T08:00:00+00:00')
         expect(getLink(folder)).toMatchObject({
             manifestEtag: '"manifest-2"',
@@ -485,6 +656,195 @@ describe('group update', () => {
             'ownership',
         )
         expect(Actor.create.mock.calls.every(([data]) => data.ownership === undefined)).toBe(true)
+    })
+})
+
+describe('creature update', () => {
+    let folder
+    let kreatur
+
+    /** A changed creature on the server: other values, one attack less. */
+    function serveChangedCreature() {
+        const manifest = rawManifest()
+        manifest.charaktere[2].aktualisiert_am = '2026-12-02T08:00:00+00:00'
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-2"' } })
+        world.serve(CREATURE_URL, {
+            body: creatureFile((creature) => {
+                creature.name = 'Sumpfkrokodil-Alpha'
+                creature.werte = { WS: 11, MR: 14, INI: 3, AsP: 20 }
+                creature.angriffe = creature.angriffe.slice(0, 1)
+            }),
+        })
+    }
+
+    beforeEach(async () => {
+        install()
+        ;({ folder } = await importGroup({ selectedKeys: WITH_CREATURE }))
+        kreatur = byName('Sumpfkrokodil')
+    })
+    afterEach(uninstallWorld)
+
+    it('lists an unchanged creature as unverändert', async () => {
+        const plan = await prepareGroupUpdate(folder, { force: true })
+
+        expect(plan.rows.find((row) => row.key === IDS.kreatur)).toMatchObject({
+            status: STATUS.UNVERAENDERT,
+            actorId: kreatur.id,
+        })
+    })
+
+    it('replaces values and imported items, and keeps play state and hand-added items', async () => {
+        kreatur.system.gesundheit = { wunden: 2, erschoepfung: 1 }
+        kreatur.system.energien.asp.value = 5
+        await kreatur.createEmbeddedDocuments('Item', [{ name: 'Von Hand', type: 'eigenschaft' }])
+        serveChangedCreature()
+
+        const plan = await prepareGroupUpdate(folder)
+        const row = plan.rows.find((entry) => entry.key === IDS.kreatur)
+        const summary = await applyGroupPlan(plan, { selectedKeys: [IDS.kreatur] })
+
+        expect(row).toMatchObject({ status: STATUS.AKTUALISIERT, gruende: ['werte'] })
+        expect(kreatur.name).toBe('Sumpfkrokodil-Alpha')
+        expect(kreatur.system.kampfwerte.ws).toBe(11)
+        expect(kreatur.system.energien.asp).toMatchObject({ max: 20, value: 5 })
+        expect(kreatur.system.gesundheit).toEqual({ wunden: 2, erschoepfung: 1 })
+        expect(itemNames(kreatur, 'angriff')).toEqual(['Biss'])
+        // Foundry does not keep the order of a batch, so no batch is sent.
+        expect(
+            kreatur.createEmbeddedDocuments.mock.calls.every(([, list]) => list.length === 1),
+        ).toBe(true)
+        expect(itemNames(kreatur, 'eigenschaft')).toContain('Von Hand')
+        expect(
+            itemNames(kreatur, 'eigenschaft').filter((name) => name === 'Astralsinn'),
+        ).toHaveLength(1)
+        expect(getLink(kreatur).aktualisiertAm).toBe('2026-12-02T08:00:00+00:00')
+        expect(summary.aktualisiert).toEqual(['Sumpfkrokodil-Alpha'])
+        expect(Actor.create).toHaveBeenCalledTimes(3)
+    })
+
+    it('caps the current energy at a lowered maximum', async () => {
+        serveChangedCreature()
+
+        const plan = await prepareGroupUpdate(folder)
+        await applyGroupPlan(plan, { selectedKeys: [IDS.kreatur] })
+
+        expect(kreatur.system.energien.asp).toMatchObject({ max: 20, value: 20 })
+    })
+
+    it('leaves the creature as it is and listed as changed without "Werte und Fähigkeiten"', async () => {
+        serveChangedCreature()
+        const items = kreatur.items.length
+
+        const plan = await prepareGroupUpdate(folder)
+        await applyGroupPlan(plan, {
+            selectedKeys: [IDS.kreatur],
+            parts: { werte: false, ausruestung: true, notizen: true, bilder: true },
+        })
+
+        expect(kreatur.name).toBe('Sumpfkrokodil')
+        expect(kreatur.system.kampfwerte.ws).toBe(9)
+        expect(kreatur.items).toHaveLength(items)
+        expect(getLink(kreatur).aktualisiertAm).toBe('2026-11-28T12:00:00+00:00')
+    })
+
+    it('keeps an image someone chose for the creature, and replaces another type icon', async () => {
+        const manifest = rawManifest()
+        const base = `https://sephrasto.de/api/sammlungs-link/testtoken/charaktere/${IDS.kreatur}`
+        Object.assign(manifest.charaktere[2], {
+            portrait_url: `${base}/portrait.webp`,
+            portrait_etag: '"k-portrait-1"',
+            token_url: `${base}/token.webp`,
+            token_etag: '"k-token-1"',
+        })
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-2"' } })
+        world.serve(`${base}/portrait.webp`, { body: 'portrait' })
+        world.serve(`${base}/token.webp`, { body: 'token' })
+        kreatur.img = 'worlds/welt/mein-krokodil.png'
+        kreatur.prototypeToken.texture.src =
+            'systems/Ilaris/assets/images/token/kreaturentypen/untot.png'
+
+        const plan = await prepareGroupUpdate(folder)
+        const summary = await applyGroupPlan(plan, { selectedKeys: [IDS.kreatur] })
+
+        expect(kreatur.img).toBe('worlds/welt/mein-krokodil.png')
+        expect(kreatur.prototypeToken.texture.src).toBe(
+            `worlds/welt/sephrasto/${IDS.kreatur}-token.webp?v=k-token-1`,
+        )
+        expect(summary.bilderFremd).toEqual(['Sumpfkrokodil'])
+    })
+
+    it('adopts an unlinked creature of the same name, never a hero', async () => {
+        uninstallWorld()
+        install()
+        ;({ folder } = await importGroup())
+        const hero = world.makeActor({ name: 'Sumpfkrokodil', folder: folder.id })
+        const creature = world.makeActor({
+            name: 'Sumpfkrokodil',
+            type: 'kreatur',
+            folder: folder.id,
+            items: [{ name: 'Eigener Angriff', type: 'angriff' }],
+        })
+
+        const plan = await prepareGroupUpdate(folder, { force: true })
+        const row = plan.rows.find((entry) => entry.key === IDS.kreatur)
+        const summary = await applyGroupPlan(plan, { selectedKeys: [IDS.kreatur] })
+
+        expect(row).toMatchObject({ status: STATUS.VERKNUEPFEN, actorId: creature.id })
+        expect(getLink(hero)).toBeNull()
+        expect(getLink(creature)).toMatchObject({ quelle: 'gruppe', charakterId: IDS.kreatur })
+        expect(itemNames(creature, 'angriff')).toEqual([
+            'Eigener Angriff',
+            'Biss',
+            'Schlammspucken',
+        ])
+        expect(summary.verknuepft).toEqual(['Sumpfkrokodil'])
+    })
+
+    describe('by an owner', () => {
+        const player = { isGM: false, can: jest.fn(() => false) }
+        beforeEach(() => Object.assign(game.user, player))
+
+        it('updates an owned creature without a rule-set check or further permissions', async () => {
+            kreatur.system.gesundheit = { wunden: 1 }
+            serveChangedCreature()
+            const settingWrites = game.settings.set.mock.calls.length
+
+            const plan = await prepareActorUpdate(kreatur)
+            const summary = await applyActorUpdate(plan, { parts: plan.parts })
+
+            expect(canUpdate(kreatur)).toBe(true)
+            expect(plan).toMatchObject({ art: 'gruppe', gruende: ['werte'], canUpload: false })
+            expect(kreatur.system.kampfwerte.ws).toBe(11)
+            expect(kreatur.system.gesundheit).toEqual({ wunden: 1 })
+            expect(itemNames(kreatur, 'angriff')).toEqual(['Biss'])
+            expect(getLink(kreatur).aktualisiertAm).toBe('2026-12-02T08:00:00+00:00')
+            expect(summary.aktualisiert).toEqual(['Sumpfkrokodil-Alpha'])
+            expect(Actor.create).toHaveBeenCalledTimes(3)
+            expect(game.settings.set.mock.calls.length).toBe(settingWrites)
+        })
+
+        it('is not offered for a creature without a group link or one the user does not own', () => {
+            const loose = world.makeActor({ name: 'Wolf', type: 'kreatur' })
+            const foreign = world.makeActor({
+                name: 'Fremd',
+                type: 'kreatur',
+                isOwner: false,
+                flags: { ilaris: { sephrasto: getLink(kreatur) } },
+            })
+
+            expect(canUpdate(loose)).toBe(false)
+            expect(canUpdate(foreign)).toBe(false)
+        })
+
+        it('stops when the creature left the group', async () => {
+            const manifest = rawManifest()
+            manifest.charaktere = manifest.charaktere.slice(0, 2)
+            world.serve(MANIFEST_URL, { body: manifest })
+
+            const error = await failure(prepareActorUpdate(kreatur))
+
+            expect(error.message).toBe('Diese Kreatur ist nicht mehr Teil der Gruppe.')
+        })
     })
 })
 

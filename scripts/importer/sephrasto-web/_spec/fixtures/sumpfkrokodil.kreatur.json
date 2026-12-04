@@ -1,0 +1,140 @@
+{
+  "format": "sephrasto-kreaturen",
+  "version": 1,
+  "kreaturen": [
+    {
+      "schema_version": 1,
+      "typ": "Dämon",
+      "name": "Sumpfkrokodil",
+      "tags": ["Test"],
+      "beschreibung": "Ein besessenes Krokodil aus dem Sumpf.",
+      "quelle": {
+        "titel": "Testbestiarium",
+        "seite": "12",
+        "url": "https://example.org/bestiarium",
+        "autor": "Testautorin",
+        "lizenz": ""
+      },
+      "attribute": { "KK": 18, "KO": 16, "GE": 8, "MU": 12 },
+      "werte": { "WS": 9, "MR": 14, "INI": 3, "AsP": 24, "SchiP": 2 },
+      "bewegung": [
+        { "art": "Boden", "wert": 4 },
+        { "art": "Schwimmend", "wert": 8 },
+        { "art": "Fliegend", "wert": 12 }
+      ],
+      "angriffe": [
+        {
+          "art": "nahkampf",
+          "name": "Biss",
+          "konfiguration": "WM -1, Härte 8",
+          "ruestung": null,
+          "kampfstil": null,
+          "at": 14,
+          "vt": 8,
+          "tp": "3W6+4",
+          "rw": "1",
+          "lz": "",
+          "eigenschaften": [
+            {
+              "typ": "Waffeneigenschaft",
+              "key": "Umklammern",
+              "name": "",
+              "notiz": "–4, 16",
+              "parameter": {}
+            },
+            {
+              "typ": "Waffeneigenschaft",
+              "key": "Nachbrennen",
+              "name": "",
+              "notiz": "",
+              "parameter": {}
+            },
+            { "typ": "Regel", "key": "Niederwerfen", "name": "", "notiz": "", "parameter": {} }
+          ]
+        },
+        {
+          "art": "fernkampf",
+          "name": "Schlammspucken",
+          "konfiguration": "",
+          "ruestung": null,
+          "kampfstil": null,
+          "at": 10,
+          "vt": null,
+          "tp": "-",
+          "rw": "1-8",
+          "lz": "2",
+          "eigenschaften": []
+        }
+      ],
+      "eigenschaften": [
+        {
+          "typ": "Kreatureneigenschaft",
+          "key": "",
+          "name": "Koloss II",
+          "notiz": "",
+          "parameter": {}
+        },
+        {
+          "typ": "Kreatureneigenschaft",
+          "key": "ilaris:resistenz",
+          "name": "",
+          "notiz": "",
+          "parameter": { "stufe": 2, "schadensquelle": "Feuer" }
+        },
+        {
+          "typ": "Kreatureneigenschaft",
+          "key": "ilaris:aura",
+          "name": "",
+          "notiz": "nur im Wasser",
+          "parameter": {
+            "wirkung": "Furcht I",
+            "art": "Gestank",
+            "intervall": "jede Runde",
+            "probe": "KO 16"
+          }
+        },
+        {
+          "typ": "Kreatureneigenschaft",
+          "key": "ilaris:astralsinn",
+          "name": "",
+          "notiz": "",
+          "parameter": {}
+        },
+        {
+          "typ": "Kreatureneigenschaft",
+          "key": "hausregel:sumpfhaut",
+          "name": "",
+          "notiz": "",
+          "parameter": {}
+        },
+        { "typ": "Vorteil", "key": "Standfest", "name": "", "notiz": "", "parameter": {} },
+        {
+          "typ": "Vorteil",
+          "key": "Angepasst II",
+          "name": "",
+          "notiz": "",
+          "parameter": { "umgebung": "Wasser" }
+        },
+        { "typ": "Vorteil", "key": "Sumpfläufer", "name": "", "notiz": "", "parameter": {} },
+        { "typ": "Regel", "key": "Sturmangriff", "name": "", "notiz": "", "parameter": {} },
+        { "typ": "Regel", "key": "Überrennen", "name": "", "notiz": "", "parameter": {} }
+      ],
+      "fertigkeiten": [
+        { "name": "Schwimmen", "wert": "20" },
+        { "name": "Dämonisch (Fesselranken)", "wert": "16" },
+        { "name": "Baumeister (meisterlich)", "wert": "" }
+      ],
+      "abschnitte": [
+        { "titel": "Beschwörung", "text": "Invocatio (20), 16 AsP", "eintraege": [] },
+        {
+          "titel": "Verwandlung",
+          "text": "Ignifaxius (14), Sumpfnebel (12)",
+          "eintraege": [
+            { "name": "Ignifaxius", "wert": "14" },
+            { "name": "Sumpfnebel", "wert": "12" }
+          ]
+        }
+      ]
+    }
+  ]
+}

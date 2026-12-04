@@ -48,10 +48,15 @@ function withoutQuery(path) {
     return String(path ?? '').split('?')[0]
 }
 
-/** Whether an image field is empty or still Foundry's placeholder. */
-export function isPlaceholderImage(current) {
+/**
+ * Whether an image field is empty or still a placeholder.
+ * @param {string|null} current - The actor's image
+ * @param {string[]} [placeholders] - Further images that count as placeholders
+ *   for this actor: on a creature, every creature-type icon
+ */
+export function isPlaceholderImage(current, placeholders = []) {
     const path = withoutQuery(current)
-    return !path || PLACEHOLDER_IMAGES.includes(path)
+    return !path || PLACEHOLDER_IMAGES.includes(path) || placeholders.includes(path)
 }
 
 /** Whether an image field points at the sync's own upload. */
@@ -81,13 +86,22 @@ export function versionedImagePath(path, etag) {
  * @param {string|null} state.current - The actor's current image
  * @param {string} state.ownPath - Path the sync uploads this image to
  * @param {boolean} state.canUpload - Whether the user holds `FILES_UPLOAD`
+ * @param {string[]} [state.placeholders] - Further images that count as "no image yet"
  * @returns {string} One of `IMAGE_DECISION`
  */
-export function decideImageUpdate({ url, etag, storedEtag, current, ownPath, canUpload }) {
+export function decideImageUpdate({
+    url,
+    etag,
+    storedEtag,
+    current,
+    ownPath,
+    canUpload,
+    placeholders = [],
+}) {
     // A missing image never clears what the actor has.
     if (!url) return IMAGE_DECISION.MISSING
     // An image someone chose in Foundry is theirs to keep.
-    if (!isPlaceholderImage(current) && !isOwnImage(current, ownPath)) {
+    if (!isPlaceholderImage(current, placeholders) && !isOwnImage(current, ownPath)) {
         return IMAGE_DECISION.FOREIGN
     }
     // A known ETag only says "already uploaded" while the actor still shows

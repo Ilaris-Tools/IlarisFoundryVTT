@@ -1060,6 +1060,9 @@ export class XmlCharacterImporter {
             uebernatuerlicheFertigkeit: IlarisGameSettingNames.fertigkeitenPacks,
             nahkampfwaffe: IlarisGameSettingNames.waffenPacks,
             fernkampfwaffe: IlarisGameSettingNames.waffenPacks,
+            // Creature attacks and traits refer to these by name
+            manoever: IlarisGameSettingNames.manoeverPacks,
+            waffeneigenschaft: IlarisGameSettingNames.waffeneigenschaftenPacks,
         }
 
         // The character's own rule set first, then the configured compendiums

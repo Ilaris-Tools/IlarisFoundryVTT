@@ -94,6 +94,19 @@ describe('image paths', () => {
         ).toBe(false)
     })
 
+    it('counts further images as "no image yet" when the caller names them', () => {
+        // On a creature every creature-type icon is a placeholder.
+        const untot = 'systems/Ilaris/assets/images/token/kreaturentypen/untot.png'
+
+        expect(isPlaceholderImage(untot, [untot])).toBe(true)
+        expect(decideImageUpdate(state({ current: untot, storedEtag: null }))).toBe(
+            IMAGE_DECISION.FOREIGN,
+        )
+        expect(
+            decideImageUpdate(state({ current: untot, storedEtag: null, placeholders: [untot] })),
+        ).toBe(IMAGE_DECISION.UPLOAD)
+    })
+
     it('adds the ETag as a cache-busting query', () => {
         expect(versionedImagePath(ownPath, 'W/"ab-12"')).toBe(`${ownPath}?v=ab-12`)
         expect(versionedImagePath(ownPath, null)).toBe(ownPath)

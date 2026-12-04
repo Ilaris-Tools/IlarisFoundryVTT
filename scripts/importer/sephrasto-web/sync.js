@@ -33,6 +33,14 @@ import {
     uploadImage,
 } from './images.js'
 import {
+    CREATURE_TYPE_ICONS,
+    buildCreature,
+    creatureCreateData,
+    creatureUpdate,
+    parseCreatureFile,
+} from './kreatur.js'
+import {
+    ART,
     SephrastoSyncError,
     normalizeManifestUrl,
     normalizeXmlUrl,
@@ -102,9 +110,10 @@ export function canLink(actor) {
     return !!actor?.isOwner && actor.type === 'held' && !getLink(actor)
 }
 
-/** An owner may update a linked character. */
+/** An owner may update a linked character, or a creature of a group. */
 export function canUpdate(actor) {
-    return !!actor?.isOwner && actor.type === 'held' && !!getLink(actor)
+    if (!actor?.isOwner || !getLink(actor)) return false
+    return actor.type === 'held' || (actor.type === 'kreatur' && isGroupLinked(actor))
 }
 
 /** Owners remove their own link; a group link is removed by the game master. */
@@ -136,6 +145,15 @@ function readPackSetting(settingName) {
     }
 }
 
+/** The kind of manifest entry an actor type is imported from. */
+const ART_BY_ACTOR_TYPE = Object.freeze({ held: ART.CHARAKTER, kreatur: ART.KREATUR })
+
+const candidate = (actor) => ({
+    actorId: actor.id,
+    name: actor.name,
+    art: ART_BY_ACTOR_TYPE[actor.type],
+})
+
 /** Actors linked to a group and actors a group may adopt by name. */
 function collectWorldState(manifestUrl, folder) {
     const treeIds = new Set(folder ? folderTree(folder).map((entry) => entry.id) : [])
@@ -147,12 +165,12 @@ function collectWorldState(manifestUrl, folder) {
             if (link.manifestUrl === manifestUrl) {
                 linked.push({ actorId: actor.id, name: actor.name, link })
             }
-        } else if (actor.type !== 'held') {
+        } else if (!ART_BY_ACTOR_TYPE[actor.type]) {
             continue
         } else if (link?.quelle === 'selbst') {
-            candidates.push({ actorId: actor.id, name: actor.name, grund: 'selbst' })
+            candidates.push({ ...candidate(actor), grund: 'selbst' })
         } else if (!link && treeIds.has(actor.folder?.id)) {
-            candidates.push({ actorId: actor.id, name: actor.name, grund: 'ordner' })
+            candidates.push({ ...candidate(actor), grund: 'ordner' })
         }
     }
     return { linked, candidates }
@@ -178,7 +196,7 @@ export function createSummary(title) {
         ordnerGekuerzt: [],
         nichtVerschoben: [],
         entfernt: [],
-        kreaturen: [],
+        nichtUnterstuetzt: [],
         ausstehend: [],
         fehler: [],
         hinweise: [],
@@ -375,6 +393,8 @@ async function syncImages(actor, charakter, previous, { enabled, canUpload, summ
             current: currentImage(actor, kind),
             ownPath: imagePath(game.world.id, charakter.id, kind),
             canUpload,
+            // A creature starts with the icon of its type, whichever that is.
+            placeholders: actor.type === 'kreatur' ? CREATURE_TYPE_ICONS : [],
         })
 
         if (decision === IMAGE_DECISION.NO_PERMISSION) {
@@ -506,13 +526,128 @@ async function resolveTargetFolder(folder, charakter, summary) {
     return ensureFolderChain(folder, plan.segments)
 }
 
-async function syncGroupCharacter(row, context) {
-    const { plan, folder, parts, registry, summary, run } = context
-    const charakter = row.charakter
+// ---------------------------------------------------------------------------
+// Sources: a character's XML, a creature's file
+// ---------------------------------------------------------------------------
+
+/**
+ * A character fetched from its XML: how to create an actor from it and how to
+ * apply it to an existing one.
+ */
+async function characterSource(charakter, { registry, parts, summary }) {
     const { text } = await fetchText(charakter.xmlUrl)
     const importer = new XmlCharacterImporter()
     const characterData = importer.parseCharacterXmlString(text)
     const packOrder = packOrderFor(charakter.regelwerk.ref, registry)
+    return {
+        async create(folderId, flags) {
+            const { actor, report } = await importer.createActorFromCharacterData(characterData, {
+                fileName: charakter.name,
+                folderId,
+                packOrder,
+                flags,
+                markAsImported: true,
+            })
+            addReport(summary, actor.name, report)
+            return actor
+        },
+        async apply(actor) {
+            const report = await importer.applyCharacterDataToActor(actor, characterData, {
+                parts: toImporterParts(parts),
+                packOrder,
+            })
+            addReport(summary, actor.name, report)
+        },
+    }
+}
+
+/**
+ * Compendium entries for a creature's rule references, from the packs the
+ * world configured for each kind. Entries are returned as plain data.
+ */
+function creatureLookup(importer = new XmlCharacterImporter()) {
+    const types = {
+        vorteil: 'vorteil',
+        manoever: 'manoever',
+        waffeneigenschaft: 'waffeneigenschaft',
+        uebernatuerlicheFertigkeit: 'uebernatuerlicheFertigkeit',
+        spruch: ['zauber', 'liturgie', 'anrufung'],
+        talent: ['talent', 'fertigkeit'],
+    }
+    return async (kind, name) => {
+        if (!types[kind]) return null
+        const item = await importer.findItemInCompendium(name, types[kind], [])
+        return item ? item.toObject() : null
+    }
+}
+
+async function fetchCreature(jsonUrl) {
+    const { text } = await fetchText(jsonUrl)
+    let raw
+    try {
+        raw = JSON.parse(text)
+    } catch {
+        throw new SephrastoSyncError(
+            'invalid-creature',
+            'Die Kreaturendatei ist fehlerhaft: Sie ist kein JSON.',
+        )
+    }
+    return parseCreatureFile(raw)
+}
+
+/**
+ * A creature fetched from its file. The file is validated and mapped before
+ * anything is written. Creatures have one part: "Werte und Fähigkeiten".
+ */
+async function creatureSource(charakter, { parts, summary, run }) {
+    const kreatur = await fetchCreature(charakter.jsonUrl)
+    run.creatureLookup ??= creatureLookup()
+    const built = await buildCreature(kreatur, run.creatureLookup)
+    const report = (actor) => {
+        if (built.missing.length === 0) return
+        summary.nichtGefunden.push({ name: actor.name, items: [...built.missing] })
+    }
+    return {
+        async create(folderId, flags) {
+            const actor = await Actor.create({
+                ...creatureCreateData(built),
+                folder: folderId,
+                flags,
+            })
+            report(actor)
+            return actor
+        },
+        async apply(actor) {
+            if (actor.type !== 'kreatur') {
+                throw new SephrastoSyncError(
+                    'wrong-type',
+                    'Der verknüpfte Akteur ist keine Kreatur.',
+                )
+            }
+            if (!parts.werte) return
+            // Play state (wounds, exhaustion, current energy) and items added
+            // in Foundry are not part of the update.
+            const { changes, deleteIds, items } = creatureUpdate(actor, built)
+            await actor.update(changes)
+            if (deleteIds.length > 0) await actor.deleteEmbeddedDocuments('Item', deleteIds)
+            // The sheet lists items in the order they were created, and Foundry
+            // does not keep the order of a batch: one request per item.
+            for (const item of items) await actor.createEmbeddedDocuments('Item', [item])
+            report(actor)
+        },
+    }
+}
+
+function sourceFor(charakter, context) {
+    return charakter.art === ART.KREATUR
+        ? creatureSource(charakter, context)
+        : characterSource(charakter, context)
+}
+
+async function syncGroupCharacter(row, context) {
+    const { plan, folder, parts, summary, run } = context
+    const charakter = row.charakter
+    const source = await sourceFor(charakter, context)
     const imageOptions = { canUpload: plan.canUpload, summary, run }
 
     if (row.status === STATUS.NEU) {
@@ -527,14 +662,7 @@ async function syncGroupCharacter(row, context) {
             images: { portraitEtag: null, tokenEtag: null },
             ordnerId: target.id,
         })
-        const { actor, report } = await importer.createActorFromCharacterData(characterData, {
-            fileName: charakter.name,
-            folderId: target.id,
-            packOrder,
-            flags: { ilaris: { sephrasto: initialLink } },
-            markAsImported: true,
-        })
-        addReport(summary, actor.name, report)
+        const actor = await source.create(target.id, { ilaris: { sephrasto: initialLink } })
         const images = await syncImages(actor, charakter, null, {
             ...imageOptions,
             enabled: parts.bilder,
@@ -555,11 +683,7 @@ async function syncGroupCharacter(row, context) {
     const actor = game.actors.get(row.actorId)
     if (!actor) throw new Error('Der Akteur existiert nicht mehr.')
     const previous = row.status === STATUS.VERKNUEPFEN ? null : getLink(actor)
-    const report = await importer.applyCharacterDataToActor(actor, characterData, {
-        parts: toImporterParts(parts),
-        packOrder,
-    })
-    addReport(summary, actor.name, report)
+    await source.apply(actor)
 
     let ordnerId = previous?.ordnerId ?? null
     const move =
@@ -599,7 +723,8 @@ async function syncGroupCharacter(row, context) {
 }
 
 /**
- * Run a group import or update: rule sets, then pack settings, then characters.
+ * Run a group import or update: rule sets, then pack settings, then characters
+ * and creatures.
  * @param {Object} plan - From `prepareGroupImport` or `prepareGroupUpdate`
  * @param {Object} choice
  * @param {string[]} choice.selectedKeys - Keys of the rows to create or update
@@ -662,16 +787,17 @@ export async function applyGroupPlan(
             summary.entfernt.push(name)
             continue
         }
-        if (row.status === STATUS.KREATUR) {
-            summary.kreaturen.push(name)
+        if (row.status === STATUS.NICHT_UNTERSTUETZT) {
+            summary.nichtUnterstuetzt.push(name)
             continue
         }
         if (!selected.has(row.key)) {
             if (row.status !== STATUS.UNVERAENDERT) summary.ausstehend.push(name)
             continue
         }
+        // A creature brings no rule set: it never waits for one.
         const ruleKey = ruleSetKey(row.charakter.regelwerk.ref)
-        if (failed.has(ruleKey)) {
+        if (row.charakter.art !== ART.KREATUR && failed.has(ruleKey)) {
             summary.ausstehend.push(name)
             summary.fehler.push({
                 name,
@@ -747,7 +873,7 @@ function requireUpdatable(actor) {
     if (!canUpdate(actor)) {
         throw new SephrastoSyncError(
             'forbidden',
-            'Du kannst nur eigene, mit sephrasto.de verknüpfte Charaktere aktualisieren.',
+            'Du kannst nur eigene, mit sephrasto.de verknüpfte Charaktere und Kreaturen aktualisieren.',
         )
     }
 }
@@ -772,8 +898,13 @@ export async function prepareActorUpdate(actor) {
 
     const { manifest } = await fetchManifest(link.manifestUrl)
     const charakter = manifest.charaktere.find((entry) => entry.id === link.charakterId)
-    if (!charakter) throw new SephrastoSyncError('removed', MESSAGES.removed)
-    assertRulesAvailable(charakter)
+    if (!charakter || ART_BY_ACTOR_TYPE[actor.type] !== charakter.art) {
+        throw new SephrastoSyncError(
+            'removed',
+            actor.type === 'kreatur' ? MESSAGES.removedCreature : MESSAGES.removed,
+        )
+    }
+    if (charakter.art !== ART.KREATUR) assertRulesAvailable(charakter)
 
     const canUpload = !!game.user.can('FILES_UPLOAD')
     const gruende = changeReasons(charakter, link)
@@ -815,13 +946,13 @@ export async function applyActorUpdate(plan, { parts } = {}) {
     const { charakter } = plan
     const chosen = normalizeParts(parts, plan.parts)
     if (!plan.canUpload) chosen.bilder = false
-    const { text } = await fetchText(charakter.xmlUrl)
-    const characterData = importer.parseCharacterXmlString(text)
-    const report = await importer.applyCharacterDataToActor(actor, characterData, {
-        parts: toImporterParts(chosen),
-        packOrder: packOrderFor(charakter.regelwerk.ref, getRegistry()),
+    const source = await sourceFor(charakter, {
+        registry: getRegistry(),
+        parts: chosen,
+        summary,
+        run: {},
     })
-    addReport(summary, actor.name, report)
+    await source.apply(actor)
 
     const images = await syncImages(actor, charakter, link, {
         enabled: chosen.bilder,

@@ -23,7 +23,11 @@ describe('validateManifest', () => {
         const manifest = validateManifest(rawManifest())
 
         expect(manifest.gruppe).toBe('Die Krokodile')
-        expect(manifest.charaktere.map((entry) => entry.name)).toEqual(['Test', 'Alrik'])
+        expect(manifest.charaktere.map((entry) => entry.name)).toEqual([
+            'Test',
+            'Alrik',
+            'Sumpfkrokodil',
+        ])
         expect(manifest.charaktere[0]).toMatchObject({
             id: IDS.test,
             ordner: 'Helden/Magier',
@@ -64,16 +68,46 @@ describe('validateManifest', () => {
         const raw = rawManifest()
         raw.regelwerke = raw.regelwerke.filter((entry) => entry.ref !== null)
 
-        expect(validateManifest(raw).charaktere).toHaveLength(2)
+        expect(validateManifest(raw).charaktere).toHaveLength(3)
     })
 
-    it('classifies creature entries as unsupported', () => {
-        const manifest = validateManifest(rawManifest())
+    it('lists a creature with its file address, without a rule set', () => {
+        const raw = rawManifest()
+        raw.charaktere[2].portrait_url = 'https://sephrasto.de/api/sammlungs-link/t/k/portrait.webp'
+        raw.charaktere[2].portrait_etag = '"k-1"'
 
-        expect(manifest.kreaturen).toEqual([
+        const manifest = validateManifest(raw)
+
+        expect(manifest.charaktere[2]).toEqual({
+            id: IDS.kreatur,
+            art: 'kreatur',
+            name: 'Sumpfkrokodil',
+            ordner: 'Kreaturen',
+            aktualisiertAm: '2026-11-28T12:00:00+00:00',
+            regelwerk: { ref: null, version: null, name: '' },
+            xmlUrl: null,
+            jsonUrl: `https://sephrasto.de/api/sammlungs-link/testtoken/charaktere/${IDS.kreatur}.kreatur.json`,
+            portraitUrl: 'https://sephrasto.de/api/sammlungs-link/t/k/portrait.webp',
+            tokenUrl: null,
+            portraitEtag: '"k-1"',
+            tokenEtag: null,
+        })
+        expect(manifest.charaktere[0]).toMatchObject({ art: 'charakter', jsonUrl: null })
+        expect(manifest.nichtUnterstuetzt).toEqual([])
+    })
+
+    it('lists an unknown kind and a creature without a file as not supported', () => {
+        const raw = rawManifest()
+        raw.charaktere[2].json_url = null
+        raw.charaktere.push({ id: 'x-1', art: 'fahrzeug', name: 'Kutsche', ordner: 'Tross' })
+
+        const manifest = validateManifest(raw)
+
+        expect(manifest.charaktere.map((entry) => entry.name)).toEqual(['Test', 'Alrik'])
+        expect(manifest.nichtUnterstuetzt).toEqual([
             { id: IDS.kreatur, name: 'Sumpfkrokodil', ordner: 'Kreaturen', art: 'kreatur' },
+            { id: 'x-1', name: 'Kutsche', ordner: 'Tross', art: 'fahrzeug' },
         ])
-        expect(manifest.charaktere.some((entry) => entry.id === IDS.kreatur)).toBe(false)
     })
 
     it('rejects a character without an XML address', () => {

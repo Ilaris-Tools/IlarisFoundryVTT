@@ -22,6 +22,7 @@ export const MESSAGES = Object.freeze({
     noUploadPermission:
         'Dir fehlt die Berechtigung, Bilder hochzuladen. Bitte deine SL, sie zu erteilen oder die Gruppe zu aktualisieren.',
     removed: 'Dieser Charakter ist nicht mehr Teil der Gruppe.',
+    removedCreature: 'Diese Kreatur ist nicht mehr Teil der Gruppe.',
     pdfLink:
         'Dieser Link liefert ein PDF. Bitte erstelle auf sephrasto.de einen XML-Download-Link.',
     noCharacter:

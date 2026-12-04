@@ -38,6 +38,7 @@ describe('diffCharacters', () => {
         expect(rows.filter((row) => row.selected).map((row) => row.key)).toEqual([
             IDS.test,
             IDS.alrik,
+            IDS.kreatur,
         ])
     })
 
@@ -106,12 +107,69 @@ describe('diffCharacters', () => {
         expect(row.selected).toBe(false)
     })
 
-    it('lists creatures as unsupported and not selectable', () => {
+    it('lists a creature like a character', () => {
         const row = diffCharacters(manifest()).find((entry) => entry.key === IDS.kreatur)
 
-        expect(row.status).toBe(STATUS.KREATUR)
-        expect(row.actorName).toBe('Sumpfkrokodil')
-        expect(row.selectable).toBe(false)
+        expect(row).toMatchObject({ status: STATUS.NEU, selectable: true, selected: true })
+        expect(row.charakter.art).toBe('kreatur')
+    })
+
+    it('detects a changed creature without a rule-set reason', () => {
+        const link = {
+            quelle: 'gruppe',
+            manifestUrl: MANIFEST_URL,
+            charakterId: IDS.kreatur,
+            aktualisiertAm: '2026-11-28T12:00:00+00:00',
+            regelwerk: { ref: null, version: null },
+            portraitEtag: null,
+            tokenEtag: null,
+            ordner: 'Kreaturen',
+        }
+        const rowFor = (overrides) =>
+            diffCharacters(manifest(), {
+                linked: [{ actorId: 'k1', name: 'Sumpfkrokodil', link: { ...link, ...overrides } }],
+            }).find((entry) => entry.key === IDS.kreatur)
+
+        expect(rowFor({})).toMatchObject({ status: STATUS.UNVERAENDERT, gruende: [] })
+        expect(rowFor({ aktualisiertAm: '2026-11-01T00:00:00+00:00' })).toMatchObject({
+            status: STATUS.AKTUALISIERT,
+            gruende: ['werte'],
+        })
+    })
+
+    it('offers an actor for adoption only when it is of the same kind', () => {
+        const rows = diffCharacters(manifest(), {
+            candidates: [
+                { actorId: 'h1', name: 'Sumpfkrokodil', grund: 'ordner', art: 'charakter' },
+                { actorId: 'k1', name: 'Alrik', grund: 'ordner', art: 'kreatur' },
+            ],
+        })
+
+        expect(statusOf(rows, IDS.kreatur)).toBe(STATUS.NEU)
+        expect(statusOf(rows, IDS.alrik)).toBe(STATUS.NEU)
+
+        const matching = diffCharacters(manifest(), {
+            candidates: [{ actorId: 'k1', name: 'sumpfkrokodil', grund: 'ordner', art: 'kreatur' }],
+        })
+        expect(matching.find((entry) => entry.key === IDS.kreatur)).toMatchObject({
+            status: STATUS.VERKNUEPFEN,
+            actorId: 'k1',
+            selected: false,
+        })
+    })
+
+    it('lists entries that are not supported, not selectable', () => {
+        const raw = rawManifest()
+        raw.charaktere.push({ id: 'x-1', art: 'fahrzeug', name: 'Kutsche', ordner: '' })
+
+        const row = diffCharacters(validateManifest(raw)).find((entry) => entry.key === 'x-1')
+
+        expect(row).toMatchObject({
+            status: STATUS.NICHT_UNTERSTUETZT,
+            actorName: 'Kutsche',
+            selectable: false,
+            selected: false,
+        })
     })
 })
 

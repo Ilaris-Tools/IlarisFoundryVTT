@@ -107,21 +107,26 @@ function addActorControls(element) {
     element.querySelectorAll('.directory-item.actor').forEach((entry) => {
         const actorId = entry.dataset.entryId
         const actor = game.actors.get(actorId)
-        if (!actor || actor.type !== 'held' || !actor.isOwner) return
-        if (entry.querySelector('.sync-xml-character')) return
+        if (!actor?.isOwner) return
+        // A creature has a control only when a group import linked it.
+        const isHero = actor.type === 'held'
+        if (!isHero && !canUpdate(actor)) return
+        if (entry.querySelector('.sync-xml-character, .sephrasto-actor-action')) return
 
         const added = []
-        // The manual sync reads a local file in the browser and updates one owned
-        // actor, so ownership is the only gate.
-        added.push(
-            actorControl({
-                className: 'sync-xml-character',
-                title: 'Sync Character with XML',
-                icon: 'fas fa-sync-alt',
-                onClick: () => XmlCharacterImporter.showSyncDialog(game.actors.get(actorId)),
-            }),
-        )
-        added[0].dataset.actorId = actorId
+        if (isHero) {
+            // The manual sync reads a local file in the browser and updates one
+            // owned actor, so ownership is the only gate.
+            added.push(
+                actorControl({
+                    className: 'sync-xml-character',
+                    title: 'Sync Character with XML',
+                    icon: 'fas fa-sync-alt',
+                    onClick: () => XmlCharacterImporter.showSyncDialog(game.actors.get(actorId)),
+                }),
+            )
+            added[0].dataset.actorId = actorId
+        }
         if (canUpdate(actor)) {
             added.push(
                 actorControl({

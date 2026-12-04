@@ -8,6 +8,9 @@
 /** The only manifest format this system understands. */
 export const SUPPORTED_SCHEMA_VERSION = 5
 
+/** Kinds of manifest entries the sync imports. */
+export const ART = Object.freeze({ CHARAKTER: 'charakter', KREATUR: 'kreatur' })
+
 /** Key of the Ilaris base rules (`ref: null`) in the rule-set registry. */
 export const BASE_RULES_KEY = 'ilaris'
 
@@ -101,7 +104,9 @@ function optionalUrl(value, what) {
  * Nothing in the world is written before this passed.
  * @param {*} raw - Parsed JSON
  * @returns {{gruppe: string, exportiertAm: string|null, regelwerke: Object[],
- *   charaktere: Object[], kreaturen: Object[]}}
+ *   charaktere: Object[], nichtUnterstuetzt: Object[]}} `charaktere` holds
+ *   characters (`art` `charakter`, with `xmlUrl`) and creatures (`art`
+ *   `kreatur`, with `jsonUrl`); `nichtUnterstuetzt` everything else
  * @throws {SephrastoSyncError} `schema` or `invalid-manifest`
  */
 export function validateManifest(raw) {
@@ -139,7 +144,7 @@ export function validateManifest(raw) {
         regelwerke.find((entry) => entry.ref === ref && entry.version === version)
 
     const charaktere = []
-    const kreaturen = []
+    const nichtUnterstuetzt = []
     const seen = new Set()
     for (const entry of raw.charaktere) {
         if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !entry.id) {
@@ -150,9 +155,32 @@ export function validateManifest(raw) {
         const name = String(entry.name ?? '').trim() || 'Unbenannt'
         const ordner = typeof entry.ordner === 'string' ? entry.ordner : ''
 
-        // Everything that is not a character (today: creatures) is listed, never imported.
-        if ((entry.art ?? 'charakter') !== 'charakter') {
-            kreaturen.push({ id: entry.id, name, ordner, art: String(entry.art) })
+        const art = String(entry.art ?? ART.CHARAKTER)
+        const images = {
+            portraitUrl: optionalUrl(entry.portrait_url, `Das Portrait von „${name}“`),
+            tokenUrl: optionalUrl(entry.token_url, `Das Token von „${name}“`),
+            portraitEtag: entry.portrait_etag ?? null,
+            tokenEtag: entry.token_etag ?? null,
+        }
+
+        if (art === ART.KREATUR && parseHttpUrl(entry.json_url)) {
+            // A creature file carries rule keys only: no rule set travels along.
+            charaktere.push({
+                id: entry.id,
+                art,
+                name,
+                ordner,
+                aktualisiertAm: entry.aktualisiert_am ?? null,
+                regelwerk: { ref: null, version: null, name: '' },
+                xmlUrl: null,
+                jsonUrl: entry.json_url,
+                ...images,
+            })
+            continue
+        }
+        // An unknown kind, or a creature without a file, is listed, never imported.
+        if (art !== ART.CHARAKTER) {
+            nichtUnterstuetzt.push({ id: entry.id, name, ordner, art })
             continue
         }
 
@@ -172,6 +200,7 @@ export function validateManifest(raw) {
         }
         charaktere.push({
             id: entry.id,
+            art,
             name,
             ordner,
             aktualisiertAm: entry.aktualisiert_am ?? null,
@@ -181,10 +210,8 @@ export function validateManifest(raw) {
                 name: String(ruleSet?.name ?? entry.regelwerk.name ?? 'Ilaris'),
             },
             xmlUrl: entry.xml_url,
-            portraitUrl: optionalUrl(entry.portrait_url, `Das Portrait von „${name}“`),
-            tokenUrl: optionalUrl(entry.token_url, `Das Token von „${name}“`),
-            portraitEtag: entry.portrait_etag ?? null,
-            tokenEtag: entry.token_etag ?? null,
+            jsonUrl: null,
+            ...images,
         })
     }
 
@@ -193,6 +220,6 @@ export function validateManifest(raw) {
         exportiertAm: raw.exportiert_am ?? null,
         regelwerke,
         charaktere,
-        kreaturen,
+        nichtUnterstuetzt,
     }
 }

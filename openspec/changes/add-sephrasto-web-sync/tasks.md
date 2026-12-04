@@ -62,6 +62,18 @@
 - [x] 7.4 Move the changelog entry to `### v14.3` and follow the tutorial pattern of `utils/changelog-parser.js` (`#### Breaking Changes`, `Import erforderlich: Nein`, `Tutorials:` line); link the journal inline in the first bullet because the parser strips the marker line from the dialog. Point `docs/faq.md` at the journal.
 - [x] 7.5 Run `npm run pack-all`, open the journal in Foundry (all images load, readable in the dark theme) and click its `@UUID` link in a chat message.
 
+## 9. Creature Import (added 2026-12-04, closes #532)
+
+- [x] 9.1 Copy a creature file of the staging test group (Wolf), add a synthetic creature that uses every part of the format (Sumpfkrokodil), and copy the base trait table of sephrasto-web (`backend/app/data/kreaturenregeln.xml`) into fixtures and into `scripts/importer/sephrasto-web/kreaturenregeln.js`.
+- [x] 9.2 Create `scripts/importer/sephrasto-web/_spec/kreatur.spec.js` first: file validation (format, version, one creature, schema version), the field mapping of the design table for both fixtures, trait labels with `stufe`, parameters and note, Vorteil and Regel resolution without scripts or effects, unresolved references reported, supernatural entries, attack range and configuration, the update payload that keeps play state.
+- [x] 9.3 Extend `manifest.spec.js` (creature entries with `json_url` and images, unknown kinds), `diff.spec.js` (creature rows, adoption by kind) and `images.spec.js` (creature-type icons as placeholders); verify the new cases fail.
+- [x] 9.4 Implement `kreatur.js`, the manifest and diff changes and the creature branch in `sync.js` (create, update, images, owner update) until 9.2 and 9.3 pass; extend `sync.spec.js` for create, update with kept play state and hand-added items, invalid file, owner update.
+- [x] 9.5 Show creatures in the group dialog and the summary (`view.js`, templates, texts); remove "Kreatur (nicht unterstützt)" in favour of "nicht unterstützt" for unknown kinds.
+- [ ] 9.6 Verify against Foundry API docs (v14) for `Actor.create` with embedded items and `deleteEmbeddedDocuments`; check foundryvtt.wiki for relevant `foundry.utils.*` helpers before building update payloads.
+- [ ] 9.7 Extend E2E-035 with a creature: created with attacks and traits, updated after a change, play state kept.
+- [ ] 9.8 Update `docs/faq.md`, the tutorial journal and the changelog entry; run `npm run pack-all`.
+- [ ] 9.9 Run the creature import against staging.sephrasto.de: the two creatures of the test group, a creature with images, a change on the server.
+
 ## 8. Validation and Review
 
 - [x] 8.1 Run `npm test` and `npm run lint`; resolve regressions and change-related violations.
