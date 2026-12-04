@@ -7,7 +7,7 @@ Base: develop / origin/develop merged at ad2117e (merge commit 85fb190)
 ## Automated checks
 
 - npm ci: passed before tests; no dependency changes.
-- npm test (Jest, silent): 58 suites, 933 tests passed on the state after the review fixes. Of these, 286 tests cover `scripts/importer/sephrasto-web/`, the other importer suites cover the importer and rule-updater changes (422 tests in 15 suites for `scripts/importer/` in total), and `manoever-packs.spec.js` covers the manoeuvre list.
+- npm test (Jest, silent): 58 suites, 942 tests passed on the state after the review and re-review fixes (14e1f15). Of these, 293 tests in 9 suites cover `scripts/importer/sephrasto-web/`, the other importer suites cover the importer and rule-updater changes (431 tests in 15 suites for `scripts/importer/` in total), and `manoever-packs.spec.js` covers the manoeuvre list.
 - npm run lint: passed without findings. Prettier check on the changed docs, OpenSpec files, importer sources, the tutorial page and the E2E case: passed.
 - openspec validate add-sephrasto-web-sync --strict: valid.
 - npm run pack-all: all 15 packs compiled; the tutorial page template was merged into its journal source. Run again after the creature section was added to the tutorial; only the journal source changed. Run once more after the review corrected the tutorial text.
@@ -113,10 +113,26 @@ Findings that are confirmed and not fixed here:
 - A Vorteil changed by house rules whose script the converter cannot automate (`modifyRS`, `modifySchiP`, `modifyGuPBasis`) arrives without effect.
 - Two rule sets that change the same manoeuvre: the pack configured last wins for the whole world.
 - `<Remove>` markers of a house-rule file are ignored, so an entry the house rules remove is still found in the system packs.
-- The regenerated-link detection goes by group name plus one linked member; two collections of the same name that share a member would be taken for one.
+- The regenerated-link detection goes by server, group name and one linked member; two collections of the same name on one server that share a member would be taken for one.
 - The link token travels with an exported actor (documented in the FAQ).
 
-Re-review of the fixes (4f85d65..8a2f6ed) by a fourth reviewer: in progress when this record was written. Its gate decision is added here; until then the review of task 8.4 counts as open for the fix range.
+### Re-review of the fixes
+
+A fourth reviewer without the author's notes read `4f85d65..8a2f6ed` against the server contract in sephrasto-web and the Foundry 14.363 source.
+
+Gate decision: PASS_WITH_NOTES. The earlier blocking findings are fixed in their main paths, and the reviewer found no regression in the first import, the plain update, the owner update, the individual XML link or the manual rule import and update. It named seven findings at the edges of the new logic and asked for the first two before release. All seven were checked by the author; this is what was done (14e1f15, unit tests first, each failed before the change):
+
+- A rule set that counts as incomplete was imported again from a group on an older version and recorded with that version. Fixed: only a manifest that names the recorded version repairs it.
+- The regenerated-link detection accepted a manifest on any server that carried the group's name and one character id, both readable by every player; after the game master's confirmation the whole group pointed at that server. Fixed: the stored link and the pasted one must be on the same server.
+- A first rule import that failed or was cut off left compendiums behind, and the next attempt took them for a manual rule import and built a second set under a suffixed name. Fixed: the registry keeps the rule set's name before the first compendium is created; such an entry has no version and counts as not imported.
+- Foundry does not throw for a document it rejects as invalid, so such an entry was reported as created and the rule set as complete. Fixed for new entries (the returned documents are compared with what was asked for). A rejected update of an existing entry cannot be told from an update without changes and stays unreported.
+- A run cut off after a link replacement left the folder on the old link and the actors on the new one. Fixed: folder and actors move at the start of the run, before any file is fetched. The actors are still written one request each, so a cut within those few requests remains possible.
+- The ETag is stored although "Ausrüstung" or "Notizen" were switched off for a changed character. Not changed in code: tracking those parts would deny "Alles aktuell" for good to a game master who keeps equipment or notes in Foundry. The delta-spec scenario "Entry left out" is narrowed to what the comparison tracks, and a scenario states the behaviour.
+- Incomplete base rules, which are imported only on request, switched the conditional request off for good. Fixed.
+
+Notes of the re-review that stay open: the same-origin check compares with the pasted address while `fetch` follows redirects; the address of an individual XML link is fetched as stored when a game master updates that actor; an unknown supernatural skill whose list holds no known spell becomes a profane free talent without a report; a collection renamed on sephrasto.de before its link is regenerated is not recognised and would be imported a second time.
+
+After these fixes: 942 unit tests pass, lint is clean, and E2E-035 and E2E-016 pass on a reset world (2 passed, 31.1 s). The fixes of 14e1f15 were not run against staging; they change decisions the unit tests reach, and the import path with a real rule file is covered by E2E-035. The fixes of 14e1f15 themselves have not been read by a reviewer.
 
 ## Test-first evidence
 

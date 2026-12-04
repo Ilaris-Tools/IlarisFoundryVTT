@@ -119,6 +119,11 @@ When a `zauber`, `liturgie` or `anrufung` resolves to an item without `system.pr
 - **WHEN** an update holds entries of a type for which the rule set has no pack yet
 - **THEN** the pack SHALL be created beside the existing ones, placed in their compendium folder, filled with the entries, and reported; a pack that cannot be created SHALL be reported as an error of type `pack`
 
+#### Scenario: Entry not accepted by Foundry
+
+- **WHEN** Foundry does not create an entry of a rule import and returns without it
+- **THEN** the entry SHALL be reported as an error of type `item` and SHALL NOT be reported as created
+
 #### Scenario: Rule set without entries
 
 - **WHEN** a rule file holds no entry

@@ -95,8 +95,13 @@ The system SHALL offer game masters a "Gruppe von sephrasto.de" button in the ac
 
 #### Scenario: Group pasted under a regenerated link
 
-- **WHEN** a pasted link is not stored on any folder, and a linked group folder carries the manifest's group name and holds an actor linked to one of the manifest's entries
-- **THEN** the system SHALL treat the manifest as that group, SHALL say so in the dialog, SHALL create no second folder and no second actor for a linked entry, and after confirmation SHALL store the new manifest address on the folder and on every actor linked to the old one
+- **WHEN** a pasted link is not stored on any folder, and a linked group folder whose link is on the same server carries the manifest's group name and holds an actor linked to one of the manifest's entries
+- **THEN** the system SHALL treat the manifest as that group, SHALL say so in the dialog, SHALL create no second folder and no second actor for a linked entry, and after confirmation SHALL store the new manifest address on the folder and on every actor linked to the old one before it fetches anything else
+
+#### Scenario: Same group name on another server
+
+- **WHEN** a pasted link on another server serves a manifest with the group name and a character id of an imported group
+- **THEN** the system SHALL NOT treat it as that group and SHALL leave the folder and its actors on their link
 
 #### Scenario: Group folder deleted
 
@@ -130,12 +135,17 @@ The system SHALL import each house-rule set referenced by the manifest (`ref` no
 #### Scenario: Older version in another group
 
 - **WHEN** a manifest asks for a version of a rule set that is lower than the recorded one
-- **THEN** the system SHALL keep the recorded version and SHALL NOT import the older one
+- **THEN** the system SHALL keep the recorded version and SHALL NOT import the older one, also when the recorded rule set counts as incomplete
 
 #### Scenario: Compendium could not be created
 
 - **WHEN** the rule import reports a compendium that could not be created or written
-- **THEN** the rule set SHALL NOT be recorded, the summary SHALL name the compendium, and the characters of that rule set SHALL wait for the next run
+- **THEN** the rule set SHALL NOT be recorded as imported, the summary SHALL name the compendium, and the characters of that rule set SHALL wait for the next run
+
+#### Scenario: Failed first import repeated
+
+- **WHEN** the first import of a rule set failed or was cut off after it created compendiums, and the rule set is imported again
+- **THEN** the import SHALL use the same compendium name as the first attempt and SHALL NOT create a second set of compendiums
 
 #### Scenario: Single entries failed
 
@@ -146,6 +156,11 @@ The system SHALL import each house-rule set referenced by the manifest (`ref` no
 
 - **WHEN** a recorded compendium of a rule set no longer exists in the world
 - **THEN** the rule set SHALL count as incomplete and SHALL be imported again by the next group update
+
+#### Scenario: Incomplete base rules
+
+- **WHEN** only the optional base-rule compendiums count as incomplete
+- **THEN** the group update SHALL still send its conditional request, and the base rules SHALL be imported again only when the game master selects them
 
 #### Scenario: Name used by a manual rule import
 
@@ -218,8 +233,13 @@ The system SHALL offer game masters "Von sephrasto.de aktualisieren" on the link
 
 #### Scenario: Entry left out
 
-- **WHEN** a run leaves a new or changed entry unselected, or leaves a change to a part that was not selected
+- **WHEN** a run leaves a new or changed entry unselected, or leaves a changed character without "Werte und Fähigkeiten" or a changed image without "Portrait und Token"
 - **THEN** the manifest ETag SHALL NOT be stored, so the next update lists the entry instead of reporting "Alles aktuell"
+
+#### Scenario: Equipment or notes switched off
+
+- **WHEN** a changed character is updated with "Werte und Fähigkeiten" while "Ausrüstung" or "Notizen" is switched off
+- **THEN** the character SHALL count as up to date and the manifest ETag MAY be stored: a game master who keeps equipment or notes in Foundry is not asked again on every update
 
 #### Scenario: Duplicated actor
 

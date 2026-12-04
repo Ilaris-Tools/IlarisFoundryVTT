@@ -79,7 +79,7 @@
 - [x] 8.1 Run `npm test` and `npm run lint`; resolve regressions and change-related violations.
 - [x] 8.2 Run a manual sync against `staging.sephrasto.de` with a real group link: import, unchanged run, changed run, owner update as a player. Done on 2026-12-04 with a group link the maintainer provided (six characters, two creatures, base rules only): all four steps pass, see `validation.md`. The "changed" run was simulated by ageing the state stored in the world, because the test had no write access to staging. That group has no images, house rules or subfolders; those ran against the sephrasto-web server code started locally (three characters, six images) and in E2E-035, and later the same day against staging with a test account (images, real changes, folder moves, the individual XML link, a house-rule set with a new version), see `validation.md`.
 - [x] 8.3 Run `openspec validate add-sephrasto-web-sync --strict` and review every delta requirement against the implementation.
-- [ ] 8.4 Obtain an independent risk-based review with PASS, PASS_WITH_NOTES or BLOCK; address high-confidence findings and record the evidence in `validation.md`. State on 2026-12-04: three reviewers on `4f85d65` (BLOCK, BLOCK, PASS_WITH_NOTES), fixes in task group 10; the re-review of the fixes by a fourth reviewer is in progress.
+- [x] 8.4 Obtain an independent risk-based review with PASS, PASS_WITH_NOTES or BLOCK; address high-confidence findings and record the evidence in `validation.md`. Done on 2026-12-04: three reviewers on `4f85d65` (BLOCK, BLOCK, PASS_WITH_NOTES), fixes in task group 10, and a fourth reviewer on the fixes `4f85d65..8a2f6ed` (PASS_WITH_NOTES; its findings are handled in 10.13). Decisions and findings are in `validation.md`.
 
 ## 10. Review Fixes (added 2026-12-04)
 
@@ -95,5 +95,6 @@
 - [x] 10.10 Run the changed flows against staging.sephrasto.de: import with house rules, a new rule version with a new entry type and a removed script, a player's update with upload permission, a regenerated link.
 - [x] 10.11 Correct `CHANGELOG.md`, `docs/faq.md`, `docs/hausregeln.md`, `docs/einstellungen.md` and the tutorial journal; run `npm run pack-all`.
 - [x] 10.12 Bring the delta specs, design and proposal in line; run `openspec validate add-sephrasto-web-sync --strict`.
+- [x] 10.13 Re-review findings: add failing tests, then keep an incomplete rule set from being repaired with an older version, accept a replaced link only on the same server, move folder and actors to a new link before anything is fetched, keep the name of a rule set before its first import, leave the optional base rules out of the pending check, and report entries Foundry did not create. Narrow the "Entry left out" scenario to the parts the comparison tracks.
 
 The tutorial journal is the only compendium `_source` change; `npm run pack-all` ran for it (tasks 7.5 and 9.8).
