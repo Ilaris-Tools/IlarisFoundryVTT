@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Wasser",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Wasser ist für dich ein fester Untergrund. Du erleidest keine Abzüge durch ungünstige Position und wirst nicht durch Wellen und Strömungen beeinflusst. Erlaubt Aufrechterhalten.",
+    "text": "Wasser ist für dich ein fester Untergrund. Du erleidest keine Abzüge durch ungünstige Position und wirst nicht durch Wellen und Strömungen beeinflusst. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Laufen auf Wasser, entfallende Positionsabzüge, Wellen und Strömung, Aufrechterhalten sowie Sinken und Wasserwand bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Sinken (–4; du kannst die Zauberwirkung nach Belieben unterdrücken und wieder aktiv werden lassen. Bei Aktivierung unter Wasser wirst du an die Wasseroberfläche gehoben.)\nWasserwand (–8; du kannst selbst an Wasserfällen hochklettern, wofür einfache Klettern-Proben anfallen.)",
@@ -16,7 +16,19 @@
     "kosten": "4 AsP",
     "erlernen": "Dru, Geo 12; Elf 14; Ach, Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

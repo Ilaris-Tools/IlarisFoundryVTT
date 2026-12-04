@@ -1,3 +1,8 @@
+import {
+    getItemEffectApplications,
+    releaseItemEffect,
+} from '../../effects/pre-effects/item-target-effects.js'
+
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ItemSheetV2 } = foundry.applications.sheets
 
@@ -13,6 +18,7 @@ export class IlarisItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
         actions: {
             editImage: IlarisItemSheet.#onEditImage,
             deleteItem: IlarisItemSheet.#onDeleteItem,
+            releaseItemEffect: IlarisItemSheet.onReleaseItemEffect,
         },
         form: {
             handler: IlarisItemSheet.#onSubmitForm,
@@ -45,6 +51,7 @@ export class IlarisItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
         context.item = this.item
 
         context.hasOwner = hasActor && isOwner && notInPack
+        context.itemEffectApplications = getItemEffectApplications(this.document)
 
         if (context.hasOwner) {
             context.speicherplatz_list = this.actor.misc.speicherplatz_list.map((platz) => ({
@@ -97,6 +104,19 @@ export class IlarisItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
         } catch (error) {
             console.error('Item delete failed:', error)
             ui.notifications?.error(game.i18n.format('ERROR.ItemDelete', { error: error.message }))
+        }
+    }
+
+    /** Remove exactly one linked Item-effect application from an owned Item. */
+    static async onReleaseItemEffect(event, target) {
+        if (!this.isEditable || !this.document.actor?.isOwner) return
+        try {
+            if (await releaseItemEffect(this.document, target.dataset.applicationId)) {
+                ui.notifications.info('Die magische Bindung wurde gelöst.')
+                await this.render()
+            }
+        } catch (error) {
+            ui.notifications.error(error.message)
         }
     }
 

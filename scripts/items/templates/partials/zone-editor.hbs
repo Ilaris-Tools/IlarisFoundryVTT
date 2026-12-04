@@ -1,0 +1,82 @@
+{{! Shared zone editor: zone contains display defaults, editor contains conditional flags. }}
+<fieldset class="authoring-group zone-shape-group">
+    <legend>Form und Größe</legend>
+    <div class="form-group"><label>Form</label>
+        <select name="{{pathPrefix}}.shape">
+            {{#if inheritMode}}<option value="">Basis übernehmen</option>{{else}}<option value="">Keine Zone</option>{{/if}}
+            <option value="cone" {{#if (ifEq zone.shape "cone")}}selected{{/if}}>Kegel</option>
+            <option value="circle" {{#if (ifEq zone.shape "circle")}}selected{{/if}}>Kreis</option>
+            <option value="rectangle" {{#if (ifEq zone.shape "rectangle")}}selected{{/if}}>Wand/Rechteck</option>
+        </select>
+    </div>
+    <div class="form-group"><label>Länge/Radius</label><input type="number" min="1" name="{{pathPrefix}}.distance" value="{{zone.distance}}" /></div>
+    {{#if editor.showAngle}}
+    <div class="form-group"><label>Kegelwinkel</label><input type="number" min="1" name="{{pathPrefix}}.angle" value="{{zone.angle}}" /></div>
+    {{/if}}
+    {{#if editor.showWidth}}
+    <div class="form-group"><label>Wandbreite</label><input type="number" min="1" name="{{pathPrefix}}.width" value="{{zone.width}}" /></div>
+    {{/if}}
+</fieldset>
+<fieldset class="authoring-group zone-placement-group">
+    <legend>Platzierung</legend>
+    <div class="form-group"><label>Verankerung</label>
+        <select name="{{pathPrefix}}.placement.anchor">
+            {{#if inheritMode}}<option value="">Basis übernehmen</option>{{/if}}
+            <option value="caster" {{#if (ifEq zone.placement.anchor "caster")}}selected{{/if}}>Beim Zaubernden</option>
+            <option value="free" {{#if (ifEq zone.placement.anchor "free")}}selected{{/if}}>Frei platzierbar</option>
+        </select>
+    </div>
+    <div class="form-group"><label>Reichweite</label><input type="number" min="0" name="{{pathPrefix}}.placement.range" value="{{zone.placement.range}}" /></div>
+    <p class="hint">Die Reichweite begrenzt den Abstand bei freier Platzierung.</p>
+</fieldset>
+<div class="form-group"><label>Lebenszyklus</label>
+    <select name="{{pathPrefix}}.lifecycle">
+        {{#if inheritMode}}<option value="">Basis übernehmen</option>{{/if}}
+        <option value="instant" {{#if (ifEq zone.lifecycle "instant")}}selected{{/if}}>Sofortig</option>
+        <option value="persistent" {{#if (ifEq zone.lifecycle "persistent")}}selected{{/if}}>Bleibend</option>
+    </select>
+</div>
+{{#if editor.showDuration}}
+<fieldset class="authoring-group zone-duration-group">
+    <legend>Dauer</legend>
+    <div class="form-group"><label>Dauerquelle</label>
+        <select name="{{pathPrefix}}.duration.source">
+            {{#if inheritMode}}<option value="">Basis übernehmen</option>{{/if}}
+            <option value="fixed" {{#if (ifEq zone.duration.source "fixed")}}selected{{/if}}>Feste Szenenrunden</option>
+            <option value="casterAttribute" {{#if (ifEq zone.duration.source "casterAttribute")}}selected{{/if}}>Hauptattribut der zaubernden Person</option>
+        </select>
+    </div>
+    {{#if editor.showFixedDuration}}
+    <div class="form-group"><label>Szenenrunden</label><input type="number" min="1" name="{{pathPrefix}}.duration.remaining" value="{{zone.duration.remaining}}" /></div>
+    {{/if}}
+    {{#if editor.showAttributeDuration}}
+    <div class="form-group"><label>Hauptattribut</label>
+        <select name="{{pathPrefix}}.duration.attribute">
+            {{#if inheritMode}}<option value="">Basis übernehmen</option>{{else}}<option value="">— Wählen —</option>{{/if}}
+            {{#each @root.avoidTestAttributeOptions}}<option value="{{value}}" {{#if (ifEq value ../zone.duration.attribute)}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+    </div>
+    {{/if}}
+    <p class="hint">Szenenrunden zählen die Dauer einer bleibenden Zone. Bei Attributdauer wird das gewählte Hauptattribut verwendet.</p>
+</fieldset>
+{{/if}}
+<fieldset class="authoring-group zone-trigger-group">
+    <legend>Auslöser</legend>
+    <div class="form-group"><label><input type="checkbox" name="{{pathPrefix}}.trigger.triggerOnCreate" {{checked zone.trigger.triggerOnCreate}} /> Beim Erzeugen auslösen</label></div>
+    <div class="form-group"><label><input type="checkbox" name="{{pathPrefix}}.trigger.onEnter" {{checked zone.trigger.onEnter}} /> Beim Betreten auslösen</label></div>
+    <div class="form-group"><label><input type="checkbox" name="{{pathPrefix}}.trigger.onRoundStart" {{checked zone.trigger.onRoundStart}} /> Zu Rundenbeginn auslösen</label></div>
+</fieldset>
+<fieldset class="authoring-group zone-movement-resistance">
+    <legend>Bewegungswiderstand</legend>
+    <div class="form-group"><label><input type="checkbox" name="{{pathPrefix}}.movementResistance.enabled" {{checked zone.movementResistance.enabled}} /> Betreten erfordert eine Probe</label></div>
+    {{#if editor.showMovementResistance}}
+    <div class="form-group"><label>Attribut</label>
+        <select name="{{pathPrefix}}.movementResistance.attribut">
+            {{#if inheritMode}}<option value="">Basis übernehmen</option>{{else}}<option value="">— Wählen —</option>{{/if}}
+            {{#each @root.avoidTestAttributeOptions}}<option value="{{value}}" {{#if (ifEq value ../zone.movementResistance.attribut)}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+    </div>
+    <div class="form-group"><label>Schwierigkeit</label><input type="number" name="{{pathPrefix}}.movementResistance.resistDifficulty" value="{{zone.movementResistance.resistDifficulty}}" /></div>
+    {{/if}}
+    <p class="hint">Das Betreten der Zone erfordert bei aktiviertem Bewegungswiderstand eine Probe; bei Misserfolg wird die Bewegung gestoppt.</p>
+</fieldset>

@@ -5,18 +5,34 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Zaubermelodien",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Lied stärkt das Durchhaltevermögen eines müden Wanderers. Der Zuhörer mit dem geringsten DH (siehe S. 34) in 4 Schritt Radius erhält ein verdoppeltes DH* und der Intervall, in dem er durch körperliche Anstrengung Erschöpfung verursacht, verdoppelt sich.",
+    "text": "Das Lied stärkt das Durchhaltevermögen eines müden Wanderers. Der Zuhörer mit dem geringsten DH (siehe S. 34) in 4 Schritt Radius erhält ein verdoppeltes DH* und der Intervall, in dem er durch körperliche Anstrengung Erschöpfung verursacht, verdoppelt sich.\n\nHinweis für die Anwendung in Foundry: Dieser Zauber hat ein einzelnes Ziel und erzeugt keine Zone. Die Spielleitung entscheidet, welche Zuhörer innerhalb von 4 Schritt in Frage kommen, wer von ihnen den geringsten DH hat und wie ein Gleichstand aufgelöst wird. Nur der ausgewählte Zuhörer erhält die Wirkung.\n\nAutomatisierung: Ein von der Spielleitung gewählter Zuhörer erhält verdoppeltes DH*. Manuell: Zuhörer mit dem geringsten DH und Gleichstand bestimmen; allgemeines Erschöpfungsintervall.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
     "vorbereitung": "16 Aktionen",
-    "ziel": "Zone",
+    "ziel": "Einzelperson",
     "reichweite": "4 Schritt",
     "wirkungsdauer": "8 Stunden",
     "kosten": "4 AsP",
     "erlernen": "Bard 12",
     "pw": 0,
-    "gruppe": 18
+    "gruppe": 18,
+    "preEffects": [
+      {
+        "baseDuration": 7680,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "operation": "multiply",
+            "phase": "prepare",
+            "target": "dh",
+            "value": "2"
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Deine Hände und Füße haften an Oberflächen, sodass du mit GS 1 an glatten Wänden und sogar Decken ohne Griffen klettern kannst. Erlaubt Aufrechterhalten.",
+    "text": "Deine Hände und Füße haften an Oberflächen, sodass du mit GS 1 an glatten Wänden und sogar Decken ohne Griffen klettern kannst. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 4 Minuten. Manuell: Haften an Wänden/Decken, Klettern mit GS 1 und Aufrechterhalten; Mächtige-Wirkung: Erhöht die GS um +1.",
     "maechtig": "Erhöht die GS um +1.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 16; Ach, Elf 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

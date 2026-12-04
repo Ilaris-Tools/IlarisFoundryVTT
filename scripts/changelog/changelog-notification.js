@@ -44,10 +44,23 @@ async function fetchReleaseMetadata(version) {
     }
 }
 
+async function fetchPreEffectBetaMetadata() {
+    try {
+        const response = await fetch(
+            `systems/${game.system.id}/scripts/changelog/templates/release-tutorial-pre-effect-beta.json`,
+        )
+        if (!response.ok) return null
+        return await response.json()
+    } catch (error) {
+        console.error('Ilaris | Error fetching pre-effect beta metadata:', error)
+        return null
+    }
+}
+
 /**
  * Show the changelog notification dialog with breaking changes
  * @param {string} version - The current system version
- * @param {string} content - HTML content with breaking changes
+ * @param {string|HTMLDivElement} content - HTML content with breaking changes
  */
 export function showChangelogNotification(version, content) {
     new ChangelogNotificationDialog({
@@ -78,8 +91,8 @@ export function showChangelogNotification(version, content) {
 }
 
 export const MAJOR_RELEASE_TUTORIALS = [
-    '@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzimport001]{Charakter-Import-Kurzübersicht}',
-    '@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.hausregel001]{Hausregel-Import-Kurzübersicht}',
+    '@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzimport000001]{Charakter-Import-Kurzübersicht}',
+    '@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.hausregel0000001]{Hausregel-Import-Kurzübersicht}',
 ]
 
 export function buildMajorReleaseAnnouncement(majorVersion, metadata = {}) {
@@ -107,18 +120,69 @@ export async function announceMajorRelease(releaseMetadata = null) {
 
     try {
         const metadata = releaseMetadata ?? (await fetchReleaseMetadata(`${majorVersion}.0`)) ?? {}
-        const content = await foundry.applications.ux.TextEditor.implementation.enrichHTML(
-            buildMajorReleaseAnnouncement(majorVersion, metadata),
-            { async: true },
-        )
         await ChatMessage.create({
-            content,
+            content: buildMajorReleaseAnnouncement(majorVersion, metadata),
             speaker: { alias: 'Ilaris' },
         })
         await game.settings.set('Ilaris', settingName, majorVersion)
         return true
     } catch (error) {
         console.error('Ilaris | Error announcing major release:', error)
+        return false
+    }
+}
+
+const PRE_EFFECT_BETA_ANNOUNCEMENT_FLAG = 'preEffectBetaAnnouncement'
+
+function hasPreEffectBetaAnnouncement() {
+    const messages = game.messages?.contents ?? game.messages ?? []
+    return Array.from(messages).some(
+        (message) => message.flags?.Ilaris?.[PRE_EFFECT_BETA_ANNOUNCEMENT_FLAG] === true,
+    )
+}
+
+export function buildPreEffectBetaAnnouncement(metadata = {}) {
+    return `<div class="ilaris-pre-effect-beta-announcement">
+    <h2>Pre-Effects in Ilaris für Foundry VTT sind in der Beta</h2>
+    <p>Die bebilderten Übungen findet ihr in Foundry unter <strong>Hilfe &amp; Dokumentation → Guides &amp; Tutorials → Übersicht: Zauber, Liturgien &amp; Pre-Effects</strong>.</p>
+    <p>${metadata.tutorial ?? ''}</p>
+    <p><a href="https://ilaris-tools.github.io/IlarisFoundryVTT/pre-effect-beta-guide/" target="_blank" rel="noopener">Bebilderten Einstieg im Web öffnen</a></p>
+</div>`
+}
+
+export async function announcePreEffectBeta(releaseMetadata = null) {
+    try {
+        const currentVersion = game.system?.version
+        if (!currentVersion || !game.world || !game.user?.isGM) return false
+
+        const metadata = releaseMetadata ?? (await fetchPreEffectBetaMetadata())
+        const introducedIn = metadata?.introducedIn
+        const tutorial = metadata?.tutorial
+        if (!introducedIn || !tutorial) return false
+        if (foundry.utils.isNewerVersion(introducedIn, currentVersion)) return false
+
+        const settingName = IlarisGameSettingNames.lastAnnouncedPreEffectBeta
+        if (game.settings.get('Ilaris', settingName) === introducedIn) return false
+
+        const activeGM = game.users?.activeGM
+        if (!activeGM || activeGM.id !== game.user.id) return false
+
+        // Check the durable chat record first so a failed settings write cannot cause duplicates.
+        if (hasPreEffectBetaAnnouncement()) {
+            await game.settings.set('Ilaris', settingName, introducedIn)
+            return true
+        }
+
+        await ChatMessage.create({
+            // Foundry enriches UUID references when rendering chat for each viewer.
+            content: buildPreEffectBetaAnnouncement(metadata),
+            speaker: { alias: 'Ilaris' },
+            flags: { Ilaris: { [PRE_EFFECT_BETA_ANNOUNCEMENT_FLAG]: true } },
+        })
+        await game.settings.set('Ilaris', settingName, introducedIn)
+        return true
+    } catch (error) {
+        console.error('Ilaris | Error announcing pre-effect beta:', error)
         return false
     }
 }
@@ -149,14 +213,15 @@ async function checkAndShowChangelogNotification() {
             return
         }
 
-        // Apply Foundry's enrichHTML for @UUID links, etc.
+        // Sanitize the generated HTML before enrichment so the native link attributes survive.
         const enrichedHtml = await foundry.applications.ux.TextEditor.implementation.enrichHTML(
-            breakingChangesHtml,
+            foundry.utils.cleanHTML(breakingChangesHtml),
             { async: true },
         )
 
-        // Wrap the enriched content with additional context
-        const fullContent = `<div class="ilaris-changelog-content">
+        // DialogV2 accepts a DIV and keeps the link attributes of its enriched children.
+        const fullContent = document.createElement('div')
+        fullContent.innerHTML = `<div class="ilaris-changelog-content">
     <p class="ilaris-changelog-intro"><strong>Version ${majorMinorVersion} enthält wichtige Änderungen, die deine Aufmerksamkeit erfordern:</strong></p>
     <p class="ilaris-changelog-note">
         Diese Nachricht wird nur einmal angezeigt. Du kannst die vollständigen Änderungen jederzeit im CHANGELOG.md einsehen.
@@ -175,6 +240,8 @@ async function checkAndShowChangelogNotification() {
 
 // Hook into the world ready event
 Hooks.once('ready', async function () {
+    // Keep the beta's network request independent from the major notice and upgrade dialog.
+    void announcePreEffectBeta()
     await announceMajorRelease()
     // Small delay to ensure settings are fully loaded
     setTimeout(async () => {

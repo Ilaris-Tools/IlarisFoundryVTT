@@ -1,0 +1,142 @@
+{
+  "images": [
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/zone-01-shape.png",
+      "output": "docs/assets/pre-effect-tutorials/zone-shape.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "Kreis und Radius 2 einstellen.",
+          "box": {
+            "x": 197,
+            "y": 25,
+            "width": 278,
+            "height": 82
+          },
+          "badge": {
+            "x": 174,
+            "y": 54
+          },
+          "arrow": {
+            "x": 197,
+            "y": 54
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/zone-02-placement.png",
+      "output": "docs/assets/pre-effect-tutorials/zone-placement.png",
+      "callouts": [
+        {
+          "number": 2,
+          "text": "Frei platzierbar wählen und die Reichweite auf 16 setzen.",
+          "box": {
+            "x": 198,
+            "y": 27,
+            "width": 277,
+            "height": 79
+          },
+          "badge": {
+            "x": 175,
+            "y": 56
+          },
+          "arrow": {
+            "x": 198,
+            "y": 56
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/zone-03-triggers.png",
+      "output": "docs/assets/pre-effect-tutorials/zone-triggers.png",
+      "callouts": [
+        {
+          "number": 3,
+          "text": "Erzeugen und Betreten aktivieren.",
+          "box": {
+            "x": 9,
+            "y": 28,
+            "width": 165,
+            "height": 66
+          },
+          "badge": {
+            "x": 198,
+            "y": 62
+          },
+          "arrow": {
+            "x": 174,
+            "y": 62
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/zone-04-movement.png",
+      "output": "docs/assets/pre-effect-tutorials/zone-movement.png",
+      "callouts": [
+        {
+          "number": 4,
+          "text": "Bewegungswiderstand aktivieren und GE 16 eintragen.",
+          "box": {
+            "x": 7,
+            "y": 29,
+            "width": 469,
+            "height": 108
+          },
+          "badge": {
+            "x": 172,
+            "y": 80
+          },
+          "arrow": {
+            "x": 201,
+            "y": 80
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/zone-05-result.png",
+      "output": "docs/assets/pre-effect-tutorials/zone-result.png",
+      "callouts": [
+        {
+          "number": 5,
+          "text": "Sichtbarer Kreisrand und markierte Rasterfelder.",
+          "box": {
+            "x": 540,
+            "y": 260,
+            "width": 50,
+            "height": 25
+          },
+          "badge": {
+            "x": 513,
+            "y": 244
+          },
+          "arrow": {
+            "x": 540,
+            "y": 260
+          }
+        },
+        {
+          "number": 6,
+          "text": "Die GE-Widerstandsprobe erscheint im Chat.",
+          "box": {
+            "x": 1072,
+            "y": 332,
+            "width": 290,
+            "height": 207
+          },
+          "badge": {
+            "x": 1037,
+            "y": 400
+          },
+          "arrow": {
+            "x": 1072,
+            "y": 400
+          }
+        }
+      ]
+    }
+  ]
+}

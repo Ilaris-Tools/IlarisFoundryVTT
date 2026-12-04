@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Luft, Ringrituale",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Körper wird leicht wie eine Feder, die emporschwebt und vom Wind fortgetragen wird. Du kannst die Flugrichtung nur durch das Abstoßen von Gegenständen beeinflussen. Gegen Ende der Wirkungsdauer nimmt dein Gewicht langsam wieder zu.",
+    "text": "Dein Körper wird leicht wie eine Feder, die emporschwebt und vom Wind fortgetragen wird. Du kannst die Flugrichtung nur durch das Abstoßen von Gegenständen beeinflussen. Gegen Ende der Wirkungsdauer nimmt dein Gewicht langsam wieder zu.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Aufstieg, Winddrift, Steuerung durch Abstoßen und allmähliches Absinken bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 AsP",
     "erlernen": "Geo 16",
     "pw": 0,
-    "gruppe": 13
+    "gruppe": 13,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Feuer",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Eine 3 Schritt hohe und bis zu 4 Schritt lange Wand aus lodernden Flammen wächst entlang einer von dir bestimmten Linie aus dem Boden. Wer sich der Wand nähert, erleidet bei misslungener Konterprobe (KO, 12) Nachbrennen (S. 98). Die Durchquerung verursacht 4W6 SP.",
+    "text": "Eine 3 Schritt hohe und bis zu 4 Schritt lange Wand aus lodernden Flammen wächst entlang einer von dir bestimmten Linie aus dem Boden. Wer sich der Wand nähert, erleidet bei misslungener Konterprobe (KO, 12) Nachbrennen (S. 98). Die Durchquerung verursacht 4W6 SP.\n\nHinweis für die Anwendung in Foundry: Die Zone wird für 16 Minuten platziert und wächst mit Mächtiger Magie. Das Betreten gilt hier als Annähern und löst KO 12 sowie bei Misslingen Nachbrennen aus; erkannte Bewegungen in die Wand oder aus ihr heraus lösen den Durchquerungsschaden aus. Foundry blockiert keine Tokenbewegung; die Spielleitung entscheidet über die Bewegung am Tisch.\n\nAutomatisierung: Zone, KO 12 mit Nachbrennen beim Betreten und 4W6 SP bei erkannter Durchquerung werden verwaltet. Manuell: tatsächliche Bewegungssperre und Annäherungen ohne Betreten.",
     "maechtig": "Der Schaden beim Durchqueren der Wand steigt um 2W6, die maximale Länge um 2 Schritt und die Höhe um 1 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -17,6 +17,40 @@
     "erlernen": "Dru, Geo 16; Mag 18",
     "pw": 0,
     "gruppe": 0,
+    "zone": {
+      "shape": "rectangle",
+      "distance": 4,
+      "width": 1,
+      "height": 3,
+      "scaling": {
+        "distancePerQs": 2,
+        "widthPerQs": 0,
+        "heightPerQs": 1
+      },
+      "placement": {
+        "anchor": "free",
+        "range": 8,
+        "pivot": "topLeft"
+      },
+      "lifecycle": "persistent",
+      "duration": {
+        "remaining": 256,
+        "originalValue": 256
+      },
+      "trigger": {
+        "triggerOnCreate": false,
+        "onEnter": false,
+        "onTraverse": true
+      },
+      "proximity": {
+        "enabled": true,
+        "avoidTest": {
+          "attribut": "KO",
+          "resistDifficulty": 12
+        },
+        "elementalSideEffectIds": ["nachbrennen"]
+      }
+    },
     "preEffects": [
       {
         "baseDuration": 0,
@@ -29,6 +63,7 @@
             "amplifiedByMaechtigeMagie": true,
             "maechtigBonus": "+2W6",
             "damageType": "TRUE_DAMAGE",
+            "suppressElementalSideEffect": true,
             "diminishedValue": "",
             "diminishedMaechtigBonus": "",
             "priority": null

@@ -1,0 +1,14 @@
+<div class="default-side-effect-reset-confirmation">
+    <p>Die sechs Standard-Nebeneffekte werden auf Namen, Prüfattribut und Wirkung zurückgesetzt.</p>
+    {{#if mappings.length}}
+    <p>Bei vorhandenen Standard-Schadensarten werden diese Zuordnungen wiederhergestellt:</p>
+    <ul>
+        {{#each mappings}}
+        <li>{{damageType}}: {{sideEffect}} ({{attribute}})</li>
+        {{/each}}
+    </ul>
+    {{/if}}
+    <p>Eigene Nebeneffekte und Schadensarten, andere Eigenschaften der Schadensarten und übrige Einstellungen bleiben erhalten. Entfernte Standard-Schadensarten werden nicht neu angelegt.</p>
+    <p>Zauber und eigene Schadensarten, die einen Standard-Nebeneffekt verwenden, nutzen danach wieder dessen Standarddefinition.</p>
+    <p>Die Änderungen gelten erst, wenn du <strong>Einstellungen speichern</strong> wählst.</p>
+</div>

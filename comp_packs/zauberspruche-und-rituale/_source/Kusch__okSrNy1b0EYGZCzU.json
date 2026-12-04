@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das verzauberte Tier flieht vor dir.",
+    "text": "Das verzauberte Tier flieht vor dir.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Die Flucht des Tiers und Schrecken des Schwarms bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "Schrecken des Schwarms (–4; du verscheuchst einen Schwarm Kleintiere.)",
     "vorbereitung": "0 Aktionen",
     "ziel": "einzelnes Tier",
@@ -16,7 +19,19 @@
     "kosten": "8 AsP",
     "erlernen": "Geo, Sch 16",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

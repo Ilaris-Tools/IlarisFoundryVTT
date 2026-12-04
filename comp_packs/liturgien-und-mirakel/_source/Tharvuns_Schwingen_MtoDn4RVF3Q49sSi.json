@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Fröhlicher Wanderer, Harmonie",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das gesegnete Pferd ist unaufhaltsam wie der göttliche Hengst. Seine GS erhöht sich um +4 und es verfügt über ein unendliches DH (S. 34). Alle Versuche, es in seiner Bewegung einzuschränken (etwa über Reiten, KK oder einen Corpofrigo) sind um –4 erschwert.",
+    "text": "Das gesegnete Pferd ist unaufhaltsam wie der göttliche Hengst. Seine GS erhöht sich um +4 und es verfügt über ein unendliches DH (S. 34). Alle Versuche, es in seiner Bewegung einzuschränken (etwa über Reiten, KK oder einen Corpofrigo) sind um –4 erschwert.\n\nAutomatisierung: +4 GS mit +2 je Mächtige-Stufe; sichtbarer Marker auf dem gewählten Tier für 1 Stunde. Manuell: unendliches DH und −4 auf Versuche, die Pferdebewegung einzuschränken.",
     "maechtig": "Der Bonus steigt um +2, der Malus um –2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,27 @@
     "kosten": "4 KaP",
     "erlernen": "Aves, Rah 16",
     "pw": 0,
-    "gruppe": 43
+    "gruppe": 43,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "prepare",
+            "target": "gs",
+            "value": "4",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "+2"
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

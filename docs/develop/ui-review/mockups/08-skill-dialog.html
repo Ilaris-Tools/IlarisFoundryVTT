@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8" />
+        <title>Mockup 8 – Fertigkeitsdialog</title>
+        <link rel="stylesheet" href="mockup.css" />
+    </head>
+    <body>
+        <div class="mk-banner">
+            <strong>MOCKUP – kein Produktivcode.</strong> Betroffene Dateien:
+            <code>scripts/skills/templates/dialogs/fertigkeit.hbs</code>,
+            <code>scripts/skills/dialogs/fertigkeit.js</code>. Problempunkte im Ist-Zustand:
+            Warnhinweis dauerhaft sichtbar, obwohl eine gültige Option gewählt ist; Talent-Optionen
+            <em>ohne Talent</em> / <em>mit Talent</em> verdecken die Regelbedeutung; Warnfarbe
+            hartkodiert (<code>#b8860b</code>) statt Foundry-Farbvariable; gemischte Eingabetypen
+            bei „Anzahl W20“; „Public as User“ auf Englisch.
+        </div>
+
+        <div class="mk-app">
+            <div class="mk-titlebar">
+                <span>Fertigkeitsprobe: Hiebwaffen</span>
+                <span class="mk-titlebar__dots"><i></i><i></i><i></i></span>
+            </div>
+
+            <div class="mk-body mk-body--tight">
+                <div class="mk-dialog">
+                    <div>
+                        <fieldset class="mk-fieldset">
+                            <legend>Würfelwurf</legend>
+                            <div class="mk-form-group">
+                                <label>Anzahl W20</label>
+                                <div class="mk-checkrow" style="margin: 0">
+                                    <label><input type="radio" name="w20" /> 1W20</label>
+                                    <label
+                                        ><input type="radio" name="w20" checked /> 3W20
+                                        (Median)</label
+                                    >
+                                </div>
+                            </div>
+                            <div class="mk-form-group">
+                                <label>Schicksalspunkte</label>
+                                <div class="mk-checkrow" style="margin: 0">
+                                    <label
+                                        ><input type="radio" name="schips" checked /> Keine</label
+                                    >
+                                    <label
+                                        ><input type="radio" name="schips" /> Ohne
+                                        Eigenschaft</label
+                                    >
+                                    <label
+                                        ><input type="radio" name="schips" /> Mit Eigenschaft</label
+                                    >
+                                </div>
+                            </div>
+                            <div class="mk-form-group">
+                                <label for="s-mode">Würfelmodus</label>
+                                <select id="s-mode">
+                                    <option selected>Öffentlich</option>
+                                    <option>Blindwurf (Spielleitung)</option>
+                                    <option>Selbst</option>
+                                </select>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="mk-fieldset">
+                            <legend>Talent</legend>
+                            <div class="mk-form-group">
+                                <label for="s-talent">Auswahl</label>
+                                <select id="s-talent">
+                                    <option>
+                                        Ohne Talent – nutzt den Fertigkeitswert ohne Talentbonus
+                                    </option>
+                                    <option selected>
+                                        Mit Talentbonus – nutzt den Fertigkeitswert mit Talentbonus
+                                    </option>
+                                    <option>Einhandhiebwaffen</option>
+                                    <option>Zweihandhiebwaffen</option>
+                                    <option>Kettenwaffen</option>
+                                </select>
+                            </div>
+                            <p class="mk-hint" style="grid-column: 2">
+                                Die bisherigen Optionen „ohne Talent“ / „mit Talent“ werden als
+                                Klartext beschrieben; der Warnhinweis entfällt, sobald bewusst eine
+                                Option gewählt wurde.
+                            </p>
+                        </fieldset>
+
+                        <fieldset class="mk-fieldset">
+                            <legend>Situation und Modifikatoren</legend>
+                            <div class="mk-cols">
+                                <div class="mk-form-group">
+                                    <label for="s-situation">Situation</label>
+                                    <select id="s-situation">
+                                        <option selected>Keine besondere Situation</option>
+                                        <option>Ungünstiges Umfeld</option>
+                                        <option>Zeitdruck</option>
+                                    </select>
+                                </div>
+                                <div class="mk-form-group">
+                                    <label for="s-quality">Hohe Qualität</label>
+                                    <input
+                                        id="s-quality"
+                                        name="hoheQualitaet"
+                                        type="number"
+                                        value="0"
+                                    />
+                                </div>
+                                <div class="mk-form-group">
+                                    <label for="s-mod">Modifikator</label>
+                                    <input id="s-mod" type="number" value="0" />
+                                </div>
+                            </div>
+                            <p class="mk-hint">
+                                „Hohe Qualität“ erhält ein <code>name</code>-Attribut, damit der
+                                Wert auch über die normale Formularübermittlung ankommt.
+                            </p>
+                        </fieldset>
+                    </div>
+
+                    <div>
+                        <h3 class="mk-section-title">Würfelaktionen</h3>
+                        <div class="mk-rollcard">
+                            <div class="mk-rollcard__title">Wahrnehmung / Hiebwaffen</div>
+                            <div class="mk-rollcard__value">3W20 (Median) + 11</div>
+                            <div class="mk-rollcard__row"><span>Basis-PW</span><span>12</span></div>
+                            <div class="mk-rollcard__row">
+                                <span>Gewähltes Talent</span><span>Einhandhiebwaffen</span>
+                            </div>
+                            <div class="mk-rollcard__row">
+                                <span>Modifikator</span><span>-1</span>
+                            </div>
+                        </div>
+                        <div class="mk-callout mk-callout--info">
+                            <span>ⓘ</span>
+                            <span
+                                >Der Talentbonus wird nur angerechnet, wenn eine Talentoption
+                                gewählt ist.</span
+                            >
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mk-footer">
+                <button class="mk-btn">Abbrechen</button>
+                <button class="mk-btn mk-btn--primary">Würfeln</button>
+            </div>
+        </div>
+    </body>
+</html>

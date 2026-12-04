@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Einfluss, Hexenflüche",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Opfer leidet an einer Angst deiner Wahl. Wird die Angst ausgelöst, steht es unter einem Furcht-Effekt Stufe 1. Litt das Opfer bereits zuvor an dieser Angst, steigt die Stufe des Furcht-Effekts um 1.",
+    "text": "Das Opfer leidet an einer Angst deiner Wahl. Wird die Angst ausgelöst, steht es unter einem Furcht-Effekt Stufe 1. Litt das Opfer bereits zuvor an dieser Angst, steigt die Stufe des Furcht-Effekts um 1.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: gewählten Angstauslöser, Furcht-Effekt Stufe 1 und Steigerung bei vorhandener Angst; Mächtige-Wirkung: Der Furcht-Effekt steigt um eine Stufe.",
     "maechtig": "Der Furcht-Effekt steigt um eine Stufe.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "4 Aktionen",
     "ziel": "Einzelperson",
@@ -16,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 12",
     "pw": 0,
-    "gruppe": 9
+    "gruppe": 9,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

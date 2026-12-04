@@ -1,28 +1,29 @@
 import { expect, test } from '@playwright/test'
+import { runE2ECleanups } from '../../shared/isolation.js'
 
 import {
+    captureDiceRandomUniform,
     clearChatLog,
     foundryConfig,
     loginAndJoinWorld,
     openActorSheet,
     openMeleeAttackDialogForWeapon,
+    restoreDiceRandomUniform,
 } from '../../shared/fixtures/foundry'
 
 test.describe('E2E-005 Nahkampf-Angriffsdialog: Patzer, Triumph und Normalwurf', () => {
     test.afterEach(async ({ page }) => {
-        // Sicherstellen, dass randomUniform nach dem Test zurueckgesetzt wird,
-        // auch wenn der Test fehlschlaegt.
-        await page
-            .evaluate(() => {
-                delete CONFIG.Dice.randomUniform
-            })
-            .catch(() => {})
+        await runE2ECleanups([
+            { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
+            { name: 'clear chat', run: () => clearChatLog(page) },
+        ])
     })
 
     test('Vier Wuerfe mit fixen randomUniform-Werten: 0.99 → Patzer, 0.01 → Triumph, 0.95 und 0.05 → Normalwurf', async ({
         page,
     }) => {
         await loginAndJoinWorld(page, foundryConfig)
+        await captureDiceRandomUniform(page)
 
         await clearChatLog(page)
 

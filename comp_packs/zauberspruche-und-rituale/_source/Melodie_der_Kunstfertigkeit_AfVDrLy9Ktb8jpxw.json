@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Elfenlieder",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die Melodie erleichtert alle Proben zur Herstellung eines bestimmten Handwerksstückes um +2.",
+    "text": "Die Melodie erleichtert alle Proben zur Herstellung eines bestimmten Handwerksstückes um +2.\n\nAutomatisierung: Die Proben zur Herstellung des gewählten Handwerksstücks sind manuell um +2, je Stufe Mächtige Magie um weitere +1 zu erleichtern. Nach Fertigstellung ist der Marker manuell zu entfernen.",
     "maechtig": "Der Bonus steigt um +1.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "16 AsP",
     "erlernen": "Elf 18",
     "pw": 0,
-    "gruppe": 2
+    "gruppe": 2,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

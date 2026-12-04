@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Wind und Wogen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Tosende Winde umgeben dich und wehren Fernkampfangriffe bis zur Größe eines Wurfspeeres ab. Ungezielte Geschosse (wie in einem Pfeilhagel) treffen dich nicht, Fernkampfangriffe auf dich sind um –4 erschwert.",
+    "text": "Tosende Winde umgeben dich und wehren Fernkampfangriffe bis zur Größe eines Wurfspeeres ab. Ungezielte Geschosse (wie in einem Pfeilhagel) treffen dich nicht, Fernkampfangriffe auf dich sind um –4 erschwert.\n\nAutomatisierung: Sichtbarer Marker bei dir für 4 Minuten. Manuell: Geschossabwehr, −4 Fernkampf gegen dich und ungezielte Geschosse; Mächtige-Wirkung: Der Malus steigt um –2; Modifikationen: Im Auge des Sturms.",
     "maechtig": "Der Malus steigt um –2.",
     "schwierigkeit": "12",
     "modifikationen": "Im Auge des Sturms (–8, Zone, 16 KaP; die Winde umgeben ein ganzes Schiff und wehren Geschosse bis zur Größe einer Rotzenkugel ab.)",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Swa 14; Eff 16",
     "pw": 0,
-    "gruppe": 26
+    "gruppe": 26,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

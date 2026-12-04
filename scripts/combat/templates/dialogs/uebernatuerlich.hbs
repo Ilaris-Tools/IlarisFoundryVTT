@@ -33,6 +33,141 @@
             <label>{{get_label "kbak"}}</label>
             <input type="checkbox" id="kbak" {{checked item.system.manoever.kbak.selected}} />
         </div>
+        {{#each armedInputs}}
+        <div class="flexrow">
+            <label>{{label}}</label>
+            <input type="number" name="ilaris-armed-input-{{key}}" value="{{default}}" min="{{min}}" max="{{max}}" step="1" />
+        </div>
+        {{/each}}
+        {{#if spellModificationProfile.ballistic.enabled}}
+        <p class="description ballistic-profile-notice"><strong>Ballistischer Zauber:</strong> Das Ziel kann den Treffer verteidigen; Schaden und Pre-Effekte folgen erst nach dem Verteidigungsvergleich.</p>
+        {{/if}}
+        {{#if spellModificationProfile.aimedHitZone.enabled}}
+        <div class="flexrow aimed-hit-zone-selector">
+            <label for="aimed-hit-zone-{{dialogId}}">Trefferzone (Gezielter Strahl):</label>
+            <select id="aimed-hit-zone-{{dialogId}}" class="aimed-hit-zone">
+                <option value="">-- Trefferzone auswählen --</option>
+                {{selectOptions aimedHitZoneOptions selected=aimedHitZoneSelection}}
+            </select>
+        </div>
+        {{/if}}
+        {{#each itemTargetSelectors}}
+        <div class="item-target-selector">
+            <h3>{{heading}}</h3>
+            <div class="flexrow">
+                <label>{{label}}</label>
+                <select class="item-target-source" data-pre-effect-index="{{index}}">
+                    {{#each options}}
+                    <option value="{{id}}" {{#if (ifEq id ../selectedItemId)}}selected{{/if}}>{{name}}</option>
+                    {{/each}}
+                </select>
+            </div>
+            {{#if boundResourceLabel}}<p>Gebundene Energie: {{boundResourceLabel}} (in den Kosten enthalten)</p>{{/if}}
+            {{#unless options.length}}<p class="notification warning">Kein eigener passender Gegenstand verfügbar.</p>{{/unless}}
+        </div>
+        {{/each}}
+        {{#each weaponEnchantmentSelectors}}
+        <div class="weapon-enchantment-selector">
+            <h3>Waffe verzaubern</h3>
+            <div class="flexrow">
+                <label>Waffe:</label>
+                <select class="weapon-enchantment-source" data-pre-effect-index="{{index}}">
+                    {{#each options}}
+                    <option value="{{id}}" {{#if (ifEq id ../selectedWeaponId)}}selected{{/if}}>{{name}}</option>
+                    {{/each}}
+                </select>
+            </div>
+            {{#unless options.length}}<p class="notification warning">Keine eigene Nahkampf- oder Fernkampfwaffe verfügbar.</p>{{/unless}}
+        </div>
+        {{/each}}
+        {{#if hasCreatureSummon}}
+        <p class="description summon-creature-permissions">
+            Für die Kreaturenbeschwörung brauchst du die Berechtigung zum Erstellen von Tokens.
+            Fehlt der Kreatur noch ein Basisakteur in der Welt, brauchst du auch die Berechtigung zum Erstellen von Akteuren.
+            Die Spielleitung kann diese Rechte in Foundry freigeben. Die Beschwörung läuft über deinen eigenen Client, auch wenn die Spielleitung online ist.
+            Mehr dazu in der Kurzübersicht
+            <a class="content-link" href="#" data-link data-uuid="Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzpreffect0001.JournalEntryPage.summoncreature01">Kreaturen beschwören</a>.
+        </p>
+        {{/if}}
+        {{#each summonCreatureSelectors}}
+        <div class="summon-creature-selector">
+            <h3>Kreatur beschwören</h3>
+            <div class="flexrow">
+                <label>Kreaturentyp:</label>
+                <select class="summon-creature-type" data-pre-effect-index="{{index}}">
+                    {{#each kreaturentypen}}
+                    <option value="{{this}}" {{#if (ifEq this ../kreaturentyp)}}selected{{/if}}>{{this}}</option>
+                    {{/each}}
+                </select>
+            </div>
+            <div class="flexrow">
+                <label>Kreatur:</label>
+                <select class="summon-creature-source" data-pre-effect-index="{{index}}">
+                    {{#each options}}
+                    <option value="{{uuid}}" {{#if (ifEq uuid ../selectedUuid)}}selected{{/if}}>{{name}} ({{packName}})</option>
+                    {{/each}}
+                </select>
+            </div>
+            {{#unless options.length}}<p class="notification warning">Keine passende Kreatur im ausgewählten Kompendium.</p>{{/unless}}
+        </div>
+        {{/each}}
+        {{#if (or spellModificationGroups.length ungroupedSpellModifications.length)}}
+        <hr />
+        <details class="spell-modifications-section" open>
+            <summary><h3>Zaubermodifikationen</h3><span class="description">Formen und ihre Auswirkungen auf die Probe</span></summary>
+            {{#each spellModificationGroups as |group|}}
+            <fieldset class="spell-modification-group">
+                <legend>{{group.label}}{{#if group.required}} <span class="required">*</span>{{/if}}</legend>
+                {{#unless group.required}}
+                <label class="spell-modification-option">
+                    <input class="spell-modification" type="radio" name="spell-modification-group-{{group.id}}" value="" {{#unless group.hasSelection}}checked{{/unless}} />
+                    <span>Grundform ohne Modifikation</span>
+                </label>
+                {{/unless}}
+                {{#each group.forms as |form|}}
+                <label class="spell-modification-option" data-tooltip="{{form.description}}">
+                    <input class="spell-modification" type="radio" name="spell-modification-group-{{group.id}}" value="{{form.id}}" {{checked form.selected}} />
+                    <strong>{{form.name}}</strong>
+                    {{#if form.description}}<span class="description">{{form.description}}</span>{{/if}}
+                </label>
+                {{/each}}
+            </fieldset>
+            {{/each}}
+            {{#each ungroupedSpellModifications as |form|}}
+            <label class="spell-modification-option" data-tooltip="{{form.description}}">
+                <input class="spell-modification" type="checkbox" name="spell-modification-{{form.id}}" value="{{form.id}}" {{checked form.selected}} />
+                <strong>{{form.name}}</strong>
+                {{#if form.description}}<span class="description">{{form.description}}</span>{{/if}}
+            </label>
+            {{/each}}
+            {{#if spellModificationErrors.length}}
+            <p class="notification error">{{spellModificationErrors.[0]}}</p>
+            {{/if}}
+            <p class="description"><strong>Effektives Profil:</strong> Schwierigkeit {{spellModificationProfile.difficulty}}, Kosten {{spellModificationProfile.cost}}{{#if spellModificationProfile.target}}, Ziel {{spellModificationProfile.target}}{{/if}}{{#if spellModificationProfile.range}}, Reichweite {{spellModificationProfile.range}}{{/if}}{{#if spellModificationProfile.duration}}, Dauer {{spellModificationProfile.duration}}{{/if}}{{#if spellModificationProfile.permanentCost}}, Permanente Kosten {{spellModificationProfile.permanentCost}}{{/if}}</p>
+        </details>
+        {{/if}}
+        {{#if (or ilarisSituationControls.boolean.length ilarisSituationControls.exclusive.length)}}
+        <hr />
+        <div>
+            <h3>Situative Vorteile und Traditionen</h3>
+            {{#each ilarisSituationControls.boolean as |condition|}}
+            <div class="flexrow">
+                <label>{{condition.label}}</label>
+                <input type="checkbox" name="ilaris-situation" value="{{condition.id}}" />
+            </div>
+            {{/each}}
+            {{#each ilarisSituationControls.exclusive as |group|}}
+            <div>
+                <label>{{group.label}}:</label>
+                {{#each group.options as |option|}}
+                <label>
+                    <input type="radio" name="ilaris-situation-{{../id}}" value="{{option.id}}" /> {{option.label}}
+                </label>
+                {{/each}}
+            </div>
+            {{/each}}
+        </div>
+        {{/if}}
         {{#if hasVerbotenePforten}}
         <div>
             <label>Verbotene Pforten:</label>
@@ -53,10 +188,10 @@
                 min="0"
             />
         </div>
-        <div class="description">
+        <p class="hint">
             Trage die Zusatz AsP für dein Opfer hier ein. Ein zauberkundiges Opfer stellt 8 x WS AsP, ein
             humanoides Opfer 4 x WS AsP und ein profanes Tier WS AsP zur Verfügung.
-        </div>
+        </p>
         {{/if}}
         {{#if canSetEnergyCost}}
         <div class="flexrow">
@@ -69,7 +204,7 @@
                 value="{{set_energy_cost.value}}"
             />
         </div>
-        <div class="description">Mit diesem Feld kannst du die Basisenergiekosten nach Belieben festlegen.</div>
+        <p class="hint">Mit diesem Feld kannst du die Basisenergiekosten nach Belieben festlegen.</p>
         {{/if}}
         <hr />
         {{#if useTargetSelection}}
@@ -91,16 +226,29 @@
         </div>
         <hr />
         {{/if}}
+            {{#if magicResistance.enabled}}
+            <div class="magic-resistance-section">
+                <h4>Magieresistenz</h4>
+                {{#if (ifEq magicResistance.status "manual")}}
+                <p class="hint">{{magicResistance.message}}</p>
+                {{else if (ifEq magicResistance.status "missing-target")}}
+                <p class="notification warning">{{magicResistance.message}}</p>
+                {{else if (ifEq magicResistance.status "pending")}}
+                <p>{{magicResistance.targetName}}: MR {{magicResistance.magicResistance}} + 1W20</p>
+                <button class="combat-button-narrow" type="button" data-action="requestMagicResistance">MR würfeln anfragen</button>
+                {{else if (ifEq magicResistance.status "resolved")}}
+                <p><strong>Magieresistenz des Ziels:</strong> {{magicResistance.difficulty}}</p>
+                {{/if}}
+            </div>
+            {{/if}}
 
         {{#if maneuvers.length}}
         <div>
-            <div class="maneuver-header collapsed" data-action="toggleManeuvers">
-                <h3>Manöver:</h3>
-                <div class="toggle-display">
-                    <h4>Ausklappen</h4>
-                    <i class="fas fa-chevron-down"></i>
-                </div>
-            </div>
+            <h3>Manöver</h3>
+            <button type="button" class="maneuver-header collapsed" data-action="toggleManeuvers" aria-expanded="false" aria-label="Manöver anzeigen oder verbergen">
+                <span>Manöver anzeigen</span>
+                <i class="fas fa-chevron-down"></i>
+            </button>
             <div class="maneuver-grid collapsed">
                 {{#each maneuvers as |manoever|}}
                 <div
@@ -129,6 +277,14 @@
                         Number(this.value) < Number(this.min)) || (this.dataset.hasMax === 'true' &&
                         Number(this.value) > Number(this.max)))" />
                     {{/if}}
+                    {{#if (ifEq manoever.inputValue.field "SELECTOR")}}
+                    <select id="{{manoever.id}}SELECTOR-{{../dialogId}}" class="combat-select-narrow">
+                        <option value="">-- Auswahl --</option>
+                        {{#each manoever.inputValue.choices}}
+                        <option value="{{this}}" {{#if (ifEq this ../manoever.inputValue.value)}}selected{{/if}}>{{this}}</option>
+                        {{/each}}
+                    </select>
+                    {{/if}}
                     {{#if (ifEq manoever.inputValue.field "TREFFER_ZONE")}}
                     <select
                         id="{{manoever.id}}TREFFER_ZONE-{{../dialogId}}"
@@ -151,14 +307,14 @@
                 id="modifikator-{{dialogId}}"
                 type="number"
                 name="item.system.manoever.mod.selected"
-                value="{{item.system.manoever.mod.selected}}"
+                value="{{modifierValue}}"
                 data-dtype="Number"
             />
         </div>
         <div class="flexrow">
             <label>Würfelmodus:</label>
             <select id="rollMode-{{dialogId}}">
-            {{selectOptions rollModes selected=rollmode localize=true}}
+            {{selectOptions rollModes selected=rollmode}}
             </select>
         </div>
 </div>

@@ -6,9 +6,12 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erscheinst deinem Opfer als grauenvolle Gestalt aus den Niederhöllen. Es kann nicht wegsehen und ist vor Angst handlungsunfähig. Wird der Sichtkontakt unterbrochen, endet der Zauber.",
+    "text": "Du erscheinst deinem Opfer als grauenvolle Gestalt aus den Niederhöllen. Es kann nicht wegsehen und ist vor Angst handlungsunfähig. Wird der Sichtkontakt unterbrochen, endet der Zauber.\n\nAutomatisierung: Sichtbarer Marker auf dem gewählten Wesen für 4 Minuten. Manuell: Angst und Handlungsunfähigkeit des Opfers; Ende bei unterbrochenem Sichtkontakt; Modifikationen: Fremdgestalt.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "Fremdgestalt (–4; du kannst eine andere Person wählen, die als Alpgestalt erscheint.)",
     "vorbereitung": "4 Aktionen",
     "ziel": "Einzelwesen",
@@ -17,7 +20,18 @@
     "kosten": "16 AsP",
     "erlernen": "Hex, Ach 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

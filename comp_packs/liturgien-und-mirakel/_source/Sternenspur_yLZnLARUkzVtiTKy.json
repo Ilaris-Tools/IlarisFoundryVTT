@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Nächtlicher Schatten, Wissen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du kannst mit einer einfachen Berührung einen leuchtenden Stern als Markierung auf einer Oberfläche hinterlassen, den nur du sehen kannst. Das funktioniert nur, wenn gerade weniger als 8 Sterne aktiv sind.",
+    "text": "Du kannst mit einer einfachen Berührung einen leuchtenden Stern als Markierung auf einer Oberfläche hinterlassen, den nur du sehen kannst. Das funktioniert nur, wenn gerade weniger als 8 Sterne aktiv sind.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Setzen und Sichtbarkeit der Sterne, aktives Limit samt Mächtiger Magie und deren Entfernung bleiben manuell.",
     "maechtig": "Es können 4 weitere Sterne aktiv sein.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "4 KaP",
     "erlernen": "Phe 14, Nan 18",
     "pw": 0,
-    "gruppe": 31
+    "gruppe": 31,
+    "preEffects": [
+      {
+        "baseDuration": 23040,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

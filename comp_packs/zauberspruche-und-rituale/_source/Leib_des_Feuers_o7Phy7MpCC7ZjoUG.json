@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Feuer, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du harmonierst mit dem Element Feuer. Du bist immun gegen Hitze und Feuerschaden.",
+    "text": "Du harmonierst mit dem Element Feuer. Du bist immun gegen Hitze und Feuerschaden.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Hitze und Feuerschaden; Modifikationen: Reise ins Feuer, Begleiter, Leib aus Feuer.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Reise ins Feuer (–4; du kannst dich mit 1 Schritt pro Initiativephase durch Feuer und Lava bewegen, als würdest du darin tauchen. Im Feuer brauchst du nicht zu atmen.)\nBegleiter (–4; der Zauber betrifft auch eine weitere Person, mit der du permanent Hautkontakt halten musst.)\nLeib aus Feuer (–8; Deine Kreaturenklasse wird zu \"Elementar\" mit allen entsprechenden Eigenschaften (S. 99). Du kannst während der Wirkungsdauer keine Zauber wirken.)",
@@ -16,7 +16,18 @@
     "kosten": "16 AsP",
     "erlernen": "Geo, Hex 16; Alch, Elf, Dru, Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

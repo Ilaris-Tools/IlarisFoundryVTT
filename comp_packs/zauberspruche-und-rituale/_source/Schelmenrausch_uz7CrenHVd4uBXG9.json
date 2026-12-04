@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du versetzt dein Ziel in einen friedvoll-glücklichen Rauschzustand. Alle seine Proben sind um –4 erschwert. Das Ziel erwacht aus der Trance, wenn es in direkter Lebensgefahr schwebt.",
+    "text": "Du versetzt dein Ziel in einen friedvoll-glücklichen Rauschzustand. Alle seine Proben sind um –4 erschwert. Das Ziel erwacht aus der Trance, wenn es in direkter Lebensgefahr schwebt.\n\nAutomatisierung: −4 auf alle Proben; sichtbarer Marker auf der gewählten Person für 4 Minuten. Manuell: Erwachen aus dem Rausch bei direkter Lebensgefahr.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "2 Aktionen",
     "ziel": "Einzelperson",
@@ -16,7 +19,25 @@
     "kosten": "8 AsP",
     "erlernen": "Sch 14",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "roll",
+            "target": "probe",
+            "value": "-4",
+            "selector": {}
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

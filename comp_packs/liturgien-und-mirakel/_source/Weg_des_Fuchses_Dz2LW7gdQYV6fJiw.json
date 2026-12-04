@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Nächtlicher Schatten, Stiller Wanderer, Wildnis",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du kannst dich auch auf schlechten Pfaden, durch natürliche Hindernisse oder Menschenmassen wie auf einer normalen Straße bewegen. Proben in Verfolgungsjagden und unter schwierigen Bedingungen sind um +4 erleichtert.",
+    "text": "Du kannst dich auch auf schlechten Pfaden, durch natürliche Hindernisse oder Menschenmassen wie auf einer normalen Straße bewegen. Proben in Verfolgungsjagden und unter schwierigen Bedingungen sind um +4 erleichtert.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Bewegung wie auf normaler Straße und +4 bei Verfolgungen/schwierigen Bedingungen; Mächtige-Wirkung: Der Bonus steigt um +2.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Fir, Phe 14; Aves, Ifi 16",
     "pw": 0,
-    "gruppe": 28
+    "gruppe": 28,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

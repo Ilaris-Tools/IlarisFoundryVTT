@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8" />
+        <title>Mockup 6 – Schadenstypen &amp; Einstellungen</title>
+        <link rel="stylesheet" href="mockup.css" />
+    </head>
+    <body>
+        <div class="mk-banner">
+            <strong>MOCKUP – kein Produktivcode.</strong> Betroffene Dateien:
+            <code>scripts/settings/templates/ilaris-settings_general.hbs</code>,
+            <code>scripts/settings/styles/settings.css</code>,
+            <code>scripts/settings/templates/ilaris-settings_navigation.hbs</code>. Problempunkte im
+            Ist-Zustand: Liste ohne Spaltenköpfe, Rohschlüssel (z. B. <code>TRUE_DAMAGE</code>) als
+            gleichwertige Spalte, umbrechende Verhaltensspalte, elementarer Nebeneffekt in der Liste
+            <strong>gar nicht sichtbar</strong>, native <code>title</code>-Tooltips, Steuerelemente
+            am äußeren rechten Rand, Tab-Label doppelt gepflegt (<code>Sonstige</code> im Template
+            vs. <code>Allgemein</code> in den TABS). <br /><br />
+            Die Tabelle zeigt <strong>alle 14</strong> Standardtypen aus
+            <code>DEFAULT_DAMAGE_TYPE_DEFINITIONS</code>
+            (<code>scripts/settings/damage-types.js</code>) – vollständig, nicht gekürzt.
+        </div>
+
+        <div class="mk-app">
+            <div class="mk-titlebar">
+                <span>Ilaris Einstellungen</span>
+                <span class="mk-titlebar__dots"><i></i><i></i><i></i></span>
+            </div>
+
+            <div class="mk-header">
+                <h1 style="text-align: center">Ilaris Einstellungen</h1>
+            </div>
+
+            <div class="mk-tabs" style="justify-content: center">
+                <span class="mk-tab">Benutzte Kompendien</span>
+                <span class="mk-tab">Automatisierung</span>
+                <span class="mk-tab mk-tab--active">Sonstige</span>
+            </div>
+
+            <div class="mk-body">
+                <div class="mk-panel">
+                    <div class="mk-panel__header">
+                        <h2>Übernatürliche Effekte stapeln</h2>
+                        <span class="mk-badge mk-badge--scope">🌍 Welt</span>
+                    </div>
+                    <div class="mk-panel__content">
+                        <div class="mk-form-group">
+                            <label for="s-stack">Regelmodus</label>
+                            <select id="s-stack">
+                                <option selected>Ilaris</option>
+                                <option>Foundry</option>
+                            </select>
+                        </div>
+                        <p class="mk-hint" style="margin: 0">
+                            Ilaris behält alle Effekte und wählt den stärksten positiven und den
+                            stärksten negativen übernatürlichen Effekt getrennt. Foundry addiert
+                            unterschiedliche Ilaris-Modifikatoren.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mk-panel">
+                    <div class="mk-panel__header">
+                        <h2>Alternativ-Talent Fernkampf-Ausweichen</h2>
+                        <span class="mk-badge mk-badge--scope">🌍 Welt</span>
+                    </div>
+                    <div class="mk-panel__content">
+                        <div class="mk-form-group">
+                            <label for="s-dodge">Talent</label>
+                            <select id="s-dodge">
+                                <option selected>— Kein Alternativ-Talent —</option>
+                                <option>Akrobatik</option>
+                                <option>Ausweichen</option>
+                                <option>Körperbeherrschung</option>
+                                <option>Reiten</option>
+                            </select>
+                        </div>
+                        <p class="mk-hint" style="margin: 0">
+                            Die Liste wird aus allen Talenten der unter „Benutzte Kompendien“
+                            gewählten Talent-Kompendien befüllt
+                            (<code>_getDefaultRangedDodgeOptions()</code>) – hier gekürzt
+                            dargestellt. Ohne Auswahl wird Akrobatik verwendet.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mk-panel">
+                    <div class="mk-panel__header">
+                        <h2>Schadenstypen</h2>
+                        <span class="mk-badge mk-badge--scope">🌍 Welt</span>
+                        <span class="mk-badge">14 Typen</span>
+                        <span class="mk-spacer"></span>
+                        <button class="mk-btn mk-btn--primary">+ Typ hinzufügen</button>
+                    </div>
+                    <div class="mk-panel__content" style="padding: 0">
+                        <p class="mk-note" style="padding: 12px 14px 0">
+                            Definiert die verfügbaren Schadenstypen für Pre-Effects. Der Schlüssel
+                            wird nur zur technischen Zuordnung benötigt und ist in der normalen
+                            Ansicht ausgeblendet.
+                        </p>
+                        <table class="mk-table">
+                            <thead>
+                                <tr>
+                                    <th>Anzeigename</th>
+                                    <th style="width: 240px">Wirkung</th>
+                                    <th style="width: 175px">Elementarer Nebeneffekt</th>
+                                    <th style="width: 150px">Schlüssel</th>
+                                    <th style="width: 92px">Aktionen</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Profan (Wunden)</td>
+                                    <td>
+                                        <span class="mk-chip">Schaden</span>
+                                        <span class="mk-chip">Wunden</span>
+                                    </td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td><span class="mk-mono">PROFAN</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Stumpf (Erschöpfung)</td>
+                                    <td>
+                                        <span class="mk-chip">Schaden</span>
+                                        <span class="mk-chip">Erschöpfung</span>
+                                    </td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td><span class="mk-mono">STUMPF</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Magisch</td>
+                                    <td>
+                                        <span class="mk-chip">Schaden</span>
+                                        <span class="mk-chip">Wunden</span>
+                                    </td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td><span class="mk-mono">MAGISCH</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Geweiht</td>
+                                    <td>
+                                        <span class="mk-chip">Schaden</span>
+                                        <span class="mk-chip">Wunden</span>
+                                    </td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td><span class="mk-mono">GEWEIHT</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Dämonisch</td>
+                                    <td>
+                                        <span class="mk-chip">Schaden</span>
+                                        <span class="mk-chip">Wunden</span>
+                                    </td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td><span class="mk-mono">DAEMONISCH</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Feuer</td>
+                                    <td>
+                                        <span class="mk-chip">Schaden</span>
+                                        <span class="mk-chip">Wunden</span>
+                                    </td>
+                                    <td>Nachbrennen · KO</td>
+                                    <td><span class="mk-mono">FEUER</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Eis</td>
+                                    <td>
+                                        <span class="mk-chip">Schaden</span>
+                                        <span class="mk-chip">Wunden</span>
+                                    </td>
+                                    <td>Erfrieren · KO</td>
+                                    <td><span class="mk-mono">EIS</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Erz</td>
+                                    <td>
+                                        <span class="mk-chip">Schaden</span>
+                                        <span class="mk-chip">Wunden</span>
+                                    </td>
+                                    <td>Niederschmettern · KK</td>
+                                    <td><span class="mk-mono">ERZ</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Humus</td>
+                                    <td>
+                                        <span class="mk-chip">Schaden</span>
+                                        <span class="mk-chip">Wunden</span>
+                                    </td>
+                                    <td>Fesseln · GE</td>
+                                    <td><span class="mk-mono">HUMUS</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Luft</td>
+                                    <td>
+                                        <span class="mk-chip">Schaden</span>
+                                        <span class="mk-chip">Wunden</span>
+                                    </td>
+                                    <td>Zurückstoßen · KK</td>
+                                    <td><span class="mk-mono">LUFT</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Wasser</td>
+                                    <td>
+                                        <span class="mk-chip">Schaden</span>
+                                        <span class="mk-chip">Wunden</span>
+                                    </td>
+                                    <td>Ertränken · GE</td>
+                                    <td><span class="mk-mono">WASSER</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Heilung (Wunden)</td>
+                                    <td>
+                                        <span class="mk-chip">Heilung</span>
+                                        <span class="mk-chip">Wunden</span>
+                                    </td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td><span class="mk-mono">HEALING_WOUND</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Heilung (Erschöpfung)</td>
+                                    <td>
+                                        <span class="mk-chip">Heilung</span>
+                                        <span class="mk-chip">Erschöpfung</span>
+                                    </td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td><span class="mk-mono">HEALING_EXHAUSTION</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>SP-Schaden</td>
+                                    <td>
+                                        <span class="mk-chip">Schaden</span>
+                                        <span class="mk-chip">Wunden</span>
+                                        <span class="mk-chip">Rüstung ignorieren</span>
+                                    </td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td><span class="mk-mono">TRUE_DAMAGE</span></td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Bearbeiten"
+                                            aria-label="Bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Entfernen"
+                                            aria-label="Entfernen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="mk-legend">
+                    <h4>Was sich gegenüber dem Ist-Zustand ändert</h4>
+                    <ul>
+                        <li>
+                            Spaltenköpfe für Anzeigename, Wirkung, elementaren Nebeneffekt,
+                            Schlüssel und Aktionen.
+                        </li>
+                        <li>
+                            <strong>Neue Spalte „Elementarer Nebeneffekt“.</strong> Im Ist-Zustand
+                            zeigt die Liste nur <em>Heilung/Schaden</em>,
+                            <em>Wunden/Erschöpfung</em> und optional <em>Rüstung ignorieren</em> –
+                            der hinterlegte Nebeneffekt fehlt vollständig. Dadurch ist nicht
+                            erkennbar, worin sich <em>Feuer</em> von <em>Profan</em> unterscheidet.
+                        </li>
+                        <li>
+                            Wirkung als einzelne Chips – kein Umbruch mehr, der die Spalten
+                            verschiebt. Mit den sechs Elementartypen und <em>SP-Schaden</em> ist das
+                            im Ist-Zustand der Normalfall, nicht die Ausnahme.
+                        </li>
+                        <li>
+                            Anzeigename zuerst und hervorgehoben; technische Schlüssel werden
+                            konsistent benannt (derzeit gemischt: <code>DAEMONISCH</code> gegen
+                            <code>HEALING_WOUND</code> und <code>TRUE_DAMAGE</code>) und können
+                            ausgeblendet werden.
+                        </li>
+                        <li>
+                            Nebeneffekte werden über ihren Anzeigenamen gerendert (<code
+                                >ELEMENTAL_SIDE_EFFECTS</code
+                            >
+                            in <code>scripts/effects/elemental-side-effects.js</code>), nicht über
+                            den technischen Schlüssel <code>nachbrennen</code>.
+                        </li>
+                        <li>
+                            <code>title</code>-Attribute werden durch <code>data-tooltip</code>
+                            ersetzt, passend zum Rest des Systems.
+                        </li>
+                        <li>
+                            Einstellungszeilen: Steuerelement steht direkt neben der Beschriftung
+                            statt am äußeren Rand.
+                        </li>
+                        <li>
+                            Tab-Beschriftung nur an einer Stelle gepflegt (Template und
+                            <code>TABS</code> widersprechen sich derzeit: „Sonstige“ vs.
+                            „Allgemein“).
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mk-footer">
+                <button class="mk-btn">Zurücksetzen</button>
+                <button class="mk-btn mk-btn--primary">Einstellungen speichern</button>
+            </div>
+        </div>
+    </body>
+</html>

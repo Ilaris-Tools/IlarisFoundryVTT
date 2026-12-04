@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss, Geister der Stärkung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das bezauberte Tier wird dir gegenüber brav und anhänglich. Proben im Umgang mit dem Tier sind um +4 erleichtert, Freie Fertigkeiten (wie Abrichter) gelten als eine Stufe höher.",
+    "text": "Das bezauberte Tier wird dir gegenüber brav und anhänglich. Proben im Umgang mit dem Tier sind um +4 erleichtert, Freie Fertigkeiten (wie Abrichter) gelten als eine Stufe höher.\n\nAutomatisierung: Der Marker zeigt die Bindung des gewählten Tieres an. Der Bonus auf Proben im Umgang mit genau diesem Tier (+4, je Stufe Mächtige Magie +2), die Stufen Freier Fertigkeiten, ein anderer Reiter und das Lösen der Bindung sind manuell zu handhaben.",
     "maechtig": "Erhöht den Bonus um +2, je zwei Stufen erhöhen Freie Fertigkeiten um eine weitere Stufe.",
     "schwierigkeit": "12",
     "modifikationen": "Anderer Reiter (–4; die Wirkung bezieht sich auf eine andere Person als dich)",
@@ -16,7 +16,19 @@
     "kosten": "8 AsP, davon 2 gAsP",
     "erlernen": "Smn 14",
     "pw": 0,
-    "gruppe": 5
+    "gruppe": 5,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

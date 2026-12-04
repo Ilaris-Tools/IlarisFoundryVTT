@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Geister des Zorns",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die so verzauberte Nahkampfwaffe gilt als magisch und verursacht Niederwerfen.",
+    "text": "Die so verzauberte Nahkampfwaffe gilt als magisch und verursacht Niederwerfen.\n\nAutomatisierung: Die ausgewählte eigene Nahkampfwaffe gilt als magisch; Mächtige Magie erhöht ihren Waffenschaden um je 1. Manuell: Niederwerfen bei einem Treffer und die Bindung an eine fremde Waffe.",
     "maechtig": "Waffenschaden +1.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,36 @@
     "kosten": "16 AsP, davon 4 gAsP",
     "erlernen": "Smn 20",
     "pw": 0,
-    "gruppe": 6
+    "gruppe": 6,
+    "preEffects": [
+      {
+        "itemTarget": {
+          "enabled": true,
+          "boundResourceCost": { "enabled": true, "resource": "gasp", "amount": 4 },
+          "types": ["nahkampfwaffe"],
+          "lifecycle": {
+            "type": "persistent"
+          },
+          "changes": [
+            {
+              "key": "system.schadenstyp",
+              "type": "override",
+              "value": "MAGISCH"
+            },
+            {
+              "key": "system.schadenBonus",
+              "type": "add",
+              "value": "0",
+              "amplifiedByMaechtigeMagie": true,
+              "maechtigBonus": "+1"
+            }
+          ],
+          "ilarisModifiers": []
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

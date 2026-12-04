@@ -154,7 +154,7 @@ export class WaffeItem extends CombatItem {
             at: Number(system.wm_at) || 0,
             vt: Number(system.wm_vt) || 0,
             fk: Number(system.wm_fk) || 0,
-            schadenBonus: 0,
+            schadenBonus: Number(system.schadenBonus) || 0,
             rw: Number(system.rw) || 0,
             handsRequired: 1,
             ignoreNebenMalus: false,
@@ -171,6 +171,11 @@ export class WaffeItem extends CombatItem {
         }
 
         this._applyModifiers(actor)
+        if (system.computed.schadenBonus) {
+            system.computed.modifiers.dmg.push(
+                `Item: ${system.computed.schadenBonus > 0 ? '+' : ''}${system.computed.schadenBonus}`,
+            )
+        }
         this._applyActorModifiers(actor)
 
         // Process each eigenschaft

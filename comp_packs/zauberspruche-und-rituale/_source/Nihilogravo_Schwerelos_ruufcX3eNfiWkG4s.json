@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Umwelt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du hebst in einer Zone von 4 Schritt Radius die Schwerkraft auf. Nach unten wird die Zone vom Boden (oder der Wasseroberfläche) begrenzt, nach oben hin ist sie unbegrenzt. Wer sie verlässt, unterliegt sofort wieder der Schwerkraft.",
+    "text": "Du hebst in einer Zone von 4 Schritt Radius die Schwerkraft auf. Nach unten wird die Zone vom Boden (oder der Wasseroberfläche) begrenzt, nach oben hin ist sie unbegrenzt. Wer sie verlässt, unterliegt sofort wieder der Schwerkraft.\n\nAutomatisierung: Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Schwerelosigkeit und Verhalten beim Verlassen der Zone sowie die bewegte Variante Begleiter und die Selbstverwandlung Levitation.",
     "maechtig": "Der Radius steigt um 2 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "Begleiter (–4; die Zone bewegt sich mit dir.)\nLevitation (–8, selbst, 8 AsP; statt einer Zone bist nur du selbst betroffen.)",
@@ -16,7 +16,43 @@
     "kosten": "16 AsP",
     "erlernen": "Mag, Sch 18; Alch 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ],
+    "zone": {
+      "shape": "circle",
+      "distance": 4,
+      "scaling": {
+        "distancePerQs": 2
+      },
+      "placement": {
+        "anchor": "free",
+        "range": 0,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 64,
+        "originalValue": 64
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

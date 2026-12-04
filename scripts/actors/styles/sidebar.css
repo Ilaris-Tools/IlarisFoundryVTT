@@ -106,11 +106,11 @@
   border-collapse: collapse;
 }
 
-tr:nth-child(4n+1) {
+.table tr:nth-child(4n+1) {
   background-color: #e5c4a9;
 }
 
-tr:not(:nth-child(4n+1)) {
+.table tr:not(:nth-child(4n+1)) {
     background-color: #ece3cd;
 }
 

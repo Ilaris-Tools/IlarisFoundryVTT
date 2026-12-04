@@ -7,8 +7,20 @@ import {
     callIlarisHookAllWithGlobalMirror,
     callIlarisHookWithGlobalMirror,
 } from '../hooks/global_combat_hooks.js'
+import {
+    getArmedAttackContext,
+    resolveArmedAttack,
+} from '../../effects/pre-effects/armed-combat-effects.js'
+import { registerArmedAttackResolution } from '../armed-defense-resolution.js'
+import {
+    getWeaponDamageType,
+    getWeaponEnchantmentCombatContext,
+} from '../../effects/pre-effects/weapon-enchantments.js'
 
 export class FernkampfAngriffDialog extends CombatDialog {
+    getIlarisAttackType() {
+        return 'ranged'
+    }
     /** @override */
     static DEFAULT_OPTIONS = {
         ...super.DEFAULT_OPTIONS,
@@ -34,6 +46,7 @@ export class FernkampfAngriffDialog extends CombatDialog {
             ...options,
             window: { title: `Fernkampfangriff: ${item.name}` },
         })
+        this.banishmentAgainstSummoned = false
 
         // Get fumble threshold from computed combat mechanics (calculated by eigenschaft system)
         if (this.item.system.computed?.combatMechanics?.fumbleThreshold) {
@@ -50,6 +63,7 @@ export class FernkampfAngriffDialog extends CombatDialog {
         const context = await super._prepareContext(options)
         return {
             ...context,
+            banishmentAgainstSummoned: this.banishmentAgainstSummoned,
             rw_choice: this.item.system.manoever.rw,
             rw_checked: false,
             gzkl_choice: CONFIG.ILARIS.gzkl_choice,
@@ -120,8 +134,17 @@ export class FernkampfAngriffDialog extends CombatDialog {
      * Creates attack roll summary
      */
     getAttackSummaryContext(baseFK, statusMods, nahkampfMods, diceFormula) {
+        const ilaris = this.getIlarisModifierResult('at')
+        const weaponEnchantment = getWeaponEnchantmentCombatContext(this.item, {
+            banishmentAgainstSummoned: this.banishmentAgainstSummoned,
+        })
         const maneuverMod = this.mod_at || 0
-        const totalMod = maneuverMod + statusMods + nahkampfMods
+        const totalMod =
+            maneuverMod +
+            statusMods +
+            nahkampfMods +
+            ilaris.value +
+            weaponEnchantment.banishmentBonus
         const finalFK = baseFK + totalMod
         const formattedDice = formatDiceFormula(diceFormula)
         const finalFormula =
@@ -133,13 +156,26 @@ export class FernkampfAngriffDialog extends CombatDialog {
                 value: `${baseFK}`,
                 cssClass: 'modifier-item base-value',
             },
+            {
+                label: 'Größenklasse',
+                value: CONFIG.ILARIS.gzkl_choice[Number(this.item.system.manoever?.gzkl?.selected)],
+                cssClass: 'modifier-item',
+            },
             this._buildSignedModifierData(statusMods, 'Status (Wunden/Furcht)'),
             this._buildSignedModifierData(nahkampfMods, 'Token Status'),
+            this._buildSignedModifierData(
+                weaponEnchantment.banishmentBonus,
+                'Bannschwert: Bannung beschworener Wesenheit',
+            ),
+            ...this.getIlarisModifierRows(ilaris),
         ].filter((row) => row)
 
-        const maneuverSection = this._buildModifierSectionData(this.text_at, {
-            sectionTitle: 'Manöver:',
-        })
+        const maneuverSection = this._buildModifierSectionData(
+            this.text_at.replace(/^Größenklasse:.*\n/gm, ''),
+            {
+                sectionTitle: 'Manöver:',
+            },
+        )
         const totalRow = this._buildTotalModifierData(totalMod)
 
         return {
@@ -150,6 +186,7 @@ export class FernkampfAngriffDialog extends CombatDialog {
             sections: maneuverSection ? [maneuverSection] : [],
             totalRow,
             showDivider: Boolean(maneuverSection || totalRow),
+            suppression: this.getIlarisSuppressionContext(ilaris),
         }
     }
 
@@ -157,15 +194,25 @@ export class FernkampfAngriffDialog extends CombatDialog {
      * Creates damage roll summary
      */
     getDamageSummaryContext() {
+        const ilaris = this.getIlarisModifierResult('damage')
         const baseDamage = this.getBaseDamageFormula()
         const maneuverMod = this.mod_dm || 0
         const hasDamageFormula = Boolean(baseDamage)
         let finalFormula = 'Kein Schadenwert'
-        if (hasDamageFormula && maneuverMod === 0) {
+        if (
+            hasDamageFormula &&
+            maneuverMod === 0 &&
+            ilaris.value === 0 &&
+            !ilaris.diceFormulas.length
+        ) {
             finalFormula = baseDamage
         } else if (hasDamageFormula) {
-            const sign = maneuverMod > 0 ? '+' : ''
-            finalFormula = `${baseDamage} ${sign}${maneuverMod}`
+            finalFormula = this.appendIlarisDamageFormula(
+                maneuverMod
+                    ? `${baseDamage} ${maneuverMod > 0 ? '+' : ''}${maneuverMod}`
+                    : baseDamage,
+                ilaris,
+            )
         }
 
         const modifierSection = this._buildModifierSectionData(this.text_dm, {
@@ -194,9 +241,11 @@ export class FernkampfAngriffDialog extends CombatDialog {
                     value: hasDamageFormula ? `${baseDamage}` : 'Nicht gesetzt',
                     cssClass: 'modifier-item base-value',
                 },
+                ...this.getIlarisModifierRows(ilaris),
             ],
             sections: modifierSection ? [modifierSection] : [],
             showDivider: Boolean(modifierSection),
+            suppression: this.getIlarisSuppressionContext(ilaris),
         }
     }
 
@@ -211,7 +260,10 @@ export class FernkampfAngriffDialog extends CombatDialog {
         }
 
         const damageMod = signed(this.mod_dm)
-        return damageMod ? `${baseDamage} ${damageMod}` : baseDamage
+        const formula = this.appendIlarisDamageFormula(
+            damageMod ? `${baseDamage} ${damageMod}` : baseDamage,
+        )
+        return this.armedDamageFormula ? `${formula} + ${this.armedDamageFormula}` : formula
     }
 
     /* -------------------------------------------- */
@@ -220,16 +272,26 @@ export class FernkampfAngriffDialog extends CombatDialog {
 
     async _angreifenKlick() {
         if (callIlarisHookWithGlobalMirror('Ilaris.preAngriff', this) === false) return
+        this.startArmedAttackResolution()
         let diceFormula = this.getDiceFormula()
         await this.manoeverAuswaehlen()
         await this.updateManoeverMods()
         this.updateStatusMods()
         super.eigenschaftenText()
+        this.armedAttackContext = getArmedAttackContext(this.actor, 'ranged', this.item.id)
+        const ilaris = this.getIlarisModifierResult('at', this.armedAttackContext)
+        const weaponEnchantment = getWeaponEnchantmentCombatContext(this.item, {
+            banishmentAgainstSummoned: this.banishmentAgainstSummoned,
+        })
+        this.text_at = `${this.text_at}${this.getIlarisModifierText(ilaris)}\n`
+        if (weaponEnchantment.banishmentBonus)
+            this.text_at += `Bannschwert: +${weaponEnchantment.banishmentBonus}\n`
 
         let label = `Fernkampf (${this.item.name})`
         let formula = `${diceFormula} ${signed(this._getFKValue())} \
             ${signed(this.at_abzuege_mod)} \
-            ${signed(this.mod_at)}`
+            ${signed(this.mod_at)} \
+            ${signed(ilaris.value)} ${signed(weaponEnchantment.banishmentBonus)}`
 
         // Use the new evaluation function
         const rollResult = await evaluate_roll_with_crit(
@@ -242,6 +304,25 @@ export class FernkampfAngriffDialog extends CombatDialog {
         )
 
         this.attackType = 'ranged'
+        if (rollResult.success && this.selectedActors?.length)
+            rollResult.ilarisArmedAttackResolution = registerArmedAttackResolution({
+                resolutionId: this.armedAttackResolutionId,
+                actor: this.actor,
+                context: this.armedAttackContext,
+                dialogId: this.dialogId,
+            })
+        rollResult.ilarisAttackDialogId = this.dialogId
+        rollResult.ilarisWeaponEnchantmentContext = weaponEnchantment
+        if (!rollResult.success || !this.selectedActors?.length) {
+            this.armedDamageFormula = await resolveArmedAttack(
+                this.actor,
+                this.armedAttackContext,
+                {
+                    confirmedHit: rollResult.success,
+                },
+            )
+        }
+        this.updateModifierDisplay()
         super._updateSchipsStern()
         await this.handleTargetSelection(rollResult, 'ranged')
         callIlarisHookAllWithGlobalMirror('Ilaris.postAngriff', rollResult, this)
@@ -299,6 +380,8 @@ export class FernkampfAngriffDialog extends CombatDialog {
             this.element.querySelector(`#kgtl-${this.dialogId}`)?.value || false // Kampfgetümmel
         manoever.fm_gzss.selected =
             this.element.querySelector(`#fm_gzss-${this.dialogId}`)?.checked || false // Reflexschuss
+        this.banishmentAgainstSummoned =
+            this.element.querySelector(`#banishment-${this.dialogId}`)?.checked || false
 
         manoever.mod.selected =
             this.element.querySelector(`#modifikator-${this.dialogId}`)?.value || false // Modifikator
@@ -320,7 +403,7 @@ export class FernkampfAngriffDialog extends CombatDialog {
         let trefferzone = 0
         let schaden = this.item.getTp()
         let fumble_val = 1
-        let damageType = 'NORMAL'
+        let damageType = getWeaponDamageType(this.item)
         let trueDamage = false
 
         // Kombinierte Aktion kbak
@@ -335,7 +418,7 @@ export class FernkampfAngriffDialog extends CombatDialog {
         else if (gklasse == 3) mod_at -= 4
         else if (gklasse == 4) mod_at -= 8
         else if (gklasse == 5) mod_at -= 12
-        text_at = text_at.concat(`${CONFIG.ILARIS.gzkl_choice[gklasse]}\n`)
+        text_at = text_at.concat(`Größenklasse: ${CONFIG.ILARIS.gzkl_choice[gklasse]}\n`)
 
         // Lichtverhältnisse
         let licht = Number(manoever.lcht.selected)
@@ -458,6 +541,8 @@ export class FernkampfAngriffDialog extends CombatDialog {
                     check = dynamicManoever.inputValue.value
                 } else if (dynamicManoever.inputValue.field == 'NUMBER') {
                     number = dynamicManoever.inputValue.value
+                } else if (dynamicManoever.inputValue.field == 'SELECTOR') {
+                    number = 1
                 } else {
                     trefferZoneInput = dynamicManoever.inputValue.value
                 }

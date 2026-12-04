@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Feuer, Hellsicht",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Durch diesen Zauber siehst du die Wärmestrahlung deiner Umgebung. Kaltes erscheint schwarz bis grünblau, Warmblüter sind gelb und Feuer ist orange bis tiefrot.",
+    "text": "Durch diesen Zauber siehst du die Wärmestrahlung deiner Umgebung. Kaltes erscheint schwarz bis grünblau, Warmblüter sind gelb und Feuer ist orange bis tiefrot.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Wahrnehmung und Deutung von Wärmestrahlung bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "4 AsP",
     "erlernen": "Ach 8; Alch 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

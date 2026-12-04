@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Heiliges Handwerk, Wissen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Während du dich in deine Handwerkskunst versenkst, wirst du mit Inspiration erfüllt. Du kannst ein Kunstwerk wie mit dem Vorteil Meisterwerk (S. 58) erschaffen. Besitzt du den Vorteil bereits, steigt die Qualität um eine weitere Stufe.",
+    "text": "Während du dich in deine Handwerkskunst versenkst, wirst du mit Inspiration erfüllt. Du kannst ein Kunstwerk wie mit dem Vorteil Meisterwerk (S. 58) erschaffen. Besitzt du den Vorteil bereits, steigt die Qualität um eine weitere Stufe.\n\nAutomatisierung: Nur Marker; Endbedingung und Entfernen manuell. Vorteil Meisterwerk beziehungsweise zusätzliche Qualitätsstufe und Ende bei Fertigstellung bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "Herstellungsschwierigkeit des Handwerksstücks",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "32 KaP",
     "erlernen": "Ang, Hes, Ing 16",
     "pw": 0,
-    "gruppe": 31
+    "gruppe": 31,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

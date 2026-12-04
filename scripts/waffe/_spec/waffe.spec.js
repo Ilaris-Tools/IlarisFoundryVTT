@@ -299,6 +299,27 @@ describe('WaffeItem', () => {
             expect(weapon.system.computed.schadenBonus).toBe(3)
             expect(weapon.system.computed.modifiers.dmg).toContain('SB: +3')
         })
+
+        it('adds a prepared Item damage bonus to a melee weapon without changing its base TP', () => {
+            weapon.system.schadenBonus = 3
+            weapon._calculateWeaponStats()
+
+            expect(weapon.system.tp).toBe('1W6')
+            expect(weapon.system.computed.schadenBonus).toBe(5)
+            expect(weapon.getTp()).toBe('1d6 + 5')
+        })
+
+        it('adds a negative prepared Item damage bonus to a ranged weapon', () => {
+            weapon.type = 'fernkampfwaffe'
+            weapon.system.schadenBonus = -2
+            weapon.system.manoever = { rw: {}, lcht: {} }
+            mockActor.system.misc = { ist_beritten: false }
+            mockActor.__getStatuseffectById = jest.fn(() => null)
+            weapon._calculateWeaponStats()
+
+            expect(weapon.system.computed.schadenBonus).toBe(-2)
+            expect(weapon.getTp()).toBe('1d6 - 2')
+        })
     })
 
     describe('integration: complex weapon with multiple eigenschaften', () => {

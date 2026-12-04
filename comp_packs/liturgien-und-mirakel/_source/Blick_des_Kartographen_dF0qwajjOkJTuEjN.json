@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Stiller Wanderer",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du kannst dir alle Landmarken, denen du während der Wirkungsdauer auf deiner Reise begegnest, perfekt einprägen. Reist du noch einmal durch die eingeprägte Region, sind Proben zur Orientierung um +4 erleichtert. Die Erinnerung verschwindet, wenn du eine Karte der Region anfertigst oder die Gelegenheit dazu verstreichen lässt.",
+    "text": "Du kannst dir alle Landmarken, denen du während der Wirkungsdauer auf deiner Reise begegnest, perfekt einprägen. Reist du noch einmal durch die eingeprägte Region, sind Proben zur Orientierung um +4 erleichtert. Die Erinnerung verschwindet, wenn du eine Karte der Region anfertigst oder die Gelegenheit dazu verstreichen lässt.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Woche. Manuell: Landmarken merken, später +4 Orientierung und Ende der Erinnerung nach Kartierung.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 KaP",
     "erlernen": "Aves 12",
     "pw": 0,
-    "gruppe": 53
+    "gruppe": 53,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

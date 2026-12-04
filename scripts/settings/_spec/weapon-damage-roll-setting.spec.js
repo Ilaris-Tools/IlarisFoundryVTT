@@ -4,6 +4,9 @@ import {
     IlarisGameSettingNames,
 } from '../configure-game-settings.model.js'
 import { IlarisSettingsDialog } from '../ilaris-settings.dialog.js'
+import { DIALOG_EDITABLE_SETTINGS } from '../dialog-editable-settings.js'
+import { serializeDefaultDamageTypes } from '../damage-types.js'
+import { serializeDefaultSideEffectDefinitions } from '../side-effect-definitions.js'
 
 describe('weapon damage roll expansion setting', () => {
     beforeEach(() => {
@@ -68,7 +71,7 @@ describe('weapon damage roll expansion setting', () => {
             return false
         })
         game.settings.set.mockResolvedValue(undefined)
-        global.SettingsConfig = { reloadConfirm: jest.fn() }
+        global.foundry.applications.settings = { SettingsConfig: { reloadConfirm: jest.fn() } }
         const dialog = new IlarisSettingsDialog()
         dialog.element = {
             querySelectorAll: jest.fn().mockReturnValue([]),
@@ -88,19 +91,38 @@ describe('weapon damage roll expansion setting', () => {
             IlarisGameSettingNames.expandWeaponDamageMultipliers,
             true,
         )
+        expect(foundry.applications.settings.SettingsConfig.reloadConfirm).toHaveBeenCalledTimes(1)
     })
 
     it('resets the setting to disabled for the world', async () => {
         game.settings.set.mockResolvedValue(undefined)
+        game.settings.settings = new Map(
+            DIALOG_EDITABLE_SETTINGS.map(({ name }) => [
+                `Ilaris.${name}`,
+                {
+                    scope: 'world',
+                    default:
+                        name === IlarisGameSettingNames.damageTypes
+                            ? serializeDefaultDamageTypes()
+                            : name === IlarisGameSettingNames.sideEffectDefinitions
+                              ? serializeDefaultSideEffectDefinitions()
+                              : name.endsWith('Packs')
+                                ? '[]'
+                                : false,
+                },
+            ]),
+        )
+        foundry.applications.handlebars = { renderTemplate: jest.fn().mockResolvedValue('') }
+        foundry.applications.api.DialogV2.confirm = jest.fn().mockResolvedValue(true)
+        global.document = { createElement: jest.fn(() => ({ innerHTML: '' })) }
+        global.ui = { notifications: { warn: jest.fn() } }
         const dialog = new IlarisSettingsDialog()
         dialog.render = jest.fn()
 
         await IlarisSettingsDialog.DEFAULT_OPTIONS.actions.resetSettings.call(dialog)
 
-        expect(game.settings.set).toHaveBeenCalledWith(
-            ConfigureGameSettingsCategories.Ilaris,
-            IlarisGameSettingNames.expandWeaponDamageMultipliers,
-            false,
-        )
+        expect(game.settings.set).not.toHaveBeenCalled()
+        expect(dialog.settingsDraft.expandWeaponDamageMultipliers).toBe(false)
+        expect(dialog.render).toHaveBeenCalledTimes(1)
     })
 })

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du kannst den Schnitt und die Farbe deiner Haare und deines Bartes verändern. Dein Haar wächst während der Wirkungsdauer nicht.",
+    "text": "Du kannst den Schnitt und die Farbe deiner Haare und deines Bartes verändern. Dein Haar wächst während der Wirkungsdauer nicht.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Haar- und Bartänderung, gehemmtes Wachstum sowie Farbtopf, Ohne Kamm und Winterpelz und Katzenfell bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Farbtopf (–4; auch unnatürliche Farben sind wählbar.)\nOhne Kamm (0 Aktionen, 1 AsP; eine bereits mit diesem Zauber geformte Frisur kann mit dieser Modifikation wieder in den vorgesehenen Zustand gebracht werden.)\nWinterpelz und Katzenfell (–4; sämtliches Körperhaar kann verändert werden.)",
@@ -16,7 +16,19 @@
     "kosten": "4 AsP",
     "erlernen": "Alch, Mag, Srl 14; Hex 18; Sch 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

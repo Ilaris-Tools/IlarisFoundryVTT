@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Erz, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du stärkst die Struktur eines Gegenstandes von maximal 16 Stein Gewicht. Seine Härte wird verdoppelt. Bei Waffen steigen der Waffenschaden um 2 Punkte, bei Rüstungen der RS um 1.",
+    "text": "Du stärkst die Struktur eines Gegenstandes von maximal 16 Stein Gewicht. Seine Härte wird verdoppelt. Bei Waffen steigen der Waffenschaden um 2 Punkte, bei Rüstungen der RS um 1.\n\nAutomatisierung: Härte, Waffenschaden und RS eigener Waffen und Rüstungen bis 16 Stein werden berechnet. Adamantenquader, Kristallglanz und Zauberklinge bleiben Spielleiterentscheid.",
     "maechtig": "Waffenschaden einer Waffe +1, für je 2 Stufen RS einer Rüstung +1.",
     "schwierigkeit": "12",
     "modifikationen": "Adamantenquader (–4; das maximale Gewicht wird verdoppelt. Mehrfach wählbar.)\nKristallglanz (–4; während der Wirkungsdauer erscheint die Oberfläche des Materials wie die eines beliebigen anderen erzenen Materials.)\nZauberklinge (–4; während der Wirkungsdauer gilt die Waffe als magisch.)",
@@ -16,7 +16,49 @@
     "kosten": "8 AsP",
     "erlernen": "Ach 12; Geo, Mag 14; Dru 16; Alch 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "itemTarget": {
+          "enabled": true,
+          "types": ["nahkampfwaffe", "fernkampfwaffe", "ruestung"],
+          "maxWeight": 16,
+          "lifecycle": {
+            "type": "ownerTurns"
+          },
+          "changes": [
+            {
+              "key": "system.haerte",
+              "type": "multiply",
+              "value": "2"
+            },
+            {
+              "key": "system.schadenBonus",
+              "type": "add",
+              "value": "2",
+              "forTypes": ["nahkampfwaffe", "fernkampfwaffe"],
+              "amplifiedByMaechtigeMagie": true,
+              "maechtigBonus": "+1"
+            },
+            {
+              "key": "system.rs",
+              "type": "add",
+              "value": "1",
+              "forTypes": ["ruestung"],
+              "amplifiedByMaechtigeMagie": true,
+              "maechtigBonus": "+1",
+              "maechtigEvery": 2
+            }
+          ],
+          "ilarisModifiers": []
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

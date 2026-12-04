@@ -55,6 +55,15 @@ function setupSkillDialogGlobals() {
             randomID: jest.fn().mockReturnValue('random-id'),
         },
         applications: {
+            ux: {
+                FormDataExtended: class {
+                    constructor(form) {
+                        this.object = {
+                            hoheQualitaet: form.querySelector('[name="hoheQualitaet"]')?.value,
+                        }
+                    }
+                },
+            },
             api: {
                 ApplicationV2: MockApplicationV2,
                 HandlebarsApplicationMixin: (Base) => class extends Base {},
@@ -82,6 +91,7 @@ function setupSkillDialogGlobals() {
     }
 
     global.game = {
+        i18n: { localize: jest.fn((key) => key) },
         settings: {
             get: jest.fn((namespace, key) => {
                 if (namespace === 'Ilaris' && key === 'realFumbleCrits') return false
@@ -102,6 +112,7 @@ function setupSkillDialogGlobals() {
 
 function createActor() {
     return {
+        items: { get: jest.fn() },
         system: {
             abgeleitete: {
                 globalermod: 2,
@@ -112,9 +123,6 @@ function createActor() {
         },
         profan: {
             fertigkeiten: {},
-        },
-        items: {
-            get: jest.fn(),
         },
         update: jest.fn().mockResolvedValue(undefined),
     }
@@ -128,8 +136,10 @@ function createDialogElement(dialogId, overrides = {}) {
         [`input[name="xd20-${dialogId}"]:checked`]: { value: overrides.xd20 ?? '1' },
         [`input[name="schips-${dialogId}"]:checked`]: { value: overrides.schips ?? '0' },
         [`#hohequalitaet-${dialogId}`]: { value: overrides.hoheQualitaet ?? '0' },
+        '[name="hoheQualitaet"]': { value: overrides.hoheQualitaet ?? '0' },
         [`#modifikator-${dialogId}`]: { value: overrides.modifikator ?? '0' },
         [`#rollMode-${dialogId}`]: { value: overrides.rollMode ?? 'roll' },
+        [`#situation-${dialogId}`]: { value: overrides.situation ?? '' },
         [`#talent-${dialogId}`]: overrides.includeTalentField
             ? { value: overrides.talentValue ?? '-2' }
             : null,
@@ -214,6 +224,61 @@ describe('FertigkeitDialog hooks', () => {
         actor = createActor()
     })
 
+    it('compares supernatural probe and talent components once per Zähigkeit roll', () => {
+        const general = {
+            name: 'Allgemeine Selbstbeherrschung',
+            system: {
+                ilarisSource: 'uebernatuerlich',
+                ilarisModifiers: [
+                    {
+                        phase: 'roll',
+                        target: 'probe',
+                        value: '1',
+                        selector: { fertigkeit: ['Selbstbeherrschung'] },
+                    },
+                ],
+            },
+        }
+        const specific = {
+            name: 'Zähigkeit',
+            system: {
+                ilarisSource: 'uebernatuerlich',
+                ilarisModifiers: [
+                    {
+                        phase: 'roll',
+                        target: 'talent',
+                        value: '10',
+                        selector: { talent: ['Zähigkeit'] },
+                    },
+                ],
+            },
+        }
+        actor.allApplicableEffects = () => [general, specific]
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitName: 'Selbstbeherrschung',
+            pw: 10,
+        })
+        const supernatural = dialog._getIlarisProbeResult('Zähigkeit')
+        expect(supernatural.value).toBe(10)
+        expect(supernatural.selected.map((entry) => entry.sourceName)).toEqual(['Zähigkeit'])
+        expect(supernatural.suppressed.map((entry) => entry.sourceName)).toEqual([
+            'Allgemeine Selbstbeherrschung',
+        ])
+        expect(dialog._getIlarisProbeResult('').value).toBe(1)
+
+        general.system.ilarisSource = 'ordinary'
+        const ordinary = dialog._getIlarisProbeResult('Zähigkeit')
+        expect(ordinary.value).toBe(11)
+        expect(ordinary.suppressed).toHaveLength(0)
+
+        general.system.ilarisSource = 'uebernatuerlich'
+        game.settings.get.mockImplementation((_namespace, key) =>
+            key === 'supernaturalEffectStacking' ? 'foundry' : null,
+        )
+        expect(dialog._getIlarisProbeResult('Zähigkeit').value).toBe(11)
+    })
+
     it('emits rendered and state hooks after the initial preview is built', async () => {
         const dialog = new FertigkeitDialog(actor, {
             probeType: 'simple',
@@ -243,7 +308,68 @@ describe('FertigkeitDialog hooks', () => {
         )
     })
 
-    it('uses PWT from the profane skill Item ID for a valid initial specific talent', () => {
+    it.each([
+        ['-3', true, 10, false],
+        ['-2', false, 10, false],
+        ['-1', false, 14, true],
+        ['0', false, 14, true],
+    ])(
+        'talent selection %s preserves its PW and conscious warning state',
+        async (value, warning, pw, usesTalent) => {
+            actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
+            const dialog = new FertigkeitDialog(actor, {
+                probeType: 'fertigkeit',
+                fertigkeitKey: 'athletik-id',
+                fertigkeitName: 'Athletik',
+                pw: 10,
+                talentList: { 0: 'Akrobatik' },
+            })
+            dialog.element = createDialogElement(dialog.dialogId, {
+                includeTalentField: true,
+                talentValue: value,
+                hoheQualitaet: '2',
+                modifikator: '3',
+            })
+            const state = dialog._calculateModifiers()
+            expect(state).toEqual(
+                expect.objectContaining({
+                    noTalentSelected: warning,
+                    effectivePW: pw,
+                    usesTalent,
+                    hoheQualitaet: 2,
+                    hoheQualitaetMod: -8,
+                    totalMod: -3,
+                    finalPW: pw - 3,
+                }),
+            )
+            await dialog._updateModifierDisplay()
+            expect(dialog.element.querySelector('.talent-warning').hidden).toBe(!warning)
+            expect(state.modLines.filter((line) => line.label === 'Hohe Qualität')).toEqual([
+                { label: 'Hohe Qualität', value: -8 },
+            ])
+        },
+    )
+
+    it('uses named form data for quality exactly once in the submitted roll', async () => {
+        const dialog = new FertigkeitDialog(actor, { probeType: 'simple', pw: 10 })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            hoheQualitaet: '2',
+            modifikator: '3',
+            xd20: '0',
+        })
+        dialog.element.querySelector(`#hohequalitaet-${dialog.dialogId}`).value = '99'
+        await dialog._executeRoll()
+        expect(Hooks.call).toHaveBeenCalledWith(
+            'Ilaris.preSkillRoll',
+            dialog,
+            expect.objectContaining({
+                formula: '1d20 + 10 + 2 + -8 + 3',
+                modifiers: expect.objectContaining({ hoheQualitaet: 2 }),
+            }),
+        )
+    })
+
+    it('uses PWT for a valid initial specific talent', () => {
         actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
         const dialog = new FertigkeitDialog(actor, {
             probeType: 'fertigkeit',
@@ -265,10 +391,121 @@ describe('FertigkeitDialog hooks', () => {
                 usesTalent: true,
             }),
         )
-        expect(actor.items.get).toHaveBeenCalledWith('athletik-id')
     })
 
-    it('uses PW from the profane skill Item ID when the requested initial talent is unavailable', () => {
+    it('uses PW but retains talent context for a named unpurchased talent', () => {
+        actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
+        actor.allApplicableEffects = () => [
+            {
+                name: 'Zähigkeitseffekt',
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'talent',
+                            value: '2',
+                            selector: { talent: ['Zähigkeit'] },
+                        },
+                    ],
+                },
+            },
+        ]
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitKey: 'athletik-id',
+            fertigkeitName: 'Selbstbeherrschung',
+            pw: 10,
+            talentOptions: [{ name: 'Zähigkeit', owned: false }],
+            initialTalent: 'Zähigkeit',
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            includeTalentField: true,
+            talentValue: dialog.initialTalentKey,
+        })
+
+        const state = dialog._calculateModifiers()
+        expect(state).toEqual(
+            expect.objectContaining({
+                effectivePW: 10,
+                label: 'Selbstbeherrschung (Zähigkeit)',
+                usesTalent: true,
+                usesPWT: false,
+                finalPW: 14,
+            }),
+        )
+        expect(dialog._buildSummaryContext(state).sections[0].rows[0].label).toBe('Basis PW')
+        expect(dialog._buildStatePayload(state).usesTalent).toBe(true)
+        expect(dialog._getTalentSelection()).toEqual(
+            expect.objectContaining({ selectedName: 'Zähigkeit' }),
+        )
+    })
+
+    it('uses PWT for purchased named talent in structured options', () => {
+        actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitKey: 'athletik-id',
+            fertigkeitName: 'Selbstbeherrschung',
+            pw: 10,
+            talentOptions: [{ name: 'Zähigkeit', owned: true }],
+            initialTalent: 'Zähigkeit',
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            includeTalentField: true,
+            talentValue: dialog.initialTalentKey,
+        })
+
+        expect(dialog._calculateModifiers()).toEqual(
+            expect.objectContaining({ effectivePW: 14, usesTalent: true, usesPWT: true }),
+        )
+    })
+
+    it.each([
+        ['owned named talent', '0', true, 10, 0],
+        ['general talent', '-1', true, 10, 0],
+        ['unowned named talent', '0', false, 0, 14],
+        ['skill without talent', '-2', true, 0, 14],
+    ])('keeps a zero value for %s', (_label, talentValue, owned, pw, pwt) => {
+        actor.items.get.mockReturnValue({ system: { pw, pwt } })
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitKey: 'athletik-id',
+            fertigkeitName: 'Selbstbeherrschung',
+            pw: 10,
+            talentOptions: [{ name: 'Zähigkeit', owned }],
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            includeTalentField: true,
+            talentValue,
+        })
+
+        expect(dialog._calculateModifiers().effectivePW).toBe(0)
+    })
+
+    it('does not allow the generic PWT choice without an owned talent', async () => {
+        actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitKey: 'athletik-id',
+            fertigkeitName: 'Selbstbeherrschung',
+            pw: 10,
+            talentOptions: [{ name: 'Zähigkeit', owned: false }],
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            includeTalentField: true,
+            talentValue: '-1',
+        })
+
+        const context = await dialog._prepareContext({})
+        expect(context.hasOwnedTalents).toBe(false)
+        expect(dialog._calculateModifiers()).toEqual(
+            expect.objectContaining({ effectivePW: 10, usesTalent: false }),
+        )
+        expect(dialog._getTalentSelection().selectedName).toBeNull()
+    })
+
+    it('uses PW when the requested initial talent is unavailable', () => {
         actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
         const dialog = new FertigkeitDialog(actor, {
             probeType: 'fertigkeit',
@@ -290,7 +527,274 @@ describe('FertigkeitDialog hooks', () => {
                 usesTalent: false,
             }),
         )
-        expect(actor.items.get).toHaveBeenCalledWith('athletik-id')
+    })
+
+    it('allows a resistance check to explicitly start without a talent', () => {
+        actor.items.get.mockReturnValue({ system: { pw: 10, pwt: 14 } })
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitKey: 'athletik-id',
+            fertigkeitName: 'Athletik',
+            pw: 10,
+            talentList: { 0: 'Akrobatik' },
+            initialTalentKey: '-2',
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            includeTalentField: true,
+            talentValue: dialog.initialTalentKey,
+        })
+
+        expect(dialog.initialTalentKey).toBe('-2')
+        expect(dialog._calculateModifiers()).toEqual(
+            expect.objectContaining({ effectivePW: 10, label: 'Athletik', usesTalent: false }),
+        )
+    })
+
+    it('applies semantic attribute modifiers only to matching probes and honors social-duel selectors', () => {
+        actor.allApplicableEffects = () => [
+            {
+                name: 'Attributo GE',
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'ge',
+                            value: '2',
+                        },
+                    ],
+                },
+            },
+            {
+                name: 'Rededuell',
+                system: {
+                    ilarisSource: 'ordinary',
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'probe',
+                            value: '3',
+                            selector: { situation: ['sozialesDuell'] },
+                        },
+                    ],
+                },
+            },
+            {
+                name: 'Schwaches Attributo GE',
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'ge',
+                            value: '1',
+                        },
+                    ],
+                },
+            },
+        ]
+        const geDialog = new FertigkeitDialog(actor, {
+            probeType: 'attribut',
+            fertigkeitName: 'GE',
+            pw: 10,
+            attributeTargets: ['GE'],
+            situation: 'sozialesDuell',
+        })
+        geDialog.element = createDialogElement(geDialog.dialogId, {
+            situation: 'sozialesDuell',
+        })
+
+        const kkDialog = new FertigkeitDialog(actor, {
+            probeType: 'attribut',
+            fertigkeitName: 'KK',
+            pw: 10,
+            attributeTargets: ['KK'],
+        })
+        kkDialog.element = createDialogElement(kkDialog.dialogId)
+
+        expect(geDialog._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 7, finalPW: 17 }),
+        )
+        expect(kkDialog._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 2, finalPW: 12 }),
+        )
+
+        const summary = geDialog._buildSummaryContext(geDialog._calculateModifiers())
+        expect(summary.sections[0].rows).toEqual(
+            expect.arrayContaining([expect.objectContaining({ label: 'Ilaris: Attributo GE' })]),
+        )
+        expect(summary.sections[0].rows).not.toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ label: 'Ilaris: Schwaches Attributo GE' }),
+            ]),
+        )
+        expect(summary.sections[0].suppression.entries).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ sourceName: 'Schwaches Attributo GE' }),
+            ]),
+        )
+    })
+
+    it('distinguishes direct attribute checks from attribute-based skill checks', () => {
+        actor.system.abgeleitete.globalermod = 0
+        actor.allApplicableEffects = () => [
+            {
+                name: 'Attributo MU',
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'mu',
+                            value: '+2',
+                            selector: { probeKind: 'attribut' },
+                        },
+                        {
+                            phase: 'roll',
+                            target: 'probe',
+                            value: '+1',
+                            selector: { probeKind: 'fertigkeit', attribute: ['MU'] },
+                        },
+                    ],
+                },
+            },
+        ]
+        const direct = new FertigkeitDialog(actor, {
+            probeType: 'attribut',
+            fertigkeitName: 'MU',
+            pw: 10,
+            attributeTargets: ['MU'],
+        })
+        direct.element = createDialogElement(direct.dialogId)
+
+        const relatedSkill = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitName: 'Selbstbeherrschung',
+            pw: 10,
+            attributeTargets: ['MU', 'KO', 'KK'],
+        })
+        relatedSkill.element = createDialogElement(relatedSkill.dialogId)
+
+        const unrelatedSkill = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitName: 'Schleichen',
+            pw: 10,
+            attributeTargets: ['GE', 'FF'],
+        })
+        unrelatedSkill.element = createDialogElement(unrelatedSkill.dialogId)
+
+        expect(direct._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 2, finalPW: 12 }),
+        )
+        expect(relatedSkill._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 1, finalPW: 11 }),
+        )
+        expect(unrelatedSkill._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 0, finalPW: 10 }),
+        )
+    })
+
+    it('expands a waited social duel so general and specific Vorteil effects both apply', async () => {
+        actor.allApplicableEffects = () => [
+            {
+                name: 'Eindrucksvoll I',
+                parent: { type: 'vorteil' },
+                system: {
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'probe',
+                            value: '2',
+                            selector: { situation: ['sozialesDuell'] },
+                        },
+                    ],
+                },
+            },
+            {
+                name: 'Bedächtig',
+                parent: { type: 'vorteil' },
+                system: {
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'probe',
+                            value: '4',
+                            selector: { situation: ['sozialesDuellAbwartend'] },
+                        },
+                    ],
+                },
+            },
+        ]
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'simple',
+            fertigkeitName: 'Überreden',
+            pw: 10,
+            situation: 'sozialesDuellAbwartend',
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            situation: 'sozialesDuellAbwartend',
+        })
+
+        expect(dialog._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 8, finalPW: 18 }),
+        )
+
+        const context = await dialog._prepareContext({})
+        expect(context.situationOptions).toEqual(
+            expect.arrayContaining([expect.objectContaining({ id: 'sozialesDuellAbwartend' })]),
+        )
+    })
+
+    it('applies Corpofrigo only to movement-labelled Athletik rolls', () => {
+        actor.allApplicableEffects = () => [
+            {
+                name: 'Corpofrigo Kälteschock',
+                system: {
+                    ilarisSource: 'uebernatuerlich',
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'probe',
+                            value: '-4',
+                            selector: {
+                                fertigkeit: ['Athletik'],
+                                situation: ['bewegung'],
+                            },
+                        },
+                    ],
+                },
+            },
+        ]
+        const movement = new FertigkeitDialog(actor, {
+            probeType: 'simple',
+            fertigkeitName: 'Athletik',
+            pw: 10,
+        })
+        movement.element = createDialogElement(movement.dialogId, { situation: 'bewegung' })
+        const ordinaryAthletics = new FertigkeitDialog(actor, {
+            probeType: 'simple',
+            fertigkeitName: 'Athletik',
+            pw: 10,
+        })
+        ordinaryAthletics.element = createDialogElement(ordinaryAthletics.dialogId)
+        const movementElsewhere = new FertigkeitDialog(actor, {
+            probeType: 'simple',
+            fertigkeitName: 'Klettern',
+            pw: 10,
+        })
+        movementElsewhere.element = createDialogElement(movementElsewhere.dialogId, {
+            situation: 'bewegung',
+        })
+
+        expect(movement._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: -2, finalPW: 8 }),
+        )
+        expect(ordinaryAthletics._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 2, finalPW: 12 }),
+        )
+        expect(movementElsewhere._calculateModifiers()).toEqual(
+            expect.objectContaining({ totalMod: 2, finalPW: 12 }),
+        )
     })
 
     it('prepares the computed summary context for summaries-only rerenders', async () => {
@@ -405,6 +909,25 @@ describe('FertigkeitDialog hooks', () => {
                 success: false,
                 schipsConsumed: true,
                 chatMessage: { id: 'chat-1' },
+            }),
+        )
+    })
+
+    it('publishes declared physical exertion only for physical skills', () => {
+        const dialog = new FertigkeitDialog(actor, {
+            probeType: 'fertigkeit',
+            fertigkeitName: 'Athletik',
+            skillCategory: 'koerperlich',
+            pw: 10,
+        })
+        dialog.element = createDialogElement(dialog.dialogId, {
+            situation: 'koerperlicheAnstrengung',
+        })
+
+        expect(dialog._buildStatePayload(dialog._calculateModifiers())).toEqual(
+            expect.objectContaining({
+                skillCategory: 'koerperlich',
+                physicalExertion: true,
             }),
         )
     })

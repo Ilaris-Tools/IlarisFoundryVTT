@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Stiller Wanderer, Flüsse und Quellen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du findest den kürzesten begehbaren Weg zur nächsten Wasserquelle.",
+    "text": "Du findest den kürzesten begehbaren Weg zur nächsten Wasserquelle.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Kürzester Weg zur Wasserquelle sowie Quellsegen und Azilas Quellgesang bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Quellsegen (–4, Zone; verdoppelt die Wassermenge einer Quelle.)\nAzilas Quellgesang (–8, 16 KaP, Zone; aus dem Boden strömt ausreichend reines Trinkwasser, um eine kleine Karawane zu versorgen.)",
@@ -16,7 +16,19 @@
     "kosten": "4 KaP",
     "erlernen": "Eff 16; Aves 18",
     "pw": 0,
-    "gruppe": 24
+    "gruppe": 24,
+    "preEffects": [
+      {
+        "baseDuration": 7680,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

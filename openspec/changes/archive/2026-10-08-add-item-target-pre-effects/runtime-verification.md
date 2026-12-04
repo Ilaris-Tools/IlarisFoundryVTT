@@ -1,0 +1,36 @@
+# Runtime Verification: add-item-target-pre-effects
+
+**Scope:** runtime-relevant
+**Status:** passed
+**World:** `ilaris-e2e-world-v14363-r1`
+**Server:** `http://127.0.0.1:30000`
+**Source revision:** working tree before the implementation commit
+
+## Applicability and API evidence
+
+The change affects the supernatural cast dialog, spell pack sources, owned Item Active Effects, equipment preparation, and melee/ranged damage routing. The real Foundry player path was exercised after `PackAndRestart` of the edited `_source/` packs, followed by `Restart` for the final code correction and `Status` reporting ready. Foundry v14 references checked: [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html), [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html), [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html), [combatTurn](https://foundryvtt.com/api/v14/functions/hookEvents.combatTurn.html), [combatRound](https://foundryvtt.com/api/v14/functions/hookEvents.combatRound.html), and the [community API wiki](https://foundryvtt.wiki/en/development/api).
+
+## UI acceptance contract
+
+The Item selector appears after armed inputs and before creature selectors and `Zaubermodifikationen`. _Bannschwert_ uses `Waffe verzaubern` / `Waffe:`; the generic profile uses `Gegenstand verzaubern` / `Gegenstand:`. Existing roll, Schips, summon, and modification controls retain their order. An owned application appears once on its Item sheet with `Bindung lösen`; legacy weapon entries remain separately releasable. Screenshots below were inspected: selectors, attack summary, effect name, duration, and release controls are readable. No CSS or theme-sensitive change was made.
+
+## Results and traceability
+
+| Case  | Requirement / task                                                             | Runtime result                                                                                                                                                                                                                                                                                                                                                                       | Evidence                                                                                                                                                                         |
+| ----- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RV-01 | Owned selection, _Bannschwert_ `MAGISCH`, task 5.1                             | Passed. The dialog selected one of two distinct owned weapons; only that weapon received linked Item effects and ordinary damage routed as `MAGISCH`.                                                                                                                                                                                                                                | `e2e-049-weapon-enchantments`; `test-results/e2e-049-weapon-enchantment-dd01b--releases-only-that-binding-chromium/bannschwert-selector.png`, `bannschwert-weapon-sheet.png`     |
+| RV-02 | Exact weapon and banishment situation, legacy compatibility, tasks 5.1 and 5.3 | Passed. The attack dialog showed +2 only with the explicit banishment choice on the enchanted weapon. The other weapon and ordinary action remained unaffected; releasing the selected application left the other binding intact. Legacy fallback and duplicate-bonus behavior also passed unit regressions.                                                                         | `e2e-049-weapon-enchantments`; `test-results/e2e-049-weapon-enchantment-dd01b--releases-only-that-binding-chromium/bannschwert-attack-dialog.png`                                |
+| RV-03 | _Adamantium_ weapon/armor, source isolation, release, task 5.2                 | Passed. The player selected each Item through the dialog; prepared hardness doubled, weapon damage bonus rose by 2, armor RS rose by 1, and source fields remained unchanged. Releasing each application on its Item sheet restored source-derived values. Owner-turn expiry is covered by `combat-turn-hooks.spec.js`; a live combat expiry path was not included in this E2E case. | `e2e-053-item-target-adamantium`; `test-results/e2e-053-item-target-adaman-d1a35-oth-through-visible-release-chromium/adamantium-weapon-sheet.png`, `adamantium-armor-sheet.png` |
+| RV-04 | Invalid or stale Item, task 2.1                                                | Passed. Removing the selected Item before casting showed `Wähle einen eigenen passenden Gegenstand aus.` and created no effect.                                                                                                                                                                                                                                                      | `e2e-053-item-target-adamantium`; `test-results/e2e-053-item-target-adaman-e2423-th-a-visible-German-message-chromium/adamantium-stale-item.png`                                 |
+
+Final affected E2E run: `npm run test:e2e -- --grep "E2E-010|E2E-036|E2E-049|E2E-053"` — **6 passed**. This includes the damage-routing and damage-type regression cases. Full unit suite: `npm test -- --runInBand --silent --coverage=false` — **79 suites / 1037 tests passed**. `npm run lint`, `git diff --check`, and strict OpenSpec validation passed.
+
+## State isolation and diagnostics
+
+The E2E cases snapshot the fixture Actor and dice source, create uniquely named test Items, clear inherited Active Effects and legacy enchantment flags, and restore the Actor, settings, targets, and chat through registered cleanup. Both Adamantium cases passed sequentially in one worker; `assertE2EBaseline` passed before and after each. The final run had no unexpected page or console errors. The stale-selection case produced the expected Foundry notification through its console error channel; the test asserts this sole diagnostic. The Node runner emitted only its `NO_COLOR` / `FORCE_COLOR` warning.
+
+## Assessment
+
+RV-01–RV-04 passed. The live E2E test covers explicit release of timed Item effects; owner-turn expiry is verified in the combat-hook unit test and remains the one runtime boundary not exercised through an Encounter in this change. The implemented UI and Item behavior match the reviewed proposal scope.
+
+Independent review gate: **PASS_WITH_NOTES**. No high-confidence functional or regression blocker was found. The reviewer noted the live Encounter expiry boundary above and a narrow race if an Item disappears after the dialog's final precheck but before effect application; in that case the user receives a German error after the roll.

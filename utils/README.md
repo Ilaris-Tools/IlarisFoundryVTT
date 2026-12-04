@@ -71,7 +71,7 @@ The script expects this format in your CHANGELOG.md:
 #### Breaking Change
 
 Import erforderlich: Ja
-Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzimport001]{Charakter-Import}
+Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzimport000001]{Charakter-Import}
 
 Bitte wie immer die Charaktere neu importieren...
 

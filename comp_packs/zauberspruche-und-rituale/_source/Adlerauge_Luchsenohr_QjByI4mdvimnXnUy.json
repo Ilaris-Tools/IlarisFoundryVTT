@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Hellsicht",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du schärfst deine Sinne auf magische Weise. Alle Proben auf Sinnenschärfe und Wachsamkeit sind um +4 erleichtert.",
+    "text": "Du schärfst deine Sinne auf magische Weise. Alle Proben auf Sinnenschärfe und Wachsamkeit sind um +4 erleichtert.\n\nAutomatisierung: Der Bonus auf Sinnenschärfe und Wachsamkeit wirkt automatisch. Die Modifikation Einzelsinn und ihre Einschränkung auf einen Sinn werden manuell verwaltet.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "Einzelsinn (–4, Wirkungsdauer 1 Stunde; nur ein Sinn ist betroffen.)",
@@ -16,7 +16,37 @@
     "kosten": "8 AsP",
     "erlernen": "Elf 8; Ach, Alch, Dru, Hex, Geo, Mag, Sch 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "roll",
+            "target": "talent",
+            "value": "4",
+            "comparisonValue": "",
+            "selector": {
+              "talent": ["Sinnenschärfe", "Wachsamkeit"]
+            },
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "+2",
+            "diminishedValue": "",
+            "diminishedMaechtigBonus": ""
+          }
+        ],
+        "avoidTest": {
+          "enabled": false,
+          "fertigkeit": "",
+          "talent": "",
+          "attribut": "",
+          "diminishedOnly": false,
+          "resistDifficulty": 12
+        }
+      }
+    ]
   },
   "effects": [],
   "folder": null,

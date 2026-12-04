@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Dämonisch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Ruft einen Dämon herbei (mehr zur Dämonenbeschwörung siehe S. 81), der in deiner unmittelbaren Nähe erscheint.",
+    "text": "Ruft einen Dämon herbei (mehr zur Dämonenbeschwörung siehe S. 81), der in deiner unmittelbaren Nähe erscheint.\n\nAutomatisierung: Eine Dämonen-Kreatur wird ausgewählt und als Token beschworen. Manuell: Beschwörungsvoraussetzungen, Beherrschung und Handlungen des Dämons.",
     "maechtig": "",
     "schwierigkeit": "nach Dämon",
     "modifikationen": "",
@@ -16,7 +16,27 @@
     "kosten": "nach Dämon",
     "erlernen": "Mag 14; Bor, Hex 16; Ach, Alch, Dru 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [],
+        "summonCreature": {
+          "enabled": true,
+          "kreaturentypen": ["daemon"],
+          "boundResourceCost": {
+            "enabled": false,
+            "resource": "gasp",
+            "amount": 0
+          },
+          "dominationChecks": {
+            "enabled": false
+          }
+        }
+      }
+    ]
   },
   "effects": [],
   "folder": null,

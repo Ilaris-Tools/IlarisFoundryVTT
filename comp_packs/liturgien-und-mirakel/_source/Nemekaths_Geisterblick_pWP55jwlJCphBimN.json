@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Tod",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du siehst unsichtbare Geister, Dämonen oder Elementarwesen.",
+    "text": "Du siehst unsichtbare Geister, Dämonen oder Elementarwesen.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Sicht auf unsichtbare Wesen und Hören, Sprechen oder Hilfe durch Mächtige Magie bleiben manuell.",
     "maechtig": "Du kannst die Geister hören/mit Geistern sprechen/Geister um Hilfe bitten (die sie normalerweise gewähren).",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Brn 16",
     "pw": 0,
-    "gruppe": 22
+    "gruppe": 22,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

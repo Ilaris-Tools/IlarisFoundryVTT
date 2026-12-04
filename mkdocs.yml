@@ -16,10 +16,17 @@ theme:
 
 nav:
     - FoundryVTT: index.md
+    - Pre-Effect-Beta – Einstieg: pre-effect-beta-guide.md
+    - Pre-Effect-Abdeckung: pre-effect-beta.md
+    - Pre-Effect-Tutorials: pre-effect-authoring-tutorials.md
     - Grundlagen: foundry-basics.md
     - FAQ: faq.md
     - Entwicklung:
           - ModelData und Migration: develop/modeldata-migration.md
+          - Pre-Effect-Lücken: develop/pre-effect-coverage-gaps.md
+          - Zauber- und Liturgie-Machbarkeit: develop/spell-liturgy-pre-effect-feasibility.md
           - Release: develop/release.md
           - E2E-Tests: develop/e2e-testing.md
           - Hooks: develop/hooks.md
+          - UI-Review Effect-Extension 2: develop/ui-review/index.md
+          - UI-Abnahmekriterien: develop/ui-review/acceptance-criteria.md

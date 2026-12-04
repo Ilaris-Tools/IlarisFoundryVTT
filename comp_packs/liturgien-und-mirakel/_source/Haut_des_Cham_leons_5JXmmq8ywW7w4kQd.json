@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Neubeginn",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Nach dem Willen Tsas ändern sich deine Haare, Gesichtszüge und Körperbau soweit, dass du nicht mehr als du selbst zu erkennen bist (Details sind Spielleiterentscheid). Du behältst dabei dein Geschlecht und bist immer noch demselben Kulturkreis zuzuordnen.",
+    "text": "Nach dem Willen Tsas ändern sich deine Haare, Gesichtszüge und Körperbau soweit, dass du nicht mehr als du selbst zu erkennen bist (Details sind Spielleiterentscheid). Du behältst dabei dein Geschlecht und bist immer noch demselben Kulturkreis zuzuordnen.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Änderung des Aussehens und Spielleiterdetails, Kulturkreis oder Geschlecht durch Mächtige Magie sowie Fremdverwandlung bleiben manuell.",
     "maechtig": "Für je zwei Stufen kannst du auch den Kulturkreis/das Geschlecht verändern.",
     "schwierigkeit": "12",
     "modifikationen": "Fremdverwandlung (–4, Einzelperson; verwandelt ein freiwilliges Ziel)",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Tsa 18",
     "pw": 0,
-    "gruppe": 51
+    "gruppe": 51,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

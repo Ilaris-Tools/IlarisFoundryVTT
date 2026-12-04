@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Vergessen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du stellst verlorene Erinnerungen wieder her oder nimmst deinem Ziel die Erinnerung an bestimmte Ereignisse, wenn ihm eine Konterprobe (KL, 20) misslingt. Du kannst Erinnerungen an maximal einen Zeitraum von einer Woche beeinflussen.",
+    "text": "Du stellst verlorene Erinnerungen wieder her oder nimmst deinem Ziel die Erinnerung an bestimmte Ereignisse, wenn ihm eine Konterprobe (KL, 20) misslingt. Du kannst Erinnerungen an maximal einen Zeitraum von einer Woche beeinflussen.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person. Manuell: Erinnerungsänderung bis eine Woche und KL-20-Konterprobe; Mächtige-Wirkung: Der Zeitraum beträgt maximal 1 Monat/Jahr/Jahrzehnt/unbegrenzt; Ende des Markers.",
     "maechtig": "Der Zeitraum beträgt maximal 1 Monat/Jahr/Jahrzehnt/unbegrenzt.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Bor 18",
     "pw": 0,
-    "gruppe": 23
+    "gruppe": 23,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

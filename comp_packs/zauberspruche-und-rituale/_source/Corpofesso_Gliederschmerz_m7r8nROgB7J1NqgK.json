@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Eigenschaften",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel erleidet eine plötzliche Muskelschwäche. Wenn es anstrengende Bewegungen unternimmt (Laufen, Kämpfen), erleidet es alle DH* Initiativephasen 1 Punkt Erschöpfung.",
+    "text": "Dein Ziel erleidet eine plötzliche Muskelschwäche. Wenn es anstrengende Bewegungen unternimmt (Laufen, Kämpfen), erleidet es alle DH* Initiativephasen 1 Punkt Erschöpfung.\n\nAutomatisierung: Berechtigte Encounter-Phasen werden gegen das aktuelle DH*-Intervall gezählt. Manuell: Außerhalb eines Encounters einen Kampf eröffnen; Anstrengung und Erschöpfung außerhalb des Encounters am Tisch beurteilen.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "2 Aktionen",
     "ziel": "Einzelwesen",
@@ -16,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Alch, Mag 16; Elf, Hex 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "changes": [],
+        "physicalExertion": {
+          "enabled": true,
+          "intervalSource": "system.abgeleitete.dh"
+        }
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Winter",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du bist immun gegen Eis- und Kälteschaden.",
+    "text": "Du bist immun gegen Eis- und Kälteschaden.\n\nAutomatisierung: Sichtbarer Marker bei dir für 8 Stunden. Manuell: Immunität gegen Eis- und Kälteschaden; Modifikationen: Erweiterter Schutz.",
     "maechtig": "",
     "schwierigkeit": "",
     "modifikationen": "Erweiterter Schutz (–4; der Schutz betrifft auch deine Ausrüstung.)",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Fir 12",
     "pw": 0,
-    "gruppe": 29
+    "gruppe": 29,
+    "preEffects": [
+      {
+        "baseDuration": 7680,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

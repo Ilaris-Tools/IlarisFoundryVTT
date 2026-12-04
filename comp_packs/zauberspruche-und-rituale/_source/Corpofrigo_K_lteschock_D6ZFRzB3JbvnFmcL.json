@@ -8,6 +8,9 @@
     "text": "Du entziehst deinem Opfer die Körperwärme, bis sich sein Körper mit Raureif überzieht. Seine GS sinkt auf die Hälfte und alle Athletik-Proben zur Bewegung sind um –4 erschwert.",
     "maechtig": "Die GS sinkt auf ein Viertel/Achtel/Sechzehntel/Zweiunddreißigstel und der Malus steigt um –2.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "1 Aktion",
     "ziel": "Einzelwesen",
@@ -16,7 +19,39 @@
     "kosten": "4 AsP",
     "erlernen": "Ach, Dru 12; Mag 16; Alch 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 8,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "operation": "multiply",
+            "phase": "prepare",
+            "target": "gs",
+            "value": "0.5",
+            "comparisonValue": "",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigFactor": "0.5",
+            "maechtigEvery": 1
+          },
+          {
+            "phase": "roll",
+            "target": "probe",
+            "value": "-4",
+            "comparisonValue": "",
+            "selector": {
+              "fertigkeit": ["Athletik"],
+              "situation": ["bewegung"]
+            },
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "-2"
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Vergessen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel verliert das Bedürfnis zu sprechen, solange du nicht sprichst, außer es gelingt ihm eine Konterprobe (Willenskraft, 20).",
+    "text": "Dein Ziel verliert das Bedürfnis zu sprechen, solange du nicht sprichst, außer es gelingt ihm eine Konterprobe (Willenskraft, 20).\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: Schweigen und Willenskraft-20-Konterprobe, solange du selbst nicht sprichst.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 KaP",
     "erlernen": "Brn 12",
     "pw": 0,
-    "gruppe": 23
+    "gruppe": 23,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

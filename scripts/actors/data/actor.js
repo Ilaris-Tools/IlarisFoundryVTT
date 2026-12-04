@@ -4,6 +4,14 @@ import {
     IlarisGameSettingNames,
     ConfigureGameSettingsCategories,
 } from '../../settings/configure-game-settings.model.js'
+import {
+    IlarisModifierPhase,
+    IlarisModifierTarget,
+} from '../../effects/utils/ilaris-modifier-constants.js'
+import {
+    resolveIlarisModifiers,
+    resolveIlarisMultipliers,
+} from '../../effects/utils/ilaris-modifier-resolver.js'
 import { sortByName, sortByGruppe } from '../../../utils/sort-functions.js'
 import {
     createHeldActorSystemDefaults,
@@ -145,6 +153,75 @@ export class IlarisActor extends Actor {
     prepareData() {
         console.log('prepareData')
         super.prepareData()
+        // Foundry prepares owned Items from source while preparing the Actor.
+        // Apply non-transferred Item changes before Held/Kreatur read equipment.
+        for (const item of this.items || []) item.applyIlarisItemEffects?.()
+        this._applyIlarisPrepareModifiers()
+    }
+
+    /**
+     * Apply explicit semantic preparation values immediately after Foundry has
+     * prepared native ActiveEffect changes. HeldActor/KreaturActor calculate
+     * their dependent values after `super.prepareData()`, so this boundary
+     * keeps the modifier transient and prevents attribute-derived cascades.
+     *
+     * @private
+     */
+    _applyIlarisPrepareModifiers() {
+        const gs = resolveIlarisModifiers({
+            actor: this,
+            phase: IlarisModifierPhase.Prepare,
+            target: IlarisModifierTarget.GS,
+        })
+        const mr = resolveIlarisModifiers({
+            actor: this,
+            phase: IlarisModifierPhase.Prepare,
+            target: IlarisModifierTarget.MR,
+        })
+        const armorProtection = resolveIlarisModifiers({
+            actor: this,
+            phase: IlarisModifierPhase.Prepare,
+            target: IlarisModifierTarget.RS,
+        })
+        const gsMultiplier = resolveIlarisMultipliers({
+            actor: this,
+            phase: IlarisModifierPhase.Prepare,
+            target: IlarisModifierTarget.GS,
+        })
+        const dhMultiplier = resolveIlarisMultipliers({
+            actor: this,
+            phase: IlarisModifierPhase.Prepare,
+            target: IlarisModifierTarget.DH,
+        })
+        this._ilarisPrepareModifierLedger = { gs, gsMultiplier, dhMultiplier, mr, armorProtection }
+
+        if (gs.value !== 0 && this.system?.abgeleitete) {
+            this.system.abgeleitete.gs = Number(this.system.abgeleitete.gs || 0) + gs.value
+        }
+        if (mr.value !== 0 && this.system?.abgeleitete) {
+            this.system.abgeleitete.mr = Number(this.system.abgeleitete.mr || 0) + mr.value
+        }
+    }
+
+    /** Apply GS factors after the concrete actor type has prepared its GS. */
+    _applyIlarisPreparedGsMultiplier() {
+        const factor = Number(this._ilarisPrepareModifierLedger?.gsMultiplier?.factor ?? 1)
+        if (!Number.isFinite(factor) || factor === 1) return
+
+        const gsContainer =
+            this.type === 'kreatur' ? this.system?.kampfwerte : this.system?.abgeleitete
+        if (!gsContainer) return
+        gsContainer.gs = Math.max(1, Number(gsContainer.gs || 0) * factor)
+    }
+
+    /** Apply DH* factors after type-specific preparation, including Held armor burden. */
+    _applyIlarisPreparedDhMultiplier() {
+        const factor = Number(this._ilarisPrepareModifierLedger?.dhMultiplier?.factor ?? 1)
+        const dh = Number(this.system?.abgeleitete?.dh)
+        if (!Number.isFinite(factor) || factor <= 0 || factor === 1 || !Number.isFinite(dh)) {
+            return
+        }
+        this.system.abgeleitete.dh = dh * factor
     }
     // Not used?
     // prepareEmbeddedEntities() {

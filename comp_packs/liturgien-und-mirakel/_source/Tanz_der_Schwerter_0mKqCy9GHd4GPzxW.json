@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Rausch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Kampfstil gleicht einem hypnotischen Tanz. Deine GS erhöht sich um +4 und alle AT und VT sind um +2 erleichtert.",
+    "text": "Dein Kampfstil gleicht einem hypnotischen Tanz. Deine GS erhöht sich um +4 und alle AT und VT sind um +2 erleichtert.\n\nAutomatisierung: GS +4 sowie AT/VT +2 mit Mächtige-Steigerung der GS werden angewendet. Manuell: Fliegender Tanz.",
     "maechtig": "Die GS steigt um weitere +2.",
     "schwierigkeit": "12",
     "modifikationen": "Fliegender Tanz (–8; du wirst nicht mehr zum Ziel von Passierschlägen.)",
@@ -16,7 +16,57 @@
     "kosten": "4 KaP",
     "erlernen": "Rah 18",
     "pw": 0,
-    "gruppe": 44
+    "gruppe": 44,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "prepare",
+            "target": "gs",
+            "value": "4",
+            "comparisonValue": "",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "+2",
+            "diminishedValue": "",
+            "diminishedMaechtigBonus": ""
+          },
+          {
+            "phase": "roll",
+            "target": "at",
+            "value": "2",
+            "comparisonValue": "",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": false,
+            "maechtigBonus": "",
+            "diminishedValue": "",
+            "diminishedMaechtigBonus": ""
+          },
+          {
+            "phase": "roll",
+            "target": "vt",
+            "value": "2",
+            "comparisonValue": "",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": false,
+            "maechtigBonus": "",
+            "diminishedValue": "",
+            "diminishedMaechtigBonus": ""
+          }
+        ],
+        "avoidTest": {
+          "enabled": false,
+          "fertigkeit": "",
+          "talent": "",
+          "attribut": "",
+          "diminishedOnly": false,
+          "resistDifficulty": 12
+        }
+      }
+    ]
   },
   "effects": [],
   "folder": null,

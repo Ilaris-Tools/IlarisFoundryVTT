@@ -20,8 +20,18 @@ Normal profane skill rolls SHALL pass the selected skill's stable embedded Item 
 
 #### Scenario: Dialog calculates PWT for talent skill roll
 
-- **WHEN** a profane skill dialog is opened with a valid skill Item ID and a talent is selected
+- **WHEN** a profane skill dialog is opened with a valid skill Item ID and an owned talent is selected
 - **THEN** the dialog SHALL use the current selected Item's `system.pwt`
+
+#### Scenario: An associated talent is selected but has not been purchased
+
+- **WHEN** a profane skill dialog is opened with a valid skill Item ID and an associated unowned talent is selected
+- **THEN** the dialog SHALL use the selected Item's `system.pw` and apply the context of the selected talent
+
+#### Scenario: An automated effect opens a profane skill check
+
+- **WHEN** a resistance, concentration, or summoning domination check resolves a profane skill on the rolling Actor
+- **THEN** the check SHALL pass the resolved skill's embedded Item ID to `FertigkeitDialog`
 
 #### Scenario: Non-profane dialog types retain their references
 

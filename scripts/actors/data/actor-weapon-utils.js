@@ -1,4 +1,53 @@
 import * as weaponUtils from './actor-weapon-utils.js'
+import { EigenschaftCache } from '../../waffe/properties/utils/eigenschaft-cache.js'
+
+export function isWeapon(item) {
+    return item?.type === 'nahkampfwaffe' || item?.type === 'fernkampfwaffe'
+}
+
+/** Equip the requested hand in one embedded update, including competing selections. */
+export async function equipWeaponInHand(actor, weapon, hand) {
+    const otherHand = hand === 'hauptwaffe' ? 'nebenwaffe' : 'hauptwaffe'
+    // Creatures don't prepare hero combat stats. Resolve the same wielding properties
+    // on the owned items, also covering heroes whose async preparation is in progress.
+    const cache = new EigenschaftCache()
+    const properties = (item) => Object.values(item.system.eigenschaften || {})
+    const relevantWeapons = actor.items.filter(
+        (item) => item.id === weapon.id || item.type === 'fernkampfwaffe',
+    )
+    await cache.load(relevantWeapons.flatMap(properties))
+    const usesBothHands = (item) =>
+        item.system.computed?.handsRequired === 2 ||
+        properties(item).some((property) => {
+            const definition = cache.getForProperty(property)?.system
+            return (
+                definition?.kategorie === 'wielding' && definition.wieldingRequirements?.hands === 2
+            )
+        })
+    const needsBoth = usesBothHands(weapon)
+    const updates = actor.items
+        .filter((item) => isWeapon(item) && item.id !== weapon.id)
+        .map((item) => {
+            const update = { _id: item.id, [`system.${hand}`]: false }
+            // Two-handed melee weapons may continue in the other hand with a penalty.
+            if (needsBoth || (item.type === 'fernkampfwaffe' && usesBothHands(item))) {
+                update[`system.${otherHand}`] = false
+            }
+            return update
+        })
+    updates.push({
+        _id: weapon.id,
+        [`system.${hand}`]: true,
+        [`system.${otherHand}`]: needsBoth,
+    })
+    // Keep explicit slot writes even when a simultaneous selection hasn't reached this client.
+    const [equipped] = await foundry.documents.modifyBatch([
+        { action: 'update', documentName: 'Item', parent: actor, updates, diff: false },
+    ])
+    if (!equipped?.some((item) => item.id === weapon.id)) {
+        throw new Error('Weapon hand selection was cancelled.')
+    }
+}
 
 export function usesSingleWeapon(hauptWaffe, nebenWaffe, type = 'nahkampfwaffe') {
     let hauptWaffeSelected = false
@@ -237,10 +286,12 @@ export function manoverAusgleich(
     overcomplicated = true,
 ) {
     if (hauptWaffe) {
+        hauptWaffe.system.manoverausgleich ??= { value: 0, overcomplicated: true }
         hauptWaffe.system.manoverausgleich.value += ausgleich
         hauptWaffe.system.manoverausgleich.overcomplicated = overcomplicated
     }
     if (nebenWaffe && hauptWaffe.id != nebenWaffe.id) {
+        nebenWaffe.system.manoverausgleich ??= { value: 0, overcomplicated: true }
         nebenWaffe.system.manoverausgleich.value += ausgleich
         nebenWaffe.system.manoverausgleich.overcomplicated = overcomplicated
     }

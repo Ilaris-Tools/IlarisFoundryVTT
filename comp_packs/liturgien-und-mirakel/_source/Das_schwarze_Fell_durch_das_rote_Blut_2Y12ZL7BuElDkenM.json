@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Guter Kampf",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein vergossenes Blut legt sich wie eine schützende Haut um deinen Körper. Dein RS steigt um 1 und für je zwei insgesamt erlittene Wunden steigt der RS um einen weiteren Punkt.",
+    "text": "Dein vergossenes Blut legt sich wie eine schützende Haut um deinen Körper. Dein RS steigt um 1 und für je zwei insgesamt erlittene Wunden steigt der RS um einen weiteren Punkt.\n\nAutomatisierung: +1 RS und +1 RS je zwei Mächtige-Stufen; sichtbarer Marker bei dir für 1 Stunde. Manuell: zusätzlicher RS je zwei erlittene Wunden.",
     "maechtig": "Je zwei Stufen erhöhen den RS um +1. Dieser Bonus ist unabhängig von den erlittenen Wunden.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,28 @@
     "kosten": "8 KaP",
     "erlernen": "Kor 14",
     "pw": 0,
-    "gruppe": 54
+    "gruppe": 54,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "prepare",
+            "target": "rs",
+            "value": "1",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "+1",
+            "maechtigEvery": 2
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Ordnung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Alle Zuhörer im Radius von 16 Schritt halten sich an die Wahrheit, Versuche zu Lügen sind um –4 erschwert.",
+    "text": "Alle Zuhörer im Radius von 16 Schritt halten sich an die Wahrheit, Versuche zu Lügen sind um –4 erschwert.\n\nAutomatisierung: Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Wahrheitsgebot und −4 auf Lügenproben (weitere −2 je Mächtige-Stufe) für Zuhörer.",
     "maechtig": "Der Malus steigt um –2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,29 @@
     "kosten": "16 KaP",
     "erlernen": "Pra 16",
     "pw": 0,
-    "gruppe": 42
+    "gruppe": 42,
+    "zone": {
+      "shape": "circle",
+      "distance": 16,
+      "placement": {
+        "anchor": "free",
+        "range": 0,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 960,
+        "originalValue": 960
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

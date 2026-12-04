@@ -7,8 +7,26 @@ import {
     callIlarisHookAllWithGlobalMirror,
     callIlarisHookWithGlobalMirror,
 } from '../hooks/global_combat_hooks.js'
+import {
+    getArmedAttackContext,
+    getArmedDamageFormula,
+    resolveArmedAttack,
+} from '../../effects/pre-effects/armed-combat-effects.js'
+import {
+    getWeaponDamageType,
+    getWeaponEnchantmentCombatContext,
+} from '../../effects/pre-effects/weapon-enchantments.js'
+import { applyPreEffects, toArray } from '../../effects/pre-effects/pre-effects-processor.js'
+import { dispatchBallisticDefenseOutcome } from '../ballistic-spell-resolution.js'
+import {
+    dispatchArmedDefenseOutcome,
+    registerArmedAttackResolution,
+} from '../armed-defense-resolution.js'
 
 export class AngriffDialog extends CombatDialog {
+    getIlarisAttackType() {
+        return 'melee'
+    }
     /** @override */
     static DEFAULT_OPTIONS = {
         ...super.DEFAULT_OPTIONS,
@@ -43,7 +61,10 @@ export class AngriffDialog extends CombatDialog {
         this.isDefenseMode = options.isDefenseMode || false
         this.attackingActor = options.attackingActor || null
         this.attackRoll = options.attackRoll || null
+        this.attackMessageId = options.attackMessageId || ''
+        this.lastDefenseMessageId = ''
         this.isHumanoid = false
+        this.banishmentAgainstSummoned = false
 
         // Get fumble threshold from computed combat mechanics (calculated by eigenschaft system)
         if (this.item.system.computed?.combatMechanics?.fumbleThreshold) {
@@ -66,6 +87,7 @@ export class AngriffDialog extends CombatDialog {
         return {
             ...context,
             isHumanoid: this.isHumanoid,
+            banishmentAgainstSummoned: this.banishmentAgainstSummoned,
             lcht_choice: CONFIG.ILARIS.lcht_choice,
             isDefenseMode: this.isDefenseMode,
             attackingActor: this.attackingActor,
@@ -163,8 +185,17 @@ export class AngriffDialog extends CombatDialog {
      * Creates attack roll summary
      */
     getAttackSummaryContext(baseAT, statusMods, nahkampfMods, diceFormula) {
+        const ilaris = this.getIlarisModifierResult('at')
+        const weaponEnchantment = getWeaponEnchantmentCombatContext(this.item, {
+            banishmentAgainstSummoned: this.banishmentAgainstSummoned,
+        })
         const maneuverMod = this.mod_at || 0
-        const totalMod = maneuverMod + statusMods + nahkampfMods
+        const totalMod =
+            maneuverMod +
+            statusMods +
+            nahkampfMods +
+            ilaris.value +
+            weaponEnchantment.banishmentBonus
         const finalAT = baseAT + totalMod
         const formattedDice = formatDiceFormula(diceFormula)
         const finalFormula =
@@ -187,10 +218,16 @@ export class AngriffDialog extends CombatDialog {
                 },
                 this._buildSignedModifierData(statusMods, 'Status (Wunden/Furcht)'),
                 this._buildSignedModifierData(nahkampfMods, 'Token Status'),
+                this._buildSignedModifierData(
+                    weaponEnchantment.banishmentBonus,
+                    'Bannschwert: Bannung beschworener Wesenheit',
+                ),
+                ...this.getIlarisModifierRows(ilaris),
             ].filter((row) => row),
             sections: maneuverSection ? [maneuverSection] : [],
             totalRow: this._buildTotalModifierData(totalMod),
             showDivider: Boolean(maneuverSection || totalMod),
+            suppression: this.getIlarisSuppressionContext(ilaris),
         }
     }
 
@@ -198,9 +235,10 @@ export class AngriffDialog extends CombatDialog {
      * Creates defense roll summary
      */
     getDefenseSummaryContext(baseVT, statusMods, nahkampfMods, diceFormula) {
+        const ilaris = this.getIlarisModifierResult('vt')
         const vtStatusMods = this.vt_abzuege_mod || 0
         const maneuverMod = this.mod_vt || 0
-        const totalMod = maneuverMod + vtStatusMods + nahkampfMods
+        const totalMod = maneuverMod + vtStatusMods + nahkampfMods + ilaris.value
         const finalVT = baseVT + totalMod
         const formattedDice = formatDiceFormula(diceFormula)
         const finalFormula =
@@ -222,10 +260,12 @@ export class AngriffDialog extends CombatDialog {
                 },
                 this._buildSignedModifierData(vtStatusMods, 'Status (Wunden/Furcht)'),
                 this._buildSignedModifierData(nahkampfMods, 'Token Status'),
+                ...this.getIlarisModifierRows(ilaris),
             ].filter((row) => row),
             sections: maneuverSection ? [maneuverSection] : [],
             totalRow: this._buildTotalModifierData(totalMod),
             showDivider: Boolean(maneuverSection || totalMod),
+            suppression: this.getIlarisSuppressionContext(ilaris),
         }
     }
 
@@ -233,15 +273,25 @@ export class AngriffDialog extends CombatDialog {
      * Creates damage roll summary
      */
     getDamageSummaryContext() {
+        const ilaris = this.getIlarisModifierResult('damage')
         const baseDamage = this.getBaseDamageFormula()
         const maneuverMod = this.mod_dm || 0
         const hasDamageFormula = Boolean(baseDamage)
         let finalFormula = 'Kein Schadenwert'
-        if (hasDamageFormula && maneuverMod === 0) {
+        if (
+            hasDamageFormula &&
+            maneuverMod === 0 &&
+            ilaris.value === 0 &&
+            !ilaris.diceFormulas.length
+        ) {
             finalFormula = baseDamage
         } else if (hasDamageFormula) {
-            const sign = maneuverMod > 0 ? '+' : ''
-            finalFormula = `${baseDamage} ${sign}${maneuverMod}`
+            finalFormula = this.appendIlarisDamageFormula(
+                maneuverMod
+                    ? `${baseDamage} ${maneuverMod > 0 ? '+' : ''}${maneuverMod}`
+                    : baseDamage,
+                ilaris,
+            )
         }
 
         const canClick = hasDamageFormula && !(this.isDefenseMode && !this.riposte)
@@ -271,9 +321,11 @@ export class AngriffDialog extends CombatDialog {
                     value: hasDamageFormula ? `${baseDamage}` : 'Nicht gesetzt',
                     cssClass: 'modifier-item base-value',
                 },
+                ...this.getIlarisModifierRows(ilaris),
             ],
             sections: modifierSection ? [modifierSection] : [],
             showDivider: Boolean(modifierSection),
+            suppression: this.getIlarisSuppressionContext(ilaris),
         }
     }
 
@@ -288,7 +340,11 @@ export class AngriffDialog extends CombatDialog {
         }
 
         const damageMod = signed(this.mod_dm)
-        return damageMod ? `${baseDamage} ${damageMod}` : baseDamage
+        const formula = this.appendIlarisDamageFormula(
+            damageMod ? `${baseDamage} ${damageMod}` : baseDamage,
+        )
+        const armedDamage = this.armedDamageFormula || ''
+        return armedDamage ? `${formula} + ${armedDamage}` : formula
     }
 
     /* -------------------------------------------- */
@@ -297,17 +353,27 @@ export class AngriffDialog extends CombatDialog {
 
     async _angreifenKlick() {
         if (callIlarisHookWithGlobalMirror('Ilaris.preAngriff', this) === false) return
+        this.startArmedAttackResolution()
         let diceFormula = this.getDiceFormula()
         await this.manoeverAuswaehlen()
         await this.updateManoeverMods()
         this.updateStatusMods()
         super.eigenschaftenText()
+        this.armedAttackContext = getArmedAttackContext(this.actor, 'melee', this.item.id)
+        const ilaris = this.getIlarisModifierResult('at', this.armedAttackContext)
+        const weaponEnchantment = getWeaponEnchantmentCombatContext(this.item, {
+            banishmentAgainstSummoned: this.banishmentAgainstSummoned,
+        })
+        this.text_at = `${this.text_at}${this.getIlarisModifierText(ilaris)}\n`
+        if (weaponEnchantment.banishmentBonus)
+            this.text_at += `Bannschwert: +${weaponEnchantment.banishmentBonus}\n`
 
         let label = `Attacke (${this.item.name})`
         let formula = `${diceFormula} ${signed(this.item.system.at)} \
             ${signed(this.at_abzuege_mod)} \
             ${signed(this.item.actor.system.modifikatoren.nahkampfmod)} \
-            ${signed(this.mod_at)}`
+            ${signed(this.mod_at)} \
+            ${signed(ilaris.value)} ${signed(weaponEnchantment.banishmentBonus)}`
 
         // Use the new evaluation function
         const rollResult = await evaluate_roll_with_crit(
@@ -319,6 +385,25 @@ export class AngriffDialog extends CombatDialog {
             true, // crit_eval
         )
         this.attackType = 'melee'
+        rollResult.ilarisManeuverPreEffects = this._selectedManeuverPreEffects()
+        if (this.selectedActors?.length)
+            rollResult.ilarisArmedAttackResolution = registerArmedAttackResolution({
+                resolutionId: this.armedAttackResolutionId,
+                actor: this.actor,
+                context: this.armedAttackContext,
+                dialogId: this.dialogId,
+            })
+        rollResult.ilarisWeaponEnchantmentContext = weaponEnchantment
+        rollResult.ilarisAttackDialogId = this.dialogId
+        if (!this.selectedActors?.length) {
+            this.armedDamageFormula = await resolveArmedAttack(
+                this.actor,
+                this.armedAttackContext,
+                {
+                    confirmedHit: rollResult.success,
+                },
+            )
+        }
         super._updateSchipsStern()
         this.updateModifierDisplay()
         await this.handleTargetSelection(rollResult, 'melee')
@@ -332,9 +417,13 @@ export class AngriffDialog extends CombatDialog {
         this.updateStatusMods()
         let label = `Verteidigung (${this.item.name})`
         let diceFormula = this.getDiceFormula()
+        const ilaris = this.getIlarisModifierResult('vt')
+        this.text_vt = `${this.text_vt}${this.getIlarisModifierText(ilaris)}\n`
         let formula = `${diceFormula} ${signed(this.item.system.vt)} ${signed(
             this.vt_abzuege_mod,
-        )} ${signed(this.item.actor.system.modifikatoren.verteidigungmod)} ${signed(this.mod_vt)}`
+        )} ${signed(this.item.actor.system.modifikatoren.verteidigungmod)} ${signed(this.mod_vt)} ${signed(
+            ilaris.value,
+        )}`
 
         // Use the new evaluation function
         const rollResult = await evaluate_roll_with_crit(
@@ -364,17 +453,46 @@ export class AngriffDialog extends CombatDialog {
                 rollResult.templatePath,
                 templateData,
             )
-            await rollResult.roll.toMessage({
+            const defenseMessage = await rollResult.roll.toMessage({
                 speaker: this.speaker,
                 flavor: html_roll,
                 blind: true,
-                whisper: [game.user.id],
+                whisper: Array.from(
+                    new Set([
+                        game.user.id,
+                        ...game.users
+                            .filter((user) => user.active && user.isGM)
+                            .map((user) => user.id),
+                    ]),
+                ),
+                ...(this.attackMessageId
+                    ? {
+                          flags: {
+                              Ilaris: {
+                                  defenseResolution: {
+                                      attackMessageId: this.attackMessageId,
+                                      actorUuid: this.actor.uuid,
+                                      itemUuid: this.item.uuid,
+                                      selectedManeuvers: this._selectedManeuverPreEffects().map(
+                                          (maneuver) => ({
+                                              uuid: maneuver.uuid,
+                                              inputValue: maneuver.inputValue,
+                                          }),
+                                      ),
+                                  },
+                              },
+                          },
+                      }
+                    : {}),
             })
+            this.lastDefenseMessageId = defenseMessage.id
 
             // Store the defense roll result
             this.lastDefenseRoll = {
                 roll: rollResult.roll,
                 success: rollResult.success,
+                crit: rollResult.crit,
+                fumble: rollResult.fumble,
                 is16OrHigher: rollResult.is16OrHigher,
                 templateData: rollResult.templateData,
                 actor: this.actor,
@@ -453,6 +571,9 @@ export class AngriffDialog extends CombatDialog {
 
         // Add the reason for the result
         resultText += `<div style="font-style: italic; margin-top: 5px;">${reason}</div>`
+        const aimedHitZone = this.attackRoll?.ilarisBallisticSpell?.hitZone?.label
+        if (aimedHitZone)
+            resultText += `<div style="margin-top: 5px;">Trefferzone: ${aimedHitZone}</div>`
 
         // Add any special conditions that occurred
         const rollMessages = [
@@ -486,11 +607,94 @@ export class AngriffDialog extends CombatDialog {
             style: CONST.CHAT_MESSAGE_STYLES.OTHER,
         })
 
+        if (this.attackRoll?.ilarisBallisticSpell) {
+            await dispatchBallisticDefenseOutcome({
+                ...this.attackRoll.ilarisBallisticSpell,
+                defended: defenderWins,
+            })
+        }
+
         // Clean up the stored rolls
+        await dispatchArmedDefenseOutcome({
+            ...this.attackRoll?.ilarisArmedAttackResolution,
+            defended: defenderWins,
+        })
+        const outcomeRoll = defenderWins ? this.lastDefenseRoll : this.attackRoll
+        await this._dispatchManeuverPreEffects(
+            defenderWins
+                ? this._selectedManeuverPreEffects()
+                : this.attackRoll?.ilarisManeuverPreEffects,
+            defenderWins ? 'onSuccessfulDefense' : 'onConfirmedHit',
+            defenderWins ? this.attackingActor : this.lastDefenseRoll.actor,
+            defenderWins ? this.lastDefenseRoll.actor : this.attackingActor,
+            { ...outcomeRoll, success: true },
+        )
         this.lastDefenseRoll = null
         this.attackRoll = null
         super._updateSchipsStern()
         this.updateModifierDisplay()
+    }
+
+    _selectedManeuverPreEffects() {
+        return (this.item.manoever || [])
+            .filter((maneuver) => Boolean(maneuver.inputValue?.value))
+            .map((maneuver) => ({
+                id: maneuver.id,
+                name: maneuver.name,
+                uuid: maneuver.uuid || `Item.${maneuver.id}`,
+                applicationId: foundry.utils.randomID(),
+                system: { preEffects: toArray(maneuver.system?.preEffects) },
+                inputValue: maneuver.inputValue,
+            }))
+            .filter((maneuver) => maneuver.system.preEffects.length)
+    }
+
+    async _dispatchManeuverPreEffects(
+        maneuvers,
+        activation,
+        targetActor,
+        sourceActor,
+        triggeringRollResult,
+    ) {
+        for (const maneuver of maneuvers || []) {
+            const preEffects = maneuver.system.preEffects.filter(
+                (effect) => effect.activation === activation,
+            )
+            if (!preEffects.length) continue
+            if (
+                activation === 'onSuccessfulDefense' &&
+                !game.user.isGM &&
+                !targetActor?.canUserModify?.(game.user, 'update')
+            ) {
+                if (!this.lastDefenseMessageId) continue
+                game.socket.emit('system.Ilaris', {
+                    type: 'applyManeuverDefenseEffect',
+                    data: { defenseMessageId: this.lastDefenseMessageId },
+                })
+                continue
+            }
+            await applyPreEffects(
+                triggeringRollResult ?? { success: true },
+                {
+                    item: maneuver,
+                    actor: sourceActor,
+                    speaker: ChatMessage.getSpeaker({ actor: sourceActor }),
+                    selectedActors: [{ actorId: targetActor.id }],
+                },
+                {
+                    selector:
+                        maneuver.inputValue?.field === 'SELECTOR' ? maneuver.inputValue.value : '',
+                    inputValue: maneuver.inputValue?.value,
+                },
+                {
+                    sourceItem: maneuver,
+                    sourceActor,
+                    sourceType: 'maneuver',
+                    preEffects,
+                    applicationId: maneuver.applicationId,
+                },
+            )
+        }
     }
 
     async _schadenKlick() {
@@ -556,6 +760,8 @@ export class AngriffDialog extends CombatDialog {
 
         this.isHumanoid =
             this.element.querySelector(`#isHumanoid-${this.dialogId}`)?.checked || false // isHumanoid
+        this.banishmentAgainstSummoned =
+            this.element.querySelector(`#banishment-${this.dialogId}`)?.checked || false
         manoever.lcht.selected = this.element.querySelector(`#lcht-${this.dialogId}`)?.value || '0' // Lichtverhältnisse
 
         await super.manoeverAuswaehlen()
@@ -575,7 +781,7 @@ export class AngriffDialog extends CombatDialog {
         let nodmg = { name: '', value: false }
         let trefferzone = 0
         let schaden = this.item.getTp()
-        let damageType = 'NORMAL'
+        let damageType = getWeaponDamageType(this.item)
         let trueDamage = false
 
         // Collect all modifications from all maneuvers
@@ -589,6 +795,10 @@ export class AngriffDialog extends CombatDialog {
                     check = dynamicManoever.inputValue.value
                 } else if (dynamicManoever.inputValue.field == 'NUMBER') {
                     number = dynamicManoever.inputValue.value
+                } else if (dynamicManoever.inputValue.field == 'SELECTOR') {
+                    // A selector activates ordinary modifications once; its raw
+                    // value remains on inputValue for outcome pre-effects.
+                    number = 1
                 } else {
                     trefferZoneInput = dynamicManoever.inputValue.value
                 }

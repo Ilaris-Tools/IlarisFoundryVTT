@@ -1,6 +1,6 @@
 <footer class="ilaris-settings-footer">
     <button type="button" data-action="resetSettings">
-        <i class="fas fa-undo"></i> Zurücksetzen
+        <i class="fas fa-undo"></i> {{#if isGM}}Alle Ilaris-Einstellungen zurücksetzen{{else}}Meine Ilaris-Einstellungen zurücksetzen{{/if}}
     </button>
     <button type="button" data-action="saveSettings">
         <i class="far fa-save"></i> Einstellungen Speichern

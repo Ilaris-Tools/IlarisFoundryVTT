@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Licht",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du rufst einen Greifen (S. 101) herbei, der dir zur Seite steht. Was der Greif zu tun bereit ist und wie lange er bis zum Eintreffen benötigt, ist Spielleiterentscheid.",
+    "text": "Du rufst einen Greifen (S. 101) herbei, der dir zur Seite steht. Was der Greif zu tun bereit ist und wie lange er bis zum Eintreffen benötigt, ist Spielleiterentscheid.\n\nAutomatisierung: Ein Greif-Token wird auf der Szene erstellt. Ankunftszeit, Verhalten und spätere Entfernung entscheidet die Spielleitung manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,23 @@
     "kosten": "32 KaP",
     "erlernen": "Pra 18",
     "pw": 0,
-    "gruppe": 40
+    "gruppe": 40,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [],
+        "summonCreature": {
+          "enabled": true,
+          "kreaturentypen": ["mythen"],
+          "sourceUuid": "Compendium.Ilaris.kreaturen.Actor.qjDPX0s6t7mHxpzB",
+          "overrides": [],
+          "boundResourceCost": { "enabled": false, "resource": "gkap", "amount": 0 },
+          "dominationChecks": { "enabled": false }
+        }
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Rausch, Wissen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du prägst dir die während der Wirkungsdauer erfahrenen Sinneseindrücke für immer ein.\nProbenschwierigkeit:12",
+    "text": "Du prägst dir die während der Wirkungsdauer erfahrenen Sinneseindrücke für immer ein.\nProbenschwierigkeit:12\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Dauerhaftes Einprägen der Sinneseindrücke während der Wirkungsdauer bleibt manuell.",
     "maechtig": "",
     "schwierigkeit": "",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "4 KaP",
     "erlernen": "Nan, Rah 14",
     "pw": 0,
-    "gruppe": 31
+    "gruppe": 31,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

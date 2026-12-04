@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Hellsicht, Geister der Stärkung, Geister rufen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die Geister helfen dir auf dem Weg zu den nächsten Weidegründen. Entsprechende Überleben-Proben sind um +4 erleichtert.",
+    "text": "Die Geister helfen dir auf dem Weg zu den nächsten Weidegründen. Entsprechende Überleben-Proben sind um +4 erleichtert.\n\nAutomatisierung: Die passenden Überleben-Proben sind manuell um +4, je Stufe Mächtige Magie um weitere +2 zu erleichtern; welche Proben und Weidegründe passen, entscheidet die Spielleitung.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 AsP",
     "erlernen": "Smn 12",
     "pw": 0,
-    "gruppe": 5
+    "gruppe": 5,
+    "preEffects": [
+      {
+        "baseDuration": 23040,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

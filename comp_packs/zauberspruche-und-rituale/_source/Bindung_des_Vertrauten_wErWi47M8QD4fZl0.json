@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Kraft, Verständigung, Vertrautenmagie",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du stellst eine enge magische Bindung zu deinem Vertrautentier her. Das Tier kann andere Vertrautenzauber wirken, versteht deine Muttersprache und kann sich mit dir auf telepathischem Wege unterhalten.",
+    "text": "Du stellst eine enge magische Bindung zu deinem Vertrautentier her. Das Tier kann andere Vertrautenzauber wirken, versteht deine Muttersprache und kann sich mit dir auf telepathischem Wege unterhalten.\n\nAutomatisierung: Sichtbarer Marker auf dem Vertrautentier. Manuell: Vertrautenzauber, Sprachverständnis und Telepathie des Tieres; Ende des Markers.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "16 AsP",
     "erlernen": "Hex 4, Geo 8",
     "pw": 0,
-    "gruppe": 17
+    "gruppe": 17,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

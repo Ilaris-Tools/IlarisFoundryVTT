@@ -6,7 +6,7 @@
   "system": {
     "fertigkeiten": "Gaben des Odun, Gaben des Blutgeists",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Zauber dämpft alle Geräusche in einer Kugel mit 2 Schritt Radius. Entsprechende Wahrnehmungs-Proben sind um –4 erschwert.",
+    "text": "Der Zauber dämpft alle Geräusche in einer Kugel mit 2 Schritt Radius. Entsprechende Wahrnehmungs-Proben sind um –4 erschwert.\n\nAutomatisierung: Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: vertikale Ausdehnung der Kugel, Geräuschdämpfung und −4 auf passende Wahrnehmungsproben (weitere −2 je Mächtige-Stufe) sowie Begleiter und Fremdbegleiter.",
     "maechtig": "Der Malus steigt um –2.",
     "schwierigkeit": "12",
     "modifikationen": "Begleiter (–4; die Kugel bewegt sich mit dir.)\nFremdbegleiter (–8; die Kugel bewegt sich mit einem Einzelwesen.)",
@@ -17,7 +17,40 @@
     "kosten": "4 AsP",
     "erlernen": "Elf 8; Sch 12; Geo, Srl 14; Dru, Hex, Mag 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ],
+    "zone": {
+      "shape": "circle",
+      "distance": 2,
+      "placement": {
+        "anchor": "free",
+        "range": 2,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 64,
+        "originalValue": 64
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

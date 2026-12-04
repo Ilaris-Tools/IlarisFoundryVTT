@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Dämonisch, Eigenschaften, Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du raubst deinem Ziel einen Sinn deiner Wahl und lieferst es völlig seinen inneren Ängsten aus. Es erleidet einen Furcht-Effekt Stufe 1. Nach Meisterentscheid sind auch langfristige Nachwirkungen möglich.",
+    "text": "Du raubst deinem Ziel einen Sinn deiner Wahl und lieferst es völlig seinen inneren Ängsten aus. Es erleidet einen Furcht-Effekt Stufe 1. Nach Meisterentscheid sind auch langfristige Nachwirkungen möglich.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Sinnesverlust, Furcht-Effekt Stufe 1 und mögliche langfristige Nachwirkungen; Mächtige-Wirkung: Du raubst deinem Opfer einen weiteren Sinn und der Furcht-Effekt steigt um eine Stufe.",
     "maechtig": "Du raubst deinem Opfer einen weiteren Sinn und der Furcht-Effekt steigt um eine Stufe.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "1 Aktion",
     "ziel": "Einzelperson",
@@ -16,7 +19,18 @@
     "kosten": "16 AsP",
     "erlernen": "Bor 12; Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

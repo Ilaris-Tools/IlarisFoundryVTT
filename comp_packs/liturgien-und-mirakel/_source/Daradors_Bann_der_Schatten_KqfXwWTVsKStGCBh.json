@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Licht",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Im Radius von 8 Schritt werden sämtliche Schatten, Dunkelheit und entsprechende Zauber aufgehoben. Wesenheiten mit dem Nachteil Lichtscheu erleiden einen Furcht-Effekt der Stufe 2, wenn ihre Beschwörungsschwierigkeit maximal 20 beträgt (beschworene Wesen) oder ihnen eine Konterprobe (MU, 16) misslingt (natürliche Wesen).",
+    "text": "Im Radius von 8 Schritt werden sämtliche Schatten, Dunkelheit und entsprechende Zauber aufgehoben. Wesenheiten mit dem Nachteil Lichtscheu erleiden einen Furcht-Effekt der Stufe 2, wenn ihre Beschwörungsschwierigkeit maximal 20 beträgt (beschworene Wesen) oder ihnen eine Konterprobe (MU, 16) misslingt (natürliche Wesen).\n\nAutomatisierung: Feste Zone mit 8 Schritt Radius für 4 Minuten. Manuell: Dunkelheit und entsprechende Zauber aufheben; Lichtscheu, Beschwörungsschwierigkeit, Konterprobe MU 16 und Furcht-Effekt Stufe 2 prüfen; Mächtige Liturgie erhöht die zulässige Beschwörungsschwierigkeit.",
     "maechtig": "Erhöht die maximale Beschwörungsschwierigkeit um 4.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,16 @@
     "kosten": "8 KaP",
     "erlernen": "Pra 12",
     "pw": 0,
-    "gruppe": 40
+    "gruppe": 40,
+    "zone": {
+      "shape": "circle",
+      "distance": 8,
+      "placement": { "anchor": "free", "range": 0, "pivot": "center" },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": { "remaining": 64, "originalValue": 64 },
+      "trigger": { "triggerOnCreate": false, "onEnter": false }
+    }
   },
   "effects": [],
   "folder": null,
