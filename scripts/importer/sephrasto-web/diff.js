@@ -72,12 +72,17 @@ export function neededRuleSets(manifest) {
 export function diffRuleSets(manifest, registry = {}) {
     return neededRuleSets(manifest).map((ruleSet) => {
         const known = registryEntry(registry, ruleSet.key)
+        const sameVersion = (known?.version ?? 0) === (ruleSet.version ?? 0)
         let status = RULE_STATUS.AKTUELL
-        if (!known) status = RULE_STATUS.NEU
+        // An entry without a version only keeps the name of an import that failed.
+        if (!known || (!ruleSet.basis && (known.version ?? null) === null)) {
+            status = RULE_STATUS.NEU
+        }
         // The world keeps one set of compendiums per rule set. A group that is
-        // behind must not take them back to its older version.
+        // behind must not take them back to its older version, not even to
+        // repair them: that is left to a group that has the newer version.
         else if ((known.version ?? 0) < (ruleSet.version ?? 0)) status = RULE_STATUS.VERSION
-        else if (known.unvollstaendig) status = RULE_STATUS.UNVOLLSTAENDIG
+        else if (known.unvollstaendig && sameVersion) status = RULE_STATUS.UNVOLLSTAENDIG
         return { ...ruleSet, status, alteVersion: known?.version ?? null }
     })
 }

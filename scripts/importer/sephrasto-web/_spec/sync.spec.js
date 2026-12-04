@@ -124,8 +124,10 @@ describe('group import', () => {
         const lastSetting = world.events
             .map((event) => event.startsWith('setting:'))
             .lastIndexOf(true)
-        expect(world.events[0]).toBe('regelwerk:Krokodil.xml')
-        expect(lastSetting).toBeGreaterThan(0)
+        const ruleImportAt = world.events.indexOf('regelwerk:Krokodil.xml')
+        // Before the import only the name of the rule set is kept.
+        expect(world.events.slice(0, ruleImportAt)).toEqual(['setting:sephrastoRegelwerke'])
+        expect(lastSetting).toBeGreaterThan(ruleImportAt)
         expect(lastSetting).toBeLessThan(firstActor)
     })
 
@@ -1172,7 +1174,7 @@ describe('rule sets of a group', () => {
         expect(world.fetchedUrls()).toContain(DATABASE_URL)
     })
 
-    it('does not record a rule set whose compendium could not be created', async () => {
+    it('records only the name of a rule set whose compendium could not be created', async () => {
         ruleImport.mockResolvedValueOnce(
             importResult({
                 results: {
@@ -1187,7 +1189,14 @@ describe('rule sets of a group', () => {
 
         const { summary } = await importGroup()
 
-        expect(registryEntry()).toBeUndefined()
+        // No version: the rule set counts as missing. The name is kept, so
+        // the next attempt writes into the same compendiums.
+        expect(registryEntry()).toEqual({
+            version: null,
+            name: 'Krokodil',
+            packIds: {},
+            unvollstaendig: true,
+        })
         expect(summary.ausstehend).toContain('Test')
         expect(summary.erstellt).toEqual(['Alrik'])
         expect(summary.regelwerke).toEqual([{ name: 'Krokodil (Version 3)', status: 'fehler' }])
@@ -1284,6 +1293,61 @@ describe('rule sets of a group', () => {
         expect(registryEntry().version).toBe(5)
     })
 
+    it('does not go back to an older version to repair an incomplete rule set', async () => {
+        const { folder } = await importGroup()
+        world.settingValues.sephrastoRegelwerke[IDS.krokodilRef].version = 5
+        world.packMap.delete('world.krokodil-vorteile')
+
+        const plan = await prepareGroupUpdate(folder, { force: true })
+        await applyGroupPlan(plan, { selectedKeys: [] })
+
+        expect(plan.ruleSets.find((rule) => rule.ref === IDS.krokodilRef).status).toBe('aktuell')
+        expect(ruleImport).toHaveBeenCalledTimes(1)
+        expect(registryEntry().version).toBe(5)
+    })
+
+    it('imports a rule set under the same name again after its first import failed', async () => {
+        ruleImport.mockImplementationOnce(async () => {
+            world.packMap.set('world.krokodil-vorteile', createPack('world.krokodil-vorteile'))
+            return importResult({
+                results: {
+                    updated: [],
+                    created: [],
+                    deleted: [],
+                    kept: [],
+                    errors: [{ type: 'pack', name: 'Talente', error: 'nicht erlaubt' }],
+                },
+            })
+        })
+
+        const { folder } = await importGroup()
+        const plan = await prepareGroupUpdate(folder)
+        const summary = await applyGroupPlan(plan, { selectedKeys: [IDS.test] })
+
+        expect(plan.ruleSets.find((rule) => rule.ref === IDS.krokodilRef).status).toBe('neu')
+        expect(ruleImport.mock.calls[1][0].name).toBe('Krokodil.xml')
+        expect(registryEntry()).toEqual({
+            version: 3,
+            name: 'Krokodil',
+            packIds: KROKODIL_PACK_IDS,
+        })
+        expect(summary.regelwerke).toEqual([{ name: 'Krokodil (Version 3)', status: 'importiert' }])
+        expect(summary.erstellt).toEqual(['Test'])
+    })
+
+    it('answers "nothing changed" although the optional base rules are incomplete', async () => {
+        const { folder } = await importGroup({ selectedKeys: WITH_CREATURE })
+        world.settingValues.sephrastoRegelwerke.ilaris = {
+            version: null,
+            name: 'Ilaris',
+            packIds: { vorteile: 'world.ilaris-vorteile' },
+        }
+
+        const again = await prepareGroupUpdate(folder)
+
+        expect(again.status).toBe('unchanged')
+    })
+
     it('gives a rule set its own compendiums when a manual import used the name', async () => {
         world.packMap.set('world.krokodil-vorteile', createPack('world.krokodil-vorteile'))
 
@@ -1368,6 +1432,42 @@ describe('a group that is already in the world', () => {
         // Nothing points at the old link any more: the next update is a plain one.
         const again = await prepareGroupUpdate(folder)
         expect(again.status).toBe('unchanged')
+    })
+
+    it('moves the folder to the new link before the actors', async () => {
+        const { folder } = await importGroup({ selectedKeys: WITH_CREATURE })
+        serveUnderNewLink()
+        const actor = byName('Test')
+        const update = actor.update.bind(actor)
+        const folderLinks = []
+        actor.update = async (...args) => {
+            folderLinks.push(getLink(folder).manifestUrl)
+            return update(...args)
+        }
+
+        const plan = await prepareGroupImport(NEW_URL)
+        await applyGroupPlan(plan, { selectedKeys: [] })
+
+        // A run that is cut off must not leave the folder on the revoked link.
+        expect(folderLinks[0]).toBe(NEW_URL)
+    })
+
+    it('does not move a group to a link on another server', async () => {
+        const { folder } = await importGroup()
+        const foreign = JSON.parse(
+            JSON.stringify(rawManifest()).replaceAll(
+                'https://sephrasto.de',
+                'https://evil.example',
+            ),
+        )
+        const foreignUrl = MANIFEST_URL.replace('https://sephrasto.de', 'https://evil.example')
+        world.serve(foreignUrl, { body: foreign, headers: { ETag: '"manifest-fremd"' } })
+
+        const plan = await prepareGroupImport(foreignUrl)
+
+        expect(plan.folder).toBeNull()
+        expect(plan.ersetzterLink).toBeFalsy()
+        expect(getLink(folder).manifestUrl).toBe(MANIFEST_URL)
     })
 
     it('imports another group of the same name as a group of its own', async () => {

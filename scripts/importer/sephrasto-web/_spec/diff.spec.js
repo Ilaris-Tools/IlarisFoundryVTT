@@ -288,6 +288,18 @@ describe('diffRuleSets with a registry that is ahead or incomplete', () => {
         )
     })
 
+    it('does not repair an incomplete rule set with an older version', () => {
+        expect(statusOfRule({ [IDS.krokodilRef]: { version: 5, unvollstaendig: true } })).toBe(
+            RULE_STATUS.AKTUELL,
+        )
+    })
+
+    it('takes a rule set whose first import failed for a new one', () => {
+        const registry = { [IDS.krokodilRef]: { version: null, unvollstaendig: true } }
+
+        expect(statusOfRule(registry)).toBe(RULE_STATUS.NEU)
+    })
+
     it('reads the registry by own keys only', () => {
         const raw = rawManifest()
         raw.regelwerke[1].ref = IDS.krokodilRef

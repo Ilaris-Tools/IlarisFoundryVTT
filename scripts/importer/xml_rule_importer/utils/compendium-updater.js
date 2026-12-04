@@ -333,7 +333,12 @@ export class CompendiumUpdater {
                         } else {
                             // Create new item
                             const itemData = this.mergeItemData(null, xmlItem)
-                            await Item.create(itemData, { pack: pack.collection })
+                            // Foundry reports an invalid document and returns
+                            // nothing instead of throwing.
+                            const createdItem = await Item.create(itemData, {
+                                pack: pack.collection,
+                            })
+                            if (!createdItem) throw new Error(CompendiumCreator.REJECTED)
 
                             results.created.push({
                                 name: name,
@@ -408,7 +413,18 @@ export class CompendiumUpdater {
                     xmlFileName,
                     folderId,
                 )
+                const rejected = [...created.rejected]
                 for (const item of items) {
+                    const index = rejected.indexOf(item.name)
+                    if (index !== -1) {
+                        rejected.splice(index, 1)
+                        results.errors.push({
+                            type: 'item',
+                            name: item.name,
+                            error: CompendiumCreator.REJECTED,
+                        })
+                        continue
+                    }
                     results.created.push({
                         name: item.name,
                         pack: created.label,

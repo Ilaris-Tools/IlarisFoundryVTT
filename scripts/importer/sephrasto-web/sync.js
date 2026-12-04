@@ -350,6 +350,24 @@ async function syncRuleSets(ruleSets, { includeBaseRules, summary, onProgress })
             const known = registryEntry(registry, ruleSet.key)
             const fileName = ruleSetFileName(ruleSet, registry)
             const file = new File([text], `${fileName}.xml`, { type: 'text/xml' })
+            // The name is kept before the first compendium exists. An import
+            // that fails or is cut off is repeated into the same compendiums
+            // instead of taking what it left behind for a manual rule import.
+            if (!known) {
+                await game.settings.set(
+                    SETTINGS_SCOPE,
+                    IlarisGameSettingNames.sephrastoRegelwerke,
+                    {
+                        ...storedRegistry(),
+                        [ruleSet.key]: {
+                            version: null,
+                            name: fileName,
+                            packIds: {},
+                            unvollstaendig: true,
+                        },
+                    },
+                )
+            }
             const result = await new XMLRuleImporter().updateAndSyncPacks(file, { notify: false })
             if (!result.success) throw new Error(result.error)
 
@@ -528,7 +546,7 @@ export async function prepareGroupImport(linkInput) {
     const folder = findGroupFolder(manifestUrl)
     if (folder) return { status: 'exists', folder }
     const result = await fetchManifest(manifestUrl)
-    const replaced = findGroupUnderOtherLink(result.manifest)
+    const replaced = findGroupUnderOtherLink(result.manifest, manifestUrl)
     if (replaced) {
         return buildGroupPlan({
             folder: replaced,
@@ -540,19 +558,32 @@ export async function prepareGroupImport(linkInput) {
     return buildGroupPlan({ folder: null, manifestUrl, ...result })
 }
 
+function originOf(address) {
+    try {
+        return new URL(address).origin
+    } catch {
+        return null
+    }
+}
+
 /**
  * The folder of a group that was imported under another link. A sync link can
  * be revoked and created again; the group behind it stays the same. It is
  * recognised by its name together with a character the folder's group already
  * holds, so that a second import does not create everything twice.
  */
-function findGroupUnderOtherLink(manifest) {
+function findGroupUnderOtherLink(manifest, manifestUrl) {
     const ids = new Set(manifest.charaktere.map((charakter) => charakter.id))
+    const origin = new URL(manifestUrl).origin
     return (
         game.folders.find((folder) => {
             if (!isGroupFolder(folder)) return false
             const link = getLink(folder)
             if (link.gruppe !== manifest.gruppe) return false
+            // A new link of the same group is on the same server. Name and
+            // character ids are readable by every player of the world, so
+            // they alone must not move a group to another server.
+            if (originOf(link.manifestUrl) !== origin) return false
             return collectWorldState(link.manifestUrl, folder).linked.some((entry) =>
                 ids.has(entry.link.charakterId),
             )
@@ -579,10 +610,11 @@ export async function prepareGroupUpdate(folder, { force = false } = {}) {
     const { linked } = collectWorldState(link.manifestUrl, folder)
     // A rule set that has to be imported again is not a change of the manifest.
     const registry = getRegistry()
-    const rulesPending = linked.some(
-        (entry) =>
-            registryEntry(registry, ruleSetKey(entry.link.regelwerk?.ref ?? null))?.unvollstaendig,
-    )
+    // The base rules are imported only on request and never hold a group up.
+    const rulesPending = linked.some((entry) => {
+        const ref = entry.link.regelwerk?.ref ?? null
+        return ref !== null && registryEntry(registry, ruleSetKey(ref))?.unvollstaendig
+    })
     const etag =
         force || rulesPending || hasPendingChange(linked) ? null : (link.manifestEtag ?? null)
     const result = await fetchManifest(link.manifestUrl, { etag })
@@ -877,9 +909,18 @@ export async function applyGroupPlan(
         }))
 
     if (plan.ersetzterLink) {
-        // Every actor of the group moves to the new link, also those this run
-        // does not touch: otherwise the next update would list them as new.
+        // Folder and actors move to the new link before anything is fetched: a
+        // run that is cut off later must not leave them on different links.
+        // Every actor of the group moves, also those this run does not touch:
+        // otherwise the next update would list them as new.
         const { linked } = collectWorldState(plan.previousManifestUrl, folder)
+        await folder.update({
+            'flags.ilaris.sephrasto': {
+                ...getLink(folder),
+                manifestUrl: plan.manifestUrl,
+                manifestEtag: null,
+            },
+        })
         for (const entry of linked) {
             await game.actors
                 .get(entry.actorId)

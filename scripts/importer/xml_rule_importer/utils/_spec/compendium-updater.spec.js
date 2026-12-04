@@ -323,6 +323,54 @@ describe('CompendiumUpdater', () => {
         })
     })
 
+    describe('entries Foundry does not accept', () => {
+        // Foundry reports an invalid document and goes on: the call returns
+        // without the document instead of throwing.
+        it('reports a new entry that was not created', async () => {
+            const pack = createRulePack('hausregeln-talente', [])
+            installPacks([pack])
+            Item.create.mockResolvedValueOnce(undefined)
+
+            const results = await CompendiumUpdater.updateCompendiumPacks(
+                { talente: [{ name: 'Schwimmen', type: 'talent', system: {}, flags: {} }] },
+                'Hausregeln',
+            )
+
+            expect(results.created).toEqual([])
+            expect(results.errors).toEqual([
+                { type: 'item', name: 'Schwimmen', error: expect.stringContaining('abgelehnt') },
+            ])
+        })
+
+        it('reports the entries a new pack did not take', async () => {
+            installPacks([])
+            global.Folder = { create: jest.fn(async () => ({ id: 'folder-1' })) }
+            global.CompendiumCollection = {
+                createCompendium: jest.fn(async (metadata) => ({
+                    collection: `world.${metadata.name}`,
+                })),
+            }
+            Item.createDocuments.mockResolvedValueOnce([{ name: 'Klettern' }])
+
+            const results = await CompendiumCreator.createCompendiumPacks(
+                {
+                    talente: [
+                        { name: 'Klettern', type: 'talent', system: {}, flags: {} },
+                        { name: 'Schwimmen', type: 'talent', system: {}, flags: {} },
+                    ],
+                },
+                'Hausregeln',
+            )
+
+            expect(results.createdPacks[0].itemCount).toBe(1)
+            expect(results.errors).toEqual([
+                { type: 'item', name: 'Schwimmen', error: expect.stringContaining('abgelehnt') },
+            ])
+            delete global.Folder
+            delete global.CompendiumCollection
+        })
+    })
+
     describe('deletion', () => {
         it('deletes only flagged items and reports the others as kept', async () => {
             const pack = createRulePack('hausregeln-talente', [

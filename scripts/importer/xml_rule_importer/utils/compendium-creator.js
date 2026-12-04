@@ -82,9 +82,41 @@ export class CompendiumCreator {
         }
 
         const itemsToCreate = items.map((item) => this.toPackItemData(item))
-        await Item.createDocuments(itemsToCreate, { pack: pack.collection })
+        const created = await Item.createDocuments(itemsToCreate, { pack: pack.collection })
+        const rejected = this.rejectedNames(itemsToCreate, created)
 
-        return { key: packDef.key, packId: pack.collection, label, itemCount: itemsToCreate.length }
+        return {
+            key: packDef.key,
+            packId: pack.collection,
+            label,
+            itemCount: itemsToCreate.length - rejected.length,
+            rejected,
+        }
+    }
+
+    /** Message for an entry Foundry did not create. */
+    static get REJECTED() {
+        return 'Foundry hat den Eintrag abgelehnt (Details in der Konsole).'
+    }
+
+    /**
+     * Names of the entries Foundry did not create. It reports an invalid
+     * document and goes on, so the call returns fewer documents than asked for
+     * instead of throwing.
+     * @param {Object[]} requested - Item data handed to Foundry
+     * @param {Object[]|undefined} created - What the call returned
+     * @returns {string[]}
+     */
+    static rejectedNames(requested, created) {
+        if (!Array.isArray(created)) return []
+        const remaining = created.map((doc) => doc?.name)
+        const rejected = []
+        for (const item of requested) {
+            const index = remaining.indexOf(item.name)
+            if (index === -1) rejected.push(item.name)
+            else remaining.splice(index, 1)
+        }
+        return rejected
     }
 
     /**
@@ -121,14 +153,16 @@ export class CompendiumCreator {
 
         for (const packDef of filledPacks) {
             try {
-                results.createdPacks.push(
-                    await this.createPack(
-                        packDef,
-                        importedData[packDef.key],
-                        xmlFileName,
-                        folder?.id,
-                    ),
+                const { rejected, ...created } = await this.createPack(
+                    packDef,
+                    importedData[packDef.key],
+                    xmlFileName,
+                    folder?.id,
                 )
+                results.createdPacks.push(created)
+                for (const name of rejected) {
+                    results.errors.push({ type: 'item', name, error: this.REJECTED })
+                }
             } catch (error) {
                 console.error(`❌ Error creating pack for ${packDef.label}:`, error)
                 results.errors.push({
