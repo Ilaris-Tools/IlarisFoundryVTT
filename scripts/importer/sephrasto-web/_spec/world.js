@@ -150,6 +150,9 @@ export function installWorld({ user = {}, settings = {}, packs = [], manifest } 
             const data = createCharacterData({
                 name: /<Name>(.*?)<\/Name>/.exec(text)?.[1] ?? 'Unbenannt',
                 notes,
+                advantages: [...text.matchAll(/<Vorteil name="([^"]+)"\/>/g)].map(([, name]) => ({
+                    name,
+                })),
             })
             data.attributes.MU = mu
             return data

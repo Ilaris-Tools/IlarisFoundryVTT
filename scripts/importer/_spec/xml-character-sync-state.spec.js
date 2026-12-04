@@ -1,5 +1,10 @@
 import { XmlCharacterImporter } from '../xml_character_importer.js'
-import { createActor, createCharacterData, installFoundryGlobals } from './importer-test-helpers.js'
+import {
+    createActor,
+    createCharacterData,
+    createPack,
+    installFoundryGlobals,
+} from './importer-test-helpers.js'
 
 const playState = () => ({
     gesundheit: { wunden: 3, erschoepfung: 2 },
@@ -103,12 +108,89 @@ describe('XML sync preserves play state', () => {
         const data = createCharacterData({
             energies: { AsP: { value: 20, bound: 4 }, GuP: { value: 8, bound: 0 } },
         })
+        global.Actor = { create: jest.fn(async (actorData) => createActor(actorData)) }
 
-        const actorData = await importer.createActorDataFromXml(data, 'held.xml')
+        const { actor } = await importer.createActorFromCharacterData(data)
 
-        expect(actorData.system.abgeleitete.asp_stern).toBe(16)
-        expect(actorData.system.abgeleitete.gup_zugekauft).toBe(8)
-        expect(actorData.system.abgeleitete.gup_stern).toBe(8)
-        expect(actorData.system.energien).toBeUndefined()
+        expect(actor.system.abgeleitete.asp_stern).toBe(16)
+        expect(actor.system.abgeleitete.gup_zugekauft).toBe(8)
+        expect(actor.system.abgeleitete.gup_stern).toBe(8)
+        expect(actor.system.energien).toBeUndefined()
+    })
+})
+
+describe('energy granted by Vorteile', () => {
+    const ZAUBERER = {
+        name: 'Zauberer II',
+        type: 'vorteil',
+        effects: [{ changes: [{ key: 'system.abgeleitete.asp', value: 16 }] }],
+    }
+    const GEWEIHT = {
+        name: 'Geweiht I',
+        type: 'vorteil',
+        effects: [{ changes: [{ key: 'system.abgeleitete.kap', value: 8 }] }],
+    }
+    let importer
+
+    beforeEach(() => {
+        installFoundryGlobals({
+            packs: [createPack('Ilaris.vorteile', [ZAUBERER, GEWEIHT])],
+            settings: { vorteilePacks: '["Ilaris.vorteile"]' },
+        })
+        importer = new XmlCharacterImporter()
+    })
+
+    const caster = (abgeleitete) =>
+        createActor({
+            system: { gesundheit: {}, schips: {}, attribute: {}, abgeleitete },
+            items: [ZAUBERER, GEWEIHT],
+        })
+
+    it('keeps current energy below a maximum that comes from a Vorteil', async () => {
+        // Nothing bought: 16 AsP and 8 KaP exist only through the Vorteile.
+        const actor = caster({ asp_stern: 12, kap_zugekauft: 4, kap_stern: 10 })
+        const data = createCharacterData({
+            advantages: [{ name: 'Zauberer II' }, { name: 'Geweiht I' }],
+            energies: { AsP: { value: 0, bound: 0 }, KaP: { value: 4, bound: 0 } },
+        })
+
+        await importer.applyCharacterDataToActor(actor, data)
+
+        expect(actor.system.abgeleitete.asp_stern).toBe(12)
+        expect(actor.system.abgeleitete.kap_stern).toBe(10)
+    })
+
+    it('lowers current energy when the Vorteil is gone', async () => {
+        const actor = caster({ asp_zugekauft: 4, asp_stern: 18 })
+        const data = createCharacterData({ energies: { AsP: { value: 4, bound: 0 } } })
+
+        await importer.applyCharacterDataToActor(actor, data)
+
+        expect(actor.system.abgeleitete.asp_stern).toBe(4)
+    })
+
+    it('lowers current energy to a maximum that includes the Vorteil', async () => {
+        const actor = caster({ asp_zugekauft: 10, asp_stern: 26 })
+        const data = createCharacterData({
+            advantages: [{ name: 'Zauberer II' }],
+            energies: { AsP: { value: 6, bound: 2 } },
+        })
+
+        await importer.applyCharacterDataToActor(actor, data)
+
+        expect(actor.system.abgeleitete.asp_stern).toBe(20)
+    })
+
+    it('fills a new character up to the maximum that includes the Vorteil', async () => {
+        const data = createCharacterData({
+            advantages: [{ name: 'Zauberer II' }],
+            energies: { AsP: { value: 4, bound: 0 } },
+        })
+        global.Actor = { create: jest.fn(async (actorData) => createActor(actorData)) }
+
+        const { actor } = await importer.createActorFromCharacterData(data)
+
+        expect(actor.system.abgeleitete.asp_stern).toBe(20)
+        expect(actor.system.abgeleitete.kap_stern ?? 0).toBe(0)
     })
 })

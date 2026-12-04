@@ -886,19 +886,33 @@ describe('owner update', () => {
     })
 
     it('keeps wounds and current energy', async () => {
-        await importedAsPlayer({
-            packs: Object.values(KROKODIL_PACK_IDS).map((id) => createPack(id)),
+        // The character bought no AsP: its 8 AsP come from the Vorteil alone.
+        const zauberer = {
+            name: 'Zauberer I',
+            type: 'vorteil',
+            effects: [{ changes: [{ key: 'system.abgeleitete.asp', value: 8 }] }],
+        }
+        install({
+            packs: Object.values(KROKODIL_PACK_IDS).map((id) =>
+                createPack(id, id === KROKODIL_PACK_IDS.vorteile ? [zauberer] : []),
+            ),
         })
+        const xmlUrl = rawManifest().charaktere[0].xml_url
+        world.serve(xmlUrl, { body: characterXml('Test', '<Vorteil name="Zauberer I"/>') })
+        await importGroup()
+        Object.assign(game.user, player)
+        test = byName('Test')
+        expect(test.system.abgeleitete.asp_stern).toBe(8)
         test.system.gesundheit = { wunden: 3, erschoepfung: 2 }
         test.system.schips = { schips_stern: 1 }
-        test.system.abgeleitete.asp_stern = 0
+        test.system.abgeleitete.asp_stern = 7
 
         const plan = await prepareActorUpdate(test)
         await applyActorUpdate(plan, { parts: plan.parts })
 
         expect(test.system.gesundheit).toEqual({ wunden: 3, erschoepfung: 2 })
         expect(test.system.schips.schips_stern).toBe(1)
-        expect(test.system.abgeleitete.asp_stern).toBe(0)
+        expect(test.system.abgeleitete.asp_stern).toBe(7)
     })
 
     it('does not attempt an upload without FILES_UPLOAD and says whom to ask', async () => {

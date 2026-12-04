@@ -95,6 +95,14 @@ describe('rule-set ordered compendium resolution', () => {
         expect(item.system.text).toBe('Standard')
     })
 
+    it('finds nothing for a missing name instead of failing', async () => {
+        // Weapons in very old character files carry no `id` attribute.
+        const { importer } = setup()
+
+        await expect(importer.findItemInCompendium(null, ['talent'])).resolves.toBeNull()
+        await expect(importer.findItemInCompendium('', ['talent'])).resolves.toBeNull()
+    })
+
     it('loads each pack index once per importer', async () => {
         const { importer, talents } = setup()
 

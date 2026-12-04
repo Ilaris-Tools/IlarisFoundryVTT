@@ -167,7 +167,7 @@ describe('individual XML link', () => {
 
             expect(getLink(actor)).toBeNull()
             expect(canLink(actor)).toBe(true)
-            expect(actor.system).toEqual(startSystem())
+            expect(actor.system).toMatchObject(startSystem())
             expect(actor.name).toBe('Alrik')
         })
 

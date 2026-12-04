@@ -51,10 +51,12 @@ const EQUIPMENT_ITEM_TYPES = ['nahkampfwaffe', 'fernkampfwaffe', 'ruestung']
 const EQUIPMENT_STATE_FIELDS = ['hauptwaffe', 'nebenwaffe', 'aktiv', 'aufbewahrungs_ort']
 
 /** Energies a held actor tracks in `system.abgeleitete`, keyed by their XML name. */
+// `maximum` is derived by the system: bought, minus bound, plus what the
+// effects of Vorteile such as Zauberer or Geweiht grant. It is never stored.
 const ENERGY_FIELDS = {
-    AsP: { purchased: 'asp_zugekauft', bound: 'gasp', current: 'asp_stern' },
-    KaP: { purchased: 'kap_zugekauft', bound: 'gkap', current: 'kap_stern' },
-    GuP: { purchased: 'gup_zugekauft', bound: 'ggup', current: 'gup_stern' },
+    AsP: { purchased: 'asp_zugekauft', bound: 'gasp', current: 'asp_stern', maximum: 'asp' },
+    KaP: { purchased: 'kap_zugekauft', bound: 'gkap', current: 'kap_stern', maximum: 'kap' },
+    GuP: { purchased: 'gup_zugekauft', bound: 'ggup', current: 'gup_stern', maximum: 'gup' },
 }
 
 /**
@@ -259,6 +261,8 @@ export class XmlCharacterImporter {
         if (flags) actorData.flags = flags
         const actor = await Actor.create(actorData)
         await this.addItemsToActor(actor, characterData, markAsImported)
+        // A new character starts with full energy.
+        await this.alignCurrentEnergies(actor, { fill: true })
         return { actor, report: this.report }
     }
 
@@ -283,9 +287,10 @@ export class XmlCharacterImporter {
         const selected = { ...NO_SYNC_PARTS, ...parts }
 
         if (selected.werte) {
-            const updates = await this.createActorUpdatesFromXml(characterData, actor)
+            const updates = await this.createActorUpdatesFromXml(characterData)
             await actor.update(updates)
             await this.syncAllCharacterItems(actor, characterData)
+            await this.alignCurrentEnergies(actor)
         }
         if (selected.notizen && characterData.notes) {
             await actor.update({ 'system.notes': characterData.notes })
@@ -297,6 +302,32 @@ export class XmlCharacterImporter {
             await this.syncEquipment(actor, characterData)
         }
         return this.report
+    }
+
+    /**
+     * Bring current AsP, KaP and GuP in line with their maximum, once the
+     * actor has its Vorteile: the maximum is only known after the system has
+     * applied their effects. Current energy is play state, so an update only
+     * lowers a value that exceeds the new maximum.
+     * @param {Actor} actor
+     * @param {Object} [options]
+     * @param {boolean} [options.fill] - Set the current value to the maximum (new character)
+     */
+    async alignCurrentEnergies(actor, { fill = false } = {}) {
+        const derived = actor.system?.abgeleitete ?? {}
+        const stored = actor._source?.system?.abgeleitete ?? derived
+        const updates = {}
+        for (const fields of Object.values(ENERGY_FIELDS)) {
+            const maximum = Number(derived[fields.maximum])
+            if (!Number.isFinite(maximum)) continue
+            const limit = Math.max(0, maximum)
+            const current = Number(stored[fields.current])
+            const lower = Number.isFinite(current) && current > limit
+            if (lower || (fill && current !== limit)) {
+                updates[`system.abgeleitete.${fields.current}`] = limit
+            }
+        }
+        if (Object.keys(updates).length > 0) await actor.update(updates)
     }
 
     /**
@@ -541,14 +572,11 @@ export class XmlCharacterImporter {
         }
 
         // AsP / KaP / GuP: held actors track these via abgeleitete, not the energien schema.
-        // A new character starts with full energy (current = bought minus bound).
+        // The current value is set once the actor has its Vorteile, see `alignCurrentEnergies`.
         for (const [xmlName, fields] of Object.entries(ENERGY_FIELDS)) {
             const energy = characterData.energies[xmlName]
-            const purchased = energy?.value ?? 0
-            const bound = energy?.bound ?? 0
-            system.abgeleitete[fields.purchased] = purchased
-            system.abgeleitete[fields.bound] = bound
-            system.abgeleitete[fields.current] = Math.max(0, purchased - bound)
+            system.abgeleitete[fields.purchased] = energy?.value ?? 0
+            system.abgeleitete[fields.bound] = energy?.bound ?? 0
         }
 
         return {
@@ -566,10 +594,9 @@ export class XmlCharacterImporter {
      * AsP/KaP from the XML correctly clears the actor (actor.update() deep-merges,
      * so fields not listed here would otherwise be left unchanged).
      * @param {Object} characterData - Parsed character data
-     * @param {Actor|null} [actor] - The actor being updated, to cap current energy
      * @returns {Object} Update data for Foundry
      */
-    async createActorUpdatesFromXml(characterData, actor = null) {
+    async createActorUpdatesFromXml(characterData) {
         // Explicitly reset XML-sourced energy fields to 0 before applying XML values,
         // so a character who lost magic ends up with 0 — not their old value.
         const system = {
@@ -585,20 +612,11 @@ export class XmlCharacterImporter {
 
         // AsP / KaP / GuP: held actors track these via abgeleitete, not the energien schema.
         // Only the maximum's inputs are written. The current value (`*_stern`) is play
-        // state and stays, except that it is lowered to a maximum that dropped below it.
-        const stored = actor?._source?.system?.abgeleitete ?? actor?.system?.abgeleitete ?? {}
+        // state; `alignCurrentEnergies` lowers it once the new maximum is known.
         for (const [xmlName, fields] of Object.entries(ENERGY_FIELDS)) {
             const energy = characterData.energies[xmlName]
-            const purchased = energy?.value ?? 0
-            const bound = energy?.bound ?? 0
-            system.abgeleitete[fields.purchased] = purchased
-            system.abgeleitete[fields.bound] = bound
-
-            const maximum = Math.max(0, purchased - bound)
-            const current = Number(stored[fields.current])
-            if (Number.isFinite(current) && current > maximum) {
-                system.abgeleitete[fields.current] = maximum
-            }
+            system.abgeleitete[fields.purchased] = energy?.value ?? 0
+            system.abgeleitete[fields.bound] = energy?.bound ?? 0
         }
 
         const updates = { name: characterData.name, system }
@@ -1064,6 +1082,9 @@ export class XmlCharacterImporter {
             manoever: IlarisGameSettingNames.manoeverPacks,
             waffeneigenschaft: IlarisGameSettingNames.waffeneigenschaftenPacks,
         }
+
+        // An entry without a name (a weapon without `id` in a very old file) resolves to nothing.
+        if (typeof itemName !== 'string' || !itemName) return null
 
         // The character's own rule set first, then the configured compendiums
         const orderedPackIds = [...(packOrder ?? [])]

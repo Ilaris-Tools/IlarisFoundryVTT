@@ -82,6 +82,20 @@ export function createActor({ name = 'Testheld', system = {}, items = [], flags 
         items: [],
     }
     actor._source = { system: actor.system }
+    // Like the system's data preparation: an energy maximum is what was bought,
+    // minus what is bound, plus what the effects of the actor's items grant.
+    const prepare = () => {
+        const derived = (actor.system.abgeleitete ??= {})
+        for (const [maximum, purchased, bound] of ENERGY_MAXIMA) {
+            const granted = actor.items
+                .flatMap((item) => item.effects ?? [])
+                .flatMap((effect) => effect.changes ?? [])
+                .filter((change) => change.key === `system.abgeleitete.${maximum}`)
+                .reduce((sum, change) => sum + Number(change.value), 0)
+            derived[maximum] =
+                (Number(derived[purchased]) || 0) - (Number(derived[bound]) || 0) + granted
+        }
+    }
     const addItem = (data) => {
         const item = { id: `item-${nextId++}`, ...JSON.parse(JSON.stringify(data)) }
         item.system ??= {}
@@ -89,18 +103,31 @@ export function createActor({ name = 'Testheld', system = {}, items = [], flags 
         return item
     }
     items.forEach(addItem)
+    prepare()
     actor.update = jest.fn(async (changes) => {
         actor.updates.push(JSON.parse(JSON.stringify(changes)))
         applyChanges(actor, changes)
+        prepare()
         return actor
     })
-    actor.createEmbeddedDocuments = jest.fn(async (type, list) => list.map(addItem))
+    actor.createEmbeddedDocuments = jest.fn(async (type, list) => {
+        const created = list.map(addItem)
+        prepare()
+        return created
+    })
     actor.deleteEmbeddedDocuments = jest.fn(async (type, ids) => {
         actor.items = actor.items.filter((item) => !ids.includes(item.id))
+        prepare()
         return ids
     })
     return actor
 }
+
+const ENERGY_MAXIMA = [
+    ['asp', 'asp_zugekauft', 'gasp'],
+    ['kap', 'kap_zugekauft', 'gkap'],
+    ['gup', 'gup_zugekauft', 'ggup'],
+]
 
 /** Deep-merge an update payload into a target, supporting dotted keys. */
 export function applyChanges(target, changes) {
