@@ -58,6 +58,8 @@ describe('diffCharacters', () => {
         ['regelwerk', { regelwerk: { ref: IDS.krokodilRef, version: 2 } }],
         ['portrait', { portraitEtag: '"portrait-0"' }],
         ['token', { tokenEtag: null }],
+        ['ordner', { ordner: '' }],
+        ['ordner', { ordner: 'Helden' }],
     ])('lists a character as aktualisiert when %s differs', (reason, overrides) => {
         const rows = diffCharacters(manifest(), {
             linked: [{ actorId: 'a1', name: 'Test', link: testLink(overrides) }],
@@ -114,6 +116,24 @@ describe('diffCharacters', () => {
 })
 
 describe('changeReasons', () => {
+    it('reports a folder change only when asked, so an owner is not told about it', () => {
+        const [charakter] = manifest().charaktere
+        const link = testLink({ ordner: 'Anderswo' })
+
+        expect(changeReasons(charakter, link)).toEqual([])
+        expect(changeReasons(charakter, link, { folders: true })).toEqual(['ordner'])
+    })
+
+    it('treats a link without a stored folder as the top level', () => {
+        const [charakter] = manifest().charaktere
+
+        expect(
+            changeReasons({ ...charakter, ordner: '' }, testLink({ ordner: undefined }), {
+                folders: true,
+            }),
+        ).toEqual([])
+    })
+
     it('names every marker that differs', () => {
         const [charakter] = manifest().charaktere
 

@@ -90,7 +90,11 @@ export function decideImageUpdate({ url, etag, storedEtag, current, ownPath, can
     if (!isPlaceholderImage(current) && !isOwnImage(current, ownPath)) {
         return IMAGE_DECISION.FOREIGN
     }
-    if ((etag ?? null) === (storedEtag ?? null)) return IMAGE_DECISION.UNCHANGED
+    // A known ETag only says "already uploaded" while the actor still shows
+    // that upload. An actor without an image takes the image again.
+    if (isOwnImage(current, ownPath) && (etag ?? null) === (storedEtag ?? null)) {
+        return IMAGE_DECISION.UNCHANGED
+    }
     return canUpload ? IMAGE_DECISION.UPLOAD : IMAGE_DECISION.NO_PERMISSION
 }
 
@@ -103,7 +107,11 @@ function filePicker() {
  * Create the upload directory. An existing directory is not an error.
  * @param {string} worldId
  */
-export async function ensureImageDirectory(worldId) {
+export async function ensureImageDirectory(worldId, { canBrowse = true } = {}) {
+    // Foundry treats creating a folder as a file-browser action (FILES_BROWSE);
+    // uploading needs FILES_UPLOAD only. A user with just the latter uploads
+    // into the folder a game master's group run left behind.
+    if (!canBrowse) return
     try {
         await filePicker().createDirectory('data', imageDirectory(worldId))
     } catch (error) {

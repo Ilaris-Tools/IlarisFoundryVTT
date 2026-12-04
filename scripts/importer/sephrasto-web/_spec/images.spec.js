@@ -45,6 +45,20 @@ describe('decideImageUpdate', () => {
         expect(decideImageUpdate(state({ url: null, etag: null }))).toBe(IMAGE_DECISION.MISSING)
     })
 
+    it('uploads again when the actor lost its image although the ETag is known', () => {
+        expect(
+            decideImageUpdate(
+                state({
+                    storedEtag: '"e2"',
+                    current: 'systems/Ilaris/assets/images/token/kreaturentypen/humanoid.png',
+                }),
+            ),
+        ).toBe(IMAGE_DECISION.UPLOAD)
+        expect(decideImageUpdate(state({ storedEtag: '"e2"', current: '' }))).toBe(
+            IMAGE_DECISION.UPLOAD,
+        )
+    })
+
     it('skips an unchanged ETag', () => {
         expect(decideImageUpdate(state({ storedEtag: '"e2"' }))).toBe(IMAGE_DECISION.UNCHANGED)
     })
@@ -140,6 +154,11 @@ describe('upload', () => {
 
         await expect(ensureImageDirectory('welt')).resolves.toBeUndefined()
         expect(filePicker.createDirectory).toHaveBeenCalledWith('data', 'worlds/welt/sephrasto')
+    })
+
+    it('leaves the directory alone for a user who may not create folders', async () => {
+        await expect(ensureImageDirectory('welt', { canBrowse: false })).resolves.toBeUndefined()
+        expect(filePicker.createDirectory).not.toHaveBeenCalled()
     })
 
     it('reports other directory errors', async () => {

@@ -28,6 +28,7 @@ export const REASON_LABELS = Object.freeze({
     regelwerk: 'Regelwerk geändert',
     portrait: 'Portrait geändert',
     token: 'Token geändert',
+    ordner: 'Ordner geändert',
 })
 
 export const RULE_STATUS = Object.freeze({ NEU: 'neu', VERSION: 'version', AKTUELL: 'aktuell' })
@@ -72,9 +73,13 @@ export function diffRuleSets(manifest, registry = {}) {
  * Why a linked character differs from the manifest.
  * @param {Object} charakter - Manifest character
  * @param {Object} link - The actor's `flags.ilaris.sephrasto`
- * @returns {string[]} Any of `werte`, `regelwerk`, `portrait`, `token`
+ * @param {Object} [options]
+ * @param {boolean} [options.folders] - Also report a changed folder. Moving a
+ *   member inside a collection does not touch its `aktualisiert_am`, so the
+ *   folder is compared on its own. Only the group update moves actors.
+ * @returns {string[]} Any of `werte`, `regelwerk`, `portrait`, `token`, `ordner`
  */
-export function changeReasons(charakter, link) {
+export function changeReasons(charakter, link, { folders = false } = {}) {
     const reasons = []
     // A cleared marker (manual XML sync) differs from every timestamp.
     if ((link.aktualisiertAm ?? null) !== (charakter.aktualisiertAm ?? null)) reasons.push('werte')
@@ -86,6 +91,7 @@ export function changeReasons(charakter, link) {
     }
     if ((link.portraitEtag ?? null) !== (charakter.portraitEtag ?? null)) reasons.push('portrait')
     if ((link.tokenEtag ?? null) !== (charakter.tokenEtag ?? null)) reasons.push('token')
+    if (folders && (link.ordner ?? '') !== (charakter.ordner ?? '')) reasons.push('ordner')
     return reasons
 }
 
@@ -121,7 +127,7 @@ export function diffCharacters(manifest, { linked = [], candidates = [] } = {}) 
         const row = { key: charakter.id, charakter, actorId: null, actorName: null, gruende: [] }
         const known = linkedById.get(charakter.id)
         if (known) {
-            const gruende = changeReasons(charakter, known.link)
+            const gruende = changeReasons(charakter, known.link, { folders: true })
             const changed = gruende.length > 0
             rows.push({
                 ...row,

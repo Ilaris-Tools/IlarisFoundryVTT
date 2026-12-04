@@ -181,6 +181,29 @@ describe('group import', () => {
         }
     })
 
+    it('creates the image folder even when the group has no images yet', async () => {
+        const manifest = rawManifest()
+        for (const charakter of manifest.charaktere) {
+            Object.assign(charakter, {
+                portrait: null,
+                portrait_url: null,
+                portrait_etag: null,
+                token: null,
+                token_url: null,
+                token_etag: null,
+            })
+        }
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-1"' } })
+
+        await importGroup()
+
+        expect(world.filePicker.upload).not.toHaveBeenCalled()
+        expect(world.filePicker.createDirectory).toHaveBeenCalledWith(
+            'data',
+            'worlds/welt/sephrasto',
+        )
+    })
+
     it('does not clear an image the manifest does not name', async () => {
         await importGroup()
 
@@ -566,6 +589,28 @@ describe('owner update', () => {
 
         expect(test.img).toBe(`worlds/welt/sephrasto/${IDS.test}-portrait.webp?v=portrait-2`)
         expect(getLink(test).portraitEtag).toBe('"portrait-2"')
+    })
+
+    it('uploads without creating the folder when the owner may not browse files', async () => {
+        await importedAsPlayer({
+            packs: Object.values(KROKODIL_PACK_IDS).map((id) => createPack(id)),
+        })
+        // Foundry answers a folder creation without FILES_BROWSE with an error.
+        world.filePicker.createDirectory.mockClear()
+        world.filePicker.createDirectory.mockRejectedValue(
+            new Error('You do not have permission to browse the host file system!'),
+        )
+        game.user.can = jest.fn((permission) => permission === 'FILES_UPLOAD')
+        const manifest = rawManifest()
+        manifest.charaktere[0].portrait_etag = '"portrait-2"'
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-2"' } })
+
+        const plan = await prepareActorUpdate(test)
+        const summary = await applyActorUpdate(plan, { parts: plan.parts })
+
+        expect(world.filePicker.createDirectory).not.toHaveBeenCalled()
+        expect(summary.fehler).toEqual([])
+        expect(test.img).toBe(`worlds/welt/sephrasto/${IDS.test}-portrait.webp?v=portrait-2`)
     })
 
     it('stops before any write when the rule-set version is not in the world', async () => {
