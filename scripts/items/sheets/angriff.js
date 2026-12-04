@@ -1,8 +1,5 @@
 import { IlarisItemSheet } from './item.js'
-import {
-    ConfigureGameSettingsCategories,
-    IlarisGameSettingNames,
-} from '../../settings/configure-game-settings.model.js'
+import { loadConfiguredManoevers } from '../data/manoever-packs.js'
 
 export class AngriffSheet extends IlarisItemSheet {
     /** @override */
@@ -35,22 +32,8 @@ export class AngriffSheet extends IlarisItemSheet {
     }
 
     async _getAvailableManeuvers() {
-        // Get selected maneuver packs from settings
-        const selectedPacks = JSON.parse(
-            game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.manoeverPacks,
-            ),
-        )
-
-        // Get maneuvers from selected packs
-        const packItems = []
-        for await (const packId of selectedPacks) {
-            const pack = game.packs.get(packId)
-            if (pack) {
-                packItems.push(...(await pack.getDocuments()))
-            }
-        }
+        // Maneuvers of the selected packs, each name once
+        const packItems = await loadConfiguredManoevers()
 
         // Filter for maneuvers and create options
         const maneuvers = packItems

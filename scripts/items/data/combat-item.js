@@ -1,4 +1,5 @@
 import { IlarisItem } from './item.js'
+import { loadConfiguredManoevers } from './manoever-packs.js'
 import {
     IlarisGameSettingNames,
     ConfigureGameSettingsCategories,
@@ -252,22 +253,9 @@ export class CombatItem extends IlarisItem {
             )
         }
 
-        // Get selected maneuver packs from settings
-        const selectedPacks = JSON.parse(
-            game.settings.get(
-                ConfigureGameSettingsCategories.Ilaris,
-                IlarisGameSettingNames.manoeverPacks,
-            ),
-        )
-
-        // Get maneuvers from selected packs
-        const packItems = []
-        for await (const packId of selectedPacks) {
-            const pack = game.packs.get(packId)
-            if (pack) {
-                packItems.push(...(await pack.getDocuments()))
-            }
-        }
+        // Maneuvers of the selected packs, each name once (a house-rule pack
+        // replaces the system's entry of the same name)
+        const packItems = await loadConfiguredManoevers()
 
         this.manoever = []
         if (
