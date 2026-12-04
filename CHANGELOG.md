@@ -15,23 +15,27 @@ Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.sephrastosync00
 
 #### Sephrasto-Web-Synchronisation
 
-- Die Spielleitung kann eine ganze Gruppe von sephrasto.de mit einem Sync-Link importieren: Charaktere landen mit Portrait, Token-Bild und Ordnerstruktur in einem eigenen Akteur-Ordner, die Hausregeln der Gruppe als Welt-Kompendien (#522).
+- Die Spielleitung kann eine ganze Gruppe von sephrasto.de mit einem Sync-Link importieren: Charaktere landen mit Portrait, Token-Bild und Ordnerstruktur in einem eigenen Akteur-Ordner. Von den Hausregeln der Gruppe werden die Einträge als Welt-Kompendien importiert, die sie hinzufügen oder ändern; alles andere kommt weiter aus den System-Kompendien (#522).
 - Kreaturen der Gruppe werden als Kreatur-Akteure importiert und aktualisiert: Werte, Angriffe, Eigenschaften, Vorteile, Fertigkeiten und Zauber, mit Bildern und Ordnern wie bei Charakteren. Regeltexte kommen aus den Kompendien der Welt; Vorteile werden ohne Skripte übernommen. Einträge, die in Foundry ergänzt wurden, und der Spielstand bleiben bei einer Aktualisierung erhalten (#532).
 - Der Ordner der Gruppe bekommt die Aktion "Von sephrasto.de aktualisieren". Sie zeigt, welche Charaktere neu, geändert oder unverändert sind, und übernimmt nur die ausgewählten Charaktere und Bereiche (Werte und Fähigkeiten, Ausrüstung, Notizen, Portrait und Token).
 - Wer einen verknüpften Charakter besitzt, kann ihn selbst aktualisieren, ohne weitere Berechtigungen. Bilder werden nur mit der Berechtigung "Dateien hochladen" übernommen; ohne sie weist die Zusammenfassung darauf hin, die SL zu fragen.
 - Spielerinnen und Spieler können einen eigenen, vorhandenen Charakter mit seinem XML-Download-Link von sephrasto.de verknüpfen und danach mit einem Klick aktualisieren. Das entspricht der manuellen XML-Synchronisation: ohne Bilder und ohne Hausregel-Import.
 - Bilder werden beim Synchronisieren in die Welt kopiert. Im laufenden Spiel wird nichts von sephrasto.de geladen.
+- Wurde der Sync-Link einer Gruppe auf sephrasto.de widerrufen und neu erzeugt, erkennt der Import die Gruppe wieder und stellt Ordner und Akteure auf den neuen Link um, statt alles doppelt anzulegen.
 
 #### Weitere Features
 
 - Die manuelle Aktion "Sync Character with XML" steht jetzt allen zur Verfügung, die den Charakter besitzen. Der XML-Import eines neuen Charakters braucht nur noch die Berechtigung, Akteure zu erstellen.
 - Charaktere, die zu einem importierten Hausregelwerk gehören, finden ihre Fertigkeiten, Talente und Vorteile zuerst in dessen Kompendien. Zauber, Liturgien und Anrufungen aus Hausregel-Kompendien ohne eigene Pre-Effekte übernehmen die Pre-Effekte aus den System-Kompendien.
+- Im Angriffsdialog und am Angriff erscheint ein Manöver nur noch einmal, wenn mehrere eingestellte Kompendien es enthalten. Es gilt der Eintrag aus dem Kompendium, das in den Einstellungen zuletzt steht; so ersetzt ein Hausregel-Manöver das gleichnamige des Systems.
 
 #### Fixes
 
-- Eine XML-Synchronisation setzt aktuelle AsP, KaP und GuP nicht mehr zurück. Der aktuelle Wert wird nur gesenkt, wenn das neue Maximum darunter liegt. Wunden, Erschöpfung und Schicksalspunkte bleiben wie bisher erhalten.
+- Ein neu importierter Charakter startet mit vollen AsP, KaP und GuP. Sinkt bei einer XML-Synchronisation das Maximum unter den aktuellen Wert, wird der aktuelle Wert auf das neue Maximum gesenkt; sonst bleibt er, wie er ist. Wunden, Erschöpfung und Schicksalspunkte bleiben wie bisher erhalten.
 - Zugekaufte und gebundene GuP werden beim XML-Import übernommen.
-- "Update Regeln XML" aktualisiert Vorteile mit Skript jetzt am vorhandenen Eintrag, statt ihn zu löschen und neu anzulegen. Gelöscht werden nur noch Einträge, die aus einem Regelimport stammen; selbst angelegte Einträge und gepflegte Pre-Effekte bleiben erhalten. Regelwerke mit ähnlichen Namen überschreiben sich nicht mehr gegenseitig.
+- "Update Regeln XML" aktualisiert Vorteile mit Skript jetzt am vorhandenen Eintrag, statt ihn zu löschen und neu anzulegen. Gelöscht werden nur noch Einträge, die aus einem Regelimport stammen; selbst angelegte Einträge und gepflegte Pre-Effekte bleiben erhalten.
+- "Update Regeln XML" legt das fehlende Kompendium an, wenn ein Regelwerk in einer neuen Fassung einen Eintragstyp bekommt, den es bisher nicht hatte; bisher gingen diese Einträge verloren. Verliert ein Vorteil in der neuen Fassung sein Skript, wird auch der daraus erzeugte Effekt entfernt.
+- Kompendien eines Regelimports liegen jetzt tatsächlich im Kompendium-Ordner des Regelwerks.
 
 ### v14.1
 

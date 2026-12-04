@@ -41,8 +41,9 @@ unter **Übersicht: Sephrasto-Web-Sync**.
 1. Die SL klickt im Akteure-Verzeichnis auf **Gruppe von sephrasto.de** und fügt den Sync-Link ein.
 2. Eine Vorschau zeigt Gruppe, Charaktere, Kreaturen und Hausregelwerke. Erst nach **Importieren** wird etwas angelegt.
 3. Das System legt einen Ordner für die Gruppe mit ihren Unterordnern an, importiert jeden Charakter
-   und jede Kreatur mit Portrait und Token-Bild und importiert die Hausregeln der Gruppe als
-   Welt-Kompendien.
+   und jede Kreatur mit Portrait und Token-Bild und importiert als Welt-Kompendien, was die
+   Hausregeln der Gruppe hinzufügen oder ändern. Alles andere kommt weiter aus den
+   System-Kompendien.
 4. Später genügt ein Klick auf das Wolken-Symbol am Ordner (oder Rechtsklick,
    **Von sephrasto.de aktualisieren**). Ein Dialog zeigt, welche Charaktere neu, geändert oder
    unverändert sind. Übernommen werden nur die ausgewählten Charaktere und Bereiche:
@@ -51,9 +52,16 @@ unter **Übersicht: Sephrasto-Web-Sync**.
 Gut zu wissen:
 
 - **Spielstand bleibt erhalten.** Wunden, Erschöpfung, Schicksalspunkte und aktuelle AsP, KaP und GuP
-  werden von keiner Aktualisierung zurückgesetzt.
+  werden von keiner Aktualisierung zurückgesetzt. Nur wenn ein Maximum unter den aktuellen Wert sinkt,
+  wird der aktuelle Wert auf das neue Maximum gesenkt.
 - **Der Link ist für alle in der Welt sichtbar.** Er wird in der Welt gespeichert, gewährt nur lesenden
-  Zugriff auf die Gruppe und kann auf sephrasto.de jederzeit widerrufen werden.
+  Zugriff auf die Gruppe und kann auf sephrasto.de jederzeit widerrufen werden. Er steckt auch in
+  einem exportierten Akteur und in einer Kopie der Welt: wer sie weitergibt, gibt den Link mit.
+- **Neuer Link, gleiche Gruppe.** Nach dem Widerrufen erzeugst du auf sephrasto.de einen neuen Link
+  und fügst ihn über **Gruppe von sephrasto.de** ein. Das System erkennt die Gruppe wieder und stellt
+  Ordner und Akteure auf den neuen Link um; es wird nichts doppelt angelegt.
+- **"Alles aktuell" heißt: nichts offen.** Solange ein Charakter nicht übernommen wurde oder eine
+  Änderung auf einen abgewählten Bereich wartet, zeigt die Aktualisierung die Liste wieder an.
 - **Bilder werden kopiert, nicht verlinkt.** Portrait und Token werden beim Synchronisieren in die Welt
   hochgeladen (`worlds/<Welt>/sephrasto/`). Im laufenden Spiel wird nichts von sephrasto.de geladen.
   Ein Bild, das in Foundry von Hand gesetzt wurde, wird nicht überschrieben.
@@ -87,6 +95,9 @@ das Bild mit einem Klick auf den Gruppenordner nach.
 
 Gehört ein Charakter zu einem Hausregelwerk, dessen aktuelle Version noch nicht in der Welt liegt,
 kann nur die SL ihn aktualisieren, weil nur sie Kompendien importieren kann. Die Meldung sagt das.
+
+Den Ordner für die Bilder legt der Import der SL an. Wer nicht mindestens Assistenz-SL ist, kann in
+Foundry keine Ordner anlegen, auch nicht mit der Berechtigung "Dateien hochladen".
 
 ## Wie verknüpfe ich meinen eigenen Charakter mit sephrasto.de?
 

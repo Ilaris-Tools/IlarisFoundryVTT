@@ -19,7 +19,11 @@ Im Tab Kompendien legt die SL fest, in welchen Kompendien das System Fertigkeite
 Waffen, Manöver und Waffeneigenschaften sucht. Der Import einer Gruppe von sephrasto.de
 ([FAQ](faq.md#wie-halte-ich-eine-ganze-gruppe-von-sephrastode-aktuell)) trägt die Kompendien der
 importierten Hausregeln dort automatisch ein, jedes genau einmal. Sie lassen sich wie alle anderen
-wieder abwählen.
+wieder abwählen; ein abgewähltes Kompendium trägt eine spätere Aktualisierung nicht wieder ein.
+
+Enthalten mehrere eingestellte Manöver-Kompendien ein Manöver gleichen Namens, zeigen Angriffsdialog
+und Angriff es einmal: mit dem Eintrag aus dem Kompendium, das in der Liste zuletzt steht. Ein
+Hausregel-Manöver ersetzt so das gleichnamige des Systems.
 
 Die Kompendien für **abgeleitete Werte** werden von der Synchronisation nie eingetragen, weil das die
 Berechnung für alle Charaktere der Welt ändern würde. Wer die abgeleiteten Werte eines Hausregelwerks

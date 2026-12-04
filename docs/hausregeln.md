@@ -14,17 +14,26 @@ Manöver und weitere Regeltypen an. Ein Update gleicht dieselben Kompendien mit 
 neuen Fassung der Datei ab:
 
 - Vorhandene Einträge werden an Ort und Stelle aktualisiert. Bild, Ordner und
-  in Foundry gepflegte Felder wie Pre-Effekte bleiben erhalten.
+  in Foundry gepflegte Felder wie Pre-Effekte bleiben erhalten. Ausnahme: Bei einem Vorteil
+  mit Sephrasto-Skript (außer Kampfstilen) werden Foundry-Skript und Effekte aus dem Skript
+  neu erzeugt; verliert er sein Skript, wird der daraus erzeugte Effekt entfernt.
 - Einträge, die in der neuen Fassung fehlen, werden nur gelöscht, wenn sie aus einem
   Regelimport stammen. Selbst angelegte Einträge bleiben und werden gemeldet.
   Kompendien aus älteren Importen kennen diese Herkunft noch nicht: ihre übrig
-  gebliebenen Einträge werden beim ersten Update gemeldet statt gelöscht.
+  gebliebenen Einträge werden bei jedem Update gemeldet statt gelöscht.
+- Bekommt das Regelwerk einen Eintragstyp, den es bisher nicht hatte (etwa zum ersten Mal
+  eine Waffe), wird das fehlende Kompendium angelegt.
 - Ein in Sephrasto umbenannter Eintrag ist für das Update ein neuer Eintrag; der alte
   wird entfernt.
 
 Wer eine Gruppe über einen [Sync-Link von sephrasto.de](faq.md#wie-halte-ich-eine-ganze-gruppe-von-sephrastode-aktuell)
 importiert, muss das nicht von Hand tun: die Hausregeln der Gruppe werden dabei
-automatisch importiert und bei einer neuen Version aktualisiert.
+automatisch importiert und bei einer neuen Version aktualisiert. Die Synchronisation
+importiert nur die Einträge, die das Hausregelwerk hinzufügt oder ändert. Alles andere
+kommt weiter aus den System-Kompendien, mit deren Effekten und Manöver-Modifikatoren.
+Ein Charakter des Hausregelwerks findet seine Einträge zuerst in dessen Kompendien und
+danach in denen des Systems. Was das Hausregelwerk streicht, bleibt im System-Kompendium
+stehen; der Charakter aus sephrasto.de hat es dann einfach nicht.
 
 Zauber, Liturgien und Anrufungen aus einer Hausregeldatenbank enthalten keine
 Pre-Effekte. Beim Import eines Charakters werden deshalb die Pre-Effekte des
