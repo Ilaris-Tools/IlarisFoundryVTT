@@ -9,8 +9,8 @@ Document spell, liturgy, and Pre-Effect authoring in the German
 
 The `kurzuebersichten` compendium SHALL contain a German
 [JournalEntry](https://foundryvtt.com/api/v14/classes/foundry.documents.JournalEntry.html)
-named `Übersicht: Zauber, Liturgien & Pre-Effects`, with one text
-[JournalEntryPage](https://foundryvtt.com/api/v14/classes/foundry.documents.JournalEntryPage.html)
+named `Übersicht: Zauber, Liturgien & Pre-Effects`, with an overview, reference pages, and illustrated exercises as text
+[JournalEntryPages](https://foundryvtt.com/api/v14/classes/foundry.documents.JournalEntryPage.html)
 whose source content uses structured HTML. The journal SHALL explain the
 successful-cast-to-effect flow, duration and instant Pre-Effects, native
 Änderungen, resistance tests, diminished outcomes, and Mächtige Magie.
@@ -81,17 +81,19 @@ Eindrucksvoll I is wholly unsupported.
 
 ### Requirement: The guide states the remaining manual mechanics
 
-The guide SHALL identify that Pre-Effects automate only their configured,
-supported consequences. It SHALL state that next-relevant-roll consumption,
-moving or repeatedly-triggered zones, target-category restrictions, and
-comparable deferred mechanics remain manual.
+The guide SHALL identify that Pre-Effects automate only their configured, supported consequences and SHALL distinguish currently supported examples from remaining manual mechanics. In particular, it SHALL explain that matching-attack charges are a specific supported case rather than a general next-relevant-roll consumption mechanism. The guide SHALL describe supported zone entry, traversal, or periodic behavior as automated and identify any unimplemented movement, repositioning, or rule-specific consequence as manual. Claims about target-category restrictions, distance effects, and comparable mechanics SHALL reflect the actual implementation and the specific Item's configuration. The [JournalEntry](https://foundryvtt.com/api/v14/classes/foundry.documents.JournalEntry.html) SHALL use current UI labels and link or refer to the illustrated authoring tutorials while retaining accurate quick-reference material.
 
 #### Scenario: A GM configures a next-roll-only miracle
 
 - **WHEN** a GM consults the guide for a next-relevant-roll-only effect
 - **THEN** the guide SHALL not describe a timed Active Effect as automatic
   one-roll consumption
-- **AND** it SHALL direct the GM to handle that consequence manually
+- **AND** it SHALL direct the GM to handle that consequence manually unless the specific supported trigger applies
+
+#### Scenario: A GM checks a wall traversal
+
+- **WHEN** a GM consults the guide for a configured supported wall traversal
+- **THEN** the guide SHALL distinguish the supported trigger and automatic consequence from any manual movement or rule-specific decision
 
 ### Requirement: The guide documents resistance-difficulty source modes
 
@@ -127,3 +129,23 @@ The quick-reference guide SHALL explain that the [ClientSettings](https://foundr
 
 - **WHEN** a GM reads about a supernatural modifier
 - **THEN** the guide SHALL state that Ilaris mode compares it with other supernatural components and Foundry mode adds it, with no local switch.
+
+### Requirement: Reference pages illustrate the relevant controls
+
+The bundled Pre-Effect [JournalEntry](https://foundryvtt.com/api/v14/classes/foundry.documents.JournalEntry.html) SHALL retain the existing [JournalEntryPage](https://foundryvtt.com/api/v14/classes/foundry.documents.JournalEntryPage.html) content and show system-local Foundry captures beside the automation, resistance and creature summoning explanations. Each capture SHALL have a caption and descriptive alt text.
+
+#### Scenario: Reader looks up an action without opening an exercise
+
+- **WHEN** a reader opens an illustrated reference page from the compendium
+- **THEN** the relevant control screenshot SHALL load directly in the page
+- **AND** the existing reference text and tutorials SHALL remain available
+
+### Requirement: Creature reference shows the editor
+
+The creature [JournalEntryPage](https://foundryvtt.com/api/v14/classes/foundry.documents.JournalEntryPage.html) SHALL show a local capture of the creature Pre-Effect in the editor in addition to the existing picker example.
+
+#### Scenario: Reader looks up creature summoning
+
+- **WHEN** a reader opens the creature reference
+- **THEN** the editor capture SHALL illustrate the creature type and optional fixed source
+- **AND** the existing permissions and picker guidance SHALL remain available
