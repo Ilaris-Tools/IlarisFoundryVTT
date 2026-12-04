@@ -24,6 +24,19 @@ Environment: Foundry 14.363 installed with `foundry-dev`, E2E baseline world `il
 - Two display defects seen on the screenshots and fixed: the character table in the group dialog was unreadable (the system's global `tr` backgrounds under light text; reset for the dialog's table), and a group without house rules was announced with "0 Hausregelwerke" (omitted now; unit test first).
 - Tutorial journal: opens from the compendium, all twelve images load, text boxes are readable in the dark theme. A chat message with `@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.sephrastosync001]` opens the journal on click.
 
+## Run against staging.sephrasto.de (2026-12-04)
+
+A group sync link provided by the maintainer, used from Foundry 14.363 in a real browser session (no route interception; the link itself is not recorded here). The group has six characters, two creatures and the base rules; no images, no house rules, no subfolders. About twenty GET requests reached staging in total, none with cookies.
+
+- Transport: the manifest answers with `access-control-allow-origin: *` and exposes `ETag`; the conditional request with `If-None-Match` (which needs a CORS preflight) returns 304. Schema version 5.
+- Import as GM: the preview lists the six characters as "neu" and the two creatures as not supported. Confirming creates the linked folder and six actors with seven requests (manifest and six XML files) in about three seconds. Attribute values and the counts of Fertigkeiten, Talente, Vorteile, Eigenheiten, weapons and armour of every actor match the XML files received. Nothing was reported as missing from the compendiums.
+- Unchanged run: one conditional request, 304, "Alles aktuell" with "Trotzdem anzeigen".
+- Changed run (simulated): one actor's stored `aktualisiert_am` and the folder's manifest ETag were set to old values, its KK to 99 and its wounds to 2. The update dialog marks exactly that character as "aktualisiert — Charakter geändert" and preselects only it; the run fetches the manifest and that one XML, restores KK from staging, keeps the wounds and stores the new ETag.
+- Owner update as a player (role Player, no upload and no create permission): no import button and no folder icon; the update icon appears only on the owned actor. The dialog shows the image part disabled with the permission hint. The update fetches the manifest and one XML, restores a changed attribute and keeps the exhaustion.
+- Errors and link forms: a token that does not exist gives "Link ungültig oder widerrufen." in the link dialog (404). The ZIP form of the link, pasted for the already imported group, opens that group's update instead of a second import.
+- Base rules option: "Auch die Ilaris-Grundregeln als Welt-Kompendien importieren" fetches `regeln/ilaris.xml` from staging and creates ten world compendiums with 1,702 entries in about two seconds; the pack settings gain the new packs, `abgeleiteteWertePacks` stays empty, and the summary says so and asks for a reload.
+- No console errors in any of these runs.
+
 ## Test-first evidence
 
 - Importer fixes (task group 2): the play-state and GuP suite (6 of 6 tests) and the rule-updater suite (7 of 7 tests) were run against the unchanged code and failed before the fix. The suites for the dialog-free cores and the pack-ordered resolution were written with their implementation.
@@ -32,7 +45,7 @@ Environment: Foundry 14.363 installed with `foundry-dev`, E2E baseline world `il
 
 ## Not verified
 
-- No run against staging.sephrasto.de with a real group link (task 8.2). The local instance runs the same server code, but not the deployed configuration (proxy, rate limits, CORS headers of the deployment).
+- Against staging, not covered by the group that was available: images, house-rule sets with versions, subfolders, and a change made on the server (it was simulated in the world). These are covered by the local instance of the server code and by E2E-035 only. The individual XML link (`…/links/{token}`) and the rate-limit answer (429) were not tried against staging.
 - `hooks.js` and `dialogs.js` have no unit tests; they are covered by E2E-035 and the run above.
 - Which role `CompendiumCollection.createCompendium` requires: a full GM creates the rule packs; an Assistant GM was not tried. A refused creation is reported per rule set and does not abort the run.
 - `breaking-changes-14.3.hbs` does not exist yet. The release workflow generates it for the version in `system.json`, which still says 14.1.0, so the "Wichtige Änderungen" dialog for 14.3 was checked through the parser output, not as a rendered dialog.

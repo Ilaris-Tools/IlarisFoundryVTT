@@ -65,7 +65,7 @@
 ## 8. Validation and Review
 
 - [x] 8.1 Run `npm test` and `npm run lint`; resolve regressions and change-related violations.
-- [ ] 8.2 Run a manual sync against `staging.sephrasto.de` with a real group link: import, unchanged run, changed run, owner update as a player. Partly done on 2026-12-04 against the sephrasto-web server code started locally, with the browser's requests to sephrasto.de redirected to it: import of three characters with six images, a run with a changed character, and the owner and link dialogs opened as a player (the player's update itself ran only in E2E-035). Open: the same against staging with a real group link.
+- [x] 8.2 Run a manual sync against `staging.sephrasto.de` with a real group link: import, unchanged run, changed run, owner update as a player. Done on 2026-12-04 with a group link the maintainer provided (six characters, two creatures, base rules only): all four steps pass, see `validation.md`. The "changed" run was simulated by ageing the state stored in the world, because the test had no write access to staging. That group has no images, house rules or subfolders; those ran against the sephrasto-web server code started locally (three characters, six images) and in E2E-035.
 - [x] 8.3 Run `openspec validate add-sephrasto-web-sync --strict` and review every delta requirement against the implementation.
 - [ ] 8.4 Obtain an independent risk-based review with PASS, PASS_WITH_NOTES or BLOCK; address high-confidence findings and record the evidence in `validation.md`. Open: only the author's self-review is recorded so far.
 
