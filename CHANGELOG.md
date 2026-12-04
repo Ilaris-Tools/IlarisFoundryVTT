@@ -6,7 +6,7 @@
 
 #### Breaking Change
 
-Import erforderlich: Nein
+Import erforderlich: ja
 
 ##### ⚠️ Pre-Effekte in der Beta
 
