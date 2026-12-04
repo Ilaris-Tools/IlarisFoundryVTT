@@ -56,7 +56,7 @@
 ## 7. Documentation
 
 - [x] 7.1 Update `docs/hausregeln.md` (house rules can be imported; group sync imports them automatically), `docs/faq.md` (how to sync a group, who can do what, link visibility, image permission), `docs/einstellungen.md` (pack settings touched by the sync) and the changelog.
-- [ ] 7.2 Open a follow-up issue for creature import from `json_url` and link it from #522. Open: waiting for the maintainer's go-ahead before posting to the tracker.
+- [x] 7.2 Open a follow-up issue for creature import from `json_url` and link it from #522. Opened as #532; it references #522.
 
 ## 8. Validation and Review
 

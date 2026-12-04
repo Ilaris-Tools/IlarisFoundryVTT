@@ -10,8 +10,15 @@ import { fetchBlob } from './client.js'
 /** Image kinds a manifest can name. */
 export const IMAGE_KINDS = Object.freeze(['portrait', 'token'])
 
-/** Images that count as "no image yet". */
-const PLACEHOLDER_IMAGES = ['icons/svg/mystery-man.svg']
+/**
+ * Images that count as "no image yet": Foundry's placeholder and the pictures
+ * `IlarisActor.createDocuments` gives every new `held` or `kreatur` actor.
+ */
+const PLACEHOLDER_IMAGES = [
+    'icons/svg/mystery-man.svg',
+    'systems/Ilaris/assets/images/token/kreaturentypen/humanoid.png',
+    'systems/Ilaris/assets/images/token/kreaturentypen/tier.png',
+]
 
 export const IMAGE_DECISION = Object.freeze({
     UPLOAD: 'upload',

@@ -67,6 +67,19 @@ describe('image paths', () => {
         expect(isPlaceholderImage(ownPath)).toBe(false)
     })
 
+    it('treats the images the system gives a new actor as "no image yet"', () => {
+        expect(
+            isPlaceholderImage('systems/Ilaris/assets/images/token/kreaturentypen/humanoid.png'),
+        ).toBe(true)
+        expect(
+            isPlaceholderImage('systems/Ilaris/assets/images/token/kreaturentypen/tier.png'),
+        ).toBe(true)
+        // Another picture from the same folder was chosen by someone.
+        expect(
+            isPlaceholderImage('systems/Ilaris/assets/images/token/kreaturentypen/untot.png'),
+        ).toBe(false)
+    })
+
     it('adds the ETag as a cache-busting query', () => {
         expect(versionedImagePath(ownPath, 'W/"ab-12"')).toBe(`${ownPath}?v=ab-12`)
         expect(versionedImagePath(ownPath, null)).toBe(ownPath)

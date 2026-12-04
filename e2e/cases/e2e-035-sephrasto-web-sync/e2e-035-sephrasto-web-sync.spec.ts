@@ -231,6 +231,24 @@ async function openActorDirectory(page: Page): Promise<void> {
     await expect(page.locator('#actors, .actors-sidebar').first()).toBeVisible({ timeout: 10000 })
 }
 
+/** Expand the folders above an actor, as a user would, so its entry is visible. */
+async function revealActor(page: Page, actorId: string): Promise<void> {
+    const folderIds = await page.evaluate((id) => {
+        const ids: string[] = []
+        for (let folder = (game as any).actors.get(id)?.folder; folder; folder = folder.folder) {
+            ids.unshift(folder.id)
+        }
+        return ids
+    }, actorId)
+    for (const folderId of folderIds) {
+        const folder = page.locator(`.directory-item.folder[data-folder-id="${folderId}"]`)
+        await expect(folder).toBeVisible({ timeout: 10000 })
+        const expanded = await folder.evaluate((element) => element.classList.contains('expanded'))
+        if (!expanded) await folder.locator(':scope > .folder-header .folder-name').click()
+        await expect(folder).toHaveClass(/expanded/)
+    }
+}
+
 function dialogWith(page: Page, contentClass: string) {
     return page.locator(`.application:has(.${contentClass})`).last()
 }
@@ -443,6 +461,7 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
             const ownGroupEntry = playerPage.locator(
                 `.directory-item.actor[data-entry-id="${imported!.id}"]`,
             )
+            await revealActor(playerPage, imported!.id)
             await ownGroupEntry.hover()
             await ownGroupEntry.locator('.sephrasto-actor-update').click()
 
