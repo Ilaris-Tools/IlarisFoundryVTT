@@ -773,6 +773,28 @@ describe('creature update', () => {
         expect(Actor.create).toHaveBeenCalledTimes(3)
     })
 
+    it('creates the new items before it removes the old ones', async () => {
+        const order = []
+        const create = kreatur.createEmbeddedDocuments
+        const remove = kreatur.deleteEmbeddedDocuments
+        kreatur.createEmbeddedDocuments = jest.fn(async (...args) => {
+            order.push('create')
+            return create(...args)
+        })
+        kreatur.deleteEmbeddedDocuments = jest.fn(async (...args) => {
+            order.push('delete')
+            return remove(...args)
+        })
+        serveChangedCreature()
+
+        const plan = await prepareGroupUpdate(folder)
+        await applyGroupPlan(plan, { selectedKeys: [IDS.kreatur] })
+
+        expect(order.length).toBeGreaterThan(1)
+        expect(order.indexOf('delete')).toBe(order.length - 1)
+        expect(itemNames(kreatur, 'angriff')).toEqual(['Biss'])
+    })
+
     it('caps the current energy at a lowered maximum', async () => {
         serveChangedCreature()
 

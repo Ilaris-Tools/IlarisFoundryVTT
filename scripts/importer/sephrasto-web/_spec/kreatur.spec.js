@@ -627,3 +627,188 @@ describe('creatureUpdate', () => {
         ).not.toContain('prototypeToken.name')
     })
 })
+
+describe('buildCreature: files at the edge of the format', () => {
+    /** The wolf with changes applied, built against the test packs. */
+    async function wolfWith(change) {
+        const raw = rawFile('wolf')
+        change(raw.kreaturen[0])
+        return buildCreature(parseCreatureFile(raw), lookup)
+    }
+
+    it('names a trait that has neither name nor key, so that the creature can be created', async () => {
+        const built = await wolfWith((kreatur) => {
+            kreatur.eigenschaften = [{ typ: 'Kreatureneigenschaft', name: ' ', key: '' }]
+            kreatur.angriffe[0].eigenschaften = [{ typ: 'Vorteil', name: '', key: '' }]
+        })
+
+        expect(built.items.every((item) => item.name)).toBe(true)
+        expect(byType(built, 'eigenschaft').map((item) => item.name)).toEqual([
+            'Unbenannte Eigenschaft',
+        ])
+        expect(byType(built, 'angriff')[0].system.eigenschaften.map((entry) => entry.name)).toEqual(
+            ['Unbenannte Eigenschaft'],
+        )
+    })
+
+    it('looks up a weapon property and a talent that stand among the traits', async () => {
+        const built = await wolfWith((kreatur) => {
+            kreatur.eigenschaften = [
+                { typ: 'Waffeneigenschaft', key: 'Umklammern', name: 'Umklammern' },
+                { typ: 'Talent', key: 'Schwimmen', name: 'Schwimmen' },
+                { typ: 'Talent', key: 'Fesselranken', name: 'Fesselranken' },
+                { typ: 'Talent', key: 'Unbekannt', name: 'Unbekannt' },
+            ]
+        })
+
+        expect(byType(built, 'eigenschaft').map((item) => [item.name, item.system.text])).toEqual([
+            ['Umklammern', 'Das Ziel wird festgehalten.'],
+            ['Schwimmen', 'Über Wasser bleiben.'],
+            ['Fesselranken', 'Ranken fesseln das Ziel.'],
+            ['Unbekannt', ''],
+        ])
+        expect(built.missing).toContain('Unbekannt')
+        expect(built.missing).not.toContain('Umklammern')
+        expect(built.missing).not.toContain('Schwimmen')
+    })
+
+    it('keeps the note of a Vorteil that is resolved through its variant in the pack', async () => {
+        const built = await wolfWith((kreatur) => {
+            kreatur.eigenschaften = [
+                {
+                    typ: 'Vorteil',
+                    key: 'Angepasst II',
+                    name: 'Angepasst II',
+                    parameter: { umgebung: 'Dunkelheit' },
+                    notiz: 'nur nachts',
+                },
+            ]
+        })
+
+        expect(byType(built, 'vorteil').map((item) => item.name)).toEqual([
+            'Angepasst (Dunkelheit) II — nur nachts',
+        ])
+    })
+
+    it('splits a spell list at its own commas only', async () => {
+        const built = await wolfWith((kreatur) => {
+            kreatur.fertigkeiten = [
+                { name: 'Dämonisch (Fesselranken, Höllenpein (2, 4))', wert: '12' },
+            ]
+        })
+
+        expect(byType(built, 'zauber').map((item) => item.name)).toEqual(['Fesselranken'])
+        expect(built.missing).toEqual(expect.arrayContaining(['Höllenpein (2, 4)']))
+    })
+
+    it('does not invent a spell for an entry the compendiums do not know', async () => {
+        const built = await wolfWith((kreatur) => {
+            kreatur.fertigkeiten = [{ name: 'Dämonisch (Fesselranken, alle)', wert: '12' }]
+        })
+
+        expect(byType(built, 'zauber').map((item) => item.name)).toEqual(['Fesselranken'])
+        expect(named(built, 'Dämonisch').system).toEqual({
+            text: 'Ohne Eintrag im Kompendium: alle',
+            pw: '12',
+            profan: false,
+        })
+        expect(built.missing).toContain('alle')
+    })
+
+    it('reads a skill the compendiums do not know as supernatural when it lists a known spell', async () => {
+        const built = await wolfWith((kreatur) => {
+            kreatur.fertigkeiten = [{ name: 'Sumpfmagie (Fesselranken)', wert: '14' }]
+        })
+
+        expect(named(built, 'Sumpfmagie')).toMatchObject({
+            type: 'freiesTalent',
+            system: { pw: '14', profan: false },
+        })
+        expect(named(built, 'Fesselranken').system.fertigkeiten).toBe('Sumpfmagie')
+        expect(built.missing).toContain('Sumpfmagie')
+    })
+
+    it('keeps a profane talent with a specialisation as one profane talent', async () => {
+        const built = await wolfWith((kreatur) => {
+            kreatur.fertigkeiten = [{ name: 'Überleben (Sumpf)', wert: '9' }]
+        })
+
+        expect(named(built, 'Überleben (Sumpf)').system).toMatchObject({ pw: '9', profan: true })
+        expect(byType(built, 'zauber')).toEqual([])
+    })
+
+    it('takes the only way a creature moves as its speed', async () => {
+        const built = await wolfWith((kreatur) => {
+            kreatur.bewegung = [{ art: 'Fliegend', wert: 12 }]
+        })
+
+        expect(built.system.kampfwerte.gs).toBe(12)
+        expect(named(built, 'Bewegung').system.text).toBe('Fliegend 12')
+    })
+
+    it('reads a range with a decimal comma as one number', async () => {
+        const built = await wolfWith((kreatur) => {
+            kreatur.angriffe[0].rw = '1,5'
+        })
+
+        expect(byType(built, 'angriff')[0].system.rw).toBe(1.5)
+    })
+
+    it.each(['constructor', '__proto__', 'toString'])(
+        'does not take %p for an entry of its tables',
+        async (key) => {
+            const built = await wolfWith((kreatur) => {
+                kreatur.typ = key
+                kreatur.eigenschaften = [{ typ: 'Kreatureneigenschaft', key, name: key }]
+                kreatur.angriffe[0].eigenschaften = [{ typ: 'Waffeneigenschaft', key, name: key }]
+            })
+
+            expect(built.typeKey).toBe('humanoid')
+            expect(byType(built, 'eigenschaft')[0]).toMatchObject({
+                name: key,
+                system: { text: '' },
+            })
+            expect(byType(built, 'angriff')[0].system.eigenschaften[0]).toEqual({
+                name: key,
+                text: null,
+            })
+        },
+    )
+})
+
+describe('creatureUpdate: icon of the type', () => {
+    const built = { name: 'Wesen', typeKey: 'geist', system: buildSystemStub(), items: [] }
+
+    function buildSystemStub() {
+        return {
+            kurzbeschreibung: '',
+            kreaturentyp: 'geist',
+            attribute: {},
+            kampfwerte: {},
+            energien: {},
+            schips: { schips: 0 },
+        }
+    }
+
+    it('follows a changed creature type while the creature still wears a type icon', () => {
+        const actor = createActor({ name: 'Wesen' })
+        actor.img = creatureTypeIcon('tier')
+        actor.prototypeToken = { name: 'Wesen', texture: { src: creatureTypeIcon('tier') } }
+
+        const { changes } = creatureUpdate(actor, built)
+
+        expect(changes.img).toBe(creatureTypeIcon('geist'))
+        expect(changes['prototypeToken.texture.src']).toBe(creatureTypeIcon('geist'))
+    })
+
+    it('leaves an image alone that someone chose', () => {
+        const actor = createActor({ name: 'Wesen' })
+        actor.img = 'worlds/welt/eigenes.webp'
+        actor.prototypeToken = { name: 'Wesen', texture: { src: 'worlds/welt/token.webp' } }
+
+        const { changes } = creatureUpdate(actor, built)
+
+        expect(changes.img).toBeUndefined()
+        expect(changes['prototypeToken.texture.src']).toBeUndefined()
+    })
+})

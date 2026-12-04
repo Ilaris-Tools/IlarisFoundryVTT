@@ -713,6 +713,12 @@ async function creatureSource(charakter, { parts, summary, run }) {
                 folder: folderId,
                 flags,
             })
+            if (!actor) {
+                throw new SephrastoSyncError(
+                    'not-created',
+                    'Die Kreatur konnte nicht angelegt werden.',
+                )
+            }
             report(actor)
             return actor
         },
@@ -728,10 +734,13 @@ async function creatureSource(charakter, { parts, summary, run }) {
             // in Foundry are not part of the update.
             const { changes, deleteIds, items } = creatureUpdate(actor, built)
             await actor.update(changes)
-            if (deleteIds.length > 0) await actor.deleteEmbeddedDocuments('Item', deleteIds)
             // The sheet lists items in the order they were created, and Foundry
             // does not keep the order of a batch: one request per item.
             for (const item of items) await actor.createEmbeddedDocuments('Item', [item])
+            // The old items go last: a run that breaks off leaves the creature
+            // with too many items, never without its attacks. The next run
+            // removes everything an import created and starts over.
+            if (deleteIds.length > 0) await actor.deleteEmbeddedDocuments('Item', deleteIds)
             report(actor)
         },
     }

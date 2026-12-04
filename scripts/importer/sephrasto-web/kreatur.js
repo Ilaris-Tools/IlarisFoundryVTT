@@ -26,6 +26,12 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
 const LIST_FIELDS = ['bewegung', 'angriffe', 'eigenschaften', 'fertigkeiten', 'abschnitte']
 const SPELL_TYPES = ['zauber', 'liturgie', 'anrufung']
 
+/** An entry of a lookup table: keys come from a file, so only own keys count. */
+const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : undefined)
+
+/** What a reference is called when the file gives it neither name nor key. */
+const UNNAMED_TRAIT = 'Unbenannte Eigenschaft'
+
 /** Creature types of sephrasto.de by the `kreaturentyp` of the system. */
 const TYPE_KEYS = Object.freeze({
     dämon: 'daemon',
@@ -59,11 +65,12 @@ const ICON_KEYS = [
 /** The `kreaturentyp` for a creature type of sephrasto.de; unknown types are humanoid. */
 export function creatureTypeKey(typ) {
     return (
-        TYPE_KEYS[
+        own(
+            TYPE_KEYS,
             String(typ ?? '')
                 .trim()
-                .toLowerCase()
-        ] ?? 'humanoid'
+                .toLowerCase(),
+        ) ?? 'humanoid'
     )
 }
 
@@ -169,7 +176,7 @@ function rankLabel(parameter) {
  */
 export function traitLabel(ref, definition) {
     const parameter = isObject(ref.parameter) ? ref.parameter : {}
-    const title = definition?.titel ?? (text(ref.name) || text(ref.key))
+    const title = definition?.titel ?? (text(ref.name) || text(ref.key) || UNNAMED_TRAIT)
     const rank = rankLabel(parameter)
     const values = parameterValues(parameter, definition?.parameter)
     const note = text(ref.notiz)
@@ -187,10 +194,10 @@ function integer(value) {
     return match ? Number(match[0].replace(/[–−]/, '-')) : null
 }
 
-/** The upper bound of a range such as "1-8"; the field is a number. */
+/** The upper bound of a range such as "1-8" or "1,5"; the field is a number. */
 function upperBound(value) {
-    const numbers = text(value).match(/\d+/g)
-    return numbers ? Number(numbers[numbers.length - 1]) : 0
+    const numbers = text(value).match(/\d+(?:[.,]\d+)?/g)
+    return numbers ? Number(numbers[numbers.length - 1].replace(',', '.')) : 0
 }
 
 /** Koloss as a free trait: "Koloss II" or "Koloss 2". */
@@ -208,7 +215,39 @@ function kolossOf(kreatur) {
 
 function movement(kreatur, art) {
     const entry = kreatur.bewegung.find((candidate) => text(candidate.art) === art)
-    return integer(entry?.wert) ?? 0
+    return integer(entry?.wert)
+}
+
+/**
+ * The speed on the sheet: on the ground, or else the first other way the
+ * creature moves. A creature that only flies is not left with speed 0.
+ */
+function speed(kreatur) {
+    const ground = movement(kreatur, 'Boden')
+    if (ground !== null) return ground
+    const other = kreatur.bewegung.find(
+        (entry) => text(entry.art) !== 'Schwimmend' && integer(entry.wert) !== null,
+    )
+    return integer(other?.wert) ?? 0
+}
+
+/** Split a list at the commas outside of brackets. */
+function splitList(value) {
+    const parts = []
+    let depth = 0
+    let current = ''
+    for (const char of value) {
+        if (char === '(') depth += 1
+        if (char === ')') depth = Math.max(0, depth - 1)
+        if (char === ',' && depth === 0) {
+            parts.push(current)
+            current = ''
+        } else {
+            current += char
+        }
+    }
+    parts.push(current)
+    return parts.map(text).filter(Boolean)
 }
 
 function buildSystem(kreatur, typeKey) {
@@ -224,8 +263,8 @@ function buildSystem(kreatur, typeKey) {
             ws_stern: integer(kreatur.werte['WS*']) ?? ws,
             mr: integer(kreatur.werte.MR) ?? 0,
             ini: integer(kreatur.werte.INI) ?? 0,
-            gs: movement(kreatur, 'Boden'),
-            gs_schwimmend: movement(kreatur, 'Schwimmend'),
+            gs: speed(kreatur),
+            gs_schwimmend: movement(kreatur, 'Schwimmend') ?? 0,
             koloss: kolossOf(kreatur),
         },
         energien: Object.fromEntries(
@@ -315,7 +354,12 @@ export async function buildCreature(kreatur, lookup) {
         const label = traitLabel(ref)
         const variant = packVariantName(ref)
         const byVariant = await find('vorteil', variant)
-        if (byVariant) return { entry: byVariant, name: byVariant.name ?? variant, vorteil: true }
+        if (byVariant) {
+            // The pack names rank and parameter; the note is the file's own.
+            const note = text(ref.notiz)
+            const name = byVariant.name ?? variant
+            return { entry: byVariant, name: note ? `${name} — ${note}` : name, vorteil: true }
+        }
         const byKey = await find('vorteil', text(ref.key) || text(ref.name))
         if (byKey) return { entry: byKey, name: label, vorteil: true }
         if (ref.typ === 'Regel') {
@@ -325,21 +369,32 @@ export async function buildCreature(kreatur, lookup) {
         return { entry: null, name: label, vorteil: false }
     }
 
-    /** Name and rule text of a property of an attack. */
-    const attackProperty = async (ref) => {
+    /**
+     * Name and rule text of a reference that is no Vorteil: a creature trait,
+     * a weapon property, a talent or a rule. Reports what nothing resolves.
+     */
+    const describe = async (ref) => {
         const typ = ref.typ ?? 'Kreatureneigenschaft'
         const key = text(ref.key)
         if (typ === 'Waffeneigenschaft') {
             const name = traitLabel(ref)
-            const own = KREATUR_WAFFENEIGENSCHAFTEN[key]
-            if (own) return { name, text: own.text }
-            const entry = await find('waffeneigenschaft', key)
+            const shipped = own(KREATUR_WAFFENEIGENSCHAFTEN, key)
+            if (shipped) return { name, text: shipped.text }
+            const entry = await find('waffeneigenschaft', key || text(ref.name))
+            if (!entry) reportMissing(name)
+            return { name, text: entry?.system?.text || null }
+        }
+        if (typ === 'Talent') {
+            const name = traitLabel(ref)
+            const wanted = key || text(ref.name)
+            const entry = (await find('talent', wanted)) ?? (await find('spruch', wanted))
             if (!entry) reportMissing(name)
             return { name, text: entry?.system?.text || null }
         }
         if (typ === 'Kreatureneigenschaft') {
-            const definition = KREATUR_EIGENSCHAFTEN[key]
+            const definition = own(KREATUR_EIGENSCHAFTEN, key)
             const name = traitLabel(ref, definition)
+            // A trait without a key is free text; only a key can fail to resolve.
             if (key && !definition) reportMissing(name)
             return { name, text: traitText(definition) || null }
         }
@@ -347,6 +402,7 @@ export async function buildCreature(kreatur, lookup) {
         if (!entry) reportMissing(name)
         return { name, text: entry?.system?.text || null }
     }
+    const attackProperty = describe
 
     for (const angriff of kreatur.angriffe) {
         const konfiguration = readConfiguration(angriff.konfiguration, system.kampfwerte.ws_stern)
@@ -392,15 +448,11 @@ export async function buildCreature(kreatur, lookup) {
             })
             continue
         }
-        const key = text(ref.key)
-        const definition = KREATUR_EIGENSCHAFTEN[key]
-        const name = traitLabel(ref, definition)
-        // A trait without a key is free text; only a key can fail to resolve.
-        if (key && !definition) reportMissing(name)
+        const described = await describe(ref)
         items.push({
-            name,
+            name: described.name,
             type: 'eigenschaft',
-            system: { text: traitText(definition) },
+            system: { text: described.text ?? '' },
             flags: importFlag(),
         })
     }
@@ -415,36 +467,60 @@ export async function buildCreature(kreatur, lookup) {
             freeSkills.push(name)
             continue
         }
+        // "Dämonisch (Fesselranken, …)": a supernatural skill and its spells.
+        // A skill the compendiums do not know is read the same way when its
+        // list holds a spell they know; "Überleben (Sumpf)" stays one talent.
         const grouped = /^(.+?)\s*\((.+)\)$/.exec(name)
-        const skill = grouped ? await find('uebernatuerlicheFertigkeit', grouped[1]) : null
-        if (grouped && skill) {
-            // "Dämonisch (Fesselranken, …)": a supernatural skill and its spells.
-            items.push({
-                name: grouped[1],
-                type: 'freiesTalent',
-                system: { text: skill.system?.text ?? '', pw: wert, profan: false },
-                flags: importFlag(),
-            })
-            for (const spellName of grouped[2].split(',').map(text).filter(Boolean)) {
-                const spell = await find('spruch', spellName)
-                if (!spell) reportMissing(spellName)
+        if (grouped) {
+            const skill = await find('uebernatuerlicheFertigkeit', grouped[1])
+            const spells = []
+            for (const spellName of splitList(grouped[2])) {
+                spells.push({ name: spellName, entry: await find('spruch', spellName) })
+            }
+            if (skill || spells.some((spell) => spell.entry)) {
+                if (!skill) reportMissing(grouped[1])
+                // An entry without a compendium entry is not turned into a
+                // spell: it may be free text such as "alle". The skill names it.
+                const unknown = spells.filter((spell) => !spell.entry).map((spell) => spell.name)
+                unknown.forEach(reportMissing)
                 items.push({
-                    name: spell?.name ?? spellName,
-                    type: SPELL_TYPES.includes(spell?.type) ? spell.type : 'zauber',
-                    ...(spell?.img ? { img: spell.img } : {}),
-                    // The sheet derives a spell's probe value from the skill named here.
+                    name: grouped[1],
+                    type: 'freiesTalent',
                     system: {
-                        ...(spell?.system ?? {}),
-                        fertigkeiten: grouped[1],
-                        fertigkeit_ausgewaehlt: 'auto',
+                        text: [
+                            skill?.system?.text ?? '',
+                            unknown.length > 0
+                                ? `Ohne Eintrag im Kompendium: ${unknown.join(', ')}`
+                                : '',
+                        ]
+                            .filter(Boolean)
+                            .join('\n'),
+                        pw: wert,
+                        profan: false,
                     },
                     flags: importFlag(),
                 })
+                for (const { entry: spell } of spells.filter((candidate) => candidate.entry)) {
+                    items.push({
+                        name: spell.name,
+                        type: SPELL_TYPES.includes(spell.type) ? spell.type : 'zauber',
+                        ...(spell.img ? { img: spell.img } : {}),
+                        // The sheet derives a spell's probe value from the skill named here.
+                        system: {
+                            ...(spell.system ?? {}),
+                            fertigkeiten: grouped[1],
+                            fertigkeit_ausgewaehlt: 'auto',
+                        },
+                        flags: importFlag(),
+                    })
+                }
+                continue
             }
-            continue
         }
         const supernatural = !grouped && !!(await find('uebernatuerlicheFertigkeit', name))
-        const talent = supernatural ? null : await find('talent', name)
+        const talent = supernatural
+            ? null
+            : ((await find('talent', name)) ?? (grouped ? await find('talent', grouped[1]) : null))
         items.push({
             name,
             type: 'freiesTalent',
@@ -546,6 +622,13 @@ export function creatureUpdate(actor, built) {
     }
     if (actor.prototypeToken?.name === actor.name && actor.name !== built.name) {
         changes['prototypeToken.name'] = built.name
+    }
+    // A creature that still wears the icon of a type follows a changed type.
+    const icon = creatureTypeIcon(built.typeKey)
+    if (CREATURE_TYPE_ICONS.includes(actor.img) && actor.img !== icon) changes.img = icon
+    const tokenImage = actor.prototypeToken?.texture?.src
+    if (CREATURE_TYPE_ICONS.includes(tokenImage) && tokenImage !== icon) {
+        changes['prototypeToken.texture.src'] = icon
     }
     for (const [key, attribut] of Object.entries(system.attribute)) {
         changes[`system.attribute.${key}.pw`] = attribut.pw
