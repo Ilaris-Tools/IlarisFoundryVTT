@@ -2,7 +2,7 @@
 
 ### Requirement: Manifest transport and validation
 
-The system SHALL fetch the sync-link manifest with the browser `fetch` API, send the stored ETag as `If-None-Match`, and validate the manifest before any world data is written. A pasted link that is the sync link itself (`…/sammlungs-link/{token}` or `…/gruppen-link/{token}`) SHALL be completed to its manifest address. It SHALL accept only `schema_version` 5, SHALL require every character's `regelwerk` to resolve to an entry of `regelwerke` or to the base rules (`ref: null`), and SHALL treat entries with `art: "kreatur"` as unsupported.
+The system SHALL fetch the sync-link manifest with the browser `fetch` API, send the stored ETag as `If-None-Match`, and validate the manifest before any world data is written. A pasted link that is the sync link itself (`…/sammlungs-link/{token}` or `…/gruppen-link/{token}`) SHALL be completed to its manifest address, and the older `gruppen-link` form SHALL be read as the `sammlungs-link` address of the same group. It SHALL accept only `schema_version` 5, SHALL require every character's `regelwerk` to resolve to an entry of `regelwerke` or to the base rules (`ref: null`), and SHALL list entries of a kind other than `charakter` and `kreatur` as unsupported. Entry ids and rule-set `ref`s SHALL be UUIDs, change markers and ETags SHALL be text or absent, and every address in the manifest SHALL have the origin of the manifest address; a manifest that breaks one of these SHALL be rejected before any write. The time limit of a request SHALL cover its body.
 
 #### Scenario: Unchanged manifest
 
@@ -13,6 +13,21 @@ The system SHALL fetch the sync-link manifest with the browser `fetch` API, send
 
 - **WHEN** a group-linked actor's change marker was cleared by a manual XML sync
 - **THEN** the next group update SHALL request the manifest without `If-None-Match`
+
+#### Scenario: File address on another server
+
+- **WHEN** a manifest names a character, creature, image or rule file on an origin other than the one the manifest was fetched from
+- **THEN** the system SHALL reject the manifest as invalid and SHALL NOT request that address
+
+#### Scenario: Body that stops arriving
+
+- **WHEN** a response's headers arrive but its body does not complete within the request time limit
+- **THEN** the request SHALL end with the same message as an unreachable server
+
+#### Scenario: Not modified without a condition
+
+- **WHEN** the server answers 304 to a request that carried no `If-None-Match`
+- **THEN** the system SHALL report an error of the server instead of treating the answer as a manifest
 
 #### Scenario: Unsupported schema version
 
@@ -78,9 +93,19 @@ The system SHALL offer game masters a "Gruppe von sephrasto.de" button in the ac
 - **WHEN** a step fails after the manifest was validated
 - **THEN** the summary SHALL list what was completed and what was not, the manifest ETag SHALL NOT be stored, and a repeated run SHALL match existing actors by character id instead of creating duplicates
 
+#### Scenario: Group pasted under a regenerated link
+
+- **WHEN** a pasted link is not stored on any folder, and a linked group folder carries the manifest's group name and holds an actor linked to one of the manifest's entries
+- **THEN** the system SHALL treat the manifest as that group, SHALL say so in the dialog, SHALL create no second folder and no second actor for a linked entry, and after confirmation SHALL store the new manifest address on the folder and on every actor linked to the old one
+
+#### Scenario: Group folder deleted
+
+- **WHEN** a link is pasted whose folder was deleted while actors still carry the link
+- **THEN** those actors SHALL be matched by character id and SHALL NOT be created again
+
 ### Requirement: Rule sets as world compendiums
 
-The system SHALL import each house-rule set referenced by the manifest (`ref` not null) into world compendiums through `XMLRuleImporter.updateAndSyncPacks`, once per `(ref, version)`, and SHALL record imported rule sets in the hidden world setting `sephrastoRegelwerke` registered through [ClientSettings](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html).
+The system SHALL import each house-rule set referenced by the manifest (`ref` not null) into world compendiums through `XMLRuleImporter.updateAndSyncPacks`, once per `(ref, version)`, and SHALL record imported rule sets in the hidden world setting `sephrastoRegelwerke` registered through [ClientSettings](https://foundryvtt.com/api/v14/classes/foundry.helpers.ClientSettings.html). For a house-rule set it SHALL import the file named by `hausregeln_url`, which holds only what the house rules add or change, and SHALL fall back to the complete database at `url` only when the manifest names no such file. Everything the house rules leave alone SHALL keep resolving from the system's compendiums.
 
 #### Scenario: Mixed versions of one rule set
 
@@ -97,10 +122,45 @@ The system SHALL import each house-rule set referenced by the manifest (`ref` no
 - **WHEN** a rule set's `(ref, version)` equals the recorded one
 - **THEN** the system SHALL NOT fetch or import it again
 
+#### Scenario: Only the house rules fetched
+
+- **WHEN** a house-rule set with a `hausregeln_url` is imported
+- **THEN** the system SHALL request that address and SHALL NOT request the complete database
+
+#### Scenario: Older version in another group
+
+- **WHEN** a manifest asks for a version of a rule set that is lower than the recorded one
+- **THEN** the system SHALL keep the recorded version and SHALL NOT import the older one
+
+#### Scenario: Compendium could not be created
+
+- **WHEN** the rule import reports a compendium that could not be created or written
+- **THEN** the rule set SHALL NOT be recorded, the summary SHALL name the compendium, and the characters of that rule set SHALL wait for the next run
+
+#### Scenario: Single entries failed
+
+- **WHEN** the rule import reports entries that could not be written while its compendiums exist
+- **THEN** the rule set SHALL be recorded as incomplete, the summary SHALL name the entries, its characters SHALL be synchronised, and the next group update SHALL request the manifest without `If-None-Match` and import the rule set again
+
+#### Scenario: Compendium deleted
+
+- **WHEN** a recorded compendium of a rule set no longer exists in the world
+- **THEN** the rule set SHALL count as incomplete and SHALL be imported again by the next group update
+
+#### Scenario: Name used by a manual rule import
+
+- **WHEN** a rule set is imported for the first time and world compendiums of a manual rule import already carry the names its compendiums would get
+- **THEN** the rule set SHALL get compendiums of its own under a name with a suffix from its `ref`
+
 #### Scenario: Pack settings wired without duplicates
 
-- **WHEN** a rule set was imported
+- **WHEN** a rule set was imported for the first time
 - **THEN** its pack ids SHALL be present exactly once in `fertigkeitenPacks`, `talentePacks`, `vorteilePacks`, `waffenPacks`, `manoeverPacks` and `waffeneigenschaftenPacks`
+
+#### Scenario: Deselected pack stays deselected
+
+- **WHEN** a game master removed a rule set's pack from a pack setting and the rule set is imported again
+- **THEN** that pack SHALL NOT be added again, and only a pack that is new to the rule set SHALL be added
 
 #### Scenario: Derived-value packs untouched
 
@@ -154,11 +214,21 @@ The system SHALL offer game masters "Von sephrasto.de aktualisieren" on the link
 #### Scenario: Only selected characters written
 
 - **WHEN** the update is confirmed
-- **THEN** only the selected characters SHALL be created or updated, and the folder's stored manifest ETag SHALL be saved after a run without failures
+- **THEN** only the selected characters SHALL be created or updated, and the folder's manifest ETag SHALL be stored only when the run had no failure and a comparison after the run shows no entry that is new, waits to be linked or is changed
+
+#### Scenario: Entry left out
+
+- **WHEN** a run leaves a new or changed entry unselected, or leaves a change to a part that was not selected
+- **THEN** the manifest ETag SHALL NOT be stored, so the next update lists the entry instead of reporting "Alles aktuell"
+
+#### Scenario: Duplicated actor
+
+- **WHEN** two actors carry the link of the same character
+- **THEN** the dialog SHALL list each of them in a row of its own
 
 ### Requirement: Selectable update parts
 
-Every update SHALL let the user choose which parts are applied: "Werte und Fähigkeiten" (attributes, bought energy, rule-derived items and Eigenheiten, as the manual XML sync), "Ausrüstung", "Notizen" and "Portrait und Token". "Werte und Fähigkeiten" and "Portrait und Token" SHALL be preselected by default. The group update SHALL remember the choice on the root folder. A newly created character SHALL always be created completely.
+Every update SHALL let the user choose which parts are applied: "Werte und Fähigkeiten" (attributes, bought energy, rule-derived items and Eigenheiten, as the manual XML sync), "Ausrüstung", "Notizen" and "Portrait und Token". "Werte und Fähigkeiten" and "Portrait und Token" SHALL be preselected by default. The group update SHALL remember the choice on the root folder. A newly created character SHALL always be created completely, with its images, whatever parts are selected.
 
 #### Scenario: Notes part
 
@@ -213,6 +283,16 @@ The system SHALL offer "Von sephrasto.de aktualisieren" on every linked `held` a
 
 - **WHEN** a pack in the character's resolution order is not readable by the acting user per [CompendiumCollection#testUserPermission](https://foundryvtt.com/api/v14/classes/foundry.documents.collections.CompendiumCollection.html)
 - **THEN** the update SHALL stop before any write and name the pack
+
+#### Scenario: Rule pack missing
+
+- **WHEN** a pack in the character's resolution order no longer exists
+- **THEN** the update SHALL stop before any write and tell the user that the group has to be updated by the game master
+
+#### Scenario: Group link without a group folder
+
+- **WHEN** a group-linked actor's manifest address is not stored on any linked group folder of the world
+- **THEN** the update SHALL stop before any request, because an owner can write an actor's flags but not a folder's
 
 #### Scenario: Character removed from the group
 
@@ -331,6 +411,26 @@ The system SHALL import a creature of a group as a `kreatur` actor from its `sep
 
 - **WHEN** an unlinked `held` actor in the group's folders has the name of a creature in the manifest
 - **THEN** it SHALL NOT be offered as "verknüpfen?" for that creature
+
+#### Scenario: Trait without a name
+
+- **WHEN** a creature file holds a trait or attack property with neither name nor key
+- **THEN** the item SHALL be named "Unbenannte Eigenschaft" and the creature SHALL be created
+
+#### Scenario: Spell list with unknown entries
+
+- **WHEN** a supernatural skill lists entries that no compendium knows
+- **THEN** no spell item SHALL be created for them, the skill's text SHALL name them, and the summary SHALL report them
+
+#### Scenario: Items replaced without a gap
+
+- **WHEN** a creature is updated
+- **THEN** the new items SHALL be created before the items of the earlier import are deleted
+
+#### Scenario: Character file for a creature actor
+
+- **WHEN** a manifest entry of kind `charakter` is matched to a linked actor of type `kreatur`
+- **THEN** the system SHALL report an error for that entry and SHALL NOT write to the actor
 
 ### Requirement: Folder mirroring
 

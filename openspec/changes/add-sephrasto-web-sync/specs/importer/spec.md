@@ -21,7 +21,7 @@ The actor directory SHALL offer the manual "Sync Character with XML" control on 
 
 ### Requirement: Sync preserves play state
 
-Updating an existing [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) from character XML SHALL NOT change `system.gesundheit.wunden`, `system.gesundheit.erschoepfung` or `system.schips.schips_stern`. Bought and bound AsP, KaP and GuP SHALL be written to the `held` fields `system.abgeleitete.{asp,kap,gup}_zugekauft` and `g{asp,kap,gup}`. The current values `system.abgeleitete.asp_stern`, `kap_stern` and `gup_stern` SHALL only be lowered to a maximum that dropped below them.
+Updating an existing [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) from character XML SHALL NOT change `system.gesundheit.wunden`, `system.gesundheit.erschoepfung` or `system.schips.schips_stern`. Bought and bound AsP, KaP and GuP SHALL be written to the `held` fields `system.abgeleitete.{asp,kap,gup}_zugekauft` and `g{asp,kap,gup}`. The current values `system.abgeleitete.asp_stern`, `kap_stern` and `gup_stern` SHALL only be lowered to a maximum that dropped below them. The maximum SHALL be the one the system derives for the actor after the sync (`system.abgeleitete.asp`, `kap`, `gup`): bought minus bound energy plus what the actor's Vorteile grant.
 
 #### Scenario: Wounds and current energy kept
 
@@ -35,13 +35,18 @@ Updating an existing [Actor](https://foundryvtt.com/api/v14/classes/foundry.docu
 
 #### Scenario: Current energy capped at a lowered maximum
 
-- **WHEN** the XML's bought minus bound energy is lower than the actor's current value
-- **THEN** the current value SHALL be set to the new maximum
+- **WHEN** the maximum the system derives after the sync is lower than the actor's current value
+- **THEN** the current value SHALL be set to that maximum
+
+#### Scenario: Energy granted by a Vorteil
+
+- **WHEN** an actor whose maximum comes partly from a Vorteil such as Zauberer or Geweiht is synced with a current value between bought energy and that maximum
+- **THEN** the current value SHALL be unchanged
 
 #### Scenario: New character starts with full energy
 
 - **WHEN** a character is created from XML
-- **THEN** each current energy SHALL equal bought minus bound energy
+- **THEN** each current energy SHALL equal the maximum the system derives for the new actor
 
 ### Requirement: Dialog-free import and sync cores
 
@@ -97,12 +102,27 @@ When a `zauber`, `liturgie` or `anrufung` resolves to an item without `system.pr
 
 ### Requirement: Safe rule compendium updates
 
-`CompendiumUpdater` SHALL update existing rule items in place, SHALL delete only items it imported, and SHALL match packs by their exact expected names.
+`CompendiumUpdater` SHALL update existing rule items in place, SHALL delete only items it imported, SHALL match packs by their exact expected names, and SHALL create the pack of an entry type that a rule set did not have before.
 
 #### Scenario: Vorteil with script updated in place
 
 - **WHEN** an existing Vorteil with `sephrastoScript` is updated from XML
 - **THEN** its `_id`, `img`, `folder`, `flags` and `ownership` SHALL be unchanged and its script-derived effects SHALL be replaced
+
+#### Scenario: Script removed from a Vorteil
+
+- **WHEN** an existing Vorteil carries an effect generated from its script and the XML holds it without a script
+- **THEN** that effect SHALL be removed and effects added by hand SHALL be unchanged
+
+#### Scenario: New entry type
+
+- **WHEN** an update holds entries of a type for which the rule set has no pack yet
+- **THEN** the pack SHALL be created beside the existing ones, placed in their compendium folder, filled with the entries, and reported; a pack that cannot be created SHALL be reported as an error of type `pack`
+
+#### Scenario: Rule set without entries
+
+- **WHEN** a rule file holds no entry
+- **THEN** neither a compendium folder nor a pack SHALL be created
 
 #### Scenario: Pack ids reported
 
@@ -128,3 +148,12 @@ When a `zauber`, `liturgie` or `anrufung` resolves to an item without `system.pr
 
 - **WHEN** two rule sets have names where one is a substring of the other
 - **THEN** an update of one SHALL NOT touch the other's packs
+
+### Requirement: One manoeuvre per name in the attack dialogs
+
+The attack dialog and the Angriff sheet SHALL list a manoeuvre once when several of the packs in `manoeverPacks` hold a manoeuvre of that name, and SHALL use the entry from the pack that is configured last.
+
+#### Scenario: House-rule manoeuvre replaces the system's
+
+- **WHEN** `manoeverPacks` lists the system pack and then a house-rule pack, and both hold "Sturmangriff"
+- **THEN** the dialogs SHALL list "Sturmangriff" once, with the entry of the house-rule pack
