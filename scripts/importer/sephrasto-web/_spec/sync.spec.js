@@ -361,6 +361,17 @@ describe('group import', () => {
         )
     })
 
+    it('creates the image folder even when the image part is switched off', async () => {
+        world.filePicker.createDirectory.mockClear()
+
+        await importGroup({ parts: { werte: true, bilder: false } })
+
+        expect(world.filePicker.createDirectory).toHaveBeenCalledWith(
+            'data',
+            'worlds/welt/sephrasto',
+        )
+    })
+
     it('does not clear an image the manifest does not name', async () => {
         await importGroup()
 
@@ -965,16 +976,20 @@ describe('owner update', () => {
         expect(getLink(test).portraitEtag).toBe('"portrait-2"')
     })
 
-    it('uploads without creating the folder when the owner may not browse files', async () => {
+    // Foundry lets only an Assistant GM or above create a folder, whatever the
+    // user's file permissions are, and answers everyone else with an error.
+    it.each([
+        ['may upload only', (permission) => permission === 'FILES_UPLOAD'],
+        ['may upload and browse files', () => true],
+    ])('uploads without creating the folder when the owner %s', async (label, can) => {
         await importedAsPlayer({
             packs: Object.values(KROKODIL_PACK_IDS).map((id) => createPack(id)),
         })
-        // Foundry answers a folder creation without FILES_BROWSE with an error.
         world.filePicker.createDirectory.mockClear()
         world.filePicker.createDirectory.mockRejectedValue(
-            new Error('You do not have permission to browse the host file system!'),
+            new Error('You may not create directories in this location'),
         )
-        game.user.can = jest.fn((permission) => permission === 'FILES_UPLOAD')
+        game.user.can = jest.fn(can)
         const manifest = rawManifest()
         manifest.charaktere[0].portrait_etag = '"portrait-2"'
         world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-2"' } })

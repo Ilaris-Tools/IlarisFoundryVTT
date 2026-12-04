@@ -170,13 +170,15 @@ describe('upload', () => {
     })
 
     it('leaves the directory alone for a user who may not create folders', async () => {
-        await expect(ensureImageDirectory('welt', { canBrowse: false })).resolves.toBeUndefined()
+        await expect(ensureImageDirectory('welt', { canCreate: false })).resolves.toBeUndefined()
         expect(filePicker.createDirectory).not.toHaveBeenCalled()
     })
 
-    it('reports other directory errors', async () => {
-        filePicker.createDirectory.mockRejectedValueOnce(new Error('permission denied'))
+    it('never fails a run over the directory: the upload reports its own error', async () => {
+        filePicker.createDirectory.mockRejectedValueOnce(
+            new Error('You may not create directories in this location'),
+        )
 
-        await expect(ensureImageDirectory('welt')).rejects.toThrow('permission denied')
+        await expect(ensureImageDirectory('welt')).resolves.toBeUndefined()
     })
 })

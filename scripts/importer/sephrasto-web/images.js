@@ -118,18 +118,21 @@ function filePicker() {
 }
 
 /**
- * Create the upload directory. An existing directory is not an error.
+ * Create the upload directory. The Foundry server lets only an Assistant GM
+ * or above create a folder, whatever the user's file permissions are; every
+ * other user uploads into the folder a game master's group run left behind.
+ * A failure here never ends a run: the folder may exist already, and an
+ * upload into a missing folder reports its own error.
  * @param {string} worldId
+ * @param {Object} [options]
+ * @param {boolean} [options.canCreate] - Whether the user may create folders
  */
-export async function ensureImageDirectory(worldId, { canBrowse = true } = {}) {
-    // Foundry treats creating a folder as a file-browser action (FILES_BROWSE);
-    // uploading needs FILES_UPLOAD only. A user with just the latter uploads
-    // into the folder a game master's group run left behind.
-    if (!canBrowse) return
+export async function ensureImageDirectory(worldId, { canCreate = true } = {}) {
+    if (!canCreate) return
     try {
         await filePicker().createDirectory('data', imageDirectory(worldId))
     } catch (error) {
-        if (!/EEXIST|exist/i.test(String(error?.message ?? error))) throw error
+        console.debug('Ilaris | sephrasto.de image folder not created:', error?.message ?? error)
     }
 }
 

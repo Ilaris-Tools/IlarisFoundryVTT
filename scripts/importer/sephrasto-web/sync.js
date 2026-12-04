@@ -412,7 +412,7 @@ async function syncImages(actor, charakter, previous, { enabled, canUpload, summ
         } else if (decision === IMAGE_DECISION.UPLOAD) {
             try {
                 run.imageDirectory ??= ensureImageDirectory(game.world.id, {
-                    canBrowse: !!game.user.can('FILES_BROWSE'),
+                    canCreate: !!game.user.isGM,
                 })
                 await run.imageDirectory
                 updates[IMAGE_FIELDS[kind]] = await uploadImage({
@@ -776,11 +776,9 @@ export async function applyGroupPlan(
     const selected = new Set(selectedKeys)
     const run = {}
     // Leave the image folder behind even when this run uploads nothing: an
-    // owner who may upload but not browse files cannot create it later.
-    if (chosenParts.bilder && plan.canUpload && game.user.can('FILES_BROWSE')) {
-        run.imageDirectory = ensureImageDirectory(game.world.id)
-        await run.imageDirectory.catch(() => {})
-    }
+    // owner who is not a game master cannot create it later.
+    run.imageDirectory = ensureImageDirectory(game.world.id)
+    await run.imageDirectory
     for (const row of plan.rows) {
         const name = row.charakter?.name ?? row.actorName
         if (row.status === STATUS.ENTFERNT) {
