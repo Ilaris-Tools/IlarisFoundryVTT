@@ -16,6 +16,7 @@ Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.sephrastosync00
 #### Sephrasto-Web-Synchronisation
 
 - Die Spielleitung kann eine ganze Gruppe von sephrasto.de mit einem Sync-Link importieren: Charaktere landen mit Portrait, Token-Bild und Ordnerstruktur in einem eigenen Akteur-Ordner, die Hausregeln der Gruppe als Welt-Kompendien (#522).
+- Kreaturen der Gruppe werden als Kreatur-Akteure importiert und aktualisiert: Werte, Angriffe, Eigenschaften, Vorteile, Fertigkeiten und Zauber, mit Bildern und Ordnern wie bei Charakteren. Regeltexte kommen aus den Kompendien der Welt; Vorteile werden ohne Skripte übernommen. Einträge, die in Foundry ergänzt wurden, und der Spielstand bleiben bei einer Aktualisierung erhalten (#532).
 - Der Ordner der Gruppe bekommt die Aktion "Von sephrasto.de aktualisieren". Sie zeigt, welche Charaktere neu, geändert oder unverändert sind, und übernimmt nur die ausgewählten Charaktere und Bereiche (Werte und Fähigkeiten, Ausrüstung, Notizen, Portrait und Token).
 - Wer einen verknüpften Charakter besitzt, kann ihn selbst aktualisieren, ohne weitere Berechtigungen. Bilder werden nur mit der Berechtigung "Dateien hochladen" übernommen; ohne sie weist die Zusammenfassung darauf hin, die SL zu fragen.
 - Spielerinnen und Spieler können einen eigenen, vorhandenen Charakter mit seinem XML-Download-Link von sephrasto.de verknüpfen und danach mit einem Klick aktualisieren. Das entspricht der manuellen XML-Synchronisation: ohne Bilder und ohne Hausregel-Import.

@@ -69,16 +69,16 @@
 - [x] 9.3 Extend `manifest.spec.js` (creature entries with `json_url` and images, unknown kinds), `diff.spec.js` (creature rows, adoption by kind) and `images.spec.js` (creature-type icons as placeholders); verify the new cases fail.
 - [x] 9.4 Implement `kreatur.js`, the manifest and diff changes and the creature branch in `sync.js` (create, update, images, owner update) until 9.2 and 9.3 pass; extend `sync.spec.js` for create, update with kept play state and hand-added items, invalid file, owner update.
 - [x] 9.5 Show creatures in the group dialog and the summary (`view.js`, templates, texts); remove "Kreatur (nicht unterstützt)" in favour of "nicht unterstützt" for unknown kinds.
-- [ ] 9.6 Verify against Foundry API docs (v14) for `Actor.create` with embedded items and `deleteEmbeddedDocuments`; check foundryvtt.wiki for relevant `foundry.utils.*` helpers before building update payloads.
-- [ ] 9.7 Extend E2E-035 with a creature: created with attacks and traits, updated after a change, play state kept.
-- [ ] 9.8 Update `docs/faq.md`, the tutorial journal and the changelog entry; run `npm run pack-all`.
-- [ ] 9.9 Run the creature import against staging.sephrasto.de: the two creatures of the test group, a creature with images, a change on the server.
+- [x] 9.6 Verify against Foundry API docs (v14) for `Actor.create` with embedded items and `deleteEmbeddedDocuments`; check foundryvtt.wiki for relevant `foundry.utils.*` helpers before building update payloads. Read from the installed 14.363 source; the update uses dotted keys, so no helper is needed. A batch `createEmbeddedDocuments` does not keep item order, see `validation.md`.
+- [x] 9.7 Extend E2E-035 with a creature: created with attacks and traits, updated after a change, play state kept.
+- [x] 9.8 Update `docs/faq.md`, the tutorial journal and the changelog entry; run `npm run pack-all`.
+- [x] 9.9 Run the creature import against staging.sephrasto.de: the two creatures of the test group, a creature with images, a change on the server.
 
 ## 8. Validation and Review
 
 - [x] 8.1 Run `npm test` and `npm run lint`; resolve regressions and change-related violations.
-- [x] 8.2 Run a manual sync against `staging.sephrasto.de` with a real group link: import, unchanged run, changed run, owner update as a player. Done on 2026-12-04 with a group link the maintainer provided (six characters, two creatures, base rules only): all four steps pass, see `validation.md`. The "changed" run was simulated by ageing the state stored in the world, because the test had no write access to staging. That group has no images, house rules or subfolders; those ran against the sephrasto-web server code started locally (three characters, six images) and in E2E-035.
+- [x] 8.2 Run a manual sync against `staging.sephrasto.de` with a real group link: import, unchanged run, changed run, owner update as a player. Done on 2026-12-04 with a group link the maintainer provided (six characters, two creatures, base rules only): all four steps pass, see `validation.md`. The "changed" run was simulated by ageing the state stored in the world, because the test had no write access to staging. That group has no images, house rules or subfolders; those ran against the sephrasto-web server code started locally (three characters, six images) and in E2E-035, and later the same day against staging with a test account (images, real changes, folder moves, the individual XML link, a house-rule set with a new version), see `validation.md`.
 - [x] 8.3 Run `openspec validate add-sephrasto-web-sync --strict` and review every delta requirement against the implementation.
 - [ ] 8.4 Obtain an independent risk-based review with PASS, PASS_WITH_NOTES or BLOCK; address high-confidence findings and record the evidence in `validation.md`. Open: only the author's self-review is recorded so far.
 
-The tutorial journal is the only compendium `_source` change; `npm run pack-all` ran for it (task 7.5).
+The tutorial journal is the only compendium `_source` change; `npm run pack-all` ran for it (tasks 7.5 and 9.8).

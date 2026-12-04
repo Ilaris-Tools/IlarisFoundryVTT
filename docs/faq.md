@@ -39,9 +39,10 @@ Eine bebilderte Schritt-für-Schritt-Anleitung liegt in Foundry im Kompendium **
 unter **Übersicht: Sephrasto-Web-Sync**.
 
 1. Die SL klickt im Akteure-Verzeichnis auf **Gruppe von sephrasto.de** und fügt den Sync-Link ein.
-2. Eine Vorschau zeigt Gruppe, Charaktere und Hausregelwerke. Erst nach **Importieren** wird etwas angelegt.
+2. Eine Vorschau zeigt Gruppe, Charaktere, Kreaturen und Hausregelwerke. Erst nach **Importieren** wird etwas angelegt.
 3. Das System legt einen Ordner für die Gruppe mit ihren Unterordnern an, importiert jeden Charakter
-   mit Portrait und Token-Bild und importiert die Hausregeln der Gruppe als Welt-Kompendien.
+   und jede Kreatur mit Portrait und Token-Bild und importiert die Hausregeln der Gruppe als
+   Welt-Kompendien.
 4. Später genügt ein Klick auf das Wolken-Symbol am Ordner (oder Rechtsklick,
    **Von sephrasto.de aktualisieren**). Ein Dialog zeigt, welche Charaktere neu, geändert oder
    unverändert sind. Übernommen werden nur die ausgewählten Charaktere und Bereiche:
@@ -58,7 +59,13 @@ Gut zu wissen:
   Ein Bild, das in Foundry von Hand gesetzt wurde, wird nicht überschrieben.
 - **Nichts wird gelöscht.** Charaktere, die nicht mehr in der Gruppe sind, und leer gewordene Ordner
   werden nur gemeldet. Ein von Hand verschobener Charakter bleibt, wo er ist.
-- **Kreaturen** aus der Sammlung werden aufgelistet, aber noch nicht importiert.
+- **Kreaturen** der Sammlung werden als Kreatur-Akteure importiert: Werte, Angriffe, Eigenschaften,
+  Vorteile, Fertigkeiten und Zauber. Die Regeltexte kommen aus den Kompendien der Welt. Was dort fehlt,
+  wird mit seinem Namen angelegt und in der Zusammenfassung genannt. Eine Aktualisierung ersetzt nur,
+  was der Import angelegt hat: Einträge, die in Foundry ergänzt wurden, bleiben erhalten. Vorteile
+  werden ohne ihre Skripte übernommen, weil die Werte einer Kreatur schon fertig berechnet sind. Ohne
+  eigenes Bild bekommt eine Kreatur das Symbol ihres Typs. Für Kreaturen gelten nur die Bereiche
+  "Werte und Fähigkeiten" sowie "Portrait und Token".
 - **Besitz vergibt die SL.** Die Synchronisation ändert nie, wem ein Charakter gehört.
 
 ### Wer darf was?
