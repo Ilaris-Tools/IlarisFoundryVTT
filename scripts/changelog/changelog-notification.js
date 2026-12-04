@@ -91,8 +91,8 @@ export function showChangelogNotification(version, content) {
 }
 
 export const MAJOR_RELEASE_TUTORIALS = [
-    '@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzimport001]{Charakter-Import-Kurzübersicht}',
-    '@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.hausregel001]{Hausregel-Import-Kurzübersicht}',
+    '@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzimport000001]{Charakter-Import-Kurzübersicht}',
+    '@UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.hausregel0000001]{Hausregel-Import-Kurzübersicht}',
 ]
 
 export function buildMajorReleaseAnnouncement(majorVersion, metadata = {}) {
@@ -120,12 +120,8 @@ export async function announceMajorRelease(releaseMetadata = null) {
 
     try {
         const metadata = releaseMetadata ?? (await fetchReleaseMetadata(`${majorVersion}.0`)) ?? {}
-        const content = await foundry.applications.ux.TextEditor.implementation.enrichHTML(
-            buildMajorReleaseAnnouncement(majorVersion, metadata),
-            { async: true },
-        )
         await ChatMessage.create({
-            content,
+            content: buildMajorReleaseAnnouncement(majorVersion, metadata),
             speaker: { alias: 'Ilaris' },
         })
         await game.settings.set('Ilaris', settingName, majorVersion)

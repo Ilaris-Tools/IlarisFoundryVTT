@@ -24,3 +24,4 @@
 
 - [x] 4.1 Restart the isolated Foundry v14 baseline with the lifecycle helper. Extend E2E-033 for the real generated v14.2 journal link and normal GM/player journal access. Assert that clicking opens the packed journal with a visible exercise. Retain the scrolling and acknowledgement checks.
 - [x] 4.2 Extend E2E-032 for the one-time public chat announcement at v14.2, a direct v14.1 to v14.3 update, link interaction and no repeat on reload or subsequent update. Preserve the existing major-release chat check. Record the runtime evidence and restore test-owned state.
+- [x] 4.3 Verify the v14.0 import guide IDs against Foundry v14 JournalEntry and JournalEntryPage validation. Update the linked IDs and template filenames, run `npm run pack-all`, and click both existing Major-release tutorial links as a player. Preserve the existing deduplication check.

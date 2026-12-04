@@ -34,3 +34,9 @@ Database inspection and setting changes in Playwright are limited to setup, corr
 - Ilaris 14.3.0: the skipped-release case passed in `.tmp/beta-entry-valid-ids-14.3/`. The `beta-journal-from-chat.png` screenshot shows the viewer's open journal and the public chat post. Reload preserved the original message ID.
 - The test-owned beta messages were deleted by ID, and the world marker and dialog acknowledgement used by the new tests were restored. The v14.3 fixture deliberately has no current dialog template. Its exact expected HTTP 404 and the shared baseline diagnostic classification were the only diagnostic exceptions in the new tests.
 - 1,569 unit tests, ESLint, and strict OpenSpec validation passed. The regular MkDocs build produced the guide route. A comparison of strict MkDocs output with the original branch found the same 68 warnings, with no changed warning lines.
+
+## Major-release import guide follow-up
+
+The character and house-rule guides and their overview pages had invalid short IDs. Each now uses a valid 16-character ID. The matching HTML templates, the v14.0 changelog references, the generated major-release metadata, and the fallback links use those IDs. New announcements store native UUID references for Foundry to resolve during chat rendering.
+
+With the packs rebuilt in the isolated 14.2 installation, both E2E-032 cases passed. A standard player clicked the two links in a newly posted major-release announcement and read the appropriate overview in each journal. Reload preserved one announcement. The test removed only its own major-release message and restored the marker. The full unit suite passed with 1,570 tests, and ESLint and strict OpenSpec validation passed.

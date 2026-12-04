@@ -15,7 +15,7 @@ const release = ({
 #### Breaking Changes
 
 Import erforderlich: ${importRequired}
-${tutorials ? 'Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzimport001]{Charakter-Import}' : ''}
+${tutorials ? 'Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzimport000001]{Charakter-Import}' : ''}
 ${body}
 `
 
@@ -41,6 +41,32 @@ describe('generate-breaking-changes release parser', () => {
         expect(metadata.markdown).toContain(
             'Charaktere müssen nach diesem Update neu importiert werden.',
         )
+    })
+
+    it('ships valid Foundry IDs for both v14 import tutorial links and their pages', () => {
+        const source = 'comp_packs/kurzuebersichten/_source'
+        const journals = [
+            'Charakter_Import_Quick_Reference_charimport001.json',
+            'Hausregel_Import_Quick_Reference_hausregel001.json',
+        ].map((file) => JSON.parse(fs.readFileSync(path.join(source, file), 'utf8')))
+        const { tutorials } = parseReleaseMetadata(
+            fs.readFileSync('CHANGELOG.md', 'utf8'),
+            '14.0.0',
+        )
+        const generated = JSON.parse(
+            fs.readFileSync('scripts/changelog/templates/release-metadata-major-14.json', 'utf8'),
+        )
+
+        expect(generated.tutorials).toEqual(tutorials)
+        expect(tutorials).toHaveLength(2)
+        for (const [index, journal] of journals.entries()) {
+            expect(journal._id).toMatch(/^[a-zA-Z0-9]{16}$/)
+            expect(tutorials[index]).toContain(`JournalEntry.${journal._id}]`)
+            for (const page of journal.pages) {
+                expect(page._id).toMatch(/^[a-zA-Z0-9]{16}$/)
+                expect(fs.existsSync(path.join(source, 'templates', `${page._id}.html`))).toBe(true)
+            }
+        }
     })
 
     it('does not add the re-import disclaimer when import is not required', () => {

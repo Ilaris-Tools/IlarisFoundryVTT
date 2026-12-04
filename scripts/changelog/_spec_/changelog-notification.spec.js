@@ -31,8 +31,8 @@ describe('changelog release announcements', () => {
     it('builds an announcement with the existing tutorials and changelog link', () => {
         const content = buildMajorReleaseAnnouncement('14', { importRequired: true })
 
-        expect(content).toContain('kurzimport001')
-        expect(content).toContain('hausregel001')
+        expect(content).toContain('kurzimport000001')
+        expect(content).toContain('hausregel0000001')
         expect(content).toContain('CHANGELOG.md')
         expect(content).toContain('neu importiert werden')
     })
