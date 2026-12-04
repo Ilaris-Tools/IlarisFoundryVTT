@@ -174,6 +174,7 @@ export class XMLRuleImporter {
             const updateResults = await CompendiumUpdater.updateCompendiumPacks(
                 importedData,
                 xmlFileName,
+                { notify },
             )
 
             if (notify) {

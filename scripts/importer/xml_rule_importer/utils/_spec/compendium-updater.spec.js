@@ -108,6 +108,168 @@ describe('CompendiumUpdater', () => {
         })
     })
 
+    describe('Vorteil that lost its script', () => {
+        it('removes the effect the old script produced and keeps the others', async () => {
+            const scriptEffect = { id: 'e1', flags: { ilaris: { sourceType: 'vorteil' } } }
+            const manualEffect = { id: 'e2', flags: {} }
+            const pack = createRulePack('hausregeln-vorteile', [
+                {
+                    name: 'Zäh',
+                    type: 'vorteil',
+                    system: { sephrastoScript: 'modifyWS(1)', text: 'alt' },
+                    effects: [scriptEffect, manualEffect],
+                },
+            ])
+            installPacks([pack])
+            const doc = pack.documents.get('hausregeln-vorteile-0')
+
+            await CompendiumUpdater.updateCompendiumPacks(
+                {
+                    vorteile: [
+                        {
+                            name: 'Zäh',
+                            type: 'vorteil',
+                            system: { sephrastoScript: '', gruppe: 0, text: 'ohne Bonus' },
+                            effects: [],
+                        },
+                    ],
+                },
+                'Hausregeln',
+            )
+
+            expect(doc.lastUpdate.system.sephrastoScript).toBe('')
+            expect(doc.deleteEmbeddedDocuments).toHaveBeenCalledWith('ActiveEffect', ['e1'])
+            expect(doc.createEmbeddedDocuments).not.toHaveBeenCalled()
+        })
+
+        it('leaves a Vorteil without any script effect alone', async () => {
+            const manualEffect = { id: 'e2', flags: {} }
+            const pack = createRulePack('hausregeln-vorteile', [
+                { name: 'Zäh', type: 'vorteil', system: { text: 'alt' }, effects: [manualEffect] },
+            ])
+            installPacks([pack])
+            const doc = pack.documents.get('hausregeln-vorteile-0')
+
+            await CompendiumUpdater.updateCompendiumPacks(
+                {
+                    vorteile: [
+                        { name: 'Zäh', type: 'vorteil', system: { text: 'neu' }, effects: [] },
+                    ],
+                },
+                'Hausregeln',
+            )
+
+            expect(doc.deleteEmbeddedDocuments).not.toHaveBeenCalled()
+            expect(doc.createEmbeddedDocuments).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('packs of a rule set that grows', () => {
+        const install = (packs) => {
+            installPacks(packs)
+            global.Folder = { create: jest.fn(async () => ({ id: 'folder-neu' })) }
+            global.CompendiumCollection = {
+                createCompendium: jest.fn(async (metadata) => ({
+                    collection: `world.${metadata.name}`,
+                    metadata,
+                })),
+            }
+        }
+
+        afterEach(() => {
+            delete global.Folder
+            delete global.CompendiumCollection
+        })
+
+        it('creates the pack for an entry type the rule set did not have before', async () => {
+            const pack = createRulePack('hausregeln-vorteile', [
+                { name: 'Zäh', type: 'vorteil', flags: { ilaris: { ruleImport: true } } },
+            ])
+            pack.folder = { id: 'folder-alt' }
+            install([pack])
+
+            const results = await CompendiumUpdater.updateCompendiumPacks(
+                {
+                    vorteile: [{ name: 'Zäh', type: 'vorteil', system: {}, flags: {} }],
+                    talente: [{ name: 'Boote fahren', type: 'talent', system: {}, flags: {} }],
+                    waffen: [],
+                },
+                'Hausregeln',
+            )
+
+            expect(CompendiumCollection.createCompendium).toHaveBeenCalledTimes(1)
+            expect(CompendiumCollection.createCompendium.mock.calls[0][0]).toMatchObject({
+                name: 'hausregeln-talente',
+                label: 'Hausregeln - Talente',
+                folder: 'folder-alt',
+            })
+            expect(Folder.create).not.toHaveBeenCalled()
+            const [created, options] = Item.createDocuments.mock.calls[0]
+            expect(created.map((item) => item.name)).toEqual(['Boote fahren'])
+            expect(created[0].flags.ilaris.ruleImport).toBe(true)
+            expect(options).toEqual({ pack: 'world.hausregeln-talente' })
+            expect(results.created).toContainEqual({
+                name: 'Boote fahren',
+                pack: 'Hausregeln - Talente',
+                type: 'talente',
+            })
+            expect(results.errors).toEqual([])
+        })
+
+        it('reports a pack that could not be created', async () => {
+            const pack = createRulePack('hausregeln-vorteile', [])
+            install([pack])
+            CompendiumCollection.createCompendium.mockRejectedValue(new Error('nicht erlaubt'))
+
+            const results = await CompendiumUpdater.updateCompendiumPacks(
+                { talente: [{ name: 'Boote fahren', type: 'talent', system: {}, flags: {} }] },
+                'Hausregeln',
+            )
+
+            expect(results.errors).toEqual([
+                { type: 'pack', name: 'Talente', error: 'nicht erlaubt' },
+            ])
+        })
+
+        it('creates neither folder nor pack for a rule set without entries', async () => {
+            install([])
+
+            const results = await CompendiumUpdater.updateCompendiumPacks(
+                { vorteile: [], talente: [] },
+                'Hausregeln',
+                { notify: false },
+            )
+
+            expect(Folder.create).not.toHaveBeenCalled()
+            expect(CompendiumCollection.createCompendium).not.toHaveBeenCalled()
+            expect(results).toEqual({ updated: [], created: [], deleted: [], kept: [], errors: [] })
+        })
+
+        it('stays silent when the caller reports the result itself', async () => {
+            install([])
+
+            await CompendiumUpdater.updateCompendiumPacks(
+                { talente: [{ name: 'Boote fahren', type: 'talent', system: {}, flags: {} }] },
+                'Hausregeln',
+                { notify: false },
+            )
+
+            expect(ui.notifications.warn).not.toHaveBeenCalled()
+            expect(Folder.create).toHaveBeenCalledTimes(1)
+        })
+
+        it('announces new compendiums of a manual update', async () => {
+            install([])
+
+            await CompendiumUpdater.updateCompendiumPacks(
+                { talente: [{ name: 'Boote fahren', type: 'talent', system: {}, flags: {} }] },
+                'Hausregeln',
+            )
+
+            expect(ui.notifications.warn).toHaveBeenCalledTimes(1)
+        })
+    })
+
     describe('rule-import flag', () => {
         it('flags updated and created items', async () => {
             const pack = createRulePack('hausregeln-talente', [

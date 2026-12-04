@@ -56,11 +56,31 @@ export class CompendiumUpdater {
      * @returns {boolean}
      */
     static isScriptedVorteil(xmlItem) {
-        const kategorie = Number(xmlItem.system?.kategorie ?? xmlItem.system?.gruppe)
         return (
             xmlItem.type === 'vorteil' &&
             !!xmlItem.system?.sephrastoScript &&
-            ![3, 5, 7].includes(kategorie)
+            !this.isKampfstil(xmlItem)
+        )
+    }
+
+    /**
+     * Whether a Vorteil is a Kampfstil (Kategorie 3, 5, 7)
+     * @param {Object} xmlItem - Item data from XML
+     * @returns {boolean}
+     */
+    static isKampfstil(xmlItem) {
+        const kategorie = Number(xmlItem.system?.kategorie ?? xmlItem.system?.gruppe)
+        return [3, 5, 7].includes(kategorie)
+    }
+
+    /**
+     * Effects of an item that an earlier import generated from a Vorteil script
+     * @param {Object} item - Existing item document
+     * @returns {Object[]} Effects
+     */
+    static scriptEffects(item) {
+        return (item.effects ?? []).filter(
+            (effect) => effect.flags?.ilaris?.sourceType === 'vorteil',
         )
     }
 
@@ -133,9 +153,18 @@ export class CompendiumUpdater {
      * @param {Object} [options]
      * @param {boolean} [options.replaceSystem=false] - Take the Foundry-only `system`
      *   properties from the XML instead of the existing item
+     * @param {boolean} [options.regenerateEffects] - Take the effects from the XML.
+     *   Defaults to whether the XML item is a Vorteil with a script.
      * @returns {Object} Merged item data
      */
-    static mergeItemData(existingItem, xmlItem, { replaceSystem = false } = {}) {
+    static mergeItemData(
+        existingItem,
+        xmlItem,
+        {
+            replaceSystem = false,
+            regenerateEffects = xmlItem.type === 'vorteil' && !!xmlItem.system?.sephrastoScript,
+        } = {},
+    ) {
         const merged = { ...xmlItem, system: { ...(xmlItem.system ?? {}) } }
 
         if (existingItem) {
@@ -157,13 +186,11 @@ export class CompendiumUpdater {
                 }
             }
 
-            // For vorteile with scripts: replace effects with new ones from XML
-            // Only replace if the vorteil has a sephrastoScript (meaning effects should be regenerated)
-            if (xmlItem.type === 'vorteil' && xmlItem.system?.sephrastoScript) {
-                // Use effects from XML (newly generated from script)
+            // Script effects are regenerated from the XML; without them the
+            // existing effects stay
+            if (regenerateEffects) {
                 merged.effects = xmlItem.effects || []
             } else if (existingItem.effects) {
-                // Preserve existing effects if no script to regenerate them
                 merged.effects = existingItem.effects
             }
 
@@ -183,11 +210,14 @@ export class CompendiumUpdater {
      * Update existing compendiums with new XML data
      * @param {Object} importedData - Object containing arrays of imported items by type
      * @param {string} xmlFileName - Name of the XML file (without extension)
+     * @param {Object} [options]
+     * @param {boolean} [options.notify=true] - Show notifications; a caller that
+     *   reports the result itself turns them off
      * @returns {Promise<Object>} Results object with updated, created, deleted and kept
      *   items. `kept` lists items that are missing from the XML but were not created by
      *   the rule importer and therefore stay in the pack.
      */
-    static async updateCompendiumPacks(importedData, xmlFileName) {
+    static async updateCompendiumPacks(importedData, xmlFileName, { notify = true } = {}) {
         const results = {
             updated: [],
             created: [],
@@ -201,9 +231,11 @@ export class CompendiumUpdater {
 
         if (matchingPacks.length === 0) {
             // No matching packs found, treat as new import
-            ui.notifications.warn(
-                `Keine Kompendien für "${xmlFileName}" gefunden. Erstelle neue Kompendien...`,
-            )
+            if (notify) {
+                ui.notifications.warn(
+                    `Keine Kompendien für "${xmlFileName}" gefunden. Erstelle neue Kompendien...`,
+                )
+            }
             const packResults = await CompendiumCreator.createCompendiumPacks(
                 importedData,
                 xmlFileName,
@@ -254,36 +286,37 @@ export class CompendiumUpdater {
 
                             // A Vorteil with script takes its script-derived data from the
                             // XML again, but stays the same document: its id, image, folder,
-                            // flags and ownership survive, and so do references to it.
+                            // flags and ownership survive, and so do references to it. The
+                            // same holds for a Vorteil that had a script and lost it: what
+                            // the old script produced must not outlive the script.
+                            const oldScriptEffects = this.scriptEffects(fullExistingItem)
+                            const isVorteil = xmlItem.type === 'vorteil'
+                            const regenerateEffects =
+                                isVorteil &&
+                                (!!xmlItem.system?.sephrastoScript || oldScriptEffects.length > 0)
                             const mergedData = this.mergeItemData(fullExistingItem, xmlItem, {
-                                replaceSystem: this.isScriptedVorteil(xmlItem),
+                                replaceSystem:
+                                    this.isScriptedVorteil(xmlItem) ||
+                                    (isVorteil &&
+                                        oldScriptEffects.length > 0 &&
+                                        !this.isKampfstil(xmlItem)),
+                                regenerateEffects,
                             })
 
                             // Handle effects separately to avoid duplication
-                            const newEffects = mergedData.effects
+                            const newEffects = mergedData.effects ?? []
                             delete mergedData.effects // Remove from update data
 
                             // Update the item first
                             await fullExistingItem.update(mergedData)
 
-                            // If we have new effects to set (from vorteil with script)
-                            if (
-                                xmlItem.type === 'vorteil' &&
-                                xmlItem.system?.sephrastoScript &&
-                                newEffects
-                            ) {
-                                // Delete existing effects that came from vorteil script
-                                const existingVorteilEffects = fullExistingItem.effects.filter(
-                                    (e) => e.flags?.ilaris?.sourceType === 'vorteil',
-                                )
-                                if (existingVorteilEffects.length > 0) {
+                            if (regenerateEffects) {
+                                if (oldScriptEffects.length > 0) {
                                     await fullExistingItem.deleteEmbeddedDocuments(
                                         'ActiveEffect',
-                                        existingVorteilEffects.map((e) => e.id),
+                                        oldScriptEffects.map((e) => e.id),
                                     )
                                 }
-
-                                // Create new effects
                                 if (newEffects.length > 0) {
                                     await fullExistingItem.createEmbeddedDocuments(
                                         'ActiveEffect',
@@ -356,6 +389,35 @@ export class CompendiumUpdater {
                     name: pack.metadata.label,
                     error: error.message,
                 })
+            }
+        }
+
+        // An entry type the rule set did not have before gets its pack now,
+        // next to the others. Without this its entries would be dropped.
+        const existingKeys = new Set(
+            matchingPacks.map((pack) => this.getPackKeyFromName(pack.metadata.name, xmlFileName)),
+        )
+        const folderId = matchingPacks.find((pack) => pack.folder)?.folder?.id
+        for (const packDef of PACK_DEFINITIONS) {
+            const items = importedData[packDef.key]
+            if (existingKeys.has(packDef.key) || !items?.length) continue
+            try {
+                const created = await CompendiumCreator.createPack(
+                    packDef,
+                    items,
+                    xmlFileName,
+                    folderId,
+                )
+                for (const item of items) {
+                    results.created.push({
+                        name: item.name,
+                        pack: created.label,
+                        type: packDef.key,
+                    })
+                }
+            } catch (error) {
+                console.error(`Error creating pack for ${packDef.label}:`, error)
+                results.errors.push({ type: 'pack', name: packDef.label, error: error.message })
             }
         }
 

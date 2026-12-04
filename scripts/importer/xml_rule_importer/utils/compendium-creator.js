@@ -25,7 +25,62 @@ export class CompendiumCreator {
     }
 
     /**
-     * Create compendium packs from imported data
+     * The class that creates world compendiums. Foundry 14 keeps it in a
+     * namespace; the global of the same name is deprecated.
+     * @returns {Object} CompendiumCollection
+     */
+    static get compendiumCollection() {
+        return (
+            globalThis.foundry?.documents?.collections?.CompendiumCollection ??
+            globalThis.CompendiumCollection
+        )
+    }
+
+    /**
+     * Item data as the rule importer stores it in a pack: without internal
+     * keys and marked as owned by the rule importer (see CompendiumUpdater).
+     * @param {Object} item - Item data from the XML
+     * @returns {Object} Creation data
+     */
+    static toPackItemData(item) {
+        const { _key, _stats, _id, ...itemData } = item
+        const flags = itemData.flags ?? {}
+        return {
+            ...itemData,
+            flags: { ...flags, ilaris: { ...(flags.ilaris ?? {}), ruleImport: true } },
+        }
+    }
+
+    /**
+     * Create one compendium pack of a rule set and fill it
+     * @param {Object} packDef - Entry of PACK_DEFINITIONS
+     * @param {Object[]} items - Item data for the pack
+     * @param {string} xmlFileName - Name of the XML file (without extension)
+     * @param {string} [folderId] - Compendium folder the pack goes into
+     * @returns {Promise<Object>} `{key, packId, label, itemCount}`
+     */
+    static async createPack(packDef, items, xmlFileName, folderId) {
+        const label = `${xmlFileName} - ${packDef.label}`
+        const name = `${this.sanitizePackId(xmlFileName)}-${this.sanitizePackId(packDef.key)}`
+
+        const pack = await this.compendiumCollection.createCompendium({
+            name,
+            label,
+            type: packDef.type,
+            folder: folderId,
+            package: 'world',
+            system: game.system.id,
+        })
+
+        const itemsToCreate = items.map((item) => this.toPackItemData(item))
+        await Item.createDocuments(itemsToCreate, { pack: pack.collection })
+
+        return { key: packDef.key, packId: pack.collection, label, itemCount: itemsToCreate.length }
+    }
+
+    /**
+     * Create compendium packs from imported data. Entry types without items get
+     * no pack, and a rule set without any entry gets no folder either.
      * @param {Object} importedData - Object containing arrays of imported items by type
      * @param {string} xmlFileName - Name of the XML file (without extension) for folder/pack naming
      * @returns {Promise<Object>} Results object with createdPacks, errors, and folderName
@@ -36,6 +91,11 @@ export class CompendiumCreator {
             createdPacks: [],
             errors: [],
         }
+
+        const filledPacks = PACK_DEFINITIONS.filter(
+            (packDef) => importedData[packDef.key]?.length > 0,
+        )
+        if (filledPacks.length === 0) return results
 
         // First, create a folder for this XML import
         let folder = null
@@ -50,52 +110,16 @@ export class CompendiumCreator {
             results.errors.push({ type: 'folder', name: xmlFileName, error: error.message })
         }
 
-        // Create compendium packs for each item type
-        for (const packDef of PACK_DEFINITIONS) {
-            const items = importedData[packDef.key]
-            if (!items || items.length === 0) {
-                continue
-            }
-
+        for (const packDef of filledPacks) {
             try {
-                // Create pack name as "xmlFileName - Label"
-                const packName = `${xmlFileName} - ${packDef.label}`
-
-                // Sanitize the xmlFileName for use in pack ID
-                const sanitizedFileName = this.sanitizePackId(xmlFileName)
-                const sanitizedKey = this.sanitizePackId(packDef.key)
-                const packId = `${sanitizedFileName}-${sanitizedKey}`
-
-                // Create the compendium pack
-                const pack = await CompendiumCollection.createCompendium({
-                    name: packId,
-                    label: packName,
-                    type: packDef.type,
-                    folder: folder?.id,
-                    package: 'world',
-                    system: game.system.id,
-                })
-
-                // Add items to the pack
-                const itemsToCreate = items.map((item) => {
-                    // Remove _key and _stats fields that shouldn't be in the creation data
-                    // and mark the item as owned by the rule importer (see CompendiumUpdater)
-                    const { _key, _stats, _id, ...itemData } = item
-                    const flags = itemData.flags ?? {}
-                    return {
-                        ...itemData,
-                        flags: { ...flags, ilaris: { ...(flags.ilaris ?? {}), ruleImport: true } },
-                    }
-                })
-
-                await Item.createDocuments(itemsToCreate, { pack: pack.collection })
-
-                results.createdPacks.push({
-                    key: packDef.key,
-                    packId: pack.collection,
-                    label: packName,
-                    itemCount: itemsToCreate.length,
-                })
+                results.createdPacks.push(
+                    await this.createPack(
+                        packDef,
+                        importedData[packDef.key],
+                        xmlFileName,
+                        folder?.id,
+                    ),
+                )
             } catch (error) {
                 console.error(`❌ Error creating pack for ${packDef.label}:`, error)
                 results.errors.push({
