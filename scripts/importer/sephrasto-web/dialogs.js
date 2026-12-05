@@ -4,6 +4,7 @@
  * one summary dialog.
  */
 import { SephrastoSyncError } from './manifest.js'
+import { wireSelectAll } from './select-all.js'
 import {
     applyActorUpdate,
     applyGroupPlan,
@@ -19,6 +20,7 @@ import { LINK_NOTICES, buildActorView, buildGroupView, formatSummary } from './v
 
 const TEMPLATE_PATH = 'systems/Ilaris/scripts/importer/sephrasto-web/templates'
 const PROGRESS_ID = 'ilaris-import-progress'
+const DIALOG_CLASS = 'ilaris-sephrasto-dialog'
 
 const CANCEL_BUTTON = Object.freeze({
     action: 'cancel',
@@ -28,6 +30,14 @@ const CANCEL_BUTTON = Object.freeze({
 
 function dialogs() {
     return foundry.applications.api.DialogV2
+}
+
+/**
+ * Open one of the sync dialogs and wait for its answer. The class lets the
+ * styles keep the buttons in view: the content scrolls, the footer does not.
+ */
+function waitForDialog(config) {
+    return dialogs().wait({ ...config, classes: [DIALOG_CLASS, ...(config.classes ?? [])] })
 }
 
 function render(template, data) {
@@ -104,7 +114,7 @@ function readParts(element) {
  */
 async function promptLink({ title, confirmLabel, ...data }) {
     const content = await render('link-dialog', data)
-    const result = await dialogs().wait({
+    const result = await waitForDialog({
         window: { title },
         position: { width: 520 },
         content,
@@ -151,7 +161,7 @@ async function promptUntilLoaded(options, progressText, load) {
 export async function showSummary(summary) {
     const view = formatSummary(summary)
     const content = await render('summary-dialog', view)
-    await dialogs().wait({
+    await waitForDialog({
         window: { title: view.title },
         position: { width: 520 },
         content,
@@ -163,7 +173,7 @@ export async function showSummary(summary) {
 async function chooseGroupChanges(plan) {
     const view = buildGroupView(plan)
     const content = await render('group-dialog', view)
-    const result = await dialogs().wait({
+    const result = await waitForDialog({
         window: {
             title: view.isImport
                 ? 'Gruppe von sephrasto.de importieren'
@@ -171,6 +181,7 @@ async function chooseGroupChanges(plan) {
         },
         position: { width: 640 },
         content,
+        render: (event, dialog) => wireSelectAll(dialog.element),
         buttons: [
             CANCEL_BUTTON,
             {
@@ -186,8 +197,6 @@ async function chooseGroupChanges(plan) {
                         ].map((input) => input.value),
                         parts: readParts(element),
                         folderName: element.querySelector('input[name="folderName"]')?.value,
-                        includeBaseRules: !!element.querySelector('input[name="includeBaseRules"]')
-                            ?.checked,
                     }
                 },
             },
@@ -216,7 +225,7 @@ export async function showGroupImportFlow() {
                 confirmLabel: 'Gruppe laden',
                 label: 'Sync-Link der Gruppe',
                 placeholder: 'https://sephrasto.de/api/sammlungs-link/…/manifest.json',
-                hint: 'Den Link erzeugst du auf sephrasto.de in deiner Sammlung. Nach dem Laden siehst du, was importiert wird, bevor etwas angelegt wird.',
+                hint: 'Den Link erzeugst du auf sephrasto.de im Menü deiner Sammlung unter „Sync-Link…“. Kopiere dort den Manifest-Link. Foundry lädt damit nur das Inhaltsverzeichnis und danach nur, was neu ist oder sich geändert hat; die ZIP-Datei wird nie heruntergeladen. Nach dem Laden siehst du, was importiert wird, bevor etwas angelegt wird.',
                 notice: LINK_NOTICES.gruppe,
             },
             'Lade Gruppe von sephrasto.de…',
@@ -244,7 +253,7 @@ export async function showGroupUpdateFlow(folder, { force = false } = {}) {
             prepareGroupUpdate(folder, { force }),
         )
         if (plan.status === 'unchanged') {
-            const answer = await dialogs().wait({
+            const answer = await waitForDialog({
                 window: { title: 'Von sephrasto.de aktualisieren' },
                 content:
                     '<p><strong>Alles aktuell.</strong> Auf sephrasto.de hat sich seit der letzten Aktualisierung nichts geändert.</p>',
@@ -273,7 +282,7 @@ export async function showActorUpdateFlow(actor) {
             prepareActorUpdate(actor),
         )
         const content = await render('actor-dialog', buildActorView(plan))
-        const result = await dialogs().wait({
+        const result = await waitForDialog({
             window: { title: 'Von sephrasto.de aktualisieren' },
             position: { width: 480 },
             content,

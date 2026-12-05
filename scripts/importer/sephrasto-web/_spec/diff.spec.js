@@ -216,10 +216,13 @@ describe('rule sets', () => {
             version: 3,
             name: 'Krokodil',
         })
-        expect(rules.find((rule) => rule.key === BASE_RULES_KEY)).toMatchObject({
-            basis: true,
-            status: RULE_STATUS.NEU,
-        })
+    })
+
+    it('leaves the base rules to the compendiums of the system', () => {
+        const rules = diffRuleSets(manifest(), {})
+
+        expect(rules.map((rule) => rule.ref)).toEqual([IDS.krokodilRef])
+        expect(rules.some((rule) => rule.key === BASE_RULES_KEY)).toBe(false)
     })
 
     it('lists a version bump with the old version', () => {

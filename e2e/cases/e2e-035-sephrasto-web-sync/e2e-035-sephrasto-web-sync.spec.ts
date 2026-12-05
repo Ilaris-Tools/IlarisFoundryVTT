@@ -412,6 +412,19 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
             await expect(creatureRow.locator('.ilaris-sephrasto-detail')).toHaveText('Kreatur')
             await expect(creatureRow.locator('input[name="row"]')).toBeChecked()
             await expect(groupDialog.locator('.ilaris-sephrasto-rules')).toContainText(RULE_NAME)
+            // The base rules stay with the system's compendiums: no option imports them.
+            await expect(groupDialog.locator('input[name="includeBaseRules"]')).toHaveCount(0)
+            // One box selects all rows or none.
+            const selectAll = groupDialog.locator('input[name="select-all"]')
+            const checkedRows = groupDialog.locator('input[name="row"]:checked')
+            await expect(selectAll).toBeChecked()
+            await selectAll.uncheck()
+            await expect(checkedRows).toHaveCount(0)
+            await expect(groupDialog.locator('[data-select-count]')).toHaveText(
+                '0 von 2 ausgewählt',
+            )
+            await selectAll.check()
+            await expect(checkedRows).toHaveCount(2)
             // Nothing is created before the import is confirmed.
             expect(await groupCharacter(gmPage)).toBeNull()
             expect(state.ruleRequests).toBe(0)
@@ -678,6 +691,76 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
             await cleanWorld(gmPage, settingsSnapshot).catch(() => {})
             await playerContext.close()
             await gmContext.close()
+        }
+    })
+
+    test('Die Vorschau einer großen Sammlung behält ihre Knöpfe im Fenster', async ({
+        browser,
+    }) => {
+        test.setTimeout(120000)
+        const uuid = (index: number) => `e2e00035-9999-4999-8999-${String(index).padStart(12, '0')}`
+        const largeManifest = {
+            schema_version: 5,
+            gruppe: 'E2E035 Große Sammlung',
+            exportiert_am: '2026-12-05T10:00:00+00:00',
+            regelwerke: [],
+            charaktere: Array.from({ length: 120 }, (_, index) => ({
+                id: uuid(index),
+                art: 'kreatur',
+                name: `E2E035 Kreatur ${index}`,
+                ordner: 'Kreaturen',
+                aktualisiert_am: '2026-12-01T10:00:00+00:00',
+                json_url: `${BASE}/kreaturen/${uuid(index)}.json`,
+            })),
+        }
+        // A small laptop window: the list is far longer than the dialog can be.
+        const context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+        let otherRequests = 0
+        await context.route('https://sephrasto.de/**', async (route) => {
+            if (route.request().method() === 'OPTIONS') {
+                return route.fulfill({ status: 204, headers: CORS })
+            }
+            if (route.request().url() !== MANIFEST_URL) otherRequests += 1
+            return route.fulfill({
+                status: 200,
+                headers: { ...CORS, ETag: '"gross-1"', 'Content-Type': 'application/json' },
+                body: JSON.stringify(largeManifest),
+            })
+        })
+        const page = await context.newPage()
+        try {
+            await loginAndJoinWorld(page, foundryConfig)
+            await openActorDirectory(page)
+            await page.locator('button.import-sephrasto-group').click()
+            const linkDialog = dialogWith(page, 'ilaris-sephrasto-link')
+            await linkDialog.locator('input[name="link"]').fill(MANIFEST_URL)
+            await linkDialog.locator('button[data-action="confirm"]').click()
+
+            const groupDialog = dialogWith(page, 'ilaris-sephrasto-group')
+            await expect(groupDialog.locator('input[name="row"]')).toHaveCount(120, {
+                timeout: 30000,
+            })
+            const confirm = groupDialog.locator('button[data-action="confirm"]')
+            const cancel = groupDialog.locator('button[data-action="cancel"]')
+            await expect(confirm).toBeInViewport({ ratio: 1 })
+            await expect(cancel).toBeInViewport({ ratio: 1 })
+
+            // Three entries out of 120: deselect all, then pick.
+            await groupDialog.locator('input[name="select-all"]').uncheck()
+            for (const index of [3, 57, 119]) {
+                await groupDialog.locator(`input[name="row"][value="${uuid(index)}"]`).check()
+            }
+            await expect(groupDialog.locator('[data-select-count]')).toHaveText(
+                '3 von 120 ausgewählt',
+            )
+            await expect(confirm).toBeInViewport({ ratio: 1 })
+
+            await cancel.click()
+            await expect(groupDialog).toBeHidden()
+            // The preview fetched the manifest and nothing else.
+            expect(otherRequests).toBe(0)
+        } finally {
+            await context.close()
         }
     })
 })

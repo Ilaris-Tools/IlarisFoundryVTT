@@ -97,4 +97,13 @@
 - [x] 10.12 Bring the delta specs, design and proposal in line; run `openspec validate add-sephrasto-web-sync --strict`.
 - [x] 10.13 Re-review findings: add failing tests, then keep an incomplete rule set from being repaired with an older version, accept a replaced link only on the same server, move folder and actors to a new link before anything is fetched, keep the name of a rule set before its first import, leave the optional base rules out of the pending check, and report entries Foundry did not create. Narrow the "Entry left out" scenario to the parts the comparison tracks.
 
+## 11. Maintainer Feedback (added 2026-12-05)
+
+- [x] 11.1 Merge `develop` after the 14.2 release and resolve the conflicts (changelog, two doc pages, the rule updater and its tests); the rule updater keeps develop's partial update of spells and this change's options.
+- [x] 11.2 Reproduce the group dialog with 120 entries in a small window, then keep its buttons in view: content scrolls, footer stays. Add an E2E test that fails with the old styles.
+- [x] 11.3 Add "Alle auswählen" with a counter to the group dialog (`select-all.js`, tests first) and assert it in E2E-035.
+- [x] 11.4 Remove the option to import the base rules, with tests first: no request, no compendium, no pack order for base-rule characters.
+- [x] 11.5 Name the manifest link in the tutorial, FAQ and link dialog, state that the ZIP is never downloaded, and retake the four screenshots that changed; run `npm run pack-all`.
+- [x] 11.6 Bring the delta spec and design in line; run the unit suite, lint, `openspec validate --strict`, E2E-035 and E2E-016.
+
 The tutorial journal is the only compendium `_source` change; `npm run pack-all` ran for it (tasks 7.5 and 9.8).

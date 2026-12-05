@@ -29,6 +29,29 @@
 }
 
 /* Dialogs */
+
+/* A dialog never grows past the window: its content scrolls and the buttons
+   below it stay in view, however long a collection is. */
+.ilaris-sephrasto-dialog .window-content {
+    min-height: 0;
+}
+
+.ilaris-sephrasto-dialog .dialog-form {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 100%;
+}
+
+.ilaris-sephrasto-dialog .dialog-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.ilaris-sephrasto-dialog .form-footer {
+    flex: 0 0 auto;
+}
+
 .ilaris-sephrasto {
     display: flex;
     flex-direction: column;
@@ -108,9 +131,23 @@
     width: 2rem;
 }
 
-.ilaris-sephrasto-group fieldset:has(.ilaris-sephrasto-rows) {
-    max-height: 40vh;
+/* The list scrolls on its own, below the box that selects all rows. */
+.ilaris-sephrasto-group .ilaris-sephrasto-scroll {
+    max-height: min(35vh, 22rem);
     overflow-y: auto;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-select-all {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0 0.4rem;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-select-all [data-select-count] {
+    font-size: var(--font-size-12, 0.75rem);
+    opacity: 0.85;
 }
 
 .ilaris-sephrasto .ilaris-sephrasto-status {

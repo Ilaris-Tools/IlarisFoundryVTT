@@ -28,10 +28,13 @@ describe('buildGroupView', () => {
             gruppe: 'Die Krokodile',
             folderName: 'Die Krokodile',
             contents: '2 Charaktere, 1 Kreatur, 1 Hausregelwerk',
-            offerBaseRules: true,
             rowsLabel: 'Charaktere und Kreaturen',
             notice: LINK_NOTICES.gruppe,
+            hasSelectable: true,
         })
+        // The base rules stay with the system's compendiums: nothing to offer.
+        expect(view.ruleSets).toEqual([{ label: 'Krokodil (Version 3)', status: 'neu' }])
+        expect(view).not.toHaveProperty('offerBaseRules')
         expect(view.partsHint).toMatch(/Für Kreaturen gelten nur „Werte und Fähigkeiten“/)
         expect(view.notice).toMatch(/für alle Spielerinnen und Spieler dieser Welt sichtbar/)
         expect(view.notice).toMatch(/lesenden Zugriff/)
@@ -39,7 +42,7 @@ describe('buildGroupView', () => {
     })
 
     it('does not count house-rule sets a group does not have', () => {
-        const view = buildGroupView(plan({ ruleSets: [{ basis: true, name: 'Ilaris' }] }))
+        const view = buildGroupView(plan({ ruleSets: [] }))
 
         expect(view.contents).toBe('2 Charaktere, 1 Kreatur')
     })
@@ -134,7 +137,6 @@ describe('buildGroupView', () => {
 
         expect(view.isImport).toBe(false)
         expect(view.notice).toBe('')
-        expect(view.offerBaseRules).toBe(false)
         expect(view.ruleSets).toContainEqual({
             label: 'Krokodil (Version 3)',
             status: 'Version 2 → 3',

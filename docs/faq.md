@@ -44,8 +44,10 @@ und hält sie aktuell.
 Eine bebilderte Schritt-für-Schritt-Anleitung liegt in Foundry im Kompendium **Guides & Tutorials**
 unter **Übersicht: Sephrasto-Web-Sync**.
 
-1. Die SL klickt im Akteure-Verzeichnis auf **Gruppe von sephrasto.de** und fügt den Sync-Link ein.
-2. Eine Vorschau zeigt Gruppe, Charaktere, Kreaturen und Hausregelwerke. Erst nach **Importieren** wird etwas angelegt.
+1. Die SL klickt im Akteure-Verzeichnis auf **Gruppe von sephrasto.de** und fügt den Sync-Link ein:
+   den **Manifest-Link** aus dem Sync-Link-Dialog der Sammlung.
+2. Eine Vorschau zeigt Gruppe, Charaktere, Kreaturen und Hausregelwerke. Erst nach **Importieren** wird
+   etwas angelegt. Mit **Alle auswählen** lassen sich alle Einträge auf einmal an- oder abwählen.
 3. Das System legt einen Ordner für die Gruppe mit ihren Unterordnern an, importiert jeden Charakter
    und jede Kreatur mit Portrait und Token-Bild und importiert als Welt-Kompendien, was die
    Hausregeln der Gruppe hinzufügen oder ändern. Alles andere kommt weiter aus den
@@ -57,6 +59,10 @@ unter **Übersicht: Sephrasto-Web-Sync**.
 
 Gut zu wissen:
 
+- **Es wird nur geladen, was nötig ist.** Foundry holt das Inhaltsverzeichnis der Sammlung (das
+  Manifest) und danach nur die Charaktere, Kreaturen und Bilder, die neu sind oder sich geändert
+  haben. Die ZIP-Datei mit allen Inhalten wird nie heruntergeladen, auch wenn der ZIP-Link eingefügt
+  wurde. Die Ilaris-Grundregeln werden nicht importiert: sie stecken in den Kompendien des Systems.
 - **Spielstand bleibt erhalten.** Wunden, Erschöpfung, Schicksalspunkte und aktuelle AsP, KaP und GuP
   werden von keiner Aktualisierung zurückgesetzt. Nur wenn ein Maximum unter den aktuellen Wert sinkt,
   wird der aktuelle Wert auf das neue Maximum gesenkt.

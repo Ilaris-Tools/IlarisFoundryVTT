@@ -1,3 +1,4 @@
+import { XmlCharacterImporter } from '../../xml_character_importer.js'
 import { XMLRuleImporter } from '../../xml_rule_importer/index.js'
 import { createPack } from '../../_spec/importer-test-helpers.js'
 import { STATUS } from '../diff.js'
@@ -332,19 +333,13 @@ describe('group import', () => {
         expect(summary.hinweise).toContain(MESSAGES.derivedValues)
     })
 
-    it('does not import the base rules unless selected', async () => {
-        await importGroup()
-        expect(ruleImport).toHaveBeenCalledTimes(1)
-        expect(world.settingValues.sephrastoRegelwerke.ilaris).toBeUndefined()
-    })
-
-    it('imports the base rules when the game master selects them', async () => {
+    it('never imports the base rules', async () => {
+        // The system's compendiums are the base rules, with their automation.
         await importGroup({ includeBaseRules: true })
 
-        expect(ruleImport.mock.calls.map(([file]) => file.name)).toEqual([
-            'Ilaris.xml',
-            'Krokodil.xml',
-        ])
+        expect(ruleImport.mock.calls.map(([file]) => file.name)).toEqual(['Krokodil.xml'])
+        expect(world.fetchedUrls()).not.toContain(rawManifest().regelwerke[0].url)
+        expect(world.settingValues.sephrastoRegelwerke.ilaris).toBeUndefined()
     })
 
     it('uploads images into the world and never stores a sephrasto.de address', async () => {
@@ -424,17 +419,15 @@ describe('group import', () => {
         expect(getLink(folder).manifestEtag).toBeNull()
     })
 
-    it('imports a creature even when the base rules could not be imported', async () => {
+    it('imports what needs no rule set even when a rule set could not be imported', async () => {
         ruleImport.mockResolvedValueOnce({ success: false, error: 'kaputt' })
 
-        const { summary } = await importGroup({
-            selectedKeys: WITH_CREATURE,
-            includeBaseRules: true,
-        })
+        const { summary } = await importGroup({ selectedKeys: WITH_CREATURE })
 
-        // Alrik is built on the base rules and waits; the creature brings no rule set.
-        expect(world.actors.map((actor) => actor.name)).toEqual(['Test', 'Sumpfkrokodil'])
-        expect(summary.ausstehend).toEqual(['Alrik'])
+        // Test is built on the house rules and waits. Alrik uses the base
+        // rules and the creature brings no rule set: both are imported.
+        expect(world.actors.map((actor) => actor.name)).toEqual(['Alrik', 'Sumpfkrokodil'])
+        expect(summary.ausstehend).toEqual(['Test'])
     })
 
     it('is offered to game masters only', async () => {
@@ -1335,7 +1328,9 @@ describe('rule sets of a group', () => {
         expect(summary.erstellt).toEqual(['Test'])
     })
 
-    it('answers "nothing changed" although the optional base rules are incomplete', async () => {
+    // A world may hold base-rule compendiums an earlier state of this sync
+    // imported on request. They are left alone and never used.
+    it('answers "nothing changed" whatever base-rule compendiums the world holds', async () => {
         const { folder } = await importGroup({ selectedKeys: WITH_CREATURE })
         world.settingValues.sephrastoRegelwerke.ilaris = {
             version: null,
@@ -1346,6 +1341,27 @@ describe('rule sets of a group', () => {
         const again = await prepareGroupUpdate(folder)
 
         expect(again.status).toBe('unchanged')
+    })
+
+    it('resolves a base-rule character in the configured compendiums only', async () => {
+        world.packMap.set('world.ilaris-vorteile', createPack('world.ilaris-vorteile'))
+        await game.settings.set('Ilaris', 'sephrastoRegelwerke', {
+            ilaris: {
+                version: null,
+                name: 'Ilaris',
+                packIds: { vorteile: 'world.ilaris-vorteile' },
+            },
+        })
+        const create = jest.spyOn(XmlCharacterImporter.prototype, 'createActorFromCharacterData')
+
+        await importGroup()
+
+        const orders = Object.fromEntries(
+            create.mock.calls.map(([, options]) => [options.fileName, options.packOrder]),
+        )
+        create.mockRestore()
+        expect(orders.Alrik).toEqual([])
+        expect(orders.Test).toContain('world.krokodil-vorteile')
     })
 
     it('gives a rule set its own compendiums when a manual import used the name', async () => {

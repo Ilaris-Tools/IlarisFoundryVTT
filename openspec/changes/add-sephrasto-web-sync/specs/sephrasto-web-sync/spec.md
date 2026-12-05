@@ -68,6 +68,21 @@ The system SHALL offer game masters a "Gruppe von sephrasto.de" button in the ac
 - **WHEN** a user for whom `game.user.isGM` is false opens the actor directory
 - **THEN** the group import button SHALL NOT be offered
 
+#### Scenario: ZIP form of the link pasted
+
+- **WHEN** the ZIP address of a sync link is pasted
+- **THEN** the system SHALL request the manifest below that address and SHALL NOT request the ZIP file, at the import and at every later update
+
+#### Scenario: Select all or none
+
+- **WHEN** the group dialog lists entries that can be selected
+- **THEN** one box above the list SHALL select every entry, or none when all were selected, SHALL show a mixed state when only some are selected, and a counter SHALL say how many of the entries are selected
+
+#### Scenario: Collection longer than the window
+
+- **WHEN** the group dialog lists more entries than fit into the browser window
+- **THEN** the dialog SHALL stay inside the window, its content SHALL scroll, and its buttons SHALL stay visible without scrolling
+
 #### Scenario: Group already imported
 
 - **WHEN** a game master pastes the link of a group whose root folder already exists
@@ -157,11 +172,6 @@ The system SHALL import each house-rule set referenced by the manifest (`ref` no
 - **WHEN** a recorded compendium of a rule set no longer exists in the world
 - **THEN** the rule set SHALL count as incomplete and SHALL be imported again by the next group update
 
-#### Scenario: Incomplete base rules
-
-- **WHEN** only the optional base-rule compendiums count as incomplete
-- **THEN** the group update SHALL still send its conditional request, and the base rules SHALL be imported again only when the game master selects them
-
 #### Scenario: Name used by a manual rule import
 
 - **WHEN** a rule set is imported for the first time and world compendiums of a manual rule import already carry the names its compendiums would get
@@ -182,10 +192,10 @@ The system SHALL import each house-rule set referenced by the manifest (`ref` no
 - **WHEN** a rule set was imported
 - **THEN** `abgeleiteteWertePacks` SHALL be unchanged and the summary SHALL say that derived values still follow the world's configuration
 
-#### Scenario: Base rules not imported by default
+#### Scenario: Base rules never imported
 
-- **WHEN** a character's rule set has `ref: null`
-- **THEN** no compendium SHALL be created for it unless the game master selected the base-rules option in the import dialog
+- **WHEN** a manifest names the base rules (`ref: null`)
+- **THEN** the system SHALL NOT request their rule file, SHALL NOT create a compendium for them and SHALL NOT offer to; a character on the base rules SHALL resolve its items in the configured compendiums only, whatever base-rule compendiums the world holds
 
 #### Scenario: Version bump re-syncs dependent characters
 

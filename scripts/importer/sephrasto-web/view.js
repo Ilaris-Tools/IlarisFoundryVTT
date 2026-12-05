@@ -23,9 +23,7 @@ function ruleSetLabel(ruleSet) {
 }
 
 function ruleSetStatus(ruleSet) {
-    if (ruleSet.status === RULE_STATUS.NEU) {
-        return ruleSet.basis ? 'Grundregeln, werden nicht importiert' : 'neu'
-    }
+    if (ruleSet.status === RULE_STATUS.NEU) return 'neu'
     if (ruleSet.status === RULE_STATUS.VERSION) {
         return `Version ${ruleSet.alteVersion ?? '?'} → ${ruleSet.version ?? '?'}`
     }
@@ -84,8 +82,7 @@ function partOptions(parts, { canUpload = true, keys = Object.keys(PART_LABELS) 
  */
 export function buildGroupView(plan) {
     const isImport = !plan.folder
-    const baseRules = plan.ruleSets.find((ruleSet) => ruleSet.basis)
-    const houseRuleCount = plan.ruleSets.filter((ruleSet) => !ruleSet.basis).length
+    const houseRuleCount = plan.ruleSets.length
     const creatureCount = plan.manifest.charaktere.filter(isCreature).length
     const characterCount = plan.manifest.charaktere.length - creatureCount
     return {
@@ -103,7 +100,6 @@ export function buildGroupView(plan) {
             label: ruleSetLabel(ruleSet),
             status: ruleSetStatus(ruleSet),
         })),
-        offerBaseRules: !!baseRules && baseRules.status !== RULE_STATUS.AKTUELL,
         rowsLabel: creatureCount > 0 ? 'Charaktere und Kreaturen' : 'Charaktere',
         rows: plan.rows.map((row) => ({
             key: row.key,
@@ -115,6 +111,7 @@ export function buildGroupView(plan) {
             selectable: row.selectable,
             checked: row.selected,
         })),
+        hasSelectable: plan.rows.some((row) => row.selectable),
         parts: partOptions(plan.parts, { canUpload: plan.canUpload }),
         notice: isImport
             ? LINK_NOTICES.gruppe

@@ -44,20 +44,24 @@ export const RULE_STATUS = Object.freeze({
 })
 
 /**
- * The rule sets a manifest asks for, one per `ref`. The world keeps one set of
- * compendiums per rule set, so when a group mixes versions of one rule set the
- * highest version is the one to import.
+ * The house-rule sets a manifest asks for, one per `ref`. The world keeps one
+ * set of compendiums per rule set, so when a group mixes versions of one rule
+ * set the highest version is the one to import.
+ *
+ * The base rules (`ref: null`) are not among them: the system's own
+ * compendiums are the base rules, with automation a copy converted from
+ * Sephrasto's database does not have.
  * @param {Object} manifest - Validated manifest
- * @returns {Object[]} `{key, ref, version, name, url, basis}` per rule set
+ * @returns {Object[]} `{key, ref, version, name, url}` per rule set
  */
 export function neededRuleSets(manifest) {
     const byKey = new Map()
     for (const entry of manifest.regelwerke) {
-        if (!entry.url) continue
+        if (!entry.url || entry.ref === null) continue
         const key = ruleSetKey(entry.ref)
         const known = byKey.get(key)
         if (!known || (entry.version ?? 0) > (known.version ?? 0)) {
-            byKey.set(key, { ...entry, key, basis: entry.ref === null })
+            byKey.set(key, { ...entry, key })
         }
     }
     return [...byKey.values()]
@@ -75,7 +79,7 @@ export function diffRuleSets(manifest, registry = {}) {
         const sameVersion = (known?.version ?? 0) === (ruleSet.version ?? 0)
         let status = RULE_STATUS.AKTUELL
         // An entry without a version only keeps the name of an import that failed.
-        if (!known || (!ruleSet.basis && (known.version ?? null) === null)) {
+        if (!known || (known.version ?? null) === null) {
             status = RULE_STATUS.NEU
         }
         // The world keeps one set of compendiums per rule set. A group that is

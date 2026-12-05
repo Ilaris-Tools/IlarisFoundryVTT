@@ -270,7 +270,12 @@ function resolutionPackIds(entry) {
     return RESOLUTION_PACK_KEYS.map((key) => entry?.packIds?.[key]).filter(Boolean)
 }
 
+/**
+ * The packs a character's items are looked up in before the configured ones:
+ * those of its house-rule set. A character on the base rules has none.
+ */
 function packOrderFor(ref, registry) {
+    if (ref === null) return []
     return resolutionPackIds(registryEntry(registry, ruleSetKey(ref)))
 }
 
@@ -291,7 +296,7 @@ function ruleSetFileName(ruleSet, registry) {
     )
     const takenByPacks = Object.keys(CompendiumUpdater.getPackIds(ruleSet.name)).length > 0
     return takenByRuleSet || takenByPacks
-        ? `${ruleSet.name} ${String(ruleSet.ref ?? 'basis').slice(0, 8)}`
+        ? `${ruleSet.name} ${String(ruleSet.ref).slice(0, 8)}`
         : ruleSet.name
 }
 
@@ -333,13 +338,12 @@ const names = (entries) => entries.map((entry) => entry.name).join(', ')
  * complete database: everything else stays with the system's compendiums.
  * @returns {Promise<{registry: Object, failed: Set<string>}>}
  */
-async function syncRuleSets(ruleSets, { includeBaseRules, summary, onProgress }) {
+async function syncRuleSets(ruleSets, { summary, onProgress }) {
     const registry = getRegistry()
     const failed = new Set()
     let settingsChanged = false
 
     for (const ruleSet of ruleSets) {
-        if (ruleSet.basis && !includeBaseRules) continue
         if (ruleSet.status === RULE_STATUS.AKTUELL) continue
         const label = ruleSet.version
             ? `${ruleSet.name} (Version ${ruleSet.version})`
@@ -872,13 +876,12 @@ async function syncGroupCharacter(row, context) {
  * @param {string[]} choice.selectedKeys - Keys of the rows to create or update
  * @param {Object} [choice.parts] - Parts to apply to existing actors
  * @param {string} [choice.folderName] - Name of the new root folder (import only)
- * @param {boolean} [choice.includeBaseRules] - Also import the Ilaris base rules
  * @param {Function} [choice.onProgress] - Receives a German progress text
  * @returns {Promise<Object>} Summary
  */
 export async function applyGroupPlan(
     plan,
-    { selectedKeys = [], parts, folderName, includeBaseRules = false, onProgress } = {},
+    { selectedKeys = [], parts, folderName, onProgress } = {},
 ) {
     requireGameMaster()
     const { manifest } = plan
@@ -931,7 +934,6 @@ export async function applyGroupPlan(
 
     // Fixed order: rule sets, pack settings (inside syncRuleSets), characters.
     const { registry, failed } = await syncRuleSets(plan.ruleSets, {
-        includeBaseRules,
         summary,
         onProgress,
     })
@@ -956,9 +958,9 @@ export async function applyGroupPlan(
             if (row.status !== STATUS.UNVERAENDERT) summary.ausstehend.push(name)
             continue
         }
-        // A creature brings no rule set: it never waits for one.
-        const ruleKey = ruleSetKey(row.charakter.regelwerk.ref)
-        if (row.charakter.art !== ART.KREATUR && failed.has(ruleKey)) {
+        // Only house-rule sets can fail. A character on the base rules and a
+        // creature, which brings no rule set, never wait for one.
+        if (failed.has(ruleSetKey(row.charakter.regelwerk.ref))) {
             summary.ausstehend.push(name)
             summary.fehler.push({
                 name,

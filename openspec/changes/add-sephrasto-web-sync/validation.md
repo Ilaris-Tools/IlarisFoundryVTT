@@ -1,13 +1,13 @@
 # Validation
 
-Date: 2026-12-04 (first record 2026-12-03)
+Date: 2026-12-05 (first record 2026-12-03)
 Branch: claude/project-thread-gmv6dn
-Base: develop / origin/develop merged at ad2117e (merge commit 85fb190)
+Base: develop / origin/develop merged at d08e4bb, the 14.2 release (earlier merge at ad2117e)
 
 ## Automated checks
 
 - npm ci: passed before tests; no dependency changes.
-- npm test (Jest, silent): 58 suites, 942 tests passed on the state after the review and re-review fixes (14e1f15). Of these, 293 tests in 9 suites cover `scripts/importer/sephrasto-web/`, the other importer suites cover the importer and rule-updater changes (431 tests in 15 suites for `scripts/importer/` in total), and `manoever-packs.spec.js` covers the manoeuvre list.
+- npm test (Jest, silent): 131 suites, 1,924 tests passed on the state after the merge of the 14.2 release and the feedback of 2026-12-05. Of these, 303 tests in 10 suites cover `scripts/importer/sephrasto-web/`. Before the merge the branch had 58 suites and 942 tests; the rest came with `develop`.
 - npm run lint: passed without findings. Prettier check on the changed docs, OpenSpec files, importer sources, the tutorial page and the E2E case: passed.
 - openspec validate add-sephrasto-web-sync --strict: valid.
 - npm run pack-all: all 15 packs compiled; the tutorial page template was merged into its journal source. Run again after the creature section was added to the tutorial; only the journal source changed. Run once more after the review corrected the tutorial text.
@@ -134,6 +134,20 @@ Notes of the re-review that stay open: the same-origin check compares with the p
 
 After these fixes: 942 unit tests pass, lint is clean, and E2E-035 and E2E-016 pass on a reset world (2 passed, 31.1 s). The fixes of 14e1f15 were not run against staging; they change decisions the unit tests reach, and the import path with a real rule file is covered by E2E-035. The fixes of 14e1f15 themselves have not been read by a reviewer.
 
+## Maintainer feedback and merge of 14.2 (2026-12-05, task group 11)
+
+The maintainer tried the import with a large collection and could not reach the dialog's buttons.
+
+- Merge of `develop` at d08e4bb (14.2): five conflicts. `CHANGELOG.md` and `docs/einstellungen.md` keep both sides, `docs/hausregeln.md` takes develop's introduction. In the rule updater, `mergeItemData` keeps this change's options and develop's partial update of spells, liturgies and invocations, which now also sets the rule-import flag; this change's test of maintained Pre-Effekte asserts the partial update instead of a copied field. `system.json` says 14.2.0 now.
+- Reproduced in Foundry 14.363 with a manifest of 120 entries: at 1366×768 and 1280×720 the dialog filled the window and the confirm button lay below it (y 761 of 768, y 713 of 720), with no way to scroll. After the fix the button sits at y 711 and y 663, the content scrolls, and at 1920×1080 the dialog is 929 px high instead of 1002.
+- The new E2E test "Die Vorschau einer großen Sammlung behält ihre Knöpfe im Fenster" (120 entries, window 1280×720) fails with the old styles ("viewport ratio 0") and passes with the new ones. It also deselects all, picks three entries and checks the counter, and asserts that the preview requests nothing but the manifest.
+- E2E-035 (both tests) and E2E-016 pass on a reset world after the merge (3 passed, 49.3 s).
+- Select all: `select-all.spec.js` was written first and failed (module missing). Base rules: the tests "never imports the base rules", "resolves a base-rule character in the configured compendiums only" and "leaves the base rules to the compendiums of the system" failed before the change.
+- What the removed base-rules option did was read from the code, not measured again: the copy was added to the pack settings, base-rule characters looked their items up in it first, and its manoeuvres replaced the system's by name. The loss of automation of a converted copy was measured on 2026-12-04 with complete house-rule copies (8 Vorteile without effects, 44 of 71 manoeuvres without modifiers).
+- ZIP link: `normalizeManifestUrl` completes the ZIP address to the manifest address and only that is stored; no code path requests the ZIP. E2E-035 and both staging runs of 2026-12-04 counted the requests of an import that started from the ZIP form.
+- Tutorial: screenshots 02, 05, 06 and 09 retaken on the local instance (manifest row marked, new hint in the link dialog, "Alle auswählen" in both group dialogs); `npm run pack-all` regenerated the journal.
+- Not run again on 2026-12-05: staging. The changes of this day are dialog layout, the removed option and texts.
+
 ## Test-first evidence
 
 - Importer fixes (task group 2): the play-state and GuP suite (6 of 6 tests) and the rule-updater suite (7 of 7 tests) were run against the unchanged code and failed before the fix. The suites for the dialog-free cores and the pack-ordered resolution were written with their implementation.
@@ -149,11 +163,11 @@ After these fixes: 942 unit tests pass, lint is clean, and E2E-035 and E2E-016 p
 - `hooks.js` and `dialogs.js` have no unit tests; they are covered by E2E-035 and the run above.
 - Which role `CompendiumCollection.createCompendium` requires: a full GM creates the rule packs; an Assistant GM was not tried. A refused creation fails that rule set, which is then not recorded and tried again on the next update; the run goes on.
 - The failure paths of a rule import (a refused pack, failed entries, a deleted pack) and the older `gruppen-link` form were not provoked against staging; they are covered by unit tests only.
-- `breaking-changes-14.3.hbs` does not exist yet. The release workflow generates it for the version in `system.json`, which still says 14.1.0, so the "Wichtige Änderungen" dialog for 14.3 was checked through the parser output, not as a rendered dialog.
+- `breaking-changes-14.3.hbs` does not exist yet. The release workflow generates it for the version in `system.json`, which says 14.2.0, so the "Wichtige Änderungen" dialog for 14.3 was checked through the parser output, not as a rendered dialog.
 
 ## Found outside this change
 
-- The existing tutorial journals have ids that are not valid Foundry ids (`kurzimport001`, `hausregel001`, `kurzitems001`, `kurzkampf001`, `kurzweltein001`; Foundry requires 16 alphanumeric characters). Foundry loads them with `id` and `uuid` `null`, their `@UUID` links are rendered without `data-uuid`, and a click on such a link opens nothing (checked in Foundry 14.363 next to the new journal's link, which opens). This affects the tutorial links in the changelog dialog and the chat announcement of 14.0. Not changed here: new ids change the journals' UUIDs and the links that point at them, which is the maintainers' call.
+- Partly fixed by 14.2, which gave the import and house-rule journals valid ids; `kurzitems001`, `kurzkampf001`, `kurzweltein001` and others still have short ids. As found on 2026-12-04: the existing tutorial journals have ids that are not valid Foundry ids (`kurzimport001`, `hausregel001`, `kurzitems001`, `kurzkampf001`, `kurzweltein001`; Foundry requires 16 alphanumeric characters). Foundry loads them with `id` and `uuid` `null`, their `@UUID` links are rendered without `data-uuid`, and a click on such a link opens nothing (checked in Foundry 14.363 next to the new journal's link, which opens). This affects the tutorial links in the changelog dialog and the chat announcement of 14.0. Not changed here: new ids change the journals' UUIDs and the links that point at them, which is the maintainers' call.
 - `announceMajorRelease` posts the chat message once per major version. A minor release such as 14.3 shows its tutorial link in the dialog only.
 
 ## Self-review
@@ -169,7 +183,7 @@ Reviewed every delta requirement against the implementation and brought proposal
 Notes for the reviewer:
 
 - Deviations from the reviewed proposal are listed in the last notes of `proposal.md`.
-- The changelog entry sits under a new heading `### v14.3`, because 14.2 ships without this change; `system.json` still says 14.1.0. Version and heading are the maintainers' call at release.
+- The changelog entry sits under a new heading `### v14.3`, because 14.2 ships without this change; `system.json` says 14.2.0. Version and heading are the maintainers' call at release.
 - Rule packs created before this change carry no rule-import flag. Their entries that are missing from a newer XML are reported as kept instead of deleted.
 - House rules are imported as an overlay (the house-rule file only) since the independent review. The issue planned a complete copy per rule set; the maintainer chose the overlay on 2026-12-04.
 - Creature import, first planned as follow-up issue #532, is part of this change (task group 9); the pull request closes the issue.
