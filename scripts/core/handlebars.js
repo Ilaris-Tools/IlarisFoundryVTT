@@ -29,6 +29,8 @@ function registerHandlebarsPartials() {
             'systems/Ilaris/scripts/items/templates/partials/llm-pre-effect-review.hbs',
         'systems/Ilaris/scripts/items/templates/partials/item-effect-applications.hbs':
             'systems/Ilaris/scripts/items/templates/partials/item-effect-applications.hbs',
+        'sephrasto-parts': 'systems/Ilaris/scripts/importer/sephrasto-web/templates/parts.hbs',
+        'sephrasto-rows': 'systems/Ilaris/scripts/importer/sephrasto-web/templates/group-rows.hbs',
     })
 }
 

@@ -418,6 +418,22 @@ export const registerIlarisGameSettings = () => {
         })
     })
 
+    // Rule sets imported by the sephrasto.de group sync:
+    // { [ref]: { version, name, packIds: { [packKey]: collectionId } } }.
+    // Written only by the sync; it has no entry in the settings dialog.
+    game.settings.register(
+        ConfigureGameSettingsCategories.Ilaris,
+        IlarisGameSettingNames.sephrastoRegelwerke,
+        {
+            name: 'Sephrasto-Regelwerke',
+            hint: 'Von der sephrasto.de-Synchronisation importierte Regelwerke.',
+            config: false,
+            type: Object,
+            scope: 'world',
+            default: {},
+        },
+    )
+
     game.settings.registerMenu(
         ConfigureGameSettingsCategories.Ilaris,
         IlarisGameSettingsMenuNames.ilarisSettingsMenu,

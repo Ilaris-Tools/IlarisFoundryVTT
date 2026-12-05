@@ -152,9 +152,13 @@ export class XMLRuleImporter {
     /**
      * Update existing compendiums with XML file data
      * @param {File} xmlFile - XML file object from file upload
-     * @returns {Promise<Object>} Results of update operations
+     * @param {Object} [options]
+     * @param {boolean} [options.notify=true] - Show the result as a notification. Batch
+     *   callers such as the sephrasto.de sync report the result themselves.
+     * @returns {Promise<Object>} Results of update operations, with the collection ids
+     *   of the rule set's packs by pack key in `packIds`
      */
-    async updateAndSyncPacks(xmlFile) {
+    async updateAndSyncPacks(xmlFile, { notify = true } = {}) {
         try {
             // Extract filename without extension
             const xmlFileName = xmlFile.name.replace(/\.[^/.]+$/, '')
@@ -170,31 +174,45 @@ export class XMLRuleImporter {
             const updateResults = await CompendiumUpdater.updateCompendiumPacks(
                 importedData,
                 xmlFileName,
+                { notify },
             )
 
-            // Show notification to user
-            const totalOperations =
-                updateResults.updated.length +
-                updateResults.created.length +
-                updateResults.deleted.length
+            if (notify) {
+                // Show notification to user
+                const totalOperations =
+                    updateResults.updated.length +
+                    updateResults.created.length +
+                    updateResults.deleted.length
 
-            if (updateResults.errors.length === 0) {
-                ui.notifications.info(
-                    `Erfolgreich aktualisiert: ${updateResults.updated.length} aktualisiert, ${updateResults.created.length} erstellt, ${updateResults.deleted.length} gelöscht`,
-                )
-            } else {
-                ui.notifications.warn(
-                    `${totalOperations} Operationen mit ${updateResults.errors.length} Fehler(n)`,
-                )
+                if (updateResults.errors.length === 0) {
+                    ui.notifications.info(
+                        `Erfolgreich aktualisiert: ${updateResults.updated.length} aktualisiert, ${updateResults.created.length} erstellt, ${updateResults.deleted.length} gelöscht`,
+                    )
+                } else {
+                    ui.notifications.warn(
+                        `${totalOperations} Operationen mit ${updateResults.errors.length} Fehler(n)`,
+                    )
+                }
+
+                if (updateResults.kept.length > 0) {
+                    ui.notifications.info(
+                        `${updateResults.kept.length} Einträge fehlen in der XML-Datei, stammen aber nicht aus dem Regelimport und wurden behalten: ${updateResults.kept
+                            .map((entry) => entry.name)
+                            .join(', ')}`,
+                    )
+                }
             }
 
             return {
                 success: true,
                 results: updateResults,
+                packIds: CompendiumUpdater.getPackIds(xmlFileName),
             }
         } catch (error) {
             console.error('Error in update and sync:', error)
-            ui.notifications.error(`Fehler beim Aktualisieren der Regeln: ${error.message}`)
+            if (notify) {
+                ui.notifications.error(`Fehler beim Aktualisieren der Regeln: ${error.message}`)
+            }
             return {
                 success: false,
                 error: error.message,

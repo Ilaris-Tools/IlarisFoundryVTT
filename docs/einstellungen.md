@@ -13,6 +13,32 @@ für Spielerinnen garnicht auf. Sie lassen sich über den letzten Tab in der Sei
 - **Hexagonale Token-Bilder**: Wenn aktiviert, werden Charakterbilder auf Hexfeld-Karten als Hexagone zugeschnitten. Dies verbessert die visuelle Darstellung von Token auf Karten mit Hexfeld-Gittern, indem die Token-Bilder an die Form der Hexfelder angepasst werden.
 - **Charakter-Synchronisation Button ausblenden**: Als Option, wenn man seinen Charakter nicht über den Sync-Button updaten will. Wenn aktiviert, wird der Button "Charakter mit Kompendium-Vorteilen Synchronisieren" auf dem Heldensheet ausgeblendet.
 
+### Kompendien und sephrasto.de
+
+Im Tab Kompendien legt die SL fest, in welchen Kompendien das System Fertigkeiten, Talente, Vorteile,
+Waffen, Manöver und Waffeneigenschaften sucht. Der Import einer Gruppe von sephrasto.de
+([FAQ](faq.md#wie-halte-ich-eine-ganze-gruppe-von-sephrastode-aktuell)) trägt die Kompendien der
+importierten Hausregeln dort automatisch ein, jedes genau einmal. Sie lassen sich wie alle anderen
+wieder abwählen; ein abgewähltes Kompendium trägt eine spätere Aktualisierung nicht wieder ein.
+
+Enthalten mehrere eingestellte Manöver-Kompendien ein Manöver gleichen Namens, zeigen Angriffsdialog
+und Angriff es einmal: mit dem Eintrag aus dem Kompendium, das in der Liste zuletzt steht. Ein
+Hausregel-Manöver ersetzt so das gleichnamige des Systems.
+
+Hat eine Welt mehrere Hausregelwerke von sephrasto.de, sieht ein mit seiner Gruppe importierter
+Charakter nur die Manöver seines eigenen Regelwerks: die Kompendien des Systems, von Hand
+eingetragene Kompendien und die seiner Hausregeln, nicht die der anderen Regelwerke. Ein Charakter
+auf den Grundregeln sieht keine Manöver eines Hausregelwerks. Akteure ohne eigenes Regelwerk (nicht
+verknüpfte, über den eigenen XML-Link verknüpfte, Kreaturen) sehen weiter alle eingestellten
+Kompendien.
+
+Die Kompendien für **abgeleitete Werte** werden von der Synchronisation nie eingetragen, weil das die
+Berechnung für alle Charaktere der Welt ändern würde. Wer die abgeleiteten Werte eines Hausregelwerks
+nutzen will, wählt dessen Kompendium dort selbst aus.
+
+Nach einem Import mit neuen Kompendien empfiehlt die Zusammenfassung, die Welt neu zu laden (F5),
+damit alle offenen Fenster die neuen Kompendien kennen.
+
 ## Nebeneffekte
 
 Im Tab **Allgemein** kann die Spielleitung Nebeneffekte einzeln verwalten: Anzeigename, Standard-Prüfattribut und Regelwirkung. Die Auswahl **Regelwirkung** beschreibt die Folge einer misslungenen Probe; zur Wahl stehen die sechs bereits umgesetzten Folgen. Das Prüfattribut wird separat konfiguriert, während die auslösende Schadens- oder Zauberregel die Probe und ihre Schwierigkeit bestimmt. Der technische Key eines Nebeneffekts bleibt nach dem Anlegen fest, damit bestehende Zauber und Schadensarten weiter darauf verweisen können. In der Schadensart wird der Nebeneffekt per Suche nach seinem Anzeigenamen ausgewählt; gespeichert wird sein Key. Frei eingegebene, unbekannte Namen werden nicht übernommen.

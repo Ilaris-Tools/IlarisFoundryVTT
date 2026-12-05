@@ -1,0 +1,70 @@
+<div class="ilaris-sephrasto ilaris-sephrasto-group">
+    <p class="ilaris-sephrasto-lead">
+        <strong>{{gruppe}}</strong>: {{contents}}
+    </p>
+
+    {{#if isImport}}
+    <div class="form-group">
+        <label for="ilaris-sephrasto-folder-name">Ordnername</label>
+        <input type="text" id="ilaris-sephrasto-folder-name" name="folderName" value="{{folderName}}" />
+    </div>
+    {{/if}}
+
+    {{#if ruleSets.length}}
+    <fieldset>
+        <legend>Regelwerke</legend>
+        <ul class="ilaris-sephrasto-rules">
+            {{#each ruleSets}}
+            <li>
+                <span>{{label}}</span>
+                <span class="ilaris-sephrasto-status">{{status}}</span>
+            </li>
+            {{/each}}
+        </ul>
+    </fieldset>
+    {{/if}}
+
+    <fieldset class="ilaris-sephrasto-list">
+        <legend>{{rowsLabel}}</legend>
+        {{#if hasSelectable}}
+        <div class="ilaris-sephrasto-select-all">
+            <label class="checkbox">
+                <input type="checkbox" name="select-all" />
+                Alle auswählen
+            </label>
+            <span data-select-count aria-live="polite"></span>
+        </div>
+        {{/if}}
+        <div class="ilaris-sephrasto-scroll">
+        <table class="ilaris-sephrasto-rows">
+            <thead>
+                <tr>
+                    <th scope="col"><span class="sr-only">Auswählen</span></th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Ordner</th>
+                    <th scope="col">Status</th>
+                    {{#if hasSelections}}
+                    <th scope="col" class="ilaris-sephrasto-auswahl-cell"><span class="sr-only">Was wird übernommen?</span></th>
+                    {{/if}}
+                </tr>
+            </thead>
+            <tbody>
+                {{> sephrasto-rows}}
+            </tbody>
+        </table>
+        </div>
+    </fieldset>
+
+    <fieldset>
+        <legend>{{partsLegend}}</legend>
+        {{> sephrasto-parts}}
+        <p class="hint">{{partsHint}}</p>
+    </fieldset>
+
+    {{#if notice}}
+    <p class="ilaris-sephrasto-notice">
+        <i class="fas fa-eye" inert></i>
+        {{notice}}
+    </p>
+    {{/if}}
+</div>
