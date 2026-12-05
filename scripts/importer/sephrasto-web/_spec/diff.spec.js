@@ -270,6 +270,41 @@ describe('rule sets', () => {
     })
 })
 
+describe('a selection of the character', () => {
+    const charakter = () => manifest().charaktere[0]
+
+    it('hides image changes while the selection leaves images out', () => {
+        const changed = { ...charakter(), portraitEtag: '"portrait-2"', tokenEtag: '"token-2"' }
+
+        expect(changeReasons(changed, testLink())).toEqual(['portrait', 'token'])
+        expect(changeReasons(changed, testLink({ auswahl: { bilder: false } }))).toEqual([])
+        expect(changeReasons(changed, testLink({ auswahl: { bilder: true } }))).toEqual([
+            'portrait',
+            'token',
+        ])
+        // A selection made under an individual link says nothing about images.
+        expect(changeReasons(changed, testLink({ auswahl: { werte: false } }))).toEqual([
+            'portrait',
+            'token',
+        ])
+    })
+
+    it('reports a selection that waits to be applied', () => {
+        expect(changeReasons(charakter(), testLink({ ausstehend: true }))).toEqual(['auswahl'])
+        expect(hasPendingChange([{ link: testLink({ ausstehend: true }) }])).toBe(true)
+    })
+
+    it('carries the selection of a linked actor in its row', () => {
+        const auswahl = { werte: false, bilder: true }
+        const rows = diffCharacters(manifest(), {
+            linked: [{ actorId: 'a1', name: 'Test', link: testLink({ auswahl }) }],
+        })
+
+        expect(rows.find((row) => row.key === IDS.test).auswahl).toEqual(auswahl)
+        expect(rows.find((row) => row.key === IDS.alrik).auswahl ?? null).toBeNull()
+    })
+})
+
 describe('hasPendingChange', () => {
     it('is true once a manual sync cleared a change marker', () => {
         expect(hasPendingChange([{ link: testLink() }])).toBe(false)

@@ -4,6 +4,7 @@
  * one summary dialog.
  */
 import { SephrastoSyncError } from './manifest.js'
+import { readParts, wireParts } from './parts-form.js'
 import { wireSelectAll } from './select-all.js'
 import {
     applyActorUpdate,
@@ -12,11 +13,19 @@ import {
     prepareActorUpdate,
     prepareGroupImport,
     prepareGroupUpdate,
+    refreshGroupRows,
+    saveSelection,
+    selectionState,
     unlinkActor,
     validateXmlLink,
 } from './sync.js'
-import { PART_LABELS } from './texts.js'
-import { LINK_NOTICES, buildActorView, buildGroupView, formatSummary } from './view.js'
+import {
+    LINK_NOTICES,
+    buildActorView,
+    buildGroupView,
+    buildSelectionView,
+    formatSummary,
+} from './view.js'
 
 const TEMPLATE_PATH = 'systems/Ilaris/scripts/importer/sephrasto-web/templates'
 const PROGRESS_ID = 'ilaris-import-progress'
@@ -99,15 +108,6 @@ function reportError(error) {
     )
 }
 
-function readParts(element) {
-    const parts = {}
-    for (const key of Object.keys(PART_LABELS)) {
-        const input = element.querySelector(`input[name="part-${key}"]`)
-        if (input) parts[key] = input.checked && !input.disabled
-    }
-    return parts
-}
-
 /**
  * Ask for a link. Returns the pasted text, or null when cancelled.
  * @param {Object} options - Title, texts, confirm label and a previous value/error
@@ -170,6 +170,88 @@ export async function showSummary(summary) {
     })
 }
 
+/**
+ * Set what is taken over for one group-linked actor, without updating it.
+ * @param {Actor} actor
+ * @returns {Promise<boolean>} Whether a selection was stored
+ */
+async function showSelectionFlow(actor) {
+    const content = await render(
+        'selection-dialog',
+        buildSelectionView(actor, selectionState(actor)),
+    )
+    const result = await waitForDialog({
+        // The name goes into the title, which is set as text.
+        window: { title: `Auswahl für „${actor.name}“` },
+        position: { width: 460 },
+        content,
+        render: (event, dialog) => wireParts(dialog.element),
+        buttons: [
+            CANCEL_BUTTON,
+            {
+                action: 'confirm',
+                icon: 'fas fa-save',
+                label: 'Speichern',
+                default: true,
+                callback: (event, button, dialog) => ({
+                    own: dialog.element.querySelector('input[name="own"]').checked,
+                    parts: readParts(dialog.element),
+                }),
+            },
+        ],
+        rejectClose: false,
+    })
+    const choice = confirmed(result)
+    if (!choice) return false
+    await saveSelection(actor, choice.own ? choice.parts : null)
+    return true
+}
+
+const rowSignature = (row) => `${row.status}|${row.gruende.join(',')}`
+
+/**
+ * Render the rows of an open group dialog again after a selection changed.
+ * A row keeps its tick unless its status changed; then it takes the new
+ * preselection.
+ */
+async function renderRowsAgain(root, plan, showSelectAll) {
+    const ticks = new Map(
+        [...root.querySelectorAll('input[name="row"]')].map((input) => [
+            input.value,
+            input.checked,
+        ]),
+    )
+    const before = new Map(plan.rows.map((row) => [row.key, rowSignature(row)]))
+    refreshGroupRows(plan)
+    const body = root.querySelector('.ilaris-sephrasto-rows tbody')
+    // Rendered by Handlebars: names from the manifest are escaped.
+    body.innerHTML = await render('group-rows', buildGroupView(plan))
+    for (const input of body.querySelectorAll('input[name="row"]')) {
+        const row = plan.rows.find((entry) => entry.key === input.value)
+        if (row && ticks.has(row.key) && before.get(row.key) === rowSignature(row)) {
+            input.checked = ticks.get(row.key)
+        }
+    }
+    showSelectAll()
+}
+
+/** The controls of a row that set the selection of its actor. */
+function wireRowSelections(root, plan, showSelectAll) {
+    root.addEventListener('click', async (event) => {
+        const control = event.target?.closest?.('[data-auswahl-actor]')
+        if (!control) return
+        event.preventDefault()
+        try {
+            const actor = game.actors.get(control.dataset.auswahlActor)
+            if (actor && (await showSelectionFlow(actor))) {
+                await renderRowsAgain(root, plan, showSelectAll)
+            }
+        } catch (error) {
+            reportError(error)
+        }
+    })
+}
+
 async function chooseGroupChanges(plan) {
     const view = buildGroupView(plan)
     const content = await render('group-dialog', view)
@@ -181,7 +263,11 @@ async function chooseGroupChanges(plan) {
         },
         position: { width: 640 },
         content,
-        render: (event, dialog) => wireSelectAll(dialog.element),
+        render: (event, dialog) => {
+            const showSelectAll = wireSelectAll(dialog.element)
+            wireParts(dialog.element)
+            wireRowSelections(dialog.element, plan, showSelectAll)
+        },
         buttons: [
             CANCEL_BUTTON,
             {
@@ -286,6 +372,7 @@ export async function showActorUpdateFlow(actor) {
             window: { title: 'Von sephrasto.de aktualisieren' },
             position: { width: 480 },
             content,
+            render: (event, dialog) => wireParts(dialog.element),
             buttons: [
                 CANCEL_BUTTON,
                 {
@@ -293,7 +380,10 @@ export async function showActorUpdateFlow(actor) {
                     icon: 'fas fa-cloud-download-alt',
                     label: 'Aktualisieren',
                     default: true,
-                    callback: (event, button, dialog) => ({ parts: readParts(dialog.element) }),
+                    callback: (event, button, dialog) => ({
+                        parts: readParts(dialog.element),
+                        merken: !!dialog.element.querySelector('input[name="merken"]')?.checked,
+                    }),
                 },
             ],
             rejectClose: false,

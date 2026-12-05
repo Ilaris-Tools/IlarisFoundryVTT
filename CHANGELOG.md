@@ -21,6 +21,7 @@ Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.sephrastosync00
 - Wer einen verknüpften Charakter besitzt, kann ihn selbst aktualisieren, ohne weitere Berechtigungen. Bilder werden nur mit der Berechtigung "Dateien hochladen" übernommen; ohne sie weist die Zusammenfassung darauf hin, die SL zu fragen.
 - Spielerinnen und Spieler können einen eigenen, vorhandenen Charakter mit seinem XML-Download-Link von sephrasto.de verknüpfen und danach mit einem Klick aktualisieren. Das entspricht der manuellen XML-Synchronisation: ohne Bilder und ohne Hausregel-Import.
 - Bilder werden beim Synchronisieren in die Welt kopiert. Im laufenden Spiel wird nichts von sephrasto.de geladen.
+- Was übernommen wird (Werte und Fähigkeiten, Ausrüstung, Notizen, Portrait und Token), legt die SL als Standard der Gruppe fest. Wer einen Charakter besitzt, kann für ihn eine eigene Auswahl merken; die SL sieht sie in der Liste und kann sie ändern. Auf Wunsch ersetzt die Aktualisierung auch ein Bild, das in Foundry von Hand gewählt wurde.
 - Wurde der Sync-Link einer Gruppe auf sephrasto.de widerrufen und neu erzeugt, erkennt der Import die Gruppe wieder und stellt Ordner und Akteure auf den neuen Link um, statt alles doppelt anzulegen.
 
 #### Weitere Features

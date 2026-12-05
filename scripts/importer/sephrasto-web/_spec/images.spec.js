@@ -107,6 +107,23 @@ describe('image paths', () => {
         ).toBe(IMAGE_DECISION.UPLOAD)
     })
 
+    it('replaces an image chosen in Foundry only when it is forced', () => {
+        const chosen = state({ current: 'worlds/welt/eigenes.png', etag: '"e1"' })
+
+        expect(decideImageUpdate(chosen)).toBe(IMAGE_DECISION.FOREIGN)
+        expect(decideImageUpdate({ ...chosen, force: true })).toBe(IMAGE_DECISION.UPLOAD)
+        expect(decideImageUpdate({ ...chosen, force: true, canUpload: false })).toBe(
+            IMAGE_DECISION.NO_PERMISSION,
+        )
+        // Forcing never uploads what is there already, and never clears an image.
+        expect(decideImageUpdate(state({ etag: '"e1"', force: true }))).toBe(
+            IMAGE_DECISION.UNCHANGED,
+        )
+        expect(decideImageUpdate({ ...chosen, url: null, force: true })).toBe(
+            IMAGE_DECISION.MISSING,
+        )
+    })
+
     it('adds the ETag as a cache-busting query', () => {
         expect(versionedImagePath(ownPath, 'W/"ab-12"')).toBe(`${ownPath}?v=ab-12`)
         expect(versionedImagePath(ownPath, null)).toBe(ownPath)

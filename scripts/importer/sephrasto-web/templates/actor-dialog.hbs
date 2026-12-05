@@ -3,13 +3,12 @@
     <p>{{status}}</p>
     <fieldset>
         <legend>Was wird übernommen?</legend>
-        {{#each parts}}
-        <label class="checkbox">
-            <input type="checkbox" name="part-{{key}}" {{#if checked}}checked{{/if}} {{#if disabled}}disabled{{/if}} />
-            {{label}}
+        {{> sephrasto-parts}}
+        <label class="checkbox ilaris-sephrasto-merken">
+            <input type="checkbox" name="merken" {{#if merken.checked}}checked{{/if}} />
+            {{merken.label}}
         </label>
-        {{#if hint}}<p class="hint">{{hint}}</p>{{/if}}
-        {{/each}}
+        <p class="hint">{{merken.hint}}</p>
     </fieldset>
     <p class="hint">{{hint}}</p>
 </div>

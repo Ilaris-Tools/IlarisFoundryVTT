@@ -76,7 +76,14 @@ Gut zu wissen:
   Änderung auf einen abgewählten Bereich wartet, zeigt die Aktualisierung die Liste wieder an.
 - **Bilder werden kopiert, nicht verlinkt.** Portrait und Token werden beim Synchronisieren in die Welt
   hochgeladen (`worlds/<Welt>/sephrasto/`). Im laufenden Spiel wird nichts von sephrasto.de geladen.
-  Ein Bild, das in Foundry von Hand gesetzt wurde, wird nicht überschrieben.
+  Ein Bild, das in Foundry von Hand gesetzt wurde, wird nicht überschrieben, außer unter
+  "Portrait und Token" ist zusätzlich "auch wenn das Bild in Foundry geändert wurde" angehakt.
+- **Jeder Charakter kann seine eigene Auswahl haben.** Was unter "Was wird übernommen?" im Dialog der
+  Gruppe angehakt ist, ist der Standard der Gruppe. Wer einen Charakter besitzt, kann beim
+  Aktualisieren "Für diesen Charakter merken" anhaken; dann gilt die eigene Auswahl für diesen
+  Charakter, auch wenn die SL die Gruppe aktualisiert. Die SL sieht das am hervorgehobenen Symbol in
+  der Zeile des Charakters und kann die Auswahl mit einem Klick darauf ändern. So pflegt eine
+  Spielerin ihre Ausrüstung auf sephrasto.de und ein anderer Spieler seine in Foundry.
 - **Nichts wird gelöscht.** Charaktere, die nicht mehr in der Gruppe sind, und leer gewordene Ordner
   werden nur gemeldet. Ein von Hand verschobener Charakter bleibt, wo er ist.
 - **Kreaturen** der Sammlung werden als Kreatur-Akteure importiert: Werte, Angriffe, Eigenschaften,
@@ -95,6 +102,7 @@ Gut zu wissen:
 | Gruppe importieren, Gruppe über den Ordner aktualisieren    | Spielleitung                                |
 | Eigenen verknüpften Charakter aktualisieren (Wolken-Symbol) | wer den Charakter besitzt                   |
 | Dabei auch Portrait und Token übernehmen                    | zusätzlich Berechtigung "Dateien hochladen" |
+| Festlegen, was für einen Charakter übernommen wird          | wer den Charakter besitzt, und die SL       |
 | Eigenen Charakter mit einem XML-Download-Link verknüpfen    | wer den Charakter besitzt                   |
 | Charakter von Hand mit einer XML-Datei synchronisieren      | wer den Charakter besitzt                   |
 | Neuen Charakter aus einer XML-Datei importieren             | Berechtigung "Akteure erstellen"            |

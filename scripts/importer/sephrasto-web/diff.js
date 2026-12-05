@@ -29,6 +29,7 @@ export const REASON_LABELS = Object.freeze({
     portrait: 'Portrait geändert',
     token: 'Token geändert',
     ordner: 'Ordner geändert',
+    auswahl: 'Auswahl geändert',
 })
 
 /** The label of a change reason; a creature is not called a character. */
@@ -104,10 +105,14 @@ export function registryEntry(registry, key) {
  * @param {boolean} [options.folders] - Also report a changed folder. Moving a
  *   member inside a collection does not touch its `aktualisiert_am`, so the
  *   folder is compared on its own. Only the group update moves actors.
- * @returns {string[]} Any of `werte`, `regelwerk`, `portrait`, `token`, `ordner`
+ * @returns {string[]} Any of `werte`, `regelwerk`, `portrait`, `token`, `ordner`,
+ *   `auswahl`
  */
 export function changeReasons(charakter, link, { folders = false } = {}) {
     const reasons = []
+    // A character whose own selection leaves images out is not behind when an
+    // image changes: nobody is going to take that image over.
+    const images = link.auswahl?.bilder !== false
     // A cleared marker (manual XML sync) differs from every timestamp.
     if ((link.aktualisiertAm ?? null) !== (charakter.aktualisiertAm ?? null)) reasons.push('werte')
     if (
@@ -116,9 +121,14 @@ export function changeReasons(charakter, link, { folders = false } = {}) {
     ) {
         reasons.push('regelwerk')
     }
-    if ((link.portraitEtag ?? null) !== (charakter.portraitEtag ?? null)) reasons.push('portrait')
-    if ((link.tokenEtag ?? null) !== (charakter.tokenEtag ?? null)) reasons.push('token')
+    if (images && (link.portraitEtag ?? null) !== (charakter.portraitEtag ?? null)) {
+        reasons.push('portrait')
+    }
+    if (images && (link.tokenEtag ?? null) !== (charakter.tokenEtag ?? null)) reasons.push('token')
     if (folders && (link.ordner ?? '') !== (charakter.ordner ?? '')) reasons.push('ordner')
+    // The selection takes over more than at the last run: nothing changed on
+    // sephrasto.de, and still there is something to fetch.
+    if (link.ausstehend) reasons.push('auswahl')
     return reasons
 }
 
@@ -143,7 +153,7 @@ function sameName(a, b) {
  *   group's folders) or `selbst` (individually linked actor anywhere in the
  *   world) and `art` `charakter` (default) or `kreatur`
  * @returns {Object[]} Rows `{key, status, charakter, actorId, actorName, gruende,
- *   grund, selectable, selected}` in manifest order, then removed actors, then
+ *   grund, auswahl, selectable, selected}` in manifest order, then removed actors, then
  *   entries that are not supported. A character has one row per actor that is
  *   linked to it.
  */
@@ -161,7 +171,14 @@ export function diffCharacters(manifest, { linked = [], candidates = [] } = {}) 
     const manifestIds = new Set(manifest.charaktere.map((charakter) => charakter.id))
 
     for (const charakter of manifest.charaktere) {
-        const row = { key: charakter.id, charakter, actorId: null, actorName: null, gruende: [] }
+        const row = {
+            key: charakter.id,
+            charakter,
+            actorId: null,
+            actorName: null,
+            gruende: [],
+            auswahl: null,
+        }
         const knownActors = linkedById.get(charakter.id) ?? []
         knownActors.forEach((known, position) => {
             const gruende = changeReasons(charakter, known.link, { folders: true })
@@ -173,6 +190,11 @@ export function diffCharacters(manifest, { linked = [], candidates = [] } = {}) 
                 actorId: known.actorId,
                 actorName: known.name,
                 gruende,
+                // The actor's own choice of parts, as stored; `null` follows the group.
+                auswahl:
+                    known.link.auswahl && typeof known.link.auswahl === 'object'
+                        ? known.link.auswahl
+                        : null,
                 selectable: true,
                 selected: changed,
             })
@@ -231,14 +253,17 @@ export function diffCharacters(manifest, { linked = [], candidates = [] } = {}) 
 }
 
 /**
- * Whether the stored manifest ETag may be sent. A manual XML sync clears a
- * character's change marker; the manifest itself did not change then, so a
- * conditional request would wrongly answer "nothing changed".
+ * Whether the stored manifest ETag must not be sent. A manual XML sync clears
+ * a character's change marker, and a widened selection marks the character as
+ * waiting; the manifest itself did not change then, so a conditional request
+ * would wrongly answer "nothing changed".
  * @param {Object[]} linked - `{link}` of the group's actors
  * @returns {boolean}
  */
 export function hasPendingChange(linked) {
-    return linked.some((entry) => (entry.link.aktualisiertAm ?? null) === null)
+    return linked.some(
+        (entry) => (entry.link.aktualisiertAm ?? null) === null || !!entry.link.ausstehend,
+    )
 }
 
 /**

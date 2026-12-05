@@ -1,9 +1,10 @@
 import { selectAllState, wireSelectAll } from '../select-all.js'
 
 /** A checkbox as far as the wiring uses one. */
-function box(checked = false) {
+function box(checked = false, name = 'row') {
     const listeners = []
     return {
+        name,
         checked,
         indeterminate: false,
         addEventListener: (type, listener) => listeners.push([type, listener]),
@@ -16,9 +17,10 @@ function box(checked = false) {
 }
 
 function dialog(rowStates) {
-    const master = box()
+    const master = box(false, 'select-all')
     const rows = rowStates.map((checked) => box(checked))
     const counter = { textContent: '' }
+    const listeners = []
     const root = {
         querySelector: (selector) =>
             selector === 'input[name="select-all"]'
@@ -27,8 +29,22 @@ function dialog(rowStates) {
                   ? counter
                   : null,
         querySelectorAll: (selector) => (selector === 'input[name="row"]' ? rows : []),
+        addEventListener: (type, listener) => listeners.push([type, listener]),
     }
-    return { root, master, rows, counter }
+    // A change of a row bubbles to the dialog, as in the browser.
+    const bubble = (row) =>
+        row.addEventListener('change', () => {
+            for (const [type, listener] of listeners) {
+                if (type === 'change') listener({ target: row })
+            }
+        })
+    rows.forEach(bubble)
+    /** Put other rows into the list, as a re-rendered table does. */
+    const replaceRows = (states) => {
+        rows.splice(0, rows.length, ...states.map((checked) => box(checked, 'row')))
+        rows.forEach(bubble)
+    }
+    return { root, master, rows, counter, replaceRows }
 }
 
 describe('selectAllState', () => {
@@ -91,5 +107,20 @@ describe('wireSelectAll', () => {
         expect(() =>
             wireSelectAll({ querySelector: () => null, querySelectorAll: () => [] }),
         ).not.toThrow()
+    })
+
+    it('follows rows that replaced the first ones while the dialog is open', () => {
+        const { root, master, rows, counter, replaceRows } = dialog([true, true])
+        const show = wireSelectAll(root)
+
+        replaceRows([true, false, false])
+        show()
+        expect(counter.textContent).toBe('1 von 3 ausgewählt')
+
+        rows[1].click()
+        expect(counter.textContent).toBe('2 von 3 ausgewählt')
+
+        master.click()
+        expect(rows.map((row) => row.checked)).toEqual([true, true, true])
     })
 })

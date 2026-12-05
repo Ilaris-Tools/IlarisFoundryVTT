@@ -1,7 +1,14 @@
 import { STATUS, diffCharacters, diffRuleSets } from '../diff.js'
 import { validateManifest } from '../manifest.js'
 import { DEFAULT_PARTS, MESSAGES } from '../texts.js'
-import { LINK_NOTICES, buildActorView, buildGroupView, formatSummary } from '../view.js'
+import {
+    LINK_NOTICES,
+    buildActorView,
+    buildGroupView,
+    buildSelectionView,
+    describeParts,
+    formatSummary,
+} from '../view.js'
 import { IDS, rawManifest } from './fixtures.js'
 
 function plan(overrides = {}) {
@@ -163,6 +170,13 @@ describe('buildActorView', () => {
             checked: false,
             disabled: true,
             hint: MESSAGES.noUploadPermission,
+            sub: {
+                key: 'bilderErzwingen',
+                label: 'auch wenn das Bild in Foundry geändert wurde',
+                tooltip: expect.stringMatching(/von Hand gewählt/),
+                checked: false,
+                disabled: true,
+            },
         })
     })
 
@@ -190,6 +204,174 @@ describe('buildActorView', () => {
 
         expect(view.parts.map((part) => part.key)).toEqual(['werte', 'ausruestung', 'notizen'])
         expect(view.isGroup).toBe(false)
+    })
+})
+
+describe('selection per character', () => {
+    const OWN = {
+        werte: false,
+        ausruestung: true,
+        notizen: false,
+        bilder: true,
+        bilderErzwingen: true,
+    }
+    const linkedPlan = (auswahl) => {
+        const manifest = validateManifest(rawManifest())
+        const link = (id) => ({
+            charakterId: id,
+            aktualisiertAm: '2026-11-30T18:00:00+00:00',
+            regelwerk: { ref: IDS.krokodilRef, version: 3 },
+            portraitEtag: '"portrait-1"',
+            tokenEtag: '"token-1"',
+            ordner: 'Helden/Magier',
+        })
+        return plan({
+            folder: { name: 'Runde' },
+            rows: diffCharacters(manifest, {
+                linked: [
+                    { actorId: 'a1', name: 'Test', link: { ...link(IDS.test), auswahl } },
+                    { actorId: 'a2', name: 'Alrik', link: link(IDS.alrik) },
+                ],
+            }),
+        })
+    }
+
+    it('names the parts of a selection', () => {
+        expect(describeParts(DEFAULT_PARTS)).toBe('Werte und Fähigkeiten, Portrait und Token')
+        expect(describeParts(OWN)).toBe(
+            'Ausrüstung, Portrait und Token (auch wenn das Bild in Foundry geändert wurde)',
+        )
+        expect(describeParts({ ...OWN, notizen: true }, ['werte', 'bilder'])).toBe(
+            'Portrait und Token (auch wenn das Bild in Foundry geändert wurde)',
+        )
+        expect(describeParts({})).toBe('nichts')
+    })
+
+    it('marks each linked row as following the group or its own selection', () => {
+        const view = buildGroupView(linkedPlan(OWN))
+        const [test, alrik, kreatur] = view.rows
+
+        expect(test.auswahl).toEqual({
+            actorId: 'a1',
+            own: true,
+            label: 'Eigene Auswahl',
+            tooltip:
+                'Eigene Auswahl: Ausrüstung, Portrait und Token (auch wenn das Bild in Foundry geändert wurde). Klicken zum Ändern.',
+        })
+        expect(alrik.auswahl).toEqual({
+            actorId: 'a2',
+            own: false,
+            label: 'Standard der Gruppe',
+            tooltip: 'Standard der Gruppe. Klicken, um eine eigene Auswahl festzulegen.',
+        })
+        // A row without an actor has nothing to set.
+        expect(kreatur.auswahl).toBeNull()
+        expect(view.hasSelections).toBe(true)
+        expect(view.partsLegend).toBe('Was wird übernommen? (Standard der Gruppe)')
+        expect(view.partsHint).toMatch(/eigener Auswahl/)
+    })
+
+    it('offers no selection column before a group is imported', () => {
+        const view = buildGroupView(plan())
+
+        expect(view.hasSelections).toBe(false)
+        expect(view.rows.every((row) => row.auswahl === null)).toBe(true)
+    })
+
+    it('offers the forced image option below the image part', () => {
+        const view = buildGroupView(linkedPlan(null))
+        const bilder = view.parts.find((part) => part.key === 'bilder')
+
+        expect(view.parts.map((part) => part.key)).toEqual([
+            'werte',
+            'ausruestung',
+            'notizen',
+            'bilder',
+        ])
+        expect(bilder.sub).toMatchObject({
+            key: 'bilderErzwingen',
+            checked: false,
+            disabled: false,
+        })
+        expect(
+            buildGroupView({ ...linkedPlan(null), parts: OWN }).parts.find(
+                (part) => part.key === 'bilder',
+            ).sub.checked,
+        ).toBe(true)
+        // Without the image part there is nothing to force.
+        expect(
+            buildGroupView({
+                ...linkedPlan(null),
+                parts: { ...OWN, bilder: false },
+            }).parts.find((part) => part.key === 'bilder').sub,
+        ).toMatchObject({ checked: false, disabled: true })
+    })
+
+    it('lets the owner remember the selection for the character', () => {
+        const base = { art: 'gruppe', actor: { name: 'Test' }, gruende: [], canUpload: true }
+
+        const standard = buildActorView({
+            ...base,
+            parts: { ...DEFAULT_PARTS },
+            eigeneAuswahl: null,
+        })
+        const own = buildActorView({ ...base, parts: OWN, eigeneAuswahl: OWN })
+
+        expect(standard.merken).toEqual({
+            checked: false,
+            label: 'Für diesen Charakter merken',
+            hint: 'Ohne Haken gilt für diesen Charakter der Standard der Gruppe.',
+        })
+        expect(own.merken.checked).toBe(true)
+        expect(
+            buildActorView({
+                ...base,
+                charakter: { art: 'kreatur' },
+                parts: { ...DEFAULT_PARTS },
+                eigeneAuswahl: null,
+            }).merken,
+        ).toMatchObject({
+            label: 'Für diese Kreatur merken',
+            hint: 'Ohne Haken gilt für diese Kreatur der Standard der Gruppe.',
+        })
+        expect(
+            buildActorView({
+                art: 'selbst',
+                actor: { name: 'Test' },
+                parts: { werte: true, ausruestung: false, notizen: false },
+                eigeneAuswahl: null,
+            }).merken.hint,
+        ).toBe('Ohne Haken gilt beim nächsten Mal wieder die Vorgabe.')
+    })
+
+    it('describes the dialog that sets the selection of one actor', () => {
+        const standard = { ...DEFAULT_PARTS }
+
+        const view = buildSelectionView({ name: 'Test', type: 'held' }, { standard, own: null })
+        const own = buildSelectionView({ name: 'Test', type: 'held' }, { standard, own: OWN })
+        const creature = buildSelectionView(
+            { name: 'Sumpfkrokodil', type: 'kreatur' },
+            { standard, own: null },
+        )
+
+        expect(view).toMatchObject({
+            name: 'Test',
+            own: false,
+            ownLabel: 'Eigene Auswahl für diesen Charakter',
+            standardText: 'Standard der Gruppe: Werte und Fähigkeiten, Portrait und Token.',
+        })
+        // Without a selection of its own the boxes show the group default.
+        expect(view.parts.filter((part) => part.checked).map((part) => part.key)).toEqual([
+            'werte',
+            'bilder',
+        ])
+        expect(own.own).toBe(true)
+        expect(own.parts.filter((part) => part.checked).map((part) => part.key)).toEqual([
+            'ausruestung',
+            'bilder',
+        ])
+        expect(creature.ownLabel).toBe('Eigene Auswahl für diese Kreatur')
+        expect(creature.parts.map((part) => part.key)).toEqual(['werte', 'bilder'])
     })
 })
 

@@ -1,0 +1,20 @@
+{{!-- The boxes under "Was wird übernommen?". Context: `parts` from view.js. --}}
+{{#each parts}}
+<label class="checkbox">
+    <input type="checkbox" name="part-{{key}}" {{#if checked}}checked{{/if}} {{#if disabled}}disabled data-locked{{/if}} />
+    {{label}}
+</label>
+{{#if sub}}
+<label class="checkbox ilaris-sephrasto-sub" data-tooltip="{{sub.tooltip}}">
+    <input
+        type="checkbox"
+        name="part-{{sub.key}}"
+        data-requires="part-{{key}}"
+        {{#if sub.checked}}checked{{/if}}
+        {{#if sub.disabled}}disabled{{/if}}
+    />
+    {{sub.label}}
+</label>
+{{/if}}
+{{#if hint}}<p class="hint">{{hint}}</p>{{/if}}
+{{/each}}

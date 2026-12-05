@@ -111,7 +111,7 @@ Findings that are confirmed and not fixed here:
 - "Mit Kompendium-Vorteilen synchronisieren" on the hero sheet scans all packs, not the rule set's first.
 - An owner whose client cannot read a rule pack sees the creature's entries reported as not found.
 - A Vorteil changed by house rules whose script the converter cannot automate (`modifyRS`, `modifySchiP`, `modifyGuPBasis`) arrives without effect.
-- Two rule sets that change the same manoeuvre: the pack configured last wins for the whole world.
+- Two rule sets that change the same manoeuvre: the pack configured last won for the whole world. Since task 12.1 a group-imported character reads only the packs of its own rule set; for actors without a rule set of their own the pack configured last still wins.
 - `<Remove>` markers of a house-rule file are ignored, so an entry the house rules remove is still found in the system packs.
 - The regenerated-link detection goes by server, group name and one linked member; two collections of the same name on one server that share a member would be taken for one.
 - The link token travels with an exported actor (documented in the FAQ).
@@ -147,6 +147,19 @@ The maintainer tried the import with a large collection and could not reach the 
 - ZIP link: `normalizeManifestUrl` completes the ZIP address to the manifest address and only that is stored; no code path requests the ZIP. E2E-035 and both staging runs of 2026-12-04 counted the requests of an import that started from the ZIP form.
 - Tutorial: screenshots 02, 05, 06 and 09 retaken on the local instance (manifest row marked, new hint in the link dialog, "Alle auswählen" in both group dialogs); `npm run pack-all` regenerated the journal.
 - Not run again on 2026-12-05: staging. The changes of this day are dialog layout, the removed option and texts.
+
+## Selection per character and manoeuvres per rule set (2026-12-05, task group 12)
+
+The system's main developer asked whether the manoeuvre list compares more than the name; the maintainer asked for the parts of an update per character.
+
+- Manoeuvres: `manoever-packs.spec.js` got eight new tests that failed first (`manoeverPackIdsFor` missing, `loadConfiguredManoevers` ignoring the actor). Before the change the list compared names only and the pack configured last won for every actor; that was a known note of the review ("two rule sets that change the same manoeuvre").
+- Selection: 31 tests were written before the code and failed (seven suites: `sync`, `diff`, `images`, `view`, `select-all`, `individual-link`, and the new `parts-form`). Four of them failed once more after the first implementation because their setup widened a selection by accident (notes added to the default); the setup was corrected, not the code.
+- Unit suite after the change: 132 suites, 1,967 tests, all passing (337 in `scripts/importer/sephrasto-web/`). `npm run lint` and Prettier clean, `openspec validate add-sephrasto-web-sync --strict` valid, `npm run pack-all` compiles.
+- Foundry 14.363, baseline world, E2E-035: a player remembers a selection without values (stored with the image part of the group, because the player may not upload) and finds it ticked again; the game master sees the highlighted control with the tooltip "Eigene Auswahl: Portrait und Token.", gives the creature a selection through the row control, widens the character's selection by the forced image option (row turns to "Auswahl geändert" and is selected), updates, and finds the values untouched, the portrait chosen in Foundry replaced, the creature's values untouched, the waiting mark cleared and "Alles aktuell" with a conditional request on the next click. E2E-035 (two tests) and E2E-016 pass (3 passed, 42.3 s). The case now finds the folder of its own group by name; it had clicked the first linked folder of the world and failed on a world that held another group.
+- Combat dialogs with the actor passed to the manoeuvre list: E2E-001, 003, 009 and 017 pass. Three tests of `e2e-035-maneuver-pre-effects` (two Binden tests, Niederwerfen flow) fail in this environment; they fail the same way on the code before the manoeuvre change and wait for the target selection, which needs tokens on a scene (no GPU here).
+- Large list: a group of 120 linked entries (20 characters, 100 creatures; imported in 166 s against local answers) at 1280×720. Update dialog 720 px high, confirm button at y 663 to 703, no horizontal overflow of the list, 120 row controls. The selection dialog (y 149 to 571) and the owner dialog (y 114 to 606) lie inside the window. After saving a selection for the 119th row the list is rendered again, the row is listed as "Auswahl geändert" and selected ("1 von 120 ausgewählt"), and the buttons stay where they were.
+- Tutorial: screenshots 06, 09 and 11 retaken and 13 added on the local instance; the journal opens from the compendium with 13 images, none broken.
+- Not run on 2026-12-05: staging. Not read by a reviewer: this task group.
 
 ## Test-first evidence
 

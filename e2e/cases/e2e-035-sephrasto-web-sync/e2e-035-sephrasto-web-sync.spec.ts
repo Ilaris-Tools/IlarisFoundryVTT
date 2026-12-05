@@ -495,7 +495,11 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
             expect(importSummary).toContain('hausregel:sumpfhaut')
 
             // ── Phase 3: zweiter Lauf, nichts geändert ───────────────────────
-            const folderSync = gmPage.locator('.sephrasto-folder-sync').first()
+            // The folder of this case's group: a world may hold other groups.
+            const folderSync = gmPage
+                .locator('.directory-item.folder', { hasText: GROUP_NAME })
+                .locator('.sephrasto-folder-sync')
+                .first()
             await expect(folderSync).toBeVisible({ timeout: 10000 })
             await folderSync.click()
             const unchangedDialog = gmPage.locator('.application:has-text("Alles aktuell")').last()
@@ -600,7 +604,10 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
             const ownerDialog = dialogWith(playerPage, 'ilaris-sephrasto-actor')
             await expect(ownerDialog).toBeVisible({ timeout: 30000 })
             await expect(ownerDialog.locator('input[name="part-bilder"]')).toBeDisabled()
+            await expect(ownerDialog.locator('input[name="part-bilderErzwingen"]')).toBeDisabled()
             await expect(ownerDialog.locator('input[name="part-werte"]')).toBeChecked()
+            // The character follows the default of its group so far.
+            await expect(ownerDialog.locator('input[name="merken"]')).not.toBeChecked()
             await ownerDialog.locator('button[data-action="confirm"]').click()
             const ownerSummary = await closeSummary(playerPage)
             expect(ownerSummary).toContain('Dir fehlt die Berechtigung, Bilder hochzuladen')
@@ -634,6 +641,35 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
             expect(afterOwnerCreature!.ws).toBe(12)
             expect(afterOwnerCreature!.wunden).toBe(2)
             expect(afterOwnerCreature!.eigenschaften).toContain('E2E035 von Hand')
+
+            // The player keeps the values in Foundry from now on and has the
+            // character remember that.
+            await ownGroupEntry.hover()
+            await ownGroupEntry.locator('.sephrasto-actor-update').click()
+            const rememberDialog = dialogWith(playerPage, 'ilaris-sephrasto-actor')
+            await expect(rememberDialog).toBeVisible({ timeout: 30000 })
+            await rememberDialog.locator('input[name="part-werte"]').uncheck()
+            await rememberDialog.locator('input[name="merken"]').check()
+            await rememberDialog.locator('button[data-action="confirm"]').click()
+            await closeSummary(playerPage)
+            const remembered = await groupCharacter(gmPage)
+            expect(remembered!.mu).toBe(8)
+            // The image part was not the player's to choose: it follows the group.
+            expect(remembered!.link.auswahl).toEqual({
+                werte: false,
+                ausruestung: false,
+                notizen: false,
+                bilder: true,
+                bilderErzwingen: false,
+            })
+            await ownGroupEntry.hover()
+            await ownGroupEntry.locator('.sephrasto-actor-update').click()
+            const rememberedDialog = dialogWith(playerPage, 'ilaris-sephrasto-actor')
+            await expect(rememberedDialog.locator('input[name="merken"]')).toBeChecked({
+                timeout: 30000,
+            })
+            await expect(rememberedDialog.locator('input[name="part-werte"]')).not.toBeChecked()
+            await rememberedDialog.locator('button[data-action="cancel"]').click()
 
             // A character the player does not own offers no sephrasto.de action.
             const foreignId = await playerPage.evaluate(
@@ -684,6 +720,88 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
             await ownEntry.hover()
             await expect(ownEntry.locator('.sephrasto-actor-update')).toHaveCount(1)
             await expect(ownEntry.locator('.sephrasto-actor-link')).toHaveCount(0)
+
+            // ── Phase 7: SL sieht die Auswahl je Zeile und ändert sie ────────
+            // Someone chose another portrait in Foundry; the server changed
+            // the character and the creature once more.
+            await gmPage.evaluate(async (actorId: string) => {
+                await (game as any).actors.get(actorId).update({ img: 'icons/svg/aura.svg' })
+            }, imported!.id)
+            state.manifestEtag = '"manifest-5"'
+            state.aktualisiertAm = '2026-12-04T08:00:00+00:00'
+            state.mu = 9
+            state.kreaturAktualisiertAm = '2026-12-04T08:00:00+00:00'
+            state.kreaturWs = 13
+
+            await folderSync.click()
+            const selectionDialog = dialogWith(gmPage, 'ilaris-sephrasto-group')
+            const characterRow = selectionDialog.locator(`tr[data-key="${CHARACTER_ID}"]`)
+            const creatureRowNow = selectionDialog.locator(`tr[data-key="${CREATURE_ID}"]`)
+            await expect(characterRow).toHaveAttribute('data-status', 'aktualisiert', {
+                timeout: 30000,
+            })
+            await expect(selectionDialog).toContainText('Standard der Gruppe')
+            // The player's selection shows in the row; the creature follows the group.
+            const characterControl = characterRow.locator('button.ilaris-sephrasto-auswahl')
+            const creatureControl = creatureRowNow.locator('button.ilaris-sephrasto-auswahl')
+            await expect(characterControl).toHaveClass(/is-own/)
+            await expect(characterControl).toHaveAttribute(
+                'data-tooltip',
+                'Eigene Auswahl: Portrait und Token. Klicken zum Ändern.',
+            )
+            await expect(creatureControl).not.toHaveClass(/is-own/)
+
+            // The creature gets a selection of its own: images only.
+            await creatureControl.click()
+            const creatureSelection = dialogWith(gmPage, 'ilaris-sephrasto-selection')
+            await expect(creatureSelection.locator('input[name="part-werte"]')).toBeDisabled()
+            await expect(creatureSelection.locator('input[name="part-ausruestung"]')).toHaveCount(0)
+            await creatureSelection.locator('input[name="own"]').check()
+            await creatureSelection.locator('input[name="part-werte"]').uncheck()
+            await creatureSelection.locator('button[data-action="confirm"]').click()
+            await expect(creatureSelection).toBeHidden()
+            await expect(creatureControl).toHaveClass(/is-own/)
+            await expect(creatureRowNow.locator('input[name="row"]')).toBeChecked()
+
+            // The character's selection is widened: the image of sephrasto.de
+            // in any case. The row says that its selection changed.
+            await characterControl.click()
+            const characterSelection = dialogWith(gmPage, 'ilaris-sephrasto-selection')
+            await expect(characterSelection.locator('input[name="own"]')).toBeChecked()
+            await characterSelection.locator('input[name="part-bilderErzwingen"]').check()
+            await characterSelection.locator('button[data-action="confirm"]').click()
+            await expect(characterSelection).toBeHidden()
+            await expect(characterRow).toContainText('Auswahl geändert')
+            await expect(selectionDialog.locator('[data-select-count]')).toHaveText(
+                '2 von 2 ausgewählt',
+            )
+
+            await selectionDialog.locator('button[data-action="confirm"]').click()
+            await closeSummary(gmPage)
+
+            const afterSelection = await groupCharacter(gmPage)
+            // Values stay as the player keeps them; the portrait is replaced.
+            expect(afterSelection!.mu).toBe(8)
+            expect(afterSelection!.img).toContain(`/sephrasto/${CHARACTER_ID}-portrait.webp`)
+            expect(afterSelection!.link).toMatchObject({
+                aktualisiertAm: '2026-12-04T08:00:00+00:00',
+                portraitEtag: '"portrait-2"',
+                auswahl: { werte: false, bilder: true, bilderErzwingen: true },
+            })
+            expect(afterSelection!.link.ausstehend ?? null).toBeNull()
+            const creatureAfterSelection = await groupCreature(gmPage)
+            expect(creatureAfterSelection!.ws).toBe(12)
+            expect(creatureAfterSelection!.link.auswahl).toMatchObject({ werte: false })
+
+            // Everything the selections ask for is done: nothing is left to do.
+            await folderSync.click()
+            const doneDialog = gmPage.locator('.application:has-text("Alles aktuell")').last()
+            await expect(doneDialog).toBeVisible({ timeout: 30000 })
+            await doneDialog.locator('button[data-action="ok"]').click()
+            expect(state.manifestRequests.at(-1)).toEqual({
+                ifNoneMatch: '"manifest-5"',
+                status: 304,
+            })
         } finally {
             if (playerActorSnapshot) {
                 await restoreActorFromDefaultSnapshot(gmPage, playerActorSnapshot).catch(() => {})

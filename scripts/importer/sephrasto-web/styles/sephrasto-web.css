@@ -75,6 +75,53 @@
     gap: 0.5rem;
 }
 
+/* An option that belongs to the part above it. */
+.ilaris-sephrasto label.checkbox.ilaris-sephrasto-sub {
+    margin-left: 1.6rem;
+    font-size: var(--font-size-13, 0.8125rem);
+}
+
+.ilaris-sephrasto label.checkbox:has(input:disabled) {
+    opacity: 0.6;
+}
+
+.ilaris-sephrasto label.checkbox.ilaris-sephrasto-merken {
+    margin-top: 0.35rem;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--color-border, #7a7971);
+}
+
+/* The control of a row: whose selection applies to its actor. */
+.ilaris-sephrasto .ilaris-sephrasto-rows .ilaris-sephrasto-auswahl-cell {
+    width: 2.25rem;
+    text-align: center;
+}
+
+.ilaris-sephrasto button.ilaris-sephrasto-auswahl {
+    width: 1.75rem;
+    height: 1.75rem;
+    min-height: 0;
+    padding: 0;
+    line-height: 1;
+    border: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+    opacity: 0.55;
+    cursor: pointer;
+}
+
+.ilaris-sephrasto button.ilaris-sephrasto-auswahl:hover,
+.ilaris-sephrasto button.ilaris-sephrasto-auswahl:focus-visible {
+    opacity: 1;
+    border-color: currentColor;
+}
+
+.ilaris-sephrasto button.ilaris-sephrasto-auswahl.is-own {
+    opacity: 1;
+    color: #c9822b;
+    border-color: #c9822b;
+}
+
 .ilaris-sephrasto .ilaris-sephrasto-notice {
     font-size: var(--font-size-12, 0.75rem);
     opacity: 0.85;

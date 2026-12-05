@@ -12,6 +12,9 @@ import {
     prepareActorUpdate,
     prepareGroupImport,
     prepareGroupUpdate,
+    refreshGroupRows,
+    saveSelection,
+    selectionState,
 } from '../sync.js'
 import { fixtureText } from './fixtures.js'
 import {
@@ -43,7 +46,13 @@ function creatureFile(change = () => {}) {
 
 const itemNames = (actor, type) =>
     actor.items.filter((item) => item.type === type).map((item) => item.name)
-const ALL_PARTS = { werte: true, ausruestung: true, notizen: true, bilder: true }
+const ALL_PARTS = {
+    werte: true,
+    ausruestung: true,
+    notizen: true,
+    bilder: true,
+    bilderErzwingen: false,
+}
 
 let world
 let ruleImport
@@ -1576,6 +1585,295 @@ describe('a group that is already in the world', () => {
             expect(error.code).toBe('not-linked')
             expect(error.message).toBe(MESSAGES.groupGone)
             expect(fetch.mock.calls.length).toBe(requests)
+        })
+    })
+})
+
+describe('selection per character', () => {
+    const OWN_IMAGE = 'worlds/welt/eigenes-portrait.png'
+    const NOTES_ONLY = {
+        werte: false,
+        ausruestung: false,
+        notizen: true,
+        bilder: true,
+        bilderErzwingen: false,
+    }
+    /** Takes over less than the group's default, which has values and images. */
+    const WITHOUT_IMAGES = {
+        werte: true,
+        ausruestung: false,
+        notizen: false,
+        bilder: false,
+        bilderErzwingen: false,
+    }
+    const player = { isGM: false, can: jest.fn(() => false) }
+    const gameMaster = { isGM: true, can: jest.fn(() => true) }
+    let folder
+    let test
+
+    beforeEach(async () => {
+        install({ rulePacks: Object.values(KROKODIL_PACK_IDS).map((id) => createPack(id)) })
+        ;({ folder } = await importGroup({ selectedKeys: WITH_CREATURE }))
+        test = byName('Test')
+    })
+
+    afterEach(uninstallWorld)
+
+    /** Serve a manifest in which "Test" changed, with new values and notes. */
+    function serveChangedTest(change = () => {}) {
+        const manifest = rawManifest()
+        manifest.charaktere[0].aktualisiert_am = '2026-12-02T08:00:00+00:00'
+        change(manifest)
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-2"' } })
+        world.serve(manifest.charaktere[0].xml_url, {
+            body: characterXml('Test', '<MU>4</MU><Notiz>Neue Notiz</Notiz>'),
+        })
+        return manifest
+    }
+
+    describe('chosen by the owner', () => {
+        beforeEach(() => Object.assign(game.user, player))
+
+        it('offers the owner the default of the group', async () => {
+            Object.assign(game.user, gameMaster)
+            await applyGroupPlan(await prepareGroupUpdate(folder, { force: true }), {
+                parts: { werte: true, ausruestung: true, notizen: false, bilder: true },
+            })
+            Object.assign(game.user, player)
+
+            const plan = await prepareActorUpdate(test)
+
+            expect(plan.eigeneAuswahl).toBeNull()
+            expect(plan.standard).toMatchObject({ werte: true, ausruestung: true, bilder: true })
+            // What the dialog offers: no image part without the upload permission.
+            expect(plan.parts).toMatchObject({ werte: true, ausruestung: true, bilder: false })
+        })
+
+        it('stores the selection on the character and offers it the next time', async () => {
+            const plan = await prepareActorUpdate(test)
+            await applyActorUpdate(plan, {
+                parts: { werte: false, ausruestung: false, notizen: true, bilder: false },
+                merken: true,
+            })
+
+            // The image part was not the owner's to choose: it follows the group.
+            expect(getLink(test).auswahl).toEqual(NOTES_ONLY)
+            const next = await prepareActorUpdate(test)
+            expect(next.eigeneAuswahl).toEqual(NOTES_ONLY)
+            expect(next.parts).toMatchObject({ werte: false, notizen: true, bilder: false })
+        })
+
+        it('follows the group again when the selection is no longer remembered', async () => {
+            await applyActorUpdate(await prepareActorUpdate(test), {
+                parts: NOTES_ONLY,
+                merken: true,
+            })
+
+            await applyActorUpdate(await prepareActorUpdate(test), {
+                parts: NOTES_ONLY,
+                merken: false,
+            })
+
+            expect(getLink(test).auswahl ?? null).toBeNull()
+            const next = await prepareActorUpdate(test)
+            expect(next.eigeneAuswahl).toBeNull()
+            expect(next.parts.werte).toBe(true)
+        })
+
+        it('keeps a stored selection in a run that says nothing about remembering', async () => {
+            await applyActorUpdate(await prepareActorUpdate(test), {
+                parts: NOTES_ONLY,
+                merken: true,
+            })
+
+            await applyActorUpdate(await prepareActorUpdate(test), { parts: ALL_PARTS })
+
+            expect(getLink(test).auswahl).toEqual(NOTES_ONLY)
+        })
+
+        it('replaces an image chosen in Foundry when the owner asks for it', async () => {
+            game.user.can = jest.fn((permission) => permission === 'FILES_UPLOAD')
+            test.img = OWN_IMAGE
+
+            const plan = await prepareActorUpdate(test)
+            const kept = await applyActorUpdate(plan, { parts: plan.parts })
+            expect(test.img).toBe(OWN_IMAGE)
+            expect(kept.bilderHochgeladen).toBe(0)
+
+            const summary = await applyActorUpdate(await prepareActorUpdate(test), {
+                parts: { ...plan.parts, bilder: true, bilderErzwingen: true },
+            })
+
+            expect(test.img).toBe(`worlds/welt/sephrasto/${IDS.test}-portrait.webp?v=portrait-1`)
+            expect(summary.bilderHochgeladen).toBe(1)
+            expect(summary.bilderFremd).toEqual([])
+        })
+
+        it('is refused for an actor the user does not own', async () => {
+            test.isOwner = false
+
+            const error = await failure(saveSelection(test, NOTES_ONLY))
+
+            expect(error.code).toBe('forbidden')
+            expect(getLink(test).auswahl ?? null).toBeNull()
+        })
+    })
+
+    describe('in a group update', () => {
+        it('applies the selection of the character instead of the group default', async () => {
+            await saveSelection(test, NOTES_ONLY)
+            serveChangedTest()
+            test.system.notes = 'Alte Notiz'
+            const mu = test.system.attribute.MU.wert
+
+            await applyGroupPlan(await prepareGroupUpdate(folder), {
+                selectedKeys: [IDS.test],
+                parts: { werte: true, ausruestung: false, notizen: false, bilder: false },
+            })
+
+            expect(test.system.attribute.MU.wert).toBe(mu)
+            expect(test.system.notes).toBe('Neue Notiz')
+            expect(getLink(test).auswahl).toEqual(NOTES_ONLY)
+        })
+
+        it('counts a character as up to date once its own selection was applied', async () => {
+            await saveSelection(test, NOTES_ONLY)
+            serveChangedTest()
+
+            await applyGroupPlan(await prepareGroupUpdate(folder), { selectedKeys: [IDS.test] })
+
+            // Without "Werte und Fähigkeiten" in the group default the character
+            // would stay listed as changed; its own selection is its owner's word.
+            expect(getLink(test).aktualisiertAm).toBe('2026-12-02T08:00:00+00:00')
+            expect(getLink(folder).manifestEtag).toBe('"manifest-2"')
+            expect((await prepareGroupUpdate(folder)).status).toBe('unchanged')
+        })
+
+        it('lists no image change for a character whose selection leaves images out', async () => {
+            await saveSelection(test, WITHOUT_IMAGES)
+            const manifest = rawManifest()
+            manifest.charaktere[0].portrait_etag = '"portrait-2"'
+            world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-2"' } })
+
+            const plan = await prepareGroupUpdate(folder)
+            const row = plan.rows.find((entry) => entry.key === IDS.test)
+            await applyGroupPlan(plan, { selectedKeys: [] })
+
+            expect(row).toMatchObject({ status: STATUS.UNVERAENDERT, gruende: [] })
+            expect(getLink(folder).manifestEtag).toBe('"manifest-2"')
+            // The image itself was not looked at: its marker stays.
+            expect(getLink(test).portraitEtag).toBe('"portrait-1"')
+        })
+
+        it('lists a character as changed after its selection was widened', async () => {
+            await saveSelection(test, WITHOUT_IMAGES)
+            const manifest = rawManifest()
+            manifest.charaktere[0].portrait_etag = '"portrait-2"'
+            world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-2"' } })
+            await applyGroupPlan(await prepareGroupUpdate(folder), { selectedKeys: [] })
+            expect((await prepareGroupUpdate(folder)).status).toBe('unchanged')
+
+            await saveSelection(test, null)
+
+            expect(getLink(test).ausstehend).toBe(true)
+            const plan = await prepareGroupUpdate(folder)
+            // The manifest did not change: the request must not be conditional.
+            expect(fetch.mock.calls.at(-1)[1].headers).toEqual({})
+            const row = plan.rows.find((entry) => entry.key === IDS.test)
+            expect(row).toMatchObject({
+                status: STATUS.AKTUALISIERT,
+                selected: true,
+                gruende: ['portrait', 'auswahl'],
+            })
+
+            await applyGroupPlan(plan, { selectedKeys: [IDS.test] })
+
+            expect(test.img).toBe(`worlds/welt/sephrasto/${IDS.test}-portrait.webp?v=portrait-2`)
+            expect(getLink(test).ausstehend ?? null).toBeNull()
+            expect((await prepareGroupUpdate(folder)).status).toBe('unchanged')
+        })
+
+        it('marks nothing when a selection takes over less than before', async () => {
+            await saveSelection(test, WITHOUT_IMAGES)
+            await saveSelection(test, { ...WITHOUT_IMAGES, werte: false })
+
+            expect(getLink(test).ausstehend ?? null).toBeNull()
+            expect((await prepareGroupUpdate(folder)).status).toBe('unchanged')
+        })
+
+        it.each([
+            ['the group default', (parts) => ({ parts })],
+            ['the selection of the character', () => ({})],
+        ])('replaces an image chosen in Foundry when %s says so', async (label, choice) => {
+            const forced = { ...ALL_PARTS, bilderErzwingen: true }
+            if (label.startsWith('the selection')) await saveSelection(test, forced)
+            test.img = OWN_IMAGE
+            const uploads = world.filePicker.upload.mock.calls.length
+
+            const summary = await applyGroupPlan(
+                await prepareGroupUpdate(folder, { force: true }),
+                {
+                    selectedKeys: [IDS.test],
+                    ...choice(forced),
+                },
+            )
+
+            expect(test.img).toBe(`worlds/welt/sephrasto/${IDS.test}-portrait.webp?v=portrait-1`)
+            expect(world.filePicker.upload.mock.calls.length).toBe(uploads + 1)
+            expect(summary.bilderFremd).toEqual([])
+        })
+
+        it('keeps an image chosen in Foundry when only another character forces images', async () => {
+            await saveSelection(byName('Alrik'), { ...ALL_PARTS, bilderErzwingen: true })
+            test.img = OWN_IMAGE
+
+            await applyGroupPlan(await prepareGroupUpdate(folder, { force: true }), {
+                selectedKeys: SELECT_ALL,
+            })
+
+            expect(test.img).toBe(OWN_IMAGE)
+        })
+
+        it('leaves a creature alone whose selection takes over no values', async () => {
+            const krokodil = byName('Sumpfkrokodil')
+            await saveSelection(krokodil, { werte: false, bilder: true })
+            const manifest = rawManifest()
+            manifest.charaktere[2].aktualisiert_am = '2026-12-03T08:00:00+00:00'
+            world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-2"' } })
+            world.serve(CREATURE_URL, {
+                body: creatureFile((creature) => {
+                    creature.werte = { WS: 99, MR: 14, INI: 3, AsP: 20 }
+                }),
+            })
+            const ws = krokodil.system.kampfwerte.ws
+
+            await applyGroupPlan(await prepareGroupUpdate(folder), { selectedKeys: [IDS.kreatur] })
+
+            expect(ws).not.toBe(99)
+            expect(krokodil.system.kampfwerte.ws).toBe(ws)
+            expect(getLink(krokodil).aktualisiertAm).toBe('2026-12-03T08:00:00+00:00')
+        })
+
+        it('shows the selection of each row and follows a change while the dialog is open', async () => {
+            const plan = await prepareGroupUpdate(folder, { force: true })
+            expect(plan.rows.find((row) => row.key === IDS.test).auswahl).toBeNull()
+
+            await saveSelection(test, NOTES_ONLY)
+            refreshGroupRows(plan)
+
+            expect(plan.rows.find((row) => row.key === IDS.test).auswahl).toEqual(NOTES_ONLY)
+            expect(plan.rows.find((row) => row.key === IDS.alrik).auswahl).toBeNull()
+        })
+
+        it('describes what applies to an actor: the group default and its own selection', async () => {
+            await applyGroupPlan(await prepareGroupUpdate(folder, { force: true }), {
+                parts: ALL_PARTS,
+            })
+            expect(selectionState(test)).toEqual({ standard: ALL_PARTS, own: null })
+
+            await saveSelection(test, NOTES_ONLY)
+
+            expect(selectionState(test)).toEqual({ standard: ALL_PARTS, own: NOTES_ONLY })
         })
     })
 })

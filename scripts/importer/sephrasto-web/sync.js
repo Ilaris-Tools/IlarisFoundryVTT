@@ -49,9 +49,9 @@ import {
     normalizeXmlUrl,
     ruleSetKey,
 } from './manifest.js'
-import { DEFAULT_PARTS, MESSAGES } from './texts.js'
+import { DEFAULT_PARTS, MESSAGES, normalizeParts } from './texts.js'
 
-export { DEFAULT_PARTS, MESSAGES, PART_LABELS } from './texts.js'
+export { DEFAULT_PARTS, MESSAGES, PART_LABELS, normalizeParts } from './texts.js'
 
 /** Rule packs a character's items are resolved in, by rule-importer pack key. */
 const RESOLUTION_PACK_KEYS = [
@@ -240,13 +240,75 @@ function errorMessage(error) {
 // Parts
 // ---------------------------------------------------------------------------
 
-/** Clean a part selection from a dialog or a stored choice. */
-export function normalizeParts(parts, defaults = DEFAULT_PARTS) {
+/** Parts an individual XML link offers: it has no images. */
+const INDIVIDUAL_PARTS = Object.freeze({ werte: true, ausruestung: false, notizen: false })
+
+function individualParts(parts, defaults = INDIVIDUAL_PARTS) {
     const result = {}
-    for (const key of Object.keys(DEFAULT_PARTS)) {
+    for (const key of Object.keys(INDIVIDUAL_PARTS)) {
         result[key] = typeof parts?.[key] === 'boolean' ? parts[key] : defaults[key]
     }
     return result
+}
+
+/**
+ * The selection stored on an actor (`auswahl` of its link), or `null` when the
+ * actor follows its group. A selection made under an individual link names no
+ * image part; there the group's default fills in.
+ * @param {Object|null} link - The actor's `flags.ilaris.sephrasto`
+ * @param {Object} [defaults] - The group's default
+ * @returns {Object|null}
+ */
+export function ownSelection(link, defaults = DEFAULT_PARTS) {
+    const stored = link?.auswahl
+    return stored && typeof stored === 'object' ? normalizeParts(stored, defaults) : null
+}
+
+/** Whether `next` takes over a part that `previous` left out. */
+function isWider(previous, next) {
+    return Object.keys(DEFAULT_PARTS).some((key) => next[key] && !previous[key])
+}
+
+/** The default of the group an actor belongs to. */
+function groupDefault(link) {
+    const folder = link?.manifestUrl ? findGroupFolder(link.manifestUrl) : null
+    return normalizeParts(folder ? getLink(folder).updateAuswahl : null)
+}
+
+/**
+ * What applies to a group-linked actor: the default of its group and the
+ * actor's own selection, if it has one.
+ * @param {Actor} actor
+ * @returns {{standard: Object, own: Object|null}}
+ */
+export function selectionState(actor) {
+    const link = getLink(actor)
+    const standard = groupDefault(link)
+    return { standard, own: ownSelection(link, standard) }
+}
+
+/**
+ * Store an actor's own selection, or remove it so that the actor follows its
+ * group again. Any owner of the actor may do this; nothing is fetched.
+ *
+ * When the selection now takes over more than before, the actor is marked as
+ * waiting: the manifest did not change, and still the next group update has
+ * something to do for it.
+ * @param {Actor} actor - A group-linked actor the user owns
+ * @param {Object|null} parts - The selection, or `null` for the group's default
+ */
+export async function saveSelection(actor, parts) {
+    if (!canUpdate(actor) || !isGroupLinked(actor)) {
+        throw new SephrastoSyncError(
+            'forbidden',
+            'Die Auswahl kannst du nur für eigene, mit einer Gruppe verknüpfte Charaktere und Kreaturen festlegen.',
+        )
+    }
+    const { standard, own } = selectionState(actor)
+    const next = parts ? normalizeParts(parts, standard) : null
+    const changes = { auswahl: next }
+    if (isWider(own ?? standard, next ?? standard)) changes.ausstehend = true
+    await actor.update({ 'flags.ilaris.sephrasto': changes })
 }
 
 /**
@@ -447,11 +509,19 @@ const IMAGE_FIELDS = { portrait: 'img', token: 'prototypeToken.texture.src' }
 
 /**
  * Apply the image rule to one actor.
+ * @param {Object} options
+ * @param {boolean} options.enabled - Whether "Portrait und Token" is chosen
+ * @param {boolean} [options.force] - Also replace an image chosen in Foundry
  * @returns {Promise<{portraitEtag: string|null, tokenEtag: string|null}>} The ETags
  *   to record: the manifest's for a handled image, the previous one for an image
  *   that still has to be uploaded by someone else.
  */
-async function syncImages(actor, charakter, previous, { enabled, canUpload, summary, run }) {
+async function syncImages(
+    actor,
+    charakter,
+    previous,
+    { enabled, force = false, canUpload, summary, run },
+) {
     const etags = {}
     const updates = {}
     for (const kind of IMAGE_KINDS) {
@@ -467,6 +537,7 @@ async function syncImages(actor, charakter, previous, { enabled, canUpload, summ
             canUpload,
             // A creature starts with the icon of its type, whichever that is.
             placeholders: actor.type === 'kreatur' ? CREATURE_TYPE_ICONS : [],
+            force: enabled && force,
         })
 
         if (decision === IMAGE_DECISION.NO_PERMISSION) {
@@ -532,6 +603,20 @@ function buildGroupPlan({ folder, manifestUrl, manifest, etag, previousManifestU
         parts: normalizeParts(folder ? getLink(folder).updateAuswahl : null),
         canUpload: !!game.user.can('FILES_UPLOAD'),
     }
+}
+
+/**
+ * Compare the group with the world again, for a plan whose dialog is still
+ * open: a selection stored on an actor changes that actor's row.
+ * @param {Object} plan - From `prepareGroupImport` or `prepareGroupUpdate`
+ * @returns {Object[]} The plan's new rows
+ */
+export function refreshGroupRows(plan) {
+    plan.rows = diffCharacters(
+        plan.manifest,
+        collectWorldState(plan.previousManifestUrl ?? plan.manifestUrl, plan.folder),
+    )
+    return plan.rows
 }
 
 function requireGameMaster() {
@@ -628,6 +713,8 @@ export async function prepareGroupUpdate(folder, { force = false } = {}) {
 
 function groupLink({ plan, charakter, previous, wertePart, images, ordnerId }) {
     return {
+        // Whatever waited for this run has been applied by it.
+        ausstehend: null,
         quelle: 'gruppe',
         manifestUrl: plan.manifestUrl,
         charakterId: charakter.id,
@@ -789,12 +876,12 @@ function sourceFor(charakter, context) {
 }
 
 async function syncGroupCharacter(row, context) {
-    const { plan, folder, parts, summary, run } = context
+    const { plan, folder, summary, run } = context
     const charakter = row.charakter
-    const source = await sourceFor(charakter, context)
     const imageOptions = { canUpload: plan.canUpload, summary, run }
 
     if (row.status === STATUS.NEU) {
+        const source = await sourceFor(charakter, context)
         const target = await resolveTargetFolder(folder, charakter, summary)
         // The link is stored at creation, without change markers: a run that
         // fails afterwards finds this actor by its character id instead of
@@ -829,6 +916,11 @@ async function syncGroupCharacter(row, context) {
     const actor = game.actors.get(row.actorId)
     if (!actor) throw new Error('Der Akteur existiert nicht mehr.')
     const previous = row.status === STATUS.VERKNUEPFEN ? null : getLink(actor)
+    // An actor with a selection of its own follows it, whatever the group's
+    // default says. The selection is read now, not when the dialog opened.
+    const own = ownSelection(getLink(actor), context.parts)
+    const parts = own ?? context.parts
+    const source = await sourceFor(charakter, { ...context, parts })
     await source.apply(actor)
 
     let ordnerId = previous?.ordnerId ?? null
@@ -852,13 +944,17 @@ async function syncGroupCharacter(row, context) {
     const images = await syncImages(actor, charakter, previous, {
         ...imageOptions,
         enabled: parts.bilder,
+        force: parts.bilderErzwingen,
     })
     await actor.update({
         'flags.ilaris.sephrasto': groupLink({
             plan,
             charakter,
             previous,
-            wertePart: parts.werte,
+            // A selection of the actor's own is its owner's lasting word on what
+            // to take over: once it is applied, the actor is up to date. Under
+            // the group's default a run without the values leaves it listed.
+            wertePart: !!own || parts.werte,
             images,
             ordnerId,
         }),
@@ -1060,10 +1156,12 @@ export async function prepareActorUpdate(actor) {
     if (link.quelle === 'selbst') {
         // An individual link is the manual XML sync with the file fetched from
         // the link: no change detection, no images, no rule sets.
+        const eigeneAuswahl = link.auswahl ? individualParts(link.auswahl) : null
         return {
             art: 'selbst',
             actor,
-            parts: { werte: true, ausruestung: false, notizen: false },
+            eigeneAuswahl,
+            parts: eigeneAuswahl ?? { ...INDIVIDUAL_PARTS },
         }
     }
 
@@ -1083,14 +1181,19 @@ export async function prepareActorUpdate(actor) {
     if (charakter.art !== ART.KREATUR) assertRulesAvailable(charakter)
 
     const canUpload = !!game.user.can('FILES_UPLOAD')
-    const gruende = changeReasons(charakter, link)
+    // "Auswahl geändert" is not a change on sephrasto.de.
+    const gruende = changeReasons(charakter, link).filter((reason) => reason !== 'auswahl')
+    const { standard, own } = selectionState(actor)
     return {
         art: 'gruppe',
         actor,
         charakter,
         gruende,
         canUpload,
-        parts: { ...DEFAULT_PARTS, bilder: canUpload },
+        standard,
+        eigeneAuswahl: own,
+        // What the dialog offers: without the upload permission no image part.
+        parts: normalizeParts({ ...(own ?? standard), ...(canUpload ? {} : { bilder: false }) }),
     }
 }
 
@@ -1099,9 +1202,11 @@ export async function prepareActorUpdate(actor) {
  * @param {Object} plan - From `prepareActorUpdate`
  * @param {Object} [choice]
  * @param {Object} [choice.parts] - Parts to apply
+ * @param {boolean} [choice.merken] - `true` stores the parts as the actor's own
+ *   selection, `false` removes a stored selection; left out, it stays as it is
  * @returns {Promise<Object>} Summary
  */
-export async function applyActorUpdate(plan, { parts } = {}) {
+export async function applyActorUpdate(plan, { parts, merken } = {}) {
     const { actor } = plan
     requireUpdatable(actor)
     const link = getLink(actor)
@@ -1109,19 +1214,37 @@ export async function applyActorUpdate(plan, { parts } = {}) {
     const importer = new XmlCharacterImporter()
 
     if (plan.art === 'selbst') {
-        const chosen = normalizeParts({ ...parts, bilder: false }, { ...plan.parts, bilder: false })
+        const chosen = individualParts(parts, plan.parts)
         const characterData = await fetchCharacter(link.xmlUrl, importer)
         const report = await importer.applyCharacterDataToActor(actor, characterData, {
             parts: toImporterParts(chosen),
         })
         addReport(summary, actor.name, report)
+        // Nothing is written for a selection that was not there and is not wanted.
+        if (merken === true || (merken === false && link.auswahl)) {
+            await actor.update({ 'flags.ilaris.sephrasto': { auswahl: merken ? chosen : null } })
+        }
         summary.aktualisiert.push(actor.name)
         return summary
     }
 
     const { charakter } = plan
     const chosen = normalizeParts(parts, plan.parts)
-    if (!plan.canUpload) chosen.bilder = false
+    if (!plan.canUpload) chosen.bilder = chosen.bilderErzwingen = false
+    // The stored selection is what the owner wants taken over. The image part
+    // of an owner who may not upload is not theirs to choose in this dialog:
+    // it stays as it was, so that the game master's update still brings images.
+    const before = plan.eigeneAuswahl ?? plan.standard ?? normalizeParts(null)
+    let own = plan.eigeneAuswahl ?? null
+    if (merken === true) {
+        own = normalizeParts(
+            plan.canUpload
+                ? chosen
+                : { ...chosen, bilder: before.bilder, bilderErzwingen: before.bilderErzwingen },
+        )
+    } else if (merken === false) {
+        own = null
+    }
     const source = await sourceFor(charakter, {
         registry: getRegistry(),
         parts: chosen,
@@ -1132,17 +1255,25 @@ export async function applyActorUpdate(plan, { parts } = {}) {
 
     const images = await syncImages(actor, charakter, link, {
         enabled: chosen.bilder,
+        force: chosen.bilderErzwingen,
         canUpload: plan.canUpload,
         summary,
         run: {},
     })
+    // This run applied what the owner chose. What it could not do for lack of
+    // the upload permission still waits for the game master.
+    const widened = merken !== undefined && isWider(before, own ?? plan.standard ?? before)
+    const waiting = (widened || !!link.ausstehend) && summary.keineBildBerechtigung
+    const applied = (merken === true && !!own) || chosen.werte
     await actor.update({
         'flags.ilaris.sephrasto': {
-            aktualisiertAm: chosen.werte ? charakter.aktualisiertAm : (link.aktualisiertAm ?? null),
-            regelwerk: chosen.werte
+            aktualisiertAm: applied ? charakter.aktualisiertAm : (link.aktualisiertAm ?? null),
+            regelwerk: applied
                 ? { ref: charakter.regelwerk.ref, version: charakter.regelwerk.version }
                 : (link.regelwerk ?? null),
             ...images,
+            ausstehend: waiting ? true : null,
+            ...(merken === true || (merken === false && link.auswahl) ? { auswahl: own } : {}),
         },
     })
     summary.aktualisiert.push(actor.name)

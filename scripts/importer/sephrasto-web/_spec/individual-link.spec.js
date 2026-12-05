@@ -223,6 +223,31 @@ describe('individual XML link', () => {
             expect(getLink(linked)).toEqual({ quelle: 'selbst', xmlUrl: XML_LINK })
         })
 
+        it('remembers the selection of the owner on the character', async () => {
+            const linked = world.makeActor({ name: 'Alrik', system: startSystem() })
+            await linkActor(linked, XML_LINK)
+            const chosen = { werte: false, ausruestung: true, notizen: true }
+
+            const first = await prepareActorUpdate(linked)
+            await applyActorUpdate(first, { parts: chosen, merken: true })
+            const next = await prepareActorUpdate(linked)
+
+            expect(first.eigeneAuswahl).toBeNull()
+            // An individual link has no images: the selection says nothing about them.
+            expect(getLink(linked).auswahl).toEqual(chosen)
+            expect(next.eigeneAuswahl).toEqual(chosen)
+            expect(next.parts).toEqual(chosen)
+
+            await applyActorUpdate(next, { parts: chosen, merken: false })
+
+            expect(getLink(linked).auswahl ?? null).toBeNull()
+            expect((await prepareActorUpdate(linked)).parts).toEqual({
+                werte: true,
+                ausruestung: false,
+                notizen: false,
+            })
+        })
+
         it('applies the notes only when that part is selected', async () => {
             world.serve(XML_LINK, { body: characterXml('Alrik', '<Notiz>Aus Sephrasto</Notiz>') })
             const actor = world.makeActor({ name: 'Alrik', system: startSystem() })

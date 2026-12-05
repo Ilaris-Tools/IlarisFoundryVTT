@@ -87,6 +87,7 @@ export function versionedImagePath(path, etag) {
  * @param {string} state.ownPath - Path the sync uploads this image to
  * @param {boolean} state.canUpload - Whether the user holds `FILES_UPLOAD`
  * @param {string[]} [state.placeholders] - Further images that count as "no image yet"
+ * @param {boolean} [state.force] - Also replace an image that was chosen in Foundry
  * @returns {string} One of `IMAGE_DECISION`
  */
 export function decideImageUpdate({
@@ -97,11 +98,13 @@ export function decideImageUpdate({
     ownPath,
     canUpload,
     placeholders = [],
+    force = false,
 }) {
     // A missing image never clears what the actor has.
     if (!url) return IMAGE_DECISION.MISSING
-    // An image someone chose in Foundry is theirs to keep.
-    if (!isPlaceholderImage(current, placeholders) && !isOwnImage(current, ownPath)) {
+    // An image someone chose in Foundry is theirs to keep, unless the
+    // selection asks for the image of sephrasto.de in any case.
+    if (!force && !isPlaceholderImage(current, placeholders) && !isOwnImage(current, ownPath)) {
         return IMAGE_DECISION.FOREIGN
     }
     // A known ETag only says "already uploaded" while the actor still shows

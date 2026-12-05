@@ -3,13 +3,42 @@
  * orchestration and the dialogs.
  */
 
-/** Parts a group or owner update offers, with their defaults. */
+/**
+ * Parts a group or owner update offers, with their defaults.
+ * `bilderErzwingen` belongs to `bilder`: it also replaces an image that was
+ * chosen in Foundry.
+ */
 export const DEFAULT_PARTS = Object.freeze({
     werte: true,
     ausruestung: false,
     notizen: false,
     bilder: true,
+    bilderErzwingen: false,
 })
+
+/** The option below "Portrait und Token". */
+export const FORCE_IMAGES = Object.freeze({
+    key: 'bilderErzwingen',
+    label: 'auch wenn das Bild in Foundry geändert wurde',
+    tooltip:
+        'Ersetzt auch ein Portrait oder Token, das in Foundry von Hand gewählt wurde, durch das Bild von sephrasto.de.',
+})
+
+/**
+ * Clean a part selection from a dialog or a stored choice.
+ * @param {Object} parts - Any object; only booleans under known keys count
+ * @param {Object} [defaults] - What applies where `parts` says nothing
+ * @returns {Object} One boolean per key of `DEFAULT_PARTS`
+ */
+export function normalizeParts(parts, defaults = DEFAULT_PARTS) {
+    const result = {}
+    for (const key of Object.keys(DEFAULT_PARTS)) {
+        result[key] = typeof parts?.[key] === 'boolean' ? parts[key] : !!defaults[key]
+    }
+    // Without the image part there is nothing to force.
+    result.bilderErzwingen = result.bilder && result.bilderErzwingen
+    return result
+}
 
 export const PART_LABELS = Object.freeze({
     werte: 'Werte und Fähigkeiten',

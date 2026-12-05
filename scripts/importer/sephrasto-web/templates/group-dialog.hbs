@@ -43,44 +43,21 @@
                     <th scope="col">Name</th>
                     <th scope="col">Ordner</th>
                     <th scope="col">Status</th>
+                    {{#if hasSelections}}
+                    <th scope="col" class="ilaris-sephrasto-auswahl-cell"><span class="sr-only">Was wird übernommen?</span></th>
+                    {{/if}}
                 </tr>
             </thead>
             <tbody>
-                {{#each rows}}
-                <tr data-status="{{status}}">
-                    <td>
-                        {{#if selectable}}
-                        <input
-                            type="checkbox"
-                            name="row"
-                            value="{{key}}"
-                            aria-label="{{name}}"
-                            {{#if checked}}checked{{/if}}
-                        />
-                        {{/if}}
-                    </td>
-                    <td>{{name}}</td>
-                    <td>{{ordner}}</td>
-                    <td>
-                        <span class="ilaris-sephrasto-status">{{statusLabel}}</span>
-                        {{#if detail}}<span class="ilaris-sephrasto-detail">{{detail}}</span>{{/if}}
-                    </td>
-                </tr>
-                {{/each}}
+                {{> sephrasto-rows}}
             </tbody>
         </table>
         </div>
     </fieldset>
 
     <fieldset>
-        <legend>Was wird übernommen?</legend>
-        {{#each parts}}
-        <label class="checkbox">
-            <input type="checkbox" name="part-{{key}}" {{#if checked}}checked{{/if}} {{#if disabled}}disabled{{/if}} />
-            {{label}}
-        </label>
-        {{#if hint}}<p class="hint">{{hint}}</p>{{/if}}
-        {{/each}}
+        <legend>{{partsLegend}}</legend>
+        {{> sephrasto-parts}}
         <p class="hint">{{partsHint}}</p>
     </fieldset>
 

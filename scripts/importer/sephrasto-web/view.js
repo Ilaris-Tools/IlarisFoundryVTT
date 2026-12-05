@@ -7,7 +7,7 @@
 import { RULE_STATUS, STATUS, STATUS_LABELS, reasonLabel } from './diff.js'
 import { splitOrdner } from './folders.js'
 import { ART } from './manifest.js'
-import { MESSAGES, PART_LABELS } from './texts.js'
+import { FORCE_IMAGES, MESSAGES, PART_LABELS, normalizeParts } from './texts.js'
 
 export const LINK_NOTICES = Object.freeze({
     gruppe: 'Der Link wird in der Welt gespeichert und ist für alle Spielerinnen und Spieler dieser Welt sichtbar. Er gewährt nur lesenden Zugriff auf die Gruppe und kann auf sephrasto.de jederzeit widerrufen werden.',
@@ -62,17 +62,73 @@ function rowDetail(row) {
 const CREATURE_PARTS_HINT =
     'Für Kreaturen gelten nur „Werte und Fähigkeiten“ sowie „Portrait und Token“; in Foundry hinzugefügte Einträge einer Kreatur bleiben erhalten.'
 
+const CREATURE_PART_KEYS = ['werte', 'bilder']
+
 function partOptions(parts, { canUpload = true, keys = Object.keys(PART_LABELS) } = {}) {
     return keys.map((key) => {
         const locked = key === 'bilder' && !canUpload
-        return {
+        const checked = !!parts[key] && !locked
+        const option = {
             key,
             label: PART_LABELS[key],
-            checked: !!parts[key] && !locked,
+            checked,
             disabled: locked,
             hint: locked ? MESSAGES.noUploadPermission : '',
         }
+        if (key === 'bilder') {
+            // Belongs to the image part: there is nothing to force without it.
+            option.sub = {
+                ...FORCE_IMAGES,
+                checked: checked && !!parts[FORCE_IMAGES.key],
+                disabled: !checked,
+            }
+        }
+        return option
     })
+}
+
+/**
+ * A selection in words, for tooltips and hints.
+ * @param {Object} parts - Parts object
+ * @param {string[]} [keys] - The parts that apply to the actor
+ * @returns {string}
+ */
+export function describeParts(parts, keys = Object.keys(PART_LABELS)) {
+    const names = keys
+        .filter((key) => parts?.[key])
+        .map((key) =>
+            key === 'bilder' && parts[FORCE_IMAGES.key]
+                ? `${PART_LABELS[key]} (${FORCE_IMAGES.label})`
+                : PART_LABELS[key],
+        )
+    return names.length > 0 ? names.join(', ') : 'nichts'
+}
+
+const partKeysOf = (creature) => (creature ? CREATURE_PART_KEYS : Object.keys(PART_LABELS))
+
+/**
+ * The control of a row that shows whether its actor follows the group or its
+ * own selection. Only an actor that is linked already has one. The tooltip
+ * holds fixed words only: Foundry shows tooltips as HTML.
+ */
+function rowSelection(row, standard) {
+    const linked = row.status === STATUS.AKTUALISIERT || row.status === STATUS.UNVERAENDERT
+    if (!linked || !row.actorId) return null
+    if (!row.auswahl) {
+        return {
+            actorId: row.actorId,
+            own: false,
+            label: 'Standard der Gruppe',
+            tooltip: 'Standard der Gruppe. Klicken, um eine eigene Auswahl festzulegen.',
+        }
+    }
+    const parts = normalizeParts(row.auswahl, standard)
+    return {
+        actorId: row.actorId,
+        own: true,
+        label: 'Eigene Auswahl',
+        tooltip: `Eigene Auswahl: ${describeParts(parts, partKeysOf(isCreature(row.charakter)))}. Klicken zum Ändern.`,
+    }
 }
 
 /**
@@ -85,6 +141,18 @@ export function buildGroupView(plan) {
     const houseRuleCount = plan.ruleSets.length
     const creatureCount = plan.manifest.charaktere.filter(isCreature).length
     const characterCount = plan.manifest.charaktere.length - creatureCount
+    const rows = plan.rows.map((row) => ({
+        key: row.key,
+        name: row.charakter?.name ?? row.actorName,
+        ordner: splitOrdner(row.charakter?.ordner).join(' / '),
+        status: row.status,
+        statusLabel: STATUS_LABELS[row.status],
+        detail: rowDetail(row),
+        selectable: row.selectable,
+        checked: row.selected,
+        auswahl: rowSelection(row, plan.parts),
+    }))
+    const hasSelections = rows.some((row) => row.auswahl)
     return {
         isImport,
         gruppe: plan.manifest.gruppe,
@@ -101,18 +169,11 @@ export function buildGroupView(plan) {
             status: ruleSetStatus(ruleSet),
         })),
         rowsLabel: creatureCount > 0 ? 'Charaktere und Kreaturen' : 'Charaktere',
-        rows: plan.rows.map((row) => ({
-            key: row.key,
-            name: row.charakter?.name ?? row.actorName,
-            ordner: splitOrdner(row.charakter?.ordner).join(' / '),
-            status: row.status,
-            statusLabel: STATUS_LABELS[row.status],
-            detail: rowDetail(row),
-            selectable: row.selectable,
-            checked: row.selected,
-        })),
+        rows,
         hasSelectable: plan.rows.some((row) => row.selectable),
+        hasSelections,
         parts: partOptions(plan.parts, { canUpload: plan.canUpload }),
+        partsLegend: 'Was wird übernommen? (Standard der Gruppe)',
         notice: isImport
             ? LINK_NOTICES.gruppe
             : plan.ersetzterLink
@@ -122,6 +183,9 @@ export function buildGroupView(plan) {
             (isImport
                 ? 'Neue Charaktere werden vollständig angelegt. Die Auswahl gilt für bereits vorhandene Charaktere und wird für spätere Aktualisierungen gemerkt.'
                 : 'Die Auswahl wird für diese Gruppe gemerkt. Wunden, Erschöpfung und aktuelle Energie bleiben immer erhalten.') +
+            (hasSelections
+                ? ' Einträge mit eigener Auswahl (hervorgehobenes Symbol in der Liste) folgen ihrer Auswahl; ein Klick auf das Symbol ändert sie.'
+                : '') +
             (creatureCount > 0 ? ` ${CREATURE_PARTS_HINT}` : ''),
     }
 }
@@ -143,16 +207,43 @@ export function buildActorView(plan) {
                 : 'Auf sephrasto.de hat sich seit der letzten Aktualisierung nichts geändert.'
     }
     let keys = ['werte', 'ausruestung', 'notizen']
-    if (creature) keys = ['werte', 'bilder']
-    else if (isGroup) keys = Object.keys(PART_LABELS)
+    if (isGroup) keys = partKeysOf(creature)
+    const thisOne = creature ? 'diese Kreatur' : 'diesen Charakter'
     return {
         name: plan.actor.name,
         isGroup,
         status,
         parts: partOptions(plan.parts, { canUpload: !!plan.canUpload, keys }),
+        merken: {
+            checked: !!plan.eigeneAuswahl,
+            label: `Für ${thisOne} merken`,
+            hint: isGroup
+                ? `Ohne Haken gilt für ${thisOne} der Standard der Gruppe.`
+                : 'Ohne Haken gilt beim nächsten Mal wieder die Vorgabe.',
+        },
         hint: creature
             ? 'Wunden, Erschöpfung, Schicksalspunkte, aktuelle Energie und in Foundry hinzugefügte Einträge bleiben erhalten.'
             : 'Wunden, Erschöpfung, Schicksalspunkte und aktuelle Energie bleiben erhalten.',
+    }
+}
+
+/**
+ * Data for the dialog that sets the selection of one group-linked actor
+ * without updating it.
+ * @param {Actor} actor
+ * @param {{standard: Object, own: Object|null}} state - From `selectionState`
+ * @returns {Object}
+ */
+export function buildSelectionView(actor, { standard, own }) {
+    const creature = actor.type === 'kreatur'
+    const keys = partKeysOf(creature)
+    return {
+        name: actor.name,
+        own: !!own,
+        ownLabel: `Eigene Auswahl für ${creature ? 'diese Kreatur' : 'diesen Charakter'}`,
+        standardText: `Standard der Gruppe: ${describeParts(standard, keys)}.`,
+        parts: partOptions(own ?? standard, { keys }),
+        hint: 'Die Auswahl gilt, wann immer dieser Akteur aktualisiert wird: durch die Spielleitung mit der Gruppe oder durch seine Besitzer.',
     }
 }
 

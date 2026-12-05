@@ -109,5 +109,12 @@
 ## 12. Selection per Character and Manoeuvres per Rule Set (added 2026-12-05)
 
 - [x] 12.1 Manoeuvres: add failing tests, then offer a group-imported character only the manoeuvre packs of its own rule set (`manoeverPackIdsFor`), and pass the actor from `combat-item.js` and `angriff.js`.
+- [x] 12.2 Selection per character: add failing tests, then store `auswahl` on the actor (`saveSelection`, `selectionState`), apply it in group and owner updates, set the change markers for an applied selection, hide image changes outside a selection, and mark a widened selection as waiting.
+- [x] 12.3 Forced images: add failing tests, then add `bilderErzwingen` to the parts and `force` to `decideImageUpdate`.
+- [x] 12.4 Dialogs: add failing tests for the view models and the form wiring, then add "Für diesen Charakter merken" to the owner dialog, the control per row and the selection dialog to the group dialog, and render the rows again after a change (`parts.hbs`, `group-rows.hbs`, `selection-dialog.hbs`, `parts-form.js`).
+- [x] 12.5 Extend E2E-035 (player remembers a selection, game master sees and changes selections, forced image, "Alles aktuell" afterwards) and let it find the folder of its own group; run E2E-035, E2E-016 and the combat dialog cases.
+- [x] 12.6 Check the group, selection and owner dialogs with 120 linked entries in a 1280×720 window.
+- [x] 12.7 Update tutorial, FAQ, settings page and changelog; retake the three screenshots that changed and add the one of the selection dialog; run `npm run pack-all`.
+- [x] 12.8 Bring the delta specs, design and proposal in line; run the unit suite, lint and `openspec validate --strict`.
 
 The tutorial journal is the only compendium `_source` change; `npm run pack-all` ran for it (tasks 7.5 and 9.8).

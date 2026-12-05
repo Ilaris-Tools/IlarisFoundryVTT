@@ -258,7 +258,7 @@ The system SHALL offer game masters "Von sephrasto.de aktualisieren" on the link
 
 ### Requirement: Selectable update parts
 
-Every update SHALL let the user choose which parts are applied: "Werte und Fähigkeiten" (attributes, bought energy, rule-derived items and Eigenheiten, as the manual XML sync), "Ausrüstung", "Notizen" and "Portrait und Token". "Werte und Fähigkeiten" and "Portrait und Token" SHALL be preselected by default. The group update SHALL remember the choice on the root folder. A newly created character SHALL always be created completely, with its images, whatever parts are selected.
+Every update SHALL let the user choose which parts are applied: "Werte und Fähigkeiten" (attributes, bought energy, rule-derived items and Eigenheiten, as the manual XML sync), "Ausrüstung", "Notizen" and "Portrait und Token". "Werte und Fähigkeiten" and "Portrait und Token" SHALL be preselected by default. The group update SHALL remember the choice on the root folder as the default of the group. A newly created character SHALL always be created completely, with its images, whatever parts are selected.
 
 #### Scenario: Notes part
 
@@ -267,7 +267,7 @@ Every update SHALL let the user choose which parts are applied: "Werte und Fähi
 
 #### Scenario: Change markers follow the values
 
-- **WHEN** an update runs without "Werte und Fähigkeiten"
+- **WHEN** an update of an actor that follows the default of its group runs without "Werte und Fähigkeiten"
 - **THEN** the actor's stored `aktualisiert_am` and rule-set identity SHALL stay as they were, so the character remains listed as changed
 
 #### Scenario: Unselected parts unchanged
@@ -284,6 +284,70 @@ Every update SHALL let the user choose which parts are applied: "Werte und Fähi
 
 - **WHEN** a group update dialog opens again for the same root folder
 - **THEN** the previously confirmed part selection SHALL be preselected
+
+### Requirement: Selection per character
+
+A group-linked actor SHALL be able to carry its own selection of parts, stored on the actor. An actor with a selection of its own SHALL be updated with that selection by every update, whoever runs it; an actor without one SHALL follow the default of its group. Any user for whom [Actor#testUserPermission](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html) grants OWNER SHALL be able to set or remove the selection of that actor; the default of the group SHALL be set by a game master only.
+
+#### Scenario: Owner remembers a selection
+
+- **WHEN** an owner confirms the update of a group-linked actor with "Für diesen Charakter merken" ticked
+- **THEN** the chosen parts SHALL be stored on the actor and SHALL be preselected, with the box ticked, the next time the dialog opens
+
+#### Scenario: Owner dialog without a selection
+
+- **WHEN** the update dialog of a group-linked actor without a selection of its own opens
+- **THEN** the parts of the default of its group SHALL be preselected and "Für diesen Charakter merken" SHALL NOT be ticked
+
+#### Scenario: Selection no longer remembered
+
+- **WHEN** an owner confirms the update with "Für diesen Charakter merken" not ticked
+- **THEN** the run SHALL apply the parts chosen in the dialog, and a stored selection SHALL be removed, so the actor follows the default of its group again
+
+#### Scenario: Image part of an owner without the upload permission
+
+- **WHEN** an owner who lacks `FILES_UPLOAD` remembers a selection
+- **THEN** the image part of the stored selection SHALL stay as it was for that actor (its own selection, otherwise the default of the group), so a game master's update still brings the images
+
+#### Scenario: Group update follows the actor's selection
+
+- **WHEN** a game master updates a group and a selected actor carries a selection of its own
+- **THEN** that actor SHALL be updated with its own parts and every other selected actor with the parts chosen in the group dialog
+
+#### Scenario: Selection shown per row
+
+- **WHEN** the group update dialog lists an actor that is linked already
+- **THEN** its row SHALL show a control that tells whether the actor follows the default of the group or a selection of its own, with the parts of that selection as a tooltip, and the part boxes of the dialog SHALL be labelled as the default of the group
+
+#### Scenario: Game master changes a selection in the group dialog
+
+- **WHEN** a game master activates the control of a row and saves the dialog it opens
+- **THEN** the selection SHALL be stored on that actor, or removed when "Eigene Auswahl" is not ticked, without any request to sephrasto.de, and the row SHALL show the new state while the ticks of the other rows stay as they were
+
+#### Scenario: Applied selection counts as up to date
+
+- **WHEN** an update applied an actor's own selection and that selection leaves out "Werte und Fähigkeiten"
+- **THEN** the actor's stored `aktualisiert_am` and rule-set identity SHALL be set to the manifest's, so the actor is not listed as changed again until the character changes on sephrasto.de
+
+#### Scenario: Image change outside the selection
+
+- **WHEN** an actor's own selection leaves out "Portrait und Token" and an image of its character changes on sephrasto.de
+- **THEN** the actor SHALL NOT be listed as changed for that image, and the image's stored ETag SHALL stay as it was
+
+#### Scenario: Widened selection waits for a run
+
+- **WHEN** a selection is stored or removed without an update and the actor's parts now include a part they did not include before
+- **THEN** the actor SHALL be marked as waiting, the next group update SHALL request the manifest unconditionally and list the actor as changed with "Auswahl geändert", and a run that updates the actor SHALL clear the mark
+
+#### Scenario: Creature selection
+
+- **WHEN** the selection of a creature is shown or set
+- **THEN** only "Werte und Fähigkeiten" and "Portrait und Token" SHALL be offered
+
+#### Scenario: Selection under an individual link
+
+- **WHEN** an owner remembers a selection for an individually linked actor
+- **THEN** the three parts of the individual update SHALL be stored on the actor and preselected the next time; without a stored selection "Werte und Fähigkeiten" alone SHALL be preselected
 
 ### Requirement: Owner-level character update
 
@@ -497,8 +561,18 @@ The system SHALL upload changed images with [FilePicker.upload](https://foundryv
 
 #### Scenario: Foreign image kept
 
-- **WHEN** the actor's current image is neither empty, a placeholder, nor the sync's own upload path
+- **WHEN** the actor's current image is neither empty, a placeholder, nor the sync's own upload path, and the parts that apply to the actor do not include "auch wenn das Bild in Foundry geändert wurde"
 - **THEN** the image SHALL NOT be replaced and the summary SHALL name the actor
+
+#### Scenario: Foreign image replaced on request
+
+- **WHEN** the parts that apply to the actor include "Portrait und Token" with "auch wenn das Bild in Foundry geändert wurde", the manifest names the image and the acting user holds `FILES_UPLOAD`
+- **THEN** the image SHALL be uploaded and the actor's image field SHALL point to the upload, whatever image the actor had
+
+#### Scenario: Forced image option needs the image part
+
+- **WHEN** "Portrait und Token" is not selected
+- **THEN** "auch wenn das Bild in Foundry geändert wurde" SHALL NOT be selectable and SHALL have no effect
 
 #### Scenario: No image served from sephrasto.de
 
