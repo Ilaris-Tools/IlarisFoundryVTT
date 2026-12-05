@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8" />
+        <title>Mockup 4 – Effekte-Tab am Held</title>
+        <link rel="stylesheet" href="mockup.css" />
+    </head>
+    <body>
+        <div class="mk-banner">
+            <strong>MOCKUP – kein Produktivcode.</strong> Betroffene Dateien:
+            <code>scripts/actors/templates/held/tabs/effekte.hbs</code>,
+            <code>scripts/actors/sheets/effect-row-utils.js</code>. Problempunkt im Ist-Zustand:
+            alle Effekte werden als fortlaufender Fließtext in einer Zeile ausgegeben (<code
+                >Zauberer I | Zauberer II | </code
+            >), Dauer/Ladungen/Quelle sind mit <code>|</code> in den Linktext geklebt, und es gibt
+            keine Möglichkeit, dauerhafte von temporären Effekten zu trennen.
+        </div>
+
+        <div class="mk-app">
+            <div class="mk-titlebar">
+                <span>Held: Testlauf-Held</span>
+                <span class="mk-titlebar__dots"><i></i><i></i><i></i></span>
+            </div>
+
+            <div class="mk-tabs">
+                <span class="mk-tab">Attribute</span>
+                <span class="mk-tab">Fertigkeiten</span>
+                <span class="mk-tab">Übernatürlich</span>
+                <span class="mk-tab">Kampf</span>
+                <span class="mk-tab">Inventar</span>
+                <span class="mk-tab">Notizen</span>
+                <span class="mk-tab mk-tab--active">Effekte</span>
+            </div>
+
+            <div class="mk-body">
+                <div class="mk-panel">
+                    <div class="mk-panel__header">
+                        <h2>Effekte</h2>
+                        <span class="mk-badge">5 Effekte</span>
+                        <span class="mk-badge">3 temporär</span>
+                        <span class="mk-badge">2 dauerhaft</span>
+                        <span class="mk-spacer"></span>
+                        <button class="mk-btn mk-btn--primary">+ Neuer Effekt</button>
+                    </div>
+
+                    <!-- Eine Liste, Filter über die Segmente -->
+                    <div class="mk-toolbar">
+                        <div
+                            class="mk-segment"
+                            role="group"
+                            aria-label="Nach Wirkungsdauer filtern"
+                        >
+                            <button aria-pressed="true">Alle (5)</button>
+                            <button aria-pressed="false">Temporär (3)</button>
+                            <button aria-pressed="false">Dauerhaft (2)</button>
+                        </div>
+                        <label class="mk-inline">
+                            Herkunft
+                            <select>
+                                <option selected>Alle</option>
+                                <option>Vorteil</option>
+                                <option>Zauber</option>
+                                <option>Zustand</option>
+                                <option>Manuell</option>
+                            </select>
+                        </label>
+                        <span class="mk-search">
+                            <span aria-hidden="true">🔍</span>
+                            <input type="search" placeholder="Effekt suchen …" />
+                        </span>
+                        <span class="mk-spacer"></span>
+                        <span class="mk-result-count">5 Effekte</span>
+                        <span class="mk-reset mk-reset--idle">Filter zurücksetzen</span>
+                    </div>
+
+                    <div class="mk-panel__content" style="padding: 0">
+                        <table class="mk-table">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th style="width: 130px">Art</th>
+                                    <th style="width: 160px">Restdauer</th>
+                                    <th style="width: 110px">Ladungen</th>
+                                    <th style="width: 180px">Herkunft</th>
+                                    <th style="width: 190px">Aktionen</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>
+                                        <strong>Nachbrennen</strong><br />
+                                        <span class="mk-note">Zustand</span>
+                                    </td>
+                                    <td><span class="mk-state mk-state--temp">⟳ Temporär</span></td>
+                                    <td>2 Initiativephasen</td>
+                                    <td>3 Ladungen</td>
+                                    <td>Zustand: brennend</td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Befreiungsprobe"
+                                            aria-label="Befreiungsprobe"
+                                        >
+                                            ⛓
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Effekt bearbeiten"
+                                            aria-label="Effekt bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Effekt löschen"
+                                            aria-label="Effekt löschen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <strong>Axxeleratus Blitzgeschwind</strong><br />
+                                        <span class="mk-note">Zauber</span>
+                                    </td>
+                                    <td><span class="mk-state mk-state--temp">⟳ Temporär</span></td>
+                                    <td>3 Initiativephasen</td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td>Zauber</td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Effekt bearbeiten"
+                                            aria-label="Effekt bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Effekt löschen"
+                                            aria-label="Effekt löschen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <strong>Armatrutz</strong><br />
+                                        <span class="mk-note">Zauber</span>
+                                    </td>
+                                    <td><span class="mk-state mk-state--temp">⟳ Temporär</span></td>
+                                    <td>5 Initiativephasen</td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td>Zauber</td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Effekt bearbeiten"
+                                            aria-label="Effekt bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Effekt löschen"
+                                            aria-label="Effekt löschen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <strong>Fluch des Gewürms</strong><br />
+                                        <span class="mk-note">Vorteil</span>
+                                    </td>
+                                    <td>
+                                        <span class="mk-state mk-state--perm">∞ Dauerhaft</span>
+                                    </td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td>
+                                        <span class="mk-badge">Vorteil · nicht löschbar</span>
+                                    </td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Effekt bearbeiten"
+                                            aria-label="Effekt bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Aus einem Vorteil übernommen – nur über den Vorteil entfernbar"
+                                            aria-label="Nicht löschbar, stammt aus einem Vorteil"
+                                            disabled
+                                        >
+                                            🔒
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <strong>Opferdolch (passiv)</strong><br />
+                                        <span class="mk-note">Zauber</span>
+                                    </td>
+                                    <td>
+                                        <span class="mk-state mk-state--perm">∞ Dauerhaft</span>
+                                    </td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td><span class="mk-note">—</span></td>
+                                    <td>Zauber · passiv</td>
+                                    <td>
+                                        <button
+                                            class="mk-iconbtn"
+                                            title="Effekt bearbeiten"
+                                            aria-label="Effekt bearbeiten"
+                                        >
+                                            ✎
+                                        </button>
+                                        <button
+                                            class="mk-iconbtn mk-iconbtn--danger"
+                                            title="Effekt löschen"
+                                            aria-label="Effekt löschen"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="mk-legend">
+                    <h4>Was sich gegenüber dem Ist-Zustand ändert</h4>
+                    <ul>
+                        <li>
+                            <strong>Eine</strong> Liste mit allen Effekten als Tabellenzeilen –
+                            nicht mehr als eine Zeile mit <code>|</code>-Trennern und nicht als zwei
+                            getrennte Bereiche.
+                        </li>
+                        <li>
+                            <strong>Filter über die Segment-Schaltflächen:</strong>
+                            <em>Alle (5) / Temporär (3) / Dauerhaft (2)</em>. Sie blenden Zeilen in
+                            derselben Tabelle ein und aus; die Zahlen zeigen jederzeit, was
+                            vorhanden ist.
+                        </li>
+                        <li>
+                            Spalte <strong>Art</strong> mit den Pillen <em>⟳ Temporär</em> /
+                            <em>∞ Dauerhaft</em>, damit die Zuordnung auch ohne aktiven Filter
+                            sichtbar ist. Dazu <strong>Restdauer</strong>,
+                            <strong>Ladungen</strong> und <strong>Herkunft</strong> als eigene
+                            Spalten.
+                        </li>
+                        <li>
+                            Sortierung: temporäre Effekte zuerst, dauerhafte darunter – die
+                            relevanteren Zeilen stehen damit ohne Klick oben.
+                        </li>
+                        <li>
+                            Zusätzlich filterbar nach <strong>Herkunft</strong> (Vorteil, Zauber,
+                            Zustand, Manuell) und per Freitextsuche; „Filter zurücksetzen“ erscheint
+                            nur bei aktivem Filter (im Mockup ausgegraut).
+                        </li>
+                        <li>
+                            Bei aktivem Filter nennt eine Hinweiszeile die ausgeblendete Anzahl, z.
+                            B. „2 dauerhafte Effekte sind ausgeblendet“ – so wirkt der Filter nicht
+                            wie „Effekte verschwunden“.
+                        </li>
+                        <li>
+                            Aktionen pro Zeile gruppiert und mit Tooltips; Vorteil-Effekte zeigen
+                            ein Sperr-Icon mit Begründung statt eines fehlenden Links.
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="mk-callout mk-callout--info">
+                    <span>ⓘ</span>
+                    <span>
+                        <strong>Definition für die Umsetzung.</strong> „Dauerhaft“ bedeutet: der
+                        Effekt hat <em>keine</em> Restdauer und <em>keine</em> Ladungen – er tickt
+                        nicht herunter. Typischer Fall sind Effekte aus einem Vorteil, es gibt aber
+                        auch passive Zauber (Beispiel: <em>Opferdolch (passiv)</em>). „Temporär“ ist
+                        entsprechend alles mit Restdauer oder Ladungen. <br /><br />
+                        Technisch ist das in <code>effect-row-utils.js</code> ein Einzeiler, weil
+                        <code>prepareEffectRows()</code> Restdauer und Ladungen bereits berechnet –
+                        z. B.
+                        <code>isPermanent = !effectDurationLabel &amp;&amp; !armedChargesLabel</code
+                        >. Als zusätzliches Signal für die Herkunft dient
+                        <code>flags.ilaris.sourceType === 'vorteil'</code> bzw.
+                        <code>effect.parent?.type === 'vorteil'</code>. <br /><br />
+                        <code>effect.disabled</code> existiert zwar (Umschalter im
+                        Item-Effektbereich), ist auf einem Actor aber kein regulärer Spielzustand –
+                        ein Filter dafür ist deshalb nicht vorgesehen.
+                    </span>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>

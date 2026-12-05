@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8" />
+        <title>Mockup 1 – Pre-Effect-Authoring</title>
+        <link rel="stylesheet" href="mockup.css" />
+    </head>
+    <body>
+        <div class="mk-banner">
+            <strong>MOCKUP – kein Produktivcode.</strong> Zeigt den Soll-Zustand des
+            Automatisierungs-Editors. Umsetzung später mit Foundry-Klassen (<code>fieldset</code>,
+            <code>.form-group</code>, <code>.form-fields</code>, <code>data-action</code>,
+            <code>data-tooltip</code>). Betroffene Dateien:
+            <code>scripts/items/templates/pre-effects.hbs</code>,
+            <code>partials/pre-effect-card.hbs</code>, <code>partials/effect-wirkung.hbs</code>,
+            <code>scripts/items/styles/pre-effects.css</code>.
+        </div>
+
+        <div class="mk-app">
+            <div class="mk-titlebar">
+                <span>Zauber: Ignifaxius Flammenstrahl</span>
+                <span class="mk-titlebar__dots"><i></i><i></i><i></i></span>
+            </div>
+
+            <div class="mk-header">
+                <h1>Ignifaxius Flammenstrahl</h1>
+                <p>Automatisierung</p>
+            </div>
+
+            <div class="mk-body">
+                <!-- 1. Automatisierungs-Kopf mit Kurzstatus -->
+                <div class="mk-panel">
+                    <div class="mk-panel__header">
+                        <h2>Automatisierung</h2>
+                        <span class="mk-badge">2 Effekte</span>
+                        <span class="mk-badge">1 Zone</span>
+                        <span class="mk-spacer"></span>
+                        <button class="mk-btn mk-btn--primary">+ Automatisierung hinzufügen</button>
+                    </div>
+                    <div class="mk-panel__content">
+                        <div class="mk-checkrow">
+                            <label
+                                ><input type="checkbox" checked /> Konzentration erforderlich</label
+                            >
+                        </div>
+                        <p class="mk-hint" style="margin: 0">
+                            Jeder Eintrag beschreibt genau eine Wirkung. Nicht benötigte Blöcke
+                            werden erst nach dem Hinzufügen angezeigt.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 2. Zone als Karte mit klarer Kopfzeile -->
+                <fieldset class="mk-fieldset">
+                    <legend>Zone</legend>
+                    <div class="mk-card mk-card--flat" style="margin: 0">
+                        <div class="mk-card__header mk-card__header--plain">
+                            <span class="mk-card__title">Wand aus Flammen</span>
+                            <span class="mk-card__summary"
+                                >Wand/Rechteck · 4 Schritt · 1 breit · frei platzierbar</span
+                            >
+                            <span class="mk-spacer"></span>
+                            <button class="mk-iconbtn" title="Zone bearbeiten">✎</button>
+                            <button class="mk-iconbtn mk-iconbtn--danger" title="Zone entfernen">
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <!-- 3. Pre-Effekt-Karte: Titel statt Zahlenkürzel, Chips statt Rohwerte -->
+                <fieldset class="mk-fieldset">
+                    <legend>Pre-Effekt</legend>
+                    <div class="mk-card" style="margin-bottom: 0">
+                        <div class="mk-card__header">
+                            <span class="mk-card__title">Schaden</span>
+                            <span class="mk-badge">4W6</span>
+                            <span class="mk-badge">SP-Schaden</span>
+                            <span class="mk-badge">Mächtig +2W6</span>
+                            <span class="mk-spacer"></span>
+                            <button class="mk-iconbtn" title="Pre-Effekt duplizieren">⧉</button>
+                            <button
+                                class="mk-iconbtn mk-iconbtn--danger"
+                                title="Pre-Effekt löschen"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <div class="mk-card__body">
+                            <!-- Auslöser / Dauer gruppiert und mit begrenzter Feldbreite -->
+                            <div class="mk-fieldset mk-fieldset--sub">
+                                <legend>Auslöser und Dauer</legend>
+                                <div class="mk-cols">
+                                    <div class="mk-form-group">
+                                        <label for="pe-trigger">Auslöser</label>
+                                        <select id="pe-trigger">
+                                            <option>Bei Zauberwirkung</option>
+                                            <option>Zu Rundenbeginn</option>
+                                            <option>Bei Betreten der Zone</option>
+                                        </select>
+                                    </div>
+                                    <div class="mk-form-group">
+                                        <label for="pe-duration">Dauer in Initiativephasen</label>
+                                        <input id="pe-duration" type="number" value="1" min="0" />
+                                    </div>
+                                    <div class="mk-form-group">
+                                        <label for="pe-sofort">Sofortwirkung</label>
+                                        <div
+                                            class="mk-switch-row"
+                                            style="grid-template-columns: 1fr"
+                                        >
+                                            <label
+                                                ><input type="checkbox" checked /> Wirkt direkt,
+                                                ohne Effekt am Ziel</label
+                                            >
+                                        </div>
+                                    </div>
+                                </div>
+                                <p class="mk-hint" style="grid-column: 1">
+                                    Einheitlich „Initiativephasen“ statt „Runden“, passend zum
+                                    Ilaris-Dauer-Tab.
+                                </p>
+                            </div>
+
+                            <div class="mk-fieldset mk-fieldset--sub">
+                                <legend>Wirkungen</legend>
+                                <table class="mk-table">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 90px">Wert</th>
+                                            <th style="width: 180px">Schadenstyp</th>
+                                            <th>Zusatz</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>4W6</td>
+                                            <td>SP-Schaden</td>
+                                            <td>
+                                                Verstärkt durch Mächtige Magie (+2W6)<br />
+                                                <span class="mk-note"
+                                                    >Abgeschwächt: 1W6, MM-Bonus +5</span
+                                                >
+                                            </td>
+                                            <td>
+                                                <button
+                                                    class="mk-iconbtn mk-iconbtn--danger"
+                                                    title="Wirkung entfernen"
+                                                >
+                                                    ✕
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                                <div class="mk-actions" style="margin-top: 10px">
+                                    <button class="mk-btn">+ Wirkung hinzufügen</button>
+                                </div>
+                                <p class="mk-hint">
+                                    Kurzzeilen statt verschachtelter Karten. Der Schadenstyp wird
+                                    als Anzeigename gerendert – Rohschlüssel wie
+                                    <code>TRUE_DAMAGE</code> bleiben im Expertenbereich.
+                                </p>
+                            </div>
+
+                            <div class="mk-fieldset mk-fieldset--sub">
+                                <legend>Ilaris-Modifikatoren</legend>
+                                <p class="mk-note">
+                                    Kontextabhängige Modifikatoren, die bei der passenden Probe
+                                    ausgewertet werden.
+                                </p>
+                                <table class="mk-table">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 120px">Phase</th>
+                                            <th style="width: 150px">Ziel</th>
+                                            <th style="width: 90px">Wert</th>
+                                            <th>Bedingung</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>Probe</td>
+                                            <td>Probe</td>
+                                            <td>-4</td>
+                                            <td><span class="mk-note">—</span></td>
+                                            <td>
+                                                <button
+                                                    class="mk-iconbtn mk-iconbtn--danger"
+                                                    title="Modifikator entfernen"
+                                                >
+                                                    ✕
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                                <div class="mk-actions" style="margin-top: 10px">
+                                    <button class="mk-btn">+ Modifikator hinzufügen</button>
+                                </div>
+                            </div>
+
+                            <!-- Technische Felder klar abgetrennt und zugeklappt -->
+                            <details class="mk-fieldset mk-fieldset--sub" open>
+                                <summary style="cursor: default">
+                                    Erweitert – interne Werte
+                                    <span class="mk-badge mk-badge--tech"
+                                        >nur für Spezialfälle</span
+                                    >
+                                </summary>
+                                <div class="mk-cols" style="margin-top: 10px">
+                                    <div class="mk-form-group">
+                                        <label for="pe-key">Systempfad</label>
+                                        <input
+                                            id="pe-key"
+                                            type="text"
+                                            value="system.attribute.KO.pw"
+                                        />
+                                    </div>
+                                    <div class="mk-form-group">
+                                        <label for="pe-op">Operation</label>
+                                        <select id="pe-op">
+                                            <option>addieren</option>
+                                            <option>setzen</option>
+                                            <option>multiplizieren</option>
+                                        </select>
+                                    </div>
+                                    <div class="mk-form-group">
+                                        <label for="pe-prio">Priorität</label>
+                                        <input id="pe-prio" type="number" value="0" />
+                                    </div>
+                                </div>
+                                <p class="mk-hint">
+                                    Deutsche Bezeichnungen für <code>Key</code>/<code>Typ</code>,
+                                    Rohwerte nur in diesem Abschnitt.
+                                </p>
+                            </details>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <div class="mk-legend">
+                    <h4>Was sich gegenüber dem Ist-Zustand ändert</h4>
+                    <ul>
+                        <li>
+                            Feldbreiten begrenzt (max. ~420 px) statt über die volle Fensterbreite.
+                        </li>
+                        <li>
+                            Kartenkopf trägt Titel + Zusammenfassungs-Chips statt „4W6 ·
+                            TRUE_DAMAGE“.
+                        </li>
+                        <li>Alle Icon-Buttons mit Tooltip und Beschriftung für Screenreader.</li>
+                        <li>Zusammengehörige Felder in eigenen <code>fieldset</code>-Blöcken.</li>
+                        <li>Technische Felder in einem zugeklappten „Erweitert“-Block.</li>
+                        <li>Einheitliche Einheit „Initiativephasen“ statt „Runden“.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>

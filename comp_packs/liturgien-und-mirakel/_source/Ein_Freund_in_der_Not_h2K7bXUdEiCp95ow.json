@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Fröhlicher Wanderer",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Durch Aves‘ Hilfe findest du den Weg zu einer hilfsbereiten Person im Radius von 1 Meile, die dich aus einer Notlage zu befreien versucht. Kommen mehrere Personen in Frage, führt der Weg zu der Person, die du schnell genug erreichen kannst und die dir am besten helfen kann.\nMächtige Magie: Verdoppelt den Radius.",
+    "text": "Durch Aves‘ Hilfe findest du den Weg zu einer hilfsbereiten Person im Radius von 1 Meile, die dich aus einer Notlage zu befreien versucht. Kommen mehrere Personen in Frage, führt der Weg zu der Person, die du schnell genug erreichen kannst und die dir am besten helfen kann.\nMächtige Magie: Verdoppelt den Radius.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Weg zum Helfer, dessen Wahl und Verhalten, Reichweite durch Mächtige Magie und Aktiver Helfer bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "",
     "modifikationen": "Aktiver Helfer (–4; der Helfer bewegt sich zusätzlich unbewusst in deine Richtung, sofern ihm daraus kein bedeutender Nachteil erwächst.)\nProbenschwierigkeit: 12",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Aves 16",
     "pw": 0,
-    "gruppe": 52
+    "gruppe": 52,
+    "preEffects": [
+      {
+        "baseDuration": 23040,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

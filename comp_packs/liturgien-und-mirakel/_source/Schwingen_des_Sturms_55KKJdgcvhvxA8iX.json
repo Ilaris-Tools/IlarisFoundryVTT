@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Schutz der Gläubigen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du reitest auf den aufkommenden Sturmböen. Während der Wirkungsdauer kannst du zwei mal die Freie Aktion Sturmritt ausführen, in der du dich bis zu 8 Schritt bewegst und eine Attacke (als Teil der freien Aktion) ausführst. Falls diese Attacke ein Ausfall ist, ist das Manöver nicht erschwert. Die Bewegung mit dem Sturmritt löst keine Passierschläge aus und kann beim Spiel mit Bodenplänen auch durch Felder mit anderen Kämpfern führen.",
+    "text": "Du reitest auf den aufkommenden Sturmböen. Während der Wirkungsdauer kannst du zwei mal die Freie Aktion Sturmritt ausführen, in der du dich bis zu 8 Schritt bewegst und eine Attacke (als Teil der freien Aktion) ausführst. Falls diese Attacke ein Ausfall ist, ist das Manöver nicht erschwert. Die Bewegung mit dem Sturmritt löst keine Passierschläge aus und kann beim Spiel mit Bodenplänen auch durch Felder mit anderen Kämpfern führen.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Zwei Sturmritt-Aktionen samt Zusatznutzungen durch Mächtige Magie, Bewegung und Angriff bleiben manuell; verbrauchte Nutzungen am Tisch zählen.",
     "maechtig": "Du kannst die Freie Aktion ein zusätzliches Mal ausführen.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Ron 16",
     "pw": 0,
-    "gruppe": 47
+    "gruppe": 47,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

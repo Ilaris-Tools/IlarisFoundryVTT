@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Antimagie, Illusion",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Während der Wirkungsdauer ist dein Gildensiegel von einer Illusion (Sicht) verdeckt und auch vor ungezielter Hellsicht verborgen.",
+    "text": "Während der Wirkungsdauer ist dein Gildensiegel von einer Illusion (Sicht) verdeckt und auch vor ungezielter Hellsicht verborgen.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Verbergen des Gildensiegels vor Sicht und ungezielter Hellsicht sowie Fremde Hand bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Fremde Hand (–4, Einzelperson)",
@@ -16,7 +16,19 @@
     "kosten": "4 AsP",
     "erlernen": "Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 7680,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Kraft",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du verhinderst in einem kreisförmigen Bereich von 16 Schritt Radius sämtliche Wechsel zwischen dem Limbus und der dritten Sphäre.",
+    "text": "Du verhinderst in einem kreisförmigen Bereich von 16 Schritt Radius sämtliche Wechsel zwischen dem Limbus und der dritten Sphäre.\n\nAutomatisierung: Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Wechsel zwischen Limbus und dritter Sphäre im Bereich verhindern.",
     "maechtig": "Der Radius erhöht sich um 8 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,32 @@
     "kosten": "8 AsP",
     "erlernen": "Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "zone": {
+      "shape": "circle",
+      "distance": 16,
+      "scaling": {
+        "distancePerQs": 8
+      },
+      "placement": {
+        "anchor": "free",
+        "range": 16,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 960,
+        "originalValue": 960
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

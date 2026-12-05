@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8" />
+        <title>Mockup 5 – Kampfdialog</title>
+        <link rel="stylesheet" href="mockup.css" />
+    </head>
+    <body>
+        <div class="mk-banner">
+            <strong>MOCKUP – kein Produktivcode.</strong> Betroffene Dateien:
+            <code>scripts/combat/templates/dialogs/uebernatuerlich.hbs</code>,
+            <code>dialogs/angriff.hbs</code>, <code>dialogs/fernkampf_angriff.hbs</code>.
+            Problempunkte im Ist-Zustand: Würfelmodus-Option „Public as User“ auf Deutsch
+            beschriftet, Erklärtexte als ungestylte Fließabsätze, „Bannung beschworener Wesenheit“
+            ohne Kontextgruppe, „Manöver: AUSKLAPPEN“ als Überschrift-Umschalter. Die farbige
+            Fassung der Ergebnis-Karten für Würfelwurf und Kosten bleibt
+            <strong>unverändert</strong>.
+        </div>
+
+        <div class="mk-app">
+            <div class="mk-titlebar">
+                <span>Übernatürliche Fertigkeit: Ignifaxius Flammenstrahl</span>
+                <span class="mk-titlebar__dots"><i></i><i></i><i></i></span>
+            </div>
+
+            <div class="mk-body">
+                <div class="mk-dialog">
+                    <!-- Linke Spalte: Eingaben -->
+                    <div>
+                        <fieldset class="mk-fieldset">
+                            <legend>Probe</legend>
+                            <div class="mk-form-group">
+                                <label>Anzahl W20</label>
+                                <div class="mk-checkrow" style="margin: 0">
+                                    <label><input type="radio" name="w20" /> 1W20</label>
+                                    <label
+                                        ><input type="radio" name="w20" checked /> 3W20
+                                        (Median)</label
+                                    >
+                                </div>
+                            </div>
+                            <div class="mk-form-group">
+                                <label>Schicksalspunkte</label>
+                                <div class="mk-checkrow" style="margin: 0">
+                                    <label
+                                        ><input type="radio" name="schips" checked /> Keine</label
+                                    >
+                                    <label
+                                        ><input type="radio" name="schips" /> Ohne
+                                        Eigenschaft</label
+                                    >
+                                    <label
+                                        ><input type="radio" name="schips" /> Mit Eigenschaft</label
+                                    >
+                                </div>
+                            </div>
+                            <div class="mk-form-group">
+                                <label for="d-mode">Würfelmodus</label>
+                                <select id="d-mode">
+                                    <option selected>Öffentlich</option>
+                                    <option>Öffentlich als Spielleitung</option>
+                                    <option>Blindwurf (Spielleitung)</option>
+                                    <option>Selbst</option>
+                                </select>
+                            </div>
+                            <p class="mk-hint">
+                                Bisher stand hier „Public as User“ – die Foundry-Strings werden
+                                lokalisiert.
+                            </p>
+                        </fieldset>
+
+                        <fieldset class="mk-fieldset">
+                            <legend>Zauberparameter</legend>
+                            <div class="mk-cols">
+                                <div class="mk-form-group">
+                                    <label for="d-blood">Blutmagie-Zusatz-AsP</label>
+                                    <input id="d-blood" type="number" value="0" />
+                                </div>
+                                <div class="mk-form-group">
+                                    <label for="d-cost">Basisenergiekosten</label>
+                                    <input id="d-cost" type="number" value="16" />
+                                </div>
+                            </div>
+                            <p class="mk-hint">
+                                Trägt die Zusatz-AsP für die Opfer ein: ein zauberkundiges Opfer
+                                liefert 8 × WS AsP, ein humanoides Opfer 4 × WS AsP, ein profanes
+                                Tier 1 × WS AsP.
+                            </p>
+                            <p class="mk-hint">
+                                Die Basisenergiekosten lassen sich hier frei festlegen.
+                            </p>
+                        </fieldset>
+
+                        <fieldset class="mk-fieldset">
+                            <legend>Beschwörung</legend>
+                            <div class="mk-checkrow">
+                                <label
+                                    ><input type="checkbox" /> Bannung beschworener Wesenheit</label
+                                >
+                            </div>
+                            <p class="mk-hint">
+                                Die Probe richtet sich gegen ein beschworenes Wesen und nutzt dessen
+                                Bannungsbonus.
+                            </p>
+                        </fieldset>
+
+                        <fieldset class="mk-fieldset">
+                            <legend>Manöver</legend>
+                            <div class="mk-cols">
+                                <div class="mk-form-group">
+                                    <label for="d-mod">Modifikator</label>
+                                    <input id="d-mod" type="number" value="0" />
+                                </div>
+                            </div>
+                            <details>
+                                <summary style="cursor: default">
+                                    Verfügbare Manöver anzeigen
+                                </summary>
+                                <p class="mk-note" style="margin-top: 8px">
+                                    Liste der Manöver mit Kosten und Effekt.
+                                </p>
+                            </details>
+                        </fieldset>
+                    </div>
+
+                    <!-- Rechte Spalte: Ergebnisse. Färbung bewusst unverändert übernommen. -->
+                    <div>
+                        <h3 class="mk-section-title">Würfelaktionen</h3>
+
+                        <div class="mk-rollcard mk-rollcard--talent">
+                            <div class="mk-rollcard__title">
+                                <span aria-hidden="true">🔮</span>
+                                <span>Zauber: 3W20 (Median)+32</span>
+                                <span class="mk-spacer"></span>
+                                <span aria-hidden="true">🎲</span>
+                            </div>
+                            <div class="mk-rollcard__row">
+                                <span>Basis PW:</span><span>32</span>
+                            </div>
+                            <div class="mk-rollcard__row">
+                                <span>Schwierigkeit:</span><span>12</span>
+                            </div>
+                        </div>
+
+                        <div class="mk-rollcard mk-rollcard--energy">
+                            <div class="mk-rollcard__title">
+                                <span aria-hidden="true">⚡</span>
+                                <span>Energiekosten: 16 Energie</span>
+                                <span class="mk-spacer"></span>
+                                <span aria-hidden="true">🎲</span>
+                            </div>
+                            <div class="mk-rollcard__row">
+                                <span>Basiskosten:</span><span>16 Energie</span>
+                            </div>
+                            <div class="mk-rollcard__row">
+                                <span>Verfügbar:</span><span>0 Energie</span>
+                            </div>
+                            <div class="mk-rollcard__row mk-danger-text">
+                                <span>Fehlend:</span><span>16 Energie</span>
+                            </div>
+                        </div>
+
+                        <div class="mk-rollblock">
+                            <div class="mk-rollblock__title">Zone</div>
+                            <div>Wand/Rechteck · 4 Schritt</div>
+                            <div class="mk-actions" style="margin-top: 8px">
+                                <button class="mk-btn">Zone platzieren</button>
+                            </div>
+                        </div>
+
+                        <div class="mk-callout mk-callout--danger">
+                            <span>⚠</span>
+                            <span
+                                >Nicht genug Astralenergie: es fehlen 16 Energie. Der Zauber kann
+                                nicht gewirkt werden.</span
+                            >
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mk-footer">
+                <button class="mk-btn">Abbrechen</button>
+                <button class="mk-btn mk-btn--primary">Zaubern</button>
+            </div>
+        </div>
+
+        <div class="mk-legend" style="max-width: 1180px; margin: 18px auto 0">
+            <h4>Was sich gegenüber dem Ist-Zustand ändert</h4>
+            <ul>
+                <li>Würfelmodus-Auswahl auf Deutsch statt „Public as User“.</li>
+                <li>
+                    Erklärtexte (Blutmagie, Basisenergiekosten) als sichtbare Hinweise statt als
+                    ungestylte Fließabsätze zwischen den Feldern.
+                </li>
+                <li>
+                    „Bannung beschworener Wesenheit“ in eine eigene Gruppe mit Hinweis verschoben.
+                </li>
+                <li>
+                    „Manöver“ ist eine normale Überschrift mit aufklappbarer Liste statt „Manöver:
+                    AUSKLAPPEN“.
+                </li>
+            </ul>
+            <h4>Was bewusst unverändert bleibt</h4>
+            <ul>
+                <li>
+                    Die Färbung der Ergebnis-Karten für Würfeln und Kosten: heller,
+                    halbtransparenter Kartenhintergrund, 2px Rahmen in der Akzentfarbe mit 30 %
+                    Deckkraft, linker Balken in 4px, Überschrift in voller Akzentfarbe mit
+                    gleichfarbiger Unterlinie. Akzente: Zauber/Talent <code>#8a2be2</code>, Energie
+                    <code>#4169e1</code>, Angriff <code>#8b0000</code>, Verteidigung
+                    <code>#006400</code>, Schaden <code>#cc4400</code>.
+                </li>
+                <li>
+                    <strong>Wichtige Einordnung:</strong> der überwiegende Teil der Farben in diesem
+                    Fenster kommt <strong>direkt von Foundry</strong> und wurde vom System nicht
+                    angepasst — systemeigene Zutat sind hier im Wesentlichen die Akzente.
+                    Kartenhintergrund, Rahmenstärke und Radius folgen dem Foundry-Look.
+                </li>
+                <li>
+                    Die Werte stammen unverändert aus
+                    <code>scripts/combat/styles/combat-dialogs.css</code> und
+                    <code>scripts/items/styles/manoever.css</code> und wurden gegen die laufende
+                    Foundry-Instanz geprüft. Nichts davon wird „aufgeräumt", solange es keine
+                    einheitliche Dark-Mode-Schicht gibt.
+                </li>
+            </ul>
+        </div>
+    </body>
+</html>

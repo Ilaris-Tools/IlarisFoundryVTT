@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Licht",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Ein Licht weist dir den Weg zum nächsten zwölfgöttlichen Geweihten oder Tempel.",
+    "text": "Ein Licht weist dir den Weg zum nächsten zwölfgöttlichen Geweihten oder Tempel.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Das wegweisende Licht und die Wahl des nächsten Geweihten oder Tempels bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "4 KaP",
     "erlernen": "Pra 14",
     "pw": 0,
-    "gruppe": 40
+    "gruppe": 40,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Antimagie, Dolchzauber, Verständigung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du ziehst mit deinem Ritualgegenstand einen Kreis von maximal 8 Schritt Radius. Geister können diese Linie nicht übertreten.",
+    "text": "Du ziehst mit deinem Ritualgegenstand einen Kreis von maximal 8 Schritt Radius. Geister können diese Linie nicht übertreten.\n\nAutomatisierung: Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Geister am Übertreten der Kreislinie hindern.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,29 @@
     "kosten": "4 AsP",
     "erlernen": "Dru 16",
     "pw": 0,
-    "gruppe": 1
+    "gruppe": 1,
+    "zone": {
+      "shape": "circle",
+      "distance": 8,
+      "placement": {
+        "anchor": "free",
+        "range": 0,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 960,
+        "originalValue": 960
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Vergessen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Mit dem Segen Borons ist dein Ziel frei von Schlafstörungen, Albträumen, Todesängsten und quälenden Erinnerungen. Alle Furcht-Effekte gelten um eine Stufe niedriger.",
+    "text": "Mit dem Segen Borons ist dein Ziel frei von Schlafstörungen, Albträumen, Todesängsten und quälenden Erinnerungen. Alle Furcht-Effekte gelten um eine Stufe niedriger.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person. Manuell: Schutz vor Schlafstörungen/Albträumen/Todesängsten/Erinnerungen und um eine Stufe verringerte Furcht; Modifikationen: Permanenz; Ende des Markers.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Permanenz (–4, Wirkungsdauer bis die Bindung gelöst wird, 8 KaP, davon 2 gKaP)",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Brn 14",
     "pw": 0,
-    "gruppe": 23
+    "gruppe": 23,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

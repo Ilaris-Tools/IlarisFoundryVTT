@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du versetzt dein Ziel in einen tiefen Winterschlaf. Während des Schlafes benötigt es keine Nahrung, und kein Wasser. Gifte, Krankheiten und Kälte fügen ihm keinen Schaden zu. Dafür regeneriert es auch nicht.",
+    "text": "Du versetzt dein Ziel in einen tiefen Winterschlaf. Während des Schlafes benötigt es keine Nahrung, und kein Wasser. Gifte, Krankheiten und Kälte fügen ihm keinen Schaden zu. Dafür regeneriert es auch nicht.\n\nAutomatisierung: Sichtbarer Marker auf dem gewählten Wesen für 1 Tag. Manuell: Tiefschlaf, fehlender Nahrungs- und Wasserbedarf, Schutz vor Giften, Krankheiten und Kälte sowie ausbleibende Regeneration; Modifikationen: Der lange Schlaf.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Der lange Schlaf (–4, Wirkungsdauer 1 Monat, 16 AsP)",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Elf 16; Ach, Mag 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

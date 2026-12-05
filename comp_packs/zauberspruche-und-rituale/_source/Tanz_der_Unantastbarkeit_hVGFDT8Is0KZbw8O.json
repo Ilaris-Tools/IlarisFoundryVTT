@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Zaubertänze",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Tanz verbessert deinen Gleichgewichtssinn und deine Körperbeherrschung. Du erhältst den Vorteil Körperbeherrschung (S. 58). Besitzt du den Vorteil bereits, erleidest du beim Einsatz des Vorteils keine Erschöpfung.",
+    "text": "Der Tanz verbessert deinen Gleichgewichtssinn und deine Körperbeherrschung. Du erhältst den Vorteil Körperbeherrschung (S. 58). Besitzt du den Vorteil bereits, erleidest du beim Einsatz des Vorteils keine Erschöpfung.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Körperbeherrschung und Erschöpfungsfreiheit bei vorhandener Gabe.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Ztz 18",
     "pw": 0,
-    "gruppe": 19
+    "gruppe": 19,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

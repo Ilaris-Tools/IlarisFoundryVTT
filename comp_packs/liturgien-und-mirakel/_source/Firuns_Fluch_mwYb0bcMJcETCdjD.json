@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Jagd",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du schlägst dein Ziel mit Firuns Fluch. Alle Fernkampfangriffe auf dieses Ziel sind um +2 erleichtert und die Chance auf einen Triumph steigt um 1 auf dem W20 (zum Beispiel von 20 auf 19–20).",
+    "text": "Du schlägst dein Ziel mit Firuns Fluch. Alle Fernkampfangriffe auf dieses Ziel sind um +2 erleichtert und die Chance auf einen Triumph steigt um 1 auf dem W20 (zum Beispiel von 20 auf 19–20).\n\nAutomatisierung: Sichtbarer Marker auf dem gewählten Wesen für 1 Woche. Manuell: +2 Fernkampf gegen dieses Ziel und um 1 erhöhte Triumphchance; Mächtige-Wirkung: Der Bonus steigt um +1; Modifikationen: Permanenz.",
     "maechtig": "Der Bonus steigt um +1.",
     "schwierigkeit": "",
     "modifikationen": "Permanenz (–4, Kosten 8 KaP, davon 2 gKaP, Wirkungsdauer bis die Bindung gelöst wird)\nProbenschwierigkeit: 12",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Fir 16",
     "pw": 0,
-    "gruppe": 27
+    "gruppe": 27,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

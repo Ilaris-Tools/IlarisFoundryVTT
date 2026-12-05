@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du wirst samt deiner am Körper getragenen Ausrüstung unsichtbar. Der Zauber endet, sobald du eine Aktion Konflikt oder Volle Offensive ausführst.",
+    "text": "Du wirst samt deiner am Körper getragenen Ausrüstung unsichtbar. Der Zauber endet, sobald du eine Aktion Konflikt oder Volle Offensive ausführst.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Unsichtbarkeit samt Ausrüstung und Ende bei Aktion Konflikt oder Voller Offensive; Modifikationen: Unhörbar Geruchlos.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Unhörbar Geruchlos (–8; der Zauber betrifft auch Gehör und Geruch.)",
@@ -16,7 +16,18 @@
     "kosten": "16 AsP",
     "erlernen": "Elf 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

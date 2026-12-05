@@ -1,0 +1,25 @@
+{{#if (or weaponEnchantments.length itemEffectApplications.length)}}
+<section class="item-effect-applications">
+    <h3>Aktive Verzauberungen</h3>
+    {{#each weaponEnchantments}}
+    <div class="weapon-enchantment-entry" data-tooltip="{{tooltip}}" aria-label="{{sourceLabel}}: {{tooltip}}">
+        <strong>{{sourceLabel}}</strong>
+        <span>{{#if magisch}}Magisch{{else}}Nicht magisch{{/if}} · {{lifecycleLabel}}</span>
+        {{#if banishmentBonusLabel}}<span>{{banishmentBonusLabel}}</span>{{/if}}
+        {{#if (and persistent @root.hasOwner)}}
+        <button type="button" data-action="releaseWeaponEnchantment" data-application-id="{{applicationId}}">Bindung lösen</button>
+        {{/if}}
+    </div>
+    {{/each}}
+    {{#each itemEffectApplications}}
+    <div class="item-effect-entry" data-tooltip="{{tooltip}}" aria-label="{{sourceLabel}}: {{tooltip}}">
+        <strong>{{sourceLabel}}</strong>
+        <span>{{lifecycleLabel}}</span>
+        {{#if boundResourceLabel}}<span>Gebunden: {{boundResourceLabel}}</span>{{/if}}
+        {{#if @root.hasOwner}}
+        <button type="button" data-action="releaseItemEffect" data-application-id="{{applicationId}}">Bindung lösen</button>
+        {{/if}}
+    </div>
+    {{/each}}
+</section>
+{{/if}}

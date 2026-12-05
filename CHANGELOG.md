@@ -37,6 +37,41 @@ Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.sephrastosync00
 - "Update Regeln XML" legt das fehlende Kompendium an, wenn ein Regelwerk in einer neuen Fassung einen Eintragstyp bekommt, den es bisher nicht hatte; bisher gingen diese Einträge verloren. Verliert ein Vorteil in der neuen Fassung sein Skript, wird auch der daraus erzeugte Effekt entfernt.
 - Kompendien eines Regelimports liegen jetzt tatsächlich im Kompendium-Ordner des Regelwerks.
 
+### v14.2
+
+#### Breaking Change
+
+Import erforderlich: ja
+
+##### ⚠️ Pre-Effekte in der Beta
+
+- **Charaktere aktualisieren oder neu importieren.** Synchronisiert bestehende Charaktere über **Charakter mit Kompendium synchronisieren** oder importiert sie neu. Bereits kopierte Zauber und Liturgien erhalten die neuen Pre-Effekte mit dem Systemupdate allein noch nicht.
+- **Eigene Inhalte prüfen.** Kontrolliert eure Hausregeln, selbst bearbeiteten Zauber und Liturgien sowie vorhandene Effekte. Prüft vor der Synchronisierung, welche eigenen Anpassungen ihr behalten wollt. Der **Beta-Stand** im Item-Blatt beschreibt die mitgelieferte Kompendiumvorlage.
+- **Pre-Effekte sind eine Beta.** Manche Wirkungen sind erst teilweise umgesetzt, und auch bei automatisierten Wirkungen können noch Fehler auftreten. Unter **Automatisierung** steht, was Foundry übernimmt und was die Spielrunde selbst abwickelt. Prüft die Ergebnisse im Spiel.
+
+<!-- Beta-Tutorial: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzpreffect0001]{Übersicht: Zauber, Liturgien & Pre-Effects} -->
+
+#### Pre-Effekte
+
+- Zauber, Liturgien und Anrufungen unterstützen unter anderem direkten und wiederkehrenden Schaden, Heilung, zeitlich begrenzte Boni und Mali sowie reine Hinweis-Effekte. Konfigurierte Widerstandsproben erscheinen im Chat und können unterschiedliche Folgen bei Erfolg und Misserfolg auslösen.
+- Die Welteinstellung **Übernatürliche Effekte stapeln** steuert die Stapelung zentral. Im Ilaris-Modus zählt pro passender Probe der stärkste Bonus und getrennt davon der stärkste Malus. Der Foundry-Modus addiert unterschiedliche übernatürliche Modifikatoren.
+- Zonen lassen sich auf dem Szenenraster platzieren und verschieben. Je nach Zauber lösen sie beim Betreten, Durchqueren oder zu festgelegten Zeitpunkten Wirkungen aus. Bei Pandämonium fordert Foundry die GE-Probe an. Ob ein Token bei Misslingen zurückgesetzt wird, entscheidet die Spielleitung.
+- Konfigurierte Konzentrationsproben werden auch bei positivem Schaden ohne Wunde angefordert. Jede erlittene Wunde erhöht die Schwierigkeit um 4. Die Spielleitung kann in den Ilaris-Einstellungen eine alternative Fertigkeit festlegen.
+- Konfigurierte Beschwörungen können Kreaturen als Tokens und Waffen oder Gegenstände als Items erzeugen. Das Feld **Quelle** schlägt Namen aus den verbundenen Waffen- und Gegenstands-Kompendien vor. Zeitlich begrenzte Gegenstandsbeschwörungen enden auch beim Löschen ihres zugehörigen Effekts.
+- Verzauberungen können vorhandene eigene Gegenstände verändern. **Bannschwert** setzt den Schadenstyp einer geeigneten Waffe auf **Magisch**. Dauerhafte Verzauberungen können gAsP oder gKaP binden und die Kapazität beim Lösen der Bindung wieder freigeben.
+- Der Reiter **Effekte** auf dem Heldenbogen zeigt Herkunft, Restdauer und vorhandene Ladungen. Bei **Falkenauge** wird der Bonus beim nächsten passenden Fernkampfangriff angewendet und die Ladung dabei verbraucht.
+- Die optionale KI-Unterstützung schlägt für Zauber, Liturgien und Manöver passende Pre-Effekte vor. Die Spielleitung prüft den Vorschlag und die als manuell ausgewiesenen Regeln vor der Übernahme. API-Zugangsdaten bleiben lokal im Browser.
+
+#### Anleitung und Abdeckung
+
+- Unter **Hilfe & Dokumentation → Guides & Tutorials → Übersicht: Zauber, Liturgien & Pre-Effects** findet ihr sieben bebilderte Übungen zu Schaden, Mutbonus, Widerstandsproben, Zonen, Beschwörungen und Verzauberungen. Die Bilder werden mit dem System ausgeliefert.
+- Der [Beta-Leitfaden](docs/pre-effect-beta-guide.md) erläutert die Grenzen der Automatisierung. Die [Abdeckungsliste](docs/pre-effect-beta.md) dokumentiert den Stand der 814 geprüften Zauber und Liturgien.
+
+#### Weitere Features
+
+- Schadenstypen und Nebeneffekte lassen sich in den Welteinstellungen konfigurieren und einander zuordnen. Standards können wiederhergestellt werden, ohne eigene Einträge zu löschen.
+- Bei profanen Fertigkeitsproben sind alle zugeordneten Talente auswählbar. Der Dialog kennzeichnet gekaufte Talente. Ein ungekauftes Talent kann für passende Effekte gewählt werden, die Probe verwendet dabei den Fertigkeitsprobenwert.
+
 ### v14.1
 
 #### Breaking Change
@@ -75,7 +110,7 @@ Pre-Effekte sind eine **Alpha-Funktion**. Sie automatisieren bislang nur einen T
 
 **BITTE BEACHTEN**, dies ist ein Update von Ilaris auf eine neue Major Version von Foundry VTT, auf Version 14. In diesem Update ist die Foundry Version 14 auch fest im System gesetzt und wir sich weigern mit älteren oder neueren Major Verison von Foundry VTT zu starten. Der Item-Typ `effectItem`/`effect-item` wurde entfernt. ActiveEffects werden ab sofort direkt als native Foundry-ActiveEffect-Dokumente auf Actors angewendet — per Drag & Drop aus beliebigen Kompendien oder über den Effekte-Tab. Bestehende Weltdaten mit diesem Legacy-Typ werden bei der automatischen Migration (Schema 13.2.0) gelöscht. Ein Neuimport von Charakteren ist sehr empfohlen.
 Import erforderlich: Ja
-Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzimport001]{Charakter-Import} | @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.hausregel001]{Hausregel-Import}
+Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.kurzimport000001]{Charakter-Import} | @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.hausregel0000001]{Hausregel-Import}
 
 - Update auf Foundry VTT v14
 

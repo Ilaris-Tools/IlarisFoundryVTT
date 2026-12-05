@@ -60,6 +60,11 @@
   box-shadow: inset 3px 0 var(--color-border-highlight, #782e22);
 }
 
+.ilaris.item-picker-dialog .picker-result input[type='radio'] {
+  flex: 0 0 var(--checkbox-size);
+  height: var(--checkbox-size);
+}
+
 .ilaris.item-picker-dialog .picker-result img {
   flex: 0 0 32px;
   object-fit: contain;

@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erweckst im Ziel ein dringendes Bedürfnis nach einem Gegenstand, einer Handlung oder einem Ort. Das Opfer wird aber keine großen Risiken eingehen, um das Bedürfnis zu erfüllen. Der Zauber ist um 2 bis 4 Punkte erleichtert, wenn er eine Charakterschwäche des Ziels besonders anspricht.",
+    "text": "Du erweckst im Ziel ein dringendes Bedürfnis nach einem Gegenstand, einer Handlung oder einem Ort. Das Opfer wird aber keine großen Risiken eingehen, um das Bedürfnis zu erfüllen. Der Zauber ist um 2 bis 4 Punkte erleichtert, wenn er eine Charakterschwäche des Ziels besonders anspricht.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Das Verlangen, die Erleichterung durch Charakterschwächen und die Risikobereitschaft durch Mächtige Magie bleiben manuell.",
     "maechtig": "Das Ziel nimmt Schmerzen oder eine peinliche Situation/kleinere Verletzungen oder einen momentanen Gesichtsverlust/schwere Verletzungen oder dauerhaften Verlust seines Rufes/jedes Risiko auf sich.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "1 Aktion",
     "ziel": "Einzelperson",
@@ -16,7 +19,19 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 8; Geo 16",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

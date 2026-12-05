@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Luft, Umwelt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du entfernst sämtliche Luft aus einem Bereich mit bis zu 4 Schritt Radius. Flammen erlöschen, Lebewesen erleiden alle DH* Initiativephasen 1 Punkt Erschöpfung und Luftelementare erleiden 1 Wunde pro Initiativephase.",
+    "text": "Du entfernst sämtliche Luft aus einem Bereich mit bis zu 4 Schritt Radius. Flammen erlöschen, Lebewesen erleiden alle DH* Initiativephasen 1 Punkt Erschöpfung und Luftelementare erleiden 1 Wunde pro Initiativephase.\n\nAutomatisierung: Die feste Vakuumzone mit 4 Schritt Radius für 4 Initiativephasen wird platziert. Manuell: Flammen erlöschen lassen, 1 Erschöpfung nach jeweils DH* Phasen bei Lebewesen und 1 Wunde je Phase bei Luftelementaren.",
     "maechtig": "Der Radius steigt um 2 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,29 @@
     "kosten": "16 AsP",
     "erlernen": "Ach, Alch, Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "zone": {
+      "shape": "circle",
+      "distance": 4,
+      "scaling": {
+        "distancePerQs": 2
+      },
+      "placement": {
+        "anchor": "free",
+        "range": 8,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 4,
+        "originalValue": 4
+      },
+      "trigger": {
+        "triggerOnCreate": false,
+        "onEnter": false
+      }
+    }
   },
   "effects": [],
   "folder": null,

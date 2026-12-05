@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Eigenschaften",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Opfer kann sich nicht mehr konzentrieren. Alle Proben auf KL und IN sind um –4 erschwert, Proben auf Fertigkeiten mit KL oder IN um –2.",
+    "text": "Dein Opfer kann sich nicht mehr konzentrieren. Alle Proben auf KL und IN sind um –4 erschwert, Proben auf Fertigkeiten mit KL oder IN um –2.\n\nAutomatisierung: −4 auf KL/IN und −2 auf Fertigkeiten mit KL oder IN (Mächtige-Steigerung eingeschlossen); sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Konzentrationsverlust.",
     "maechtig": "Der Malus steigt um –2/–1.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "0 Aktionen",
     "ziel": "Einzelperson",
@@ -16,7 +19,45 @@
     "kosten": "4 AsP",
     "erlernen": "Dru, Geo 8; Sch 14",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "roll",
+            "target": "kl",
+            "value": "-4",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "-2"
+          },
+          {
+            "phase": "roll",
+            "target": "in",
+            "value": "-4",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "-2"
+          },
+          {
+            "phase": "roll",
+            "target": "probe",
+            "value": "-2",
+            "selector": {
+              "attribute": ["KL", "IN"]
+            },
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "-1"
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

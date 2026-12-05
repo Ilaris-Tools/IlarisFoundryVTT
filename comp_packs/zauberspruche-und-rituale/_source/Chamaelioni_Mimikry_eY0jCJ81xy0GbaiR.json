@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Illusion, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du verschmilzt vollkommen mit der Umgebung und erhältst den Vorteil Tarnung (S. 98), solange du dich nicht bewegst. Proben auf Heimlichkeit sind um +4 erleichtert. Erlaubt Aufrechterhalten.",
+    "text": "Du verschmilzt vollkommen mit der Umgebung und erhältst den Vorteil Tarnung (S. 98), solange du dich nicht bewegst. Proben auf Heimlichkeit sind um +4 erleichtert. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Sichtbarer Marker bei dir für 4 Minuten. Manuell: Tarnung nur bei Stillstand, +4 Heimlichkeit und Aufrechterhalten; Mächtige-Wirkung: Der Bonus steigt um +2; Modifikationen: Tarnung, Dinge Tarnen, Andere Tarnen.",
     "maechtig": "Der Bonus steigt um +2.",
     "schwierigkeit": "12",
     "modifikationen": "Tarnung (–4; du kannst dich mit 1 Schritt pro Aktion bewegen.)\nDinge Tarnen (–4, Einzelobjekt; du kannst einen maximal menschengroßen Gegenstand tarnen.)\nAndere Tarnen (–4; der Zauber betrifft auch einen Begleiter, mit dem du permanent Hautkontakt haben musst. Mehrfach wählbar.)",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Elf 14; Hex, Mag 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

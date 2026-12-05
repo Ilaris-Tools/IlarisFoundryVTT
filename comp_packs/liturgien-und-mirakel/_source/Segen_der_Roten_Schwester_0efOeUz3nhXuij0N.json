@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Rausch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Gesegnete wird von einem glücklichen Rausch ergriffen, wenn ihm keine Konterprobe (Zähigkeit, 20) gelingt. Er erwacht nur, wenn er eine Wunde erleidet.",
+    "text": "Der Gesegnete wird von einem glücklichen Rausch ergriffen, wenn ihm keine Konterprobe (Zähigkeit, 20) gelingt. Er erwacht nur, wenn er eine Wunde erleidet.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Zähigkeit-20-Konterprobe, Rausch und Aufwachen bei einer Wunde.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Rah 16",
     "pw": 0,
-    "gruppe": 44
+    "gruppe": 44,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

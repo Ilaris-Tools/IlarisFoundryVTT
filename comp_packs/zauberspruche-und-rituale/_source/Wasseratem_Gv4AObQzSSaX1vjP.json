@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du kannst unter Wasser atmen, jedoch nicht mehr an Land. Erlaubt Aufrechterhalten.",
+    "text": "Du kannst unter Wasser atmen, jedoch nicht mehr an Land. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Atmen unter Wasser, fehlendes Atmen an Land und Aufrechterhalten bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 AsP",
     "erlernen": "Elf 12; Alch, Dru, Geo, Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

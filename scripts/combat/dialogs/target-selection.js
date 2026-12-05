@@ -203,6 +203,8 @@ export class TargetSelectionDialog extends HandlebarsApplicationMixin(Applicatio
         ).map((row) => ({
             tokenId: row.dataset.tokenId,
             actorId: row.dataset.actorId,
+            actorLink: canvas.tokens.get(row.dataset.tokenId)?.document?.actorLink ?? true,
+            sceneId: canvas.scene?.id || null,
             name: row.cells[1].textContent.trim(),
             distance: parseInt(row.dataset.distance),
         }))

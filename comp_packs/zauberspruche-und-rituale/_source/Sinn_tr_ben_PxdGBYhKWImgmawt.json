@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Hexenflüche",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Bei deinem Opfer trübt sich ein Sinn deiner Wahl. Alle Tätigkeiten, die den Einsatz dieses Sinnes benötigen, sind um –4 erschwert.",
+    "text": "Bei deinem Opfer trübt sich ein Sinn deiner Wahl. Alle Tätigkeiten, die den Einsatz dieses Sinnes benötigen, sind um –4 erschwert.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: gewählten Sinn und −4 nur auf Tätigkeiten, die ihn benötigen; Mächtige-Wirkung: Der Malus steigt um –4.",
     "maechtig": "Der Malus steigt um –4.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "4 Aktionen",
     "ziel": "Einzelperson",
@@ -16,7 +19,18 @@
     "kosten": "16 AsP",
     "erlernen": "Hex 12",
     "pw": 0,
-    "gruppe": 9
+    "gruppe": 9,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

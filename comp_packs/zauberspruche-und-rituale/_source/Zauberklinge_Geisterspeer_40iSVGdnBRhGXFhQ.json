@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Kraft, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die verzauberte Waffe gilt während der Wirkungsdauer als magisch.",
+    "text": "Die verzauberte Waffe gilt während der Wirkungsdauer als magisch.\n\nAutomatisierung: Die ausgewählte eigene Waffe verursacht magischen Schaden. Fremde Waffen, Schnellverzauberung, Personalisierung, die zusätzliche Wunde der Namenssigille und Permanenz müssen manuell abgewickelt werden.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Schnellverzauberung (–4, 2 Aktionen, Wirkungsdauer 1 Stunde)\nPersonalisierung (–4; der Zauber wirkt nur, solange der beim Zaubern gewählte Träger die Waffe führt.)\nNamenssigille (–8; erfordert den wahren Namen eines Dämons. Wann immer der Dämon Wunden durch diese Waffe erleidet, erleidet er eine zusätzliche Wunde.)\nPermanenz (–4, Wirkungsdauer bis die Bindung gelöst wird, 16 AsP, davon 2 gAsP)",
@@ -16,7 +16,23 @@
     "kosten": "8 AsP",
     "erlernen": "Ach, Mag 18; Elf, Hex, Geo, Dru 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "itemTarget": {
+          "enabled": true,
+          "types": ["nahkampfwaffe", "fernkampfwaffe"],
+          "lifecycle": { "type": "ownerTurns" },
+          "changes": [{ "key": "system.schadenstyp", "type": "override", "value": "MAGISCH" }],
+          "ilarisModifiers": []
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Feuer",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du beschwörst flammende Urgewalten aus der Erde hervor. In einem Kreis mit 4 Schritt Radius fügen Flammensäulen jedem Wesen 4W6 TP zu, die Nachbrennen (S. 98) verursachen. Alles Brennbare in der Zone geht augenblicklich in Flammen auf.",
+    "text": "Du beschwörst flammende Urgewalten aus der Erde hervor. In einem Kreis mit 4 Schritt Radius fügen Flammensäulen jedem Wesen 4W6 TP zu, die Nachbrennen (S. 98) verursachen. Alles Brennbare in der Zone geht augenblicklich in Flammen auf.\n\nAutomatisierung: Der Kreis wird platziert; 4W6 Feuerschaden (+2W6 je Mächtige-Stufe) und Nachbrennen werden bei den getroffenen Wesen abgewickelt. Manuell: Brennbare Gegenstände in der Zone in Brand setzen.",
     "maechtig": "Die TP steigen um +2W6.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,40 @@
     "kosten": "32 AsP",
     "erlernen": "-",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "instant": true,
+        "changes": [
+          {
+            "key": "system.gesundheit.wunden",
+            "type": "add",
+            "value": "4W6",
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "+2W6",
+            "damageType": "FEUER"
+          }
+        ],
+        "ilarisModifiers": []
+      }
+    ],
+    "zone": {
+      "shape": "circle",
+      "distance": 4,
+      "placement": {
+        "anchor": "free",
+        "range": 32,
+        "pivot": "center"
+      },
+      "lifecycle": "instant",
+      "trigger": {
+        "triggerOnCreate": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

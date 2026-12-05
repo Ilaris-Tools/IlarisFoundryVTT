@@ -18,6 +18,12 @@
 
 # Häufige Fragen
 
+## Wie zählt Corpofesso Gliederschmerz die Erschöpfung?
+
+Ist das Ziel Teilnehmer eines gestarteten Encounters, zählt jede beginnende eigene Initiativephase für _Corpofesso_ – auch wenn es abwartet oder keine Probe würfelt. Nach jeweils DH\* solchen Phasen erhält es automatisch einen Punkt Erschöpfung. Weitere Würfe innerhalb derselben Phase zählen nicht zusätzlich.
+
+Außerhalb eines Encounters werden keine Phasen automatisch gezählt. Soll _Corpofesso_ dort automatisch abgewickelt werden, startet einen Encounter und nehmt das Ziel als Teilnehmer auf. Bereits vor dieser Systemaktualisierung aktive _Corpofesso_-Effekte sollten entfernt und neu angewendet werden, da ihr gespeicherter Fortschritt noch Würfe gezählt hat.
+
 ## Wie kann ich meinen mit Sephrasto generierten Charakter in Foundry nutzen?
 
 Aktiviere in den Einstellungen von Sephrasto das FoundryVTT Plugin.

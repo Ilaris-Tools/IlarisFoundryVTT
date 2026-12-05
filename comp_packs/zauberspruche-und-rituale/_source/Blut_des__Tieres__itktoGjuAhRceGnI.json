@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Verwandlung, Gaben des Odun",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du wirst von der animalischen Essenz deines Tiergeistes erfüllt. Jedem, der keine Konterprobe (MU, 16) besteht, erscheinst du als ein Wesen mit Schreckgestalt II.",
+    "text": "Du wirst von der animalischen Essenz deines Tiergeistes erfüllt. Jedem, der keine Konterprobe (MU, 16) besteht, erscheinst du als ein Wesen mit Schreckgestalt II.\n\nAutomatisierung: Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: MU-16-Konterproben der Beobachter und Schreckgestalt II.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Dur 8",
     "pw": 0,
-    "gruppe": 4
+    "gruppe": 4,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

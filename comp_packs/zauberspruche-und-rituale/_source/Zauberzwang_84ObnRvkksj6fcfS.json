@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erlegst dem Opfer eine Aufgabe auf, die nicht tödlich sein darf. Stehen die moralischen Vorstellungen des Opfers der Aufgabe entgegen, kann es mit einer Konterprobe (Willenskraft, 16) widerstehen. Ignoriert das Opfer die Aufgabe oder lässt sie absichtlich scheitern, erleidet es pro Woche 1 Wunde, die während der Wirkungsdauer nicht geheilt oder regeneriert werden kann.",
+    "text": "Du erlegst dem Opfer eine Aufgabe auf, die nicht tödlich sein darf. Stehen die moralischen Vorstellungen des Opfers der Aufgabe entgegen, kann es mit einer Konterprobe (Willenskraft, 16) widerstehen. Ignoriert das Opfer die Aufgabe oder lässt sie absichtlich scheitern, erleidet es pro Woche 1 Wunde, die während der Wirkungsdauer nicht geheilt oder regeneriert werden kann.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person. Manuell: Aufgabe, Willenskraft-16-Widerstand und wöchentliche nicht heilbare Wunde bei Verweigerung; Ende des Markers.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "1 Stunde",
     "ziel": "Einzelperson",
@@ -16,7 +19,19 @@
     "kosten": "32 AsP",
     "erlernen": "Hex 14; Dru 18; Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

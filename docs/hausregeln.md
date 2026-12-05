@@ -1,9 +1,10 @@
 # Hausregeln
 
-Eine Hausregeldatenbank aus Sephrasto kann als Welt-Kompendien importiert werden.
-Darüber hinaus sind einige Komponenten des Systems modular genug aufgebaut, dass
-sie in Foundry angepasst oder erweitert werden können.
-Was möglich ist und wie es funktioniert ist im Folgendem beschrieben.
+Das System unterstützt eigene Inhalte in Spielwelt-Kompendien. XML-Regeldaten
+können in eigene Kompendien importiert oder dort aktualisiert werden. Die
+Automatisierung einzelner Hausregel-Einträge muss trotzdem geprüft und bei
+Bedarf im jeweiligen Item eingerichtet werden. Was möglich ist und wie es
+funktioniert, ist im Folgenden beschrieben.
 
 ## Hausregeln aus Sephrasto importieren
 
@@ -43,6 +44,23 @@ eigene Pre-Effekte im Kompendium pflegt, behält diese: sie haben Vorrang und ü
 > Als SL können die mitinstallierten System-Kompendien zwar entsperrt und
 > bearbeitet werden, aber diese werden bei Updates möglicherweise wieder
 > überschrieben. Es empfiehlt sich eigene Kompendien anzulegen.
+
+## Zauber und Liturgien in der Pre-Effect-Beta
+
+Die [Beta-Liste](pre-effect-beta.md) zeigt für jeden mitgelieferten Zauber und
+jede Liturgie, welche Wirkung Foundry übernimmt und was am Spieltisch bleibt.
+Ein gleichnamiges Item in einem eigenen Hausregel-Kompendium erhält diese
+Effekte nicht automatisch. Maßgeblich sind die Pre-Effects, Zauberformen und
+Zonen des tatsächlich verwendeten Items.
+
+Der XML-Regelimport erstellt für eigene Zauber, Liturgien und Anrufungen keine
+Pre-Effects. Beim Aktualisieren eines vorhandenen Eintrags ändert er nur die
+Regelfelder aus der XML-Datei. In Foundry eingerichtete Pre-Effects, Zonen,
+Zauberformen, weitere Automatisierungseinstellungen und aktive Item-Effekte
+bleiben erhalten. Auch ein eigener Abschnitt **Automatisierung:** im Itemtext
+bleibt hinter dem aktualisierten Regeltext stehen. Neue XML-Einträge brauchen
+ihre Automatisierung weiterhin von Hand. Vor einem Neuimport auf Charaktere
+eigene Anpassungen sichern und vergleichen.
 
 ## Vorteile
 

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Ordnung, Zwölfgöttlicher Ritus",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Ein freiwilliges und aufrichtiges Gelübde der Zielperson wird gesegnet. Alle Versuche, den Schwörenden zum Eidbruch zu bewegen (etwa über Betören, Überreden oder einen Imperavi), sind um –4 erschwert. Bricht der Schwörende den Eid im Vollbesitz seiner geistigen Kräfte, endet der Segen.",
+    "text": "Ein freiwilliges und aufrichtiges Gelübde der Zielperson wird gesegnet. Alle Versuche, den Schwörenden zum Eidbruch zu bewegen (etwa über Betören, Überreden oder einen Imperavi), sind um –4 erschwert. Bricht der Schwörende den Eid im Vollbesitz seiner geistigen Kräfte, endet der Segen.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person. Manuell: −4 auf Versuche zum Eidbruch und Ende bei bewusstem Eidbruch; Ende des Markers.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Pra 4; Ang, Aves, Eff, Brn, Fir, Hes, Ifi, Ing, Kor, Nan, Per, Phe, Rah, Ron, Swa, Tra, Tsa 8",
     "pw": 0,
-    "gruppe": 20
+    "gruppe": 20,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

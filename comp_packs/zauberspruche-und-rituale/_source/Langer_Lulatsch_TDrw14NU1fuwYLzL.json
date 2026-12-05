@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Opfer dehnt sich entweder auf seine dreifache Größe aus oder schrumpft auf ein Drittel. Das Gewicht des Opfers bleibt gleich. Alle seine körperlichen Tätigkeiten sind um –4 erschwert.",
+    "text": "Dein Opfer dehnt sich entweder auf seine dreifache Größe aus oder schrumpft auf ein Drittel. Das Gewicht des Opfers bleibt gleich. Alle seine körperlichen Tätigkeiten sind um –4 erschwert.\n\nAutomatisierung: Der Größenwechsel ist darzustellen; der Malus von –4 auf körperliche Tätigkeiten und die Modifikation Langfinger/Wurstfinger sind bei passenden Proben manuell anzuwenden.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "Langfinger/Wurstfinger (–4 pro Gliedmaß; der Zauber betrifft nur einzelne Gliedmaßen.)",
     "vorbereitung": "1 Aktion",
     "ziel": "Einzelperson",
@@ -16,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Sch 12",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Abu al'Mada",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du rufst einen der Wurfsterne des Phex herbei. Dieser erleichtert die Fernkampfprobe um +4, richtet 2W20 TP an und verschwindet nach dem Wurf.",
+    "text": "Du rufst einen der Wurfsterne des Phex herbei. Dieser erleichtert die Fernkampfprobe um +4, richtet 2W20 TP an und verschwindet nach dem Wurf.\n\nAutomatisierung: Phexens Wurfstern wird mit 2W20 TP, +4 auf die Fernkampfprobe und Mächtige-Steigerung beschworen. Manuell: Verschwinden nach dem Wurf.",
     "maechtig": "Erhöht die TP um 1W20.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,27 @@
     "kosten": "16 KaP",
     "erlernen": "Phe 18",
     "pw": 0,
-    "gruppe": 37
+    "gruppe": 37,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [],
+        "summonItem": {
+          "sourceKind": "waffe",
+          "sourceUuid": "Compendium.Ilaris.waffen.Item.C9Qy0anjBUWn9TUw",
+          "overrides": [
+            {
+              "path": "system.tp",
+              "value": "2W20",
+              "amplifiedByMaechtigeMagie": true,
+              "maechtigBonus": "+1W20"
+            }
+          ]
+        }
+      }
+    ]
   },
   "effects": [],
   "folder": null,

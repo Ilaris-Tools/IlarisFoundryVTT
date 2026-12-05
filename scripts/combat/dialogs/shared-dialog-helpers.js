@@ -3,46 +3,79 @@ import {
     ConfigureGameSettingsCategories,
     IlarisGameSettingNames,
 } from '../../settings/configure-game-settings.model.js'
+import { requestDamageElementalCheck } from '../../effects/elemental-side-effects.js'
+import { requestConcentrationDisturbance } from '../../effects/concentration-lifecycle.js'
 
 const DEFAULT_DAMAGE_TYPE_BEHAVIOR = {
     healing: false,
     targetsErschoepfung: false,
     bypassesArmor: false,
+    elementalSideEffect: null,
+    elementalSideEffectAttribute: null,
 }
 let cachedDamageTypesRaw
 let cachedDamageTypes = []
+let hasCachedDamageTypes = false
 const warnedDamageTypes = new Set()
 
-/**
- * Returns the behavior flags configured for a damage type.
- *
- * @param {string} damageType - The configured damage type key
- * @returns {{healing: boolean, targetsErschoepfung: boolean, bypassesArmor: boolean}}
- */
-export function getDamageTypeBehavior(damageType) {
-    // 'NORMAL' is the dialogs' legacy "no specific type" sentinel (CONFIG.ILARIS.schadenstypen
-    // maps it to an empty label). It is intentionally not part of the configurable registry.
-    if (!damageType || damageType === 'NORMAL') {
-        return { ...DEFAULT_DAMAGE_TYPE_BEHAVIOR }
-    }
+export function formatHealingMessage({
+    targetName,
+    pool,
+    amount,
+    healingAmount = amount,
+    lepMode = false,
+}) {
+    if (lepMode) return `${targetName} erhält ${amount} LEP zurück!`
 
+    const poolName = pool === 'erschoepfung' ? 'Erschöpfung' : amount === 1 ? 'Wunde' : 'Wunden'
+    return `${targetName} heilt ${amount} ${poolName}! (Heilung: ${healingAmount})`
+}
+
+function readDamageTypes() {
+    let raw = ''
     try {
-        const raw = game.settings.get(
+        raw = game.settings.get(
             ConfigureGameSettingsCategories.Ilaris,
             IlarisGameSettingNames.damageTypes,
         )
-        if (raw !== cachedDamageTypesRaw) {
-            const parsed = JSON.parse(raw || '[]')
-            cachedDamageTypes = Array.isArray(parsed) ? parsed : []
-            cachedDamageTypesRaw = raw
-        }
+        if (hasCachedDamageTypes && raw === cachedDamageTypesRaw) return
+
+        const parsed = JSON.parse(raw || '[]')
+        cachedDamageTypes = Array.isArray(parsed) ? parsed : []
+        cachedDamageTypesRaw = raw
+        hasCachedDamageTypes = true
+        warnedDamageTypes.clear()
     } catch (error) {
         console.warn('Ilaris | Failed to parse damageTypes setting:', error)
         cachedDamageTypes = []
+        cachedDamageTypesRaw = raw
+        hasCachedDamageTypes = true
+        warnedDamageTypes.clear()
     }
+}
 
-    const configuredType = cachedDamageTypes.find((type) => type.value === damageType)
-    if (!configuredType && !warnedDamageTypes.has(damageType)) {
+/**
+ * Resolve a requested damage-type key against the world registry.
+ *
+ * @param {string} damageType - The requested configured type key
+ * @param {{warnIfMissing?: boolean}} options - Keep the legacy fallback notice by default
+ * @returns {{value: string, label: string, exists: boolean, behavior: {healing: boolean, targetsErschoepfung: boolean, bypassesArmor: boolean}}}
+ */
+export function resolveDamageType(damageType, { warnIfMissing = true } = {}) {
+    readDamageTypes()
+
+    const configuredType =
+        !damageType || damageType === 'NORMAL'
+            ? null
+            : cachedDamageTypes.find((type) => type.value === damageType)
+    const profan = cachedDamageTypes.find((type) => type.value === 'PROFAN')
+    if (
+        warnIfMissing &&
+        damageType &&
+        damageType !== 'NORMAL' &&
+        !configuredType &&
+        !warnedDamageTypes.has(damageType)
+    ) {
         warnedDamageTypes.add(damageType)
         ui?.notifications?.warn(
             `Schadenstyp "${damageType}" existiert nicht in den Einstellungen. ` +
@@ -50,14 +83,74 @@ export function getDamageTypeBehavior(damageType) {
         )
     }
 
+    const effectiveType = configuredType || profan
     return {
-        healing: configuredType?.behavior?.healing ?? DEFAULT_DAMAGE_TYPE_BEHAVIOR.healing,
-        targetsErschoepfung:
-            configuredType?.behavior?.targetsErschoepfung ??
-            DEFAULT_DAMAGE_TYPE_BEHAVIOR.targetsErschoepfung,
-        bypassesArmor:
-            configuredType?.behavior?.bypassesArmor ?? DEFAULT_DAMAGE_TYPE_BEHAVIOR.bypassesArmor,
+        value: configuredType?.value || 'PROFAN',
+        label: effectiveType?.label || 'Profan',
+        exists: !!configuredType,
+        behavior: {
+            healing: effectiveType?.behavior?.healing ?? DEFAULT_DAMAGE_TYPE_BEHAVIOR.healing,
+            targetsErschoepfung:
+                effectiveType?.behavior?.targetsErschoepfung ??
+                DEFAULT_DAMAGE_TYPE_BEHAVIOR.targetsErschoepfung,
+            bypassesArmor:
+                effectiveType?.behavior?.bypassesArmor ??
+                DEFAULT_DAMAGE_TYPE_BEHAVIOR.bypassesArmor,
+            elementalSideEffect:
+                effectiveType?.behavior?.elementalSideEffect ??
+                DEFAULT_DAMAGE_TYPE_BEHAVIOR.elementalSideEffect,
+            elementalSideEffectAttribute:
+                effectiveType?.behavior?.elementalSideEffectAttribute ??
+                DEFAULT_DAMAGE_TYPE_BEHAVIOR.elementalSideEffectAttribute,
+        },
     }
+}
+
+const DOT_HEALTH_POOLS = new Map([
+    ['system.gesundheit.wunden', 'wunden'],
+    ['system.gesundheit.erschoepfung', 'erschoepfung'],
+    ['system.gesundheit.erschoepfungen', 'erschoepfung'],
+])
+
+/** Validate a DOT target against the configured damage behavior before rolling. */
+export function resolveDotDamageType(key, configuredDamageType) {
+    const pool = DOT_HEALTH_POOLS.get(key)
+    if (!pool) return { valid: false, error: `Ungültiges Schaden-über-Zeit-Ziel: ${key}` }
+
+    const damageType =
+        String(configuredDamageType || '').trim() || (pool === 'wunden' ? 'PROFAN' : '')
+    if (!damageType)
+        return { valid: false, error: 'Für Erschöpfungsschaden fehlt ein Schadenstyp.' }
+
+    const resolved = resolveDamageType(damageType, { warnIfMissing: false })
+    if (!resolved.exists)
+        return { valid: false, error: `Schadenstyp "${damageType}" ist nicht konfiguriert.` }
+    if (resolved.behavior.healing)
+        return {
+            valid: false,
+            error: `Schadenstyp "${damageType}" heilt und ist für Schaden über Zeit ungültig.`,
+        }
+    if (resolved.behavior.targetsErschoepfung !== (pool === 'erschoepfung'))
+        return {
+            valid: false,
+            error: `Schadenstyp "${damageType}" passt nicht zum Schaden-über-Zeit-Ziel ${key}.`,
+        }
+
+    return { valid: true, damageType: resolved.value, label: resolved.label }
+}
+
+export function isSupportedDotHealthKey(key) {
+    return DOT_HEALTH_POOLS.has(key)
+}
+
+/**
+ * Returns the behavior flags configured for a damage type.
+ *
+ * @param {string} damageType - The configured damage type key
+ * @returns {{healing: boolean, targetsErschoepfung: boolean, bypassesArmor: boolean, elementalSideEffect: string|null}}
+ */
+export function getDamageTypeBehavior(damageType) {
+    return resolveDamageType(damageType).behavior
 }
 /**
  * Applies the specified operator to the current value
@@ -216,13 +309,12 @@ export function processModification(
             rollValues.text_dm = rollValues.text_dm.concat(text)
             break
         case 'CHANGE_DAMAGE_TYPE':
+            const resolvedDamageType = resolveDamageType(modification.value)
             text = `${manoeverName}${
                 trefferzone ? ` (${CONFIG.ILARIS.trefferzonen[trefferzone]})` : ''
-            }: Schadenstyp zu ${CONFIG.ILARIS.schadenstypen[modification.value]}\n`
+            }: Schadenstyp zu ${resolvedDamageType.label}\n`
             rollValues.text_dm = rollValues.text_dm.concat(text)
-            // Keep the key ('STUMPF'), not the label ('Stumpf') — getDamageTypeBehavior and
-            // the damageTypes setting match on keys.
-            rollValues.damageType = modification.value
+            rollValues.damageType = resolvedDamageType.value
             break
         case 'ARMOR_BREAKING':
             text = `${manoeverName}${
@@ -328,13 +420,19 @@ export async function applyDamageToTarget(
  * @returns {{ targetActor: Actor|null, targetToken: Token|null, actorLink: boolean }}
  */
 export function resolveTargetActorForDamage(target) {
-    const targetToken = target?.tokenId ? canvas?.tokens?.get(target.tokenId) : null
-    const actorLink = target?.actorLink ?? targetToken?.document?.actorLink ?? true
+    const targetToken = target?.tokenId
+        ? target.sceneId
+            ? game.scenes?.get?.(target.sceneId)?.tokens?.get?.(target.tokenId)
+            : globalThis.canvas?.tokens?.get(target.tokenId)
+        : null
+    const actorLink =
+        target?.actorLink ?? targetToken?.document?.actorLink ?? targetToken?.actorLink ?? true
 
-    const targetActor =
-        !actorLink && targetToken?.actor
-            ? targetToken.actor
-            : game.actors.get(target?.actorId || target?._id) || targetToken?.actor
+    if (target?.tokenId && !targetToken) return { targetActor: null, targetToken, actorLink }
+
+    const targetActor = !actorLink
+        ? targetToken?.actor || null
+        : game.actors.get(target?.actorId || target?._id) || targetToken?.actor
 
     return { targetActor, targetToken, actorLink }
 }
@@ -393,8 +491,9 @@ export async function routeDamageToOwner(
     damageType = 'PROFAN',
     trueDamage = false,
     speaker,
+    { suppressElementalSideEffect = false, sourceName = '' } = {},
 ) {
-    const { targetActor, actorLink } = resolveTargetActorForDamage(target)
+    const { targetActor, targetToken, actorLink } = resolveTargetActorForDamage(target)
 
     if (!targetActor) {
         ui.notifications.error('Zielakteur wurde nicht gefunden.')
@@ -420,11 +519,19 @@ export async function routeDamageToOwner(
             actorId: target?.actorId || target?._id || targetActor.id,
             tokenId: target?.tokenId || null,
             actorLink,
+            sceneId:
+                target?.sceneId ||
+                targetToken?.document?.parent?.id ||
+                targetToken?.parent?.id ||
+                (targetToken ? globalThis.canvas?.scene?.id : null) ||
+                null,
         },
         damage,
         damageType,
         trueDamage,
         speaker,
+        suppressElementalSideEffect,
+        ...(sourceName ? { sourceName } : {}),
     }
 
     game?.socket?.emit('system.Ilaris', {
@@ -437,7 +544,10 @@ export async function routeDamageToOwner(
             window._ilarisProcessedDamageEvents = new Set()
         }
         window._ilarisProcessedDamageEvents.add(eventId)
-        await _applyDamageDirectly(targetActor, damage, damageType, trueDamage, speaker)
+        await _applyDamageDirectly(targetActor, damage, damageType, trueDamage, speaker, {
+            suppressElementalSideEffect,
+            ...(sourceName ? { sourceName } : {}),
+        })
     } else {
         ui.notifications.info(`Schadensanfrage gesendet: ${targetActor.name}`)
     }
@@ -448,12 +558,21 @@ export async function routeDamageToOwner(
  * This is called either directly if user has permission, or by GM via socket
  * Exported so it can be called by the socket handler in hooks.js
  */
-export async function _applyDamageDirectly(targetActor, damage, damageType, trueDamage, speaker) {
-    const behavior = getDamageTypeBehavior(damageType)
+export async function _applyDamageDirectly(
+    targetActor,
+    damage,
+    damageType,
+    trueDamage,
+    speaker,
+    { suppressElementalSideEffect = false, sourceName = '' } = {},
+) {
+    const sourceFlavor = sourceName ? { flavor: foundry.utils.escapeHTML(String(sourceName)) } : {}
+    const resolvedDamageType = resolveDamageType(damageType)
+    const behavior = resolvedDamageType.behavior
     const healthKey = behavior.targetsErschoepfung ? 'erschoepfung' : 'wunden'
     const statKey = `system.gesundheit.${healthKey}`
     const ignoresArmor = trueDamage || behavior.bypassesArmor
-    const damageTypeLabel = CONFIG.ILARIS.schadenstypen[damageType] ?? 'Profan'
+    const damageTypeLabel = resolvedDamageType.label
 
     // Get WS and WS* of the target
     const useLepSystem = game.settings.get(
@@ -479,14 +598,17 @@ export async function _applyDamageDirectly(targetActor, damage, damageType, true
         const healAmount = Math.max(0, damage)
 
         if (useLepSystem && !behavior.targetsErschoepfung) {
-            // Under LEP, gesundheit.wunden accumulates raw damage points (see the LEP damage
-            // branch below and hp = max_hp - wunden in actor.js), so healing removes from it.
             const currentDamage = targetActor.system.gesundheit.wunden || 0
-            const newDamage = Math.max(0, currentDamage - healAmount)
-            if (newDamage < currentDamage) {
-                await targetActor.update({ 'system.gesundheit.wunden': newDamage })
+            // LEP is maximum health minus accumulated wounds damage.
+            const remainingDamage = Math.max(0, currentDamage - healAmount)
+            if (remainingDamage < currentDamage) {
+                await targetActor.update({ 'system.gesundheit.wunden': remainingDamage })
                 await ChatMessage.create({
-                    content: `${targetActor.name} erhält ${currentDamage - newDamage} Heilung!`,
+                    content: formatHealingMessage({
+                        targetName: targetActor.name,
+                        amount: currentDamage - remainingDamage,
+                        lepMode: true,
+                    }),
                     speaker: speaker,
                     style: CONST.CHAT_MESSAGE_STYLES.OTHER,
                 })
@@ -499,9 +621,12 @@ export async function _applyDamageDirectly(targetActor, damage, damageType, true
                 const newValue = Math.max(0, currentValue - woundsToRemove)
                 await targetActor.update({ [statKey]: newValue })
                 await ChatMessage.create({
-                    content: `${targetActor.name} heilt ${woundsToRemove} Einschränkung${
-                        woundsToRemove > 1 ? 'en' : ''
-                    }! (Heilung: ${healAmount})`,
+                    content: formatHealingMessage({
+                        targetName: targetActor.name,
+                        pool: behavior.targetsErschoepfung ? 'erschoepfung' : 'wunden',
+                        amount: woundsToRemove,
+                        healingAmount: healAmount,
+                    }),
                     speaker: speaker,
                     style: CONST.CHAT_MESSAGE_STYLES.OTHER,
                 })
@@ -524,6 +649,7 @@ export async function _applyDamageDirectly(targetActor, damage, damageType, true
         : damageAmount > ws_stern
           ? Math.floor((damageAmount - 1) / ws_stern)
           : 0
+    const inflictedWounds = woundsToAdd
 
     if (useLepSystem && !behavior.targetsErschoepfung) {
         woundsToAdd = ignoresArmor ? damageAmount : damageAmount - ws_stern
@@ -540,6 +666,7 @@ export async function _applyDamageDirectly(targetActor, damage, damageType, true
                     damageTypeLabel
                 })`,
                 speaker: speaker,
+                ...sourceFlavor,
                 style: CONST.CHAT_MESSAGE_STYLES.OTHER,
             })
         }
@@ -560,6 +687,7 @@ export async function _applyDamageDirectly(targetActor, damage, damageType, true
                     woundsToAdd > 1 ? 'en' : ''
                 }! (${damageTypeLabel} Schaden: ${damage})`,
                 speaker: speaker,
+                ...sourceFlavor,
                 style: CONST.CHAT_MESSAGE_STYLES.OTHER,
             })
         } else {
@@ -567,10 +695,22 @@ export async function _applyDamageDirectly(targetActor, damage, damageType, true
             await ChatMessage.create({
                 content: `${targetActor.name} erleidet keine Einschränkungen - der Schaden (${damage}) war nicht hoch genug.`,
                 speaker: speaker,
+                ...sourceFlavor,
                 style: CONST.CHAT_MESSAGE_STYLES.OTHER,
             })
         }
     }
+
+    // Some spells specify their own side-effect check independently of damage.
+    if (healthKey === 'wunden' && inflictedWounds >= 2 && !suppressElementalSideEffect) {
+        await requestDamageElementalCheck(targetActor, {
+            effectId: behavior.elementalSideEffect,
+            behavior,
+            woundsInflicted: inflictedWounds,
+            speaker,
+        })
+    }
+    if (damageAmount > 0) await requestConcentrationDisturbance(targetActor, inflictedWounds)
 }
 
 /**

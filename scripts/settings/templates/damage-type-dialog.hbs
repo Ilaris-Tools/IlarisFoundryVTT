@@ -1,6 +1,7 @@
 <div class="form-group">
     <label for="damage-type-value">Key (Wert)</label>
     <input id="damage-type-value" name="value" value="{{value}}" required autofocus />
+    <p class="hint">Stabiler Key: nur Buchstaben, Zahlen und Unterstrich; keine Leerzeichen. Bestehende Keys können wegen gespeicherter Verweise nicht geändert werden.</p>
 </div>
 <div class="form-group">
     <label for="damage-type-label">Anzeigename</label>
@@ -20,4 +21,17 @@
         <input type="checkbox" name="bypassesArmor" {{#if behavior.bypassesArmor}}checked{{/if}} />
         Ignoriert Rüstung
     </label>
+    <label for="damage-type-elemental-side-effect">Nebeneffekt</label>
+    <input id="damage-type-elemental-side-effect" name="elementalSideEffect" value="{{sideEffectLabel}}" list="damage-type-side-effect-options" autocomplete="off" placeholder="Nebeneffekt suchen oder leer lassen" />
+    <datalist id="damage-type-side-effect-options">
+        {{#each sideEffectOptions}}<option value="{{label}}"></option>{{/each}}
+    </datalist>
+    {{#if existingUnknownId}}<p class="hint">Gespeicherter Key „{{existingUnknownId}}“ ist unbekannt. Wähle einen Vorschlag, um ihn zu reparieren.</p>{{/if}}
+    <label for="damage-type-elemental-side-effect-attribute">Prüfattribut</label>
+    <select id="damage-type-elemental-side-effect-attribute" name="elementalSideEffectAttribute">
+        <option value="">— Standard des Nebeneffekts{{#if defaultElementalAttribute}} ({{defaultElementalAttribute}}){{/if}} —</option>
+        {{#each attributeOptions}}
+        <option value="{{value}}" {{#if (ifEq value ../behavior.elementalSideEffectAttribute)}}selected{{/if}}>{{label}}</option>
+        {{/each}}
+    </select>
 </fieldset>

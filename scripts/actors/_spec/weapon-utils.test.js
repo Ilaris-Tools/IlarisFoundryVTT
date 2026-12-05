@@ -7,7 +7,36 @@ import {
     applyModifierToWeapons,
     _executeKampfstilMethodsAndApplyModifiers,
     manoverAusgleich,
+    equipWeaponInHand,
 } from '../data/actor-weapon-utils.js'
+
+describe('selecting a weapon hand', () => {
+    it('moves a one-handed weapon between hands and preserves a two-handed melee weapon held only in the free hand', async () => {
+        const melee = {
+            id: 'melee',
+            type: 'nahkampfwaffe',
+            system: { nebenwaffe: true, computed: { handsRequired: 2 } },
+        }
+        const bow = {
+            id: 'bow',
+            type: 'fernkampfwaffe',
+            system: { hauptwaffe: true, nebenwaffe: true, computed: { handsRequired: 2 } },
+        }
+        const chosen = { id: 'chosen', type: 'nahkampfwaffe', system: { nebenwaffe: true } }
+        const actor = { items: [melee, bow, chosen] }
+        foundry.documents = { modifyBatch: jest.fn().mockResolvedValue([actor.items]) }
+        await equipWeaponInHand(actor, chosen, 'hauptwaffe')
+        const [[{ updates }]] = foundry.documents.modifyBatch.mock.calls[0]
+        for (const { _id, ...changes } of updates) {
+            const item = actor.items.find((entry) => entry.id === _id)
+            for (const [path, value] of Object.entries(changes))
+                item.system[path.split('.')[1]] = value
+        }
+        expect(bow.system).toMatchObject({ hauptwaffe: false, nebenwaffe: false })
+        expect(chosen.system).toMatchObject({ hauptwaffe: true, nebenwaffe: false })
+        expect(melee.system.nebenwaffe).toBe(true)
+    })
+})
 
 describe('weapon-requirements.js', () => {
     // Mock weapon objects for testing
@@ -1191,6 +1220,15 @@ describe('weapon-requirements.js', () => {
 
             // Check that actor BE was reduced
             expect(actor.system.abgeleitete.be).toBe(2) // 5 - 3
+        })
+
+        it('applies maneuver compensation to an equipped weapon missing the stored default', () => {
+            delete hauptWaffe.system.manoverausgleich
+            manoverAusgleich(hauptWaffe, nebenWaffe, false, 1)
+            expect(hauptWaffe.system.manoverausgleich).toEqual({ value: 1, overcomplicated: true })
+            expect(nebenWaffe.system.manoverausgleich.value).toBe(1)
+            manoverAusgleich(hauptWaffe, hauptWaffe, false, 2, false)
+            expect(hauptWaffe.system.manoverausgleich).toEqual({ value: 3, overcomplicated: false })
         })
 
         it('should handle multiple method calls', () => {

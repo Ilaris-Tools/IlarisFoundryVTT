@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Stiller Wanderer, Wildnis",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Verdoppelt dein DH* (S. 34) und das Intervall, in dem körperliche Anstrengung Erschöpfung verursacht.",
+    "text": "Verdoppelt dein DH* (S. 34) und das Intervall, in dem körperliche Anstrengung Erschöpfung verursacht.\n\nAutomatisierung: Sichtbarer Marker bei dir für 2 Tage. Manuell: verdoppeltes DH* und Anstrengungsintervall; Mächtige-Wirkung: Verdreifacht/vervierfacht/verünffacht/versechsfacht dein DH* und das Intervall.",
     "maechtig": "Verdreifacht/vervierfacht/verünffacht/versechsfacht dein DH* und das Intervall.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Fir 12; Aves 16",
     "pw": 0,
-    "gruppe": 28
+    "gruppe": 28,
+    "preEffects": [
+      {
+        "baseDuration": 46080,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

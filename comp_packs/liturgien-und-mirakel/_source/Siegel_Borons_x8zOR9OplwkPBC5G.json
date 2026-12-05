@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Vergessen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel kann über ein bestimmtes Wissen oder Ereignis nicht sprechen oder es auf irgendeine andere Art mitteilen, außer es gelingt ihm eine Konterprobe (Willenskraft, 20).",
+    "text": "Dein Ziel kann über ein bestimmtes Wissen oder Ereignis nicht sprechen oder es auf irgendeine andere Art mitteilen, außer es gelingt ihm eine Konterprobe (Willenskraft, 20).\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person. Manuell: Verschwiegenheit zu gewähltem Wissen/Ereignis und Willenskraft-20-Konterprobe; Modifikationen: Umfassendes Siegel; Ende des Markers.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Umfassendes Siegel (–8, 16 KaP; das Ziel darf über einen großen Bereich seines Lebens nicht sprechen.)",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Brn 18",
     "pw": 0,
-    "gruppe": 23
+    "gruppe": 23,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

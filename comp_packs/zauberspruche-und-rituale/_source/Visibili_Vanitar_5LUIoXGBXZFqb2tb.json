@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel wird unsichtbar. Kleidung und andere Gegenstände sind nicht betroffen. Erlaubt Aufrechterhalten.",
+    "text": "Dein Ziel wird unsichtbar. Kleidung und andere Gegenstände sind nicht betroffen. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 4 Minuten. Manuell: Unsichtbarkeit des Zieles ohne Kleidung/Gegenstände und Aufrechterhalten.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 AsP",
     "erlernen": "Elf 12; Alch, Mag, Sch, Srl 16",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

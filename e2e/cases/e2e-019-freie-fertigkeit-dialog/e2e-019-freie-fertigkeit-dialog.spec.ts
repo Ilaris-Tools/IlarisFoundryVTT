@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { classifyUIRuntimeDiagnostics } from '../../shared/ui-diagnostics'
 
 import {
     ActorDefaultSnapshot,
@@ -6,6 +7,7 @@ import {
     foundryConfig,
     loginAndJoinWorld,
     openActorSheet,
+    openChatSidebar,
     restoreActorFromDefaultSnapshot,
 } from '../../shared/fixtures/foundry'
 
@@ -17,20 +19,52 @@ const ACTOR_NAME = 'HatAlles'
 
 test.describe('E2E-019 Freie Fertigkeit Würfeldialog', () => {
     let actorDefaultSnapshot: ActorDefaultSnapshot | null = null
+    let messagesBefore: string[] = []
+    let diagnostics: string[] = []
 
-    test.afterEach(async ({ page }) => {
+    test.afterEach(async ({ page }, testInfo) => {
+        await page.evaluate(async (before) => {
+            const ids = game.messages.contents
+                .filter((message: any) => !before.includes(message.id))
+                .map((message: any) => message.id)
+            if (ids.length) await foundry.documents.ChatMessage.deleteDocuments(ids)
+        }, messagesBefore)
         if (!actorDefaultSnapshot) return
         try {
             await restoreActorFromDefaultSnapshot(page, actorDefaultSnapshot)
         } finally {
             actorDefaultSnapshot = null
         }
+        const warnings = diagnostics
+            .filter((diagnostic) => diagnostic.startsWith('warning: '))
+            .map((diagnostic) => diagnostic.replace(/^warning: /, ''))
+        const classified = classifyUIRuntimeDiagnostics(warnings)
+        if (classified.accepted.length)
+            await testInfo.attach('known-v14-baseline-diagnostics', {
+                body: JSON.stringify(classified.accepted, null, 2),
+                contentType: 'application/json',
+            })
+        expect([
+            ...diagnostics.filter((diagnostic) => !diagnostic.startsWith('warning: ')),
+            ...classified.unexpected,
+        ]).toEqual([])
     })
 
     test('Freie Fertigkeit im Fertigkeiten-Tab rendern und Würfeldialog öffnen', async ({
         page,
-    }) => {
+    }, testInfo) => {
         await loginAndJoinWorld(page, foundryConfig)
+        diagnostics = []
+        page.on('console', (message) => {
+            if (['warning', 'error'].includes(message.type()))
+                diagnostics.push(`${message.type()}: ${message.text()}`)
+        })
+        page.on('pageerror', (error) =>
+            diagnostics.push(`pageerror: ${error.stack || error.message}`),
+        )
+        messagesBefore = await page.evaluate(() =>
+            game.messages.contents.map((message: any) => message.id),
+        )
 
         actorDefaultSnapshot = await captureActorDefaultSnapshot(page, ACTOR_NAME)
 
@@ -91,6 +125,27 @@ test.describe('E2E-019 Freie Fertigkeit Würfeldialog', () => {
         const fertigkeitDialog = page.locator('.application.ilaris.fertigkeit-dialog').last()
         await expect(fertigkeitDialog).toBeVisible({ timeout: 15000 })
         await expect(fertigkeitDialog).toContainText('Fertigkeitsprobe:')
+
+        await expect(fertigkeitDialog.locator('.talent-warning')).toHaveCount(0)
+        const quality = fertigkeitDialog.locator('input[id^="hohequalitaet-"]')
+        await expect(quality).toHaveAttribute('name', 'hoheQualitaet')
+        await quality.fill('1')
+        await fertigkeitDialog.locator('input[name^="xd20-"][value="0"]').check()
+        await expect(
+            fertigkeitDialog.locator('.modifier-item').filter({ hasText: 'Hohe Qualität' }),
+        ).toContainText('-4')
+        await fertigkeitDialog.screenshot({ path: testInfo.outputPath('free-skill-quality.png') })
+        await fertigkeitDialog.locator('button[data-action="previewClick"]').click()
+        await openChatSidebar(page)
+        await expect(page.locator('.chat-message').last()).toContainText('Hohe Qualität: 1')
+        const message = await page.evaluate(() => {
+            const last = game.messages.contents.at(-1)
+            return { formula: last.rolls[0].formula, flavor: last.flavor }
+        })
+        expect(message.formula).toMatch(/^1d20/)
+        expect(message.formula.match(/-\s*4/g)).toHaveLength(1)
+        expect(message.flavor.match(/Hohe Qualität: 1/g)).toHaveLength(1)
+        expect(diagnostics).toEqual([])
 
         // ── Phase 5: Dialog schließen ─────────────────────────────────────────
         await fertigkeitDialog.locator('button[data-action="close"]').click()

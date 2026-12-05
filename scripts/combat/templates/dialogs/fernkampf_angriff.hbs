@@ -60,6 +60,14 @@
             {{selectOptions kgtl_choice selected=item.system.manoever.kgtl.selected localize=true}}
         </select>
     </div>
+    <fieldset class="banishment-group">
+            <legend>Bannung beschworener Wesenheit</legend>
+            <div class="form-group">
+                <label for="banishment-{{dialogId}}">Gegen beschworene Wesenheit</label>
+                <div class="form-fields"><input type="checkbox" id="banishment-{{dialogId}}" {{checked banishmentAgainstSummoned}} /></div>
+            </div>
+            <p class="hint">Aktivieren, wenn sich der Angriff gegen eine beschworene Wesenheit richtet.</p>
+        </fieldset>
     <hr />
     {{#if useTargetSelection}}
     <div class="flexrow target-selection-container">
@@ -82,13 +90,11 @@
     {{/if}}
     {{#if maneuvers.length}}
     <div>
-        <div class="maneuver-header collapsed" data-action="toggleManeuvers">
-            <h3>Manöver:</h3>
-            <div class="toggle-display">
-                <h4>Ausklappen</h4>
+        <h3>Manöver</h3>
+            <button type="button" class="maneuver-header collapsed" data-action="toggleManeuvers" aria-expanded="false" aria-label="Manöver anzeigen oder verbergen">
+                <span>Manöver anzeigen</span>
                 <i class="fas fa-chevron-down"></i>
-            </div>
-        </div>
+            </button>
         <div class="maneuver-grid collapsed">
             {{#each maneuvers as |manoever|}}
             <div
@@ -116,6 +122,14 @@
                         Number(this.value) < Number(this.min)) || (this.dataset.hasMax === 'true' &&
                         Number(this.value) > Number(this.max)))" />
                 {{/if}}
+                {{#if (ifEq manoever.inputValue.field "SELECTOR")}}
+                <select id="{{manoever.id}}SELECTOR-{{../dialogId}}" class="combat-select-narrow">
+                    <option value="">-- Auswahl --</option>
+                    {{#each manoever.inputValue.choices}}
+                    <option value="{{this}}" {{#if (ifEq this ../manoever.inputValue.value)}}selected{{/if}}>{{this}}</option>
+                    {{/each}}
+                </select>
+                {{/if}}
                 {{#if (ifEq manoever.inputValue.field "TREFFER_ZONE")}}
                 <select
                     id="{{manoever.id}}TREFFER_ZONE-{{../dialogId}}"
@@ -138,14 +152,14 @@
             id="modifikator-{{dialogId}}"
             type="number"
             name="item.system.manoever.mod.selected"
-            value="{{item.system.manoever.mod.selected}}"
+            value="{{modifierValue}}"
             data-dtype="Number"
         />
     </div>
     <div class="flexrow">
         <label>Würfelmodus:</label>
         <select id="rollMode-{{dialogId}}">
-            {{selectOptions rollModes selected=rollmode localize=true}}
+            {{selectOptions rollModes selected=rollmode}}
         </select>
     </div>
 </div>

@@ -6,7 +6,222 @@ import {
 import {
     IlarisAutomatisierungSettingNames,
     ConfigureGameSettingsCategories,
+    IlarisGameSettingNames,
 } from '../../settings/configure-game-settings.model.js'
+
+const pendingManeuverDefenseMessages = new Set()
+const pendingManeuverDefensePairs = new Set()
+
+function activeGM() {
+    const users = Array.from(game.users?.values?.() || game.users || [])
+    return users.find((user) => user.active && user.isGM)?.id === game.user?.id
+}
+
+function rollOutcome(roll, item) {
+    const face = roll?.dice?.[0]?.results?.find((result) => result.active)?.result
+    if (!Number.isFinite(Number(face))) return null
+    const threshold = Number(item.system?.computed?.combatMechanics?.fumbleThreshold ?? 1)
+    return { crit: Number(face) === 20, fumble: Number(face) <= threshold }
+}
+
+/** Resolve owner-authored attack and defense messages into a trusted defense outcome. */
+export async function authorizeManeuverDefenseMessage(defenseMessageId) {
+    if (!activeGM() || !defenseMessageId || pendingManeuverDefenseMessages.has(defenseMessageId))
+        return null
+
+    pendingManeuverDefenseMessages.add(defenseMessageId)
+    try {
+        const defenseMessage = game.messages?.get?.(defenseMessageId)
+        const defenseEvidence = defenseMessage?.flags?.Ilaris?.defenseResolution
+        if (
+            !defenseMessage ||
+            defenseMessage.flags?.Ilaris?.defenseResolutionConsumed ||
+            !defenseEvidence?.attackMessageId ||
+            !defenseEvidence.actorUuid ||
+            !defenseEvidence.itemUuid ||
+            !Array.isArray(defenseEvidence.selectedManeuvers)
+        )
+            return null
+
+        const attackMessage = game.messages?.get?.(defenseEvidence.attackMessageId)
+        const attackEvidence = attackMessage?.flags?.Ilaris?.attackResolution
+        if (
+            !attackMessage ||
+            !attackEvidence?.actorUuid ||
+            !attackEvidence.itemUuid ||
+            !Array.isArray(attackEvidence.targetActorUuids) ||
+            !attackEvidence.targetActorUuids.includes(defenseEvidence.actorUuid) ||
+            attackMessage.flags?.Ilaris?.defenseResolutionConsumedActors?.includes(
+                defenseEvidence.actorUuid,
+            )
+        )
+            return null
+
+        const [attacker, attackerItem, defender, defenderItem] = await Promise.all([
+            fromUuid(attackEvidence.actorUuid),
+            fromUuid(attackEvidence.itemUuid),
+            fromUuid(defenseEvidence.actorUuid),
+            fromUuid(defenseEvidence.itemUuid),
+        ])
+        const attackAuthor = attackMessage.author
+        const defenseAuthor = defenseMessage.author
+        const ownerLevel = globalThis.CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3
+        if (
+            attacker?.documentName !== 'Actor' ||
+            defender?.documentName !== 'Actor' ||
+            attackerItem?.parent?.uuid !== attacker.uuid ||
+            defenderItem?.parent?.uuid !== defender.uuid ||
+            !['nahkampfwaffe', 'angriff'].includes(defenderItem.type) ||
+            !attackAuthor ||
+            !defenseAuthor ||
+            attackMessage.speaker?.actor !== attacker.id ||
+            defenseMessage.speaker?.actor !== defender.id ||
+            attacker.testUserPermission?.(attackAuthor, ownerLevel) !== true ||
+            defender.testUserPermission?.(defenseAuthor, ownerLevel) !== true
+        )
+            return null
+
+        const attackRoll = attackMessage.rolls?.[0]
+        const defenseRoll = defenseMessage.rolls?.[0]
+        const attackTotal = Number(attackRoll?.total)
+        const defenseTotal = Number(defenseRoll?.total)
+        const attack = rollOutcome(attackRoll, attackerItem)
+        const defense = rollOutcome(defenseRoll, defenderItem)
+        if (!Number.isFinite(attackTotal) || !Number.isFinite(defenseTotal) || !attack || !defense)
+            return null
+
+        const defenderWins =
+            (attack.crit && defense.crit) || (attack.fumble && defense.fumble)
+                ? defenseTotal >= attackTotal
+                : attack.crit
+                  ? false
+                  : defense.crit
+                    ? true
+                    : attack.fumble
+                      ? true
+                      : defense.fumble
+                        ? false
+                        : defenseTotal >= attackTotal
+        if (!defenderWins) return null
+
+        let selectedPacks
+        try {
+            selectedPacks = JSON.parse(
+                game.settings.get(
+                    ConfigureGameSettingsCategories.Ilaris,
+                    IlarisGameSettingNames.manoeverPacks,
+                ) || '[]',
+            )
+        } catch {
+            return null
+        }
+
+        const maneuvers = []
+        for (const [index, selection] of defenseEvidence.selectedManeuvers.entries()) {
+            if (!selection?.uuid) continue
+            const maneuver = await fromUuid(selection.uuid)
+            if (
+                maneuver?.type !== 'manoever' ||
+                maneuver.system?.gruppe != 13 ||
+                !selectedPacks.includes(maneuver.pack) ||
+                maneuver._manoeverRequirementsFulfilled?.(defender, defenderItem) !== true
+            )
+                continue
+
+            const input = maneuver.system?.input || {}
+            const submitted = selection.inputValue || {}
+            let inputValue = submitted.value
+            if (submitted.field !== input.field) continue
+            if (input.field === 'NUMBER') {
+                inputValue = Number(inputValue)
+                if (
+                    !Number.isFinite(inputValue) ||
+                    inputValue < Number(input.min ?? -Infinity) ||
+                    inputValue > Number(input.max ?? Infinity)
+                )
+                    continue
+            } else if (input.field === 'CHECKBOX') {
+                if (inputValue !== true) continue
+            } else if (input.field === 'SELECTOR') {
+                const choices = Array.isArray(input.choices) ? input.choices : []
+                if (!choices.some((choice) => (choice.value ?? choice.id ?? choice) === inputValue))
+                    continue
+            }
+
+            const preEffects = (
+                Array.isArray(maneuver.system?.preEffects)
+                    ? maneuver.system.preEffects
+                    : Object.values(maneuver.system?.preEffects || {})
+            ).filter((effect) => effect.activation === 'onSuccessfulDefense')
+            if (preEffects.length)
+                maneuvers.push({
+                    maneuver,
+                    input: { field: input.field, value: inputValue },
+                    preEffects,
+                    applicationId: `${defenseMessage.id}:${index}`,
+                })
+        }
+
+        if (!maneuvers.length) return null
+        const consumedActors = attackMessage.flags?.Ilaris?.defenseResolutionConsumedActors || []
+        await attackMessage.setFlag('Ilaris', 'defenseResolutionConsumedActors', [
+            ...consumedActors,
+            defender.uuid,
+        ])
+        await defenseMessage.update({ 'flags.Ilaris.defenseResolutionConsumed': true })
+        return { attackMessage, defenseMessage, attacker, defender, defenseTotal, maneuvers }
+    } finally {
+        pendingManeuverDefenseMessages.delete(defenseMessageId)
+    }
+}
+
+/** Apply effects authorized from the stored attack and defense rolls. */
+export async function handleManeuverDefenseEffectRequest(data) {
+    const defenseId = data?.defenseMessageId
+    const resolution = game.messages?.get?.(defenseId)?.flags?.Ilaris?.defenseResolution
+    if (!defenseId || !resolution?.attackMessageId || !resolution.actorUuid) return
+    const pairKey = `${resolution.attackMessageId}:${resolution.actorUuid}`
+    if (pendingManeuverDefensePairs.has(pairKey)) return
+    pendingManeuverDefensePairs.add(pairKey)
+    try {
+        const evidence = await authorizeManeuverDefenseMessage(defenseId)
+        if (!evidence) return
+        const { applyPreEffects, toArray } =
+            await import('../../effects/pre-effects/pre-effects-processor.js')
+        for (const { maneuver, input, preEffects, applicationId } of evidence.maneuvers) {
+            const selectedManeuver = {
+                id: maneuver.id,
+                uuid: maneuver.uuid,
+                name: maneuver.name,
+                system: { preEffects: toArray(preEffects) },
+                inputValue: input,
+                applicationId,
+            }
+            await applyPreEffects(
+                { success: true, roll: { total: evidence.defenseTotal } },
+                {
+                    item: selectedManeuver,
+                    actor: evidence.defender,
+                    speaker: ChatMessage.getSpeaker({ actor: evidence.defender }),
+                    selectedActors: [{ actorId: evidence.attacker.id }],
+                },
+                {
+                    selector: input.field === 'SELECTOR' ? input.value : '',
+                    inputValue: input.value,
+                },
+                {
+                    sourceItem: selectedManeuver,
+                    sourceActor: evidence.defender,
+                    sourceType: 'maneuver',
+                    preEffects,
+                    applicationId,
+                },
+            )
+        }
+    } finally {
+        pendingManeuverDefensePairs.delete(pairKey)
+    }
+}
 
 /**
  * Hook handler for `Ilaris.postAngriff`.
@@ -19,7 +234,7 @@ import {
  * @param {object} rollResult - The evaluated attack roll result.
  * @param {CombatDialog} dialog  - The dialog that fired the hook.
  */
-async function handlePostAngriff(rollResult, dialog) {
+export async function dispatchAttackDefensePrompts(rollResult, dialog) {
     const useTargetSelection = game.settings.get(
         ConfigureGameSettingsCategories.Ilaris,
         IlarisAutomatisierungSettingNames.useTargetSelection,
@@ -37,6 +252,11 @@ async function handlePostAngriff(rollResult, dialog) {
     for (const target of dialog.selectedActors) {
         const { targetActor } = resolveTargetActorForDamage(target)
         if (!targetActor) continue
+
+        const targetRollResult = dialog.createBallisticTargetRoll
+            ? dialog.createBallisticTargetRoll(rollResult, target)
+            : rollResult
+        if (!targetRollResult) continue
 
         let weapons = []
 
@@ -79,8 +299,10 @@ async function handlePostAngriff(rollResult, dialog) {
                     target.distance
                 }" data-attacker-id="${
                     dialog.actor.id
-                }" data-attack-type="${attackType}" data-roll-result='${encodeURIComponent(
-                    JSON.stringify(rollResult, (key, value) =>
+                }" data-attack-type="${attackType}" data-attack-message-id="${
+                    dialog.lastAttackMessageId || ''
+                }" data-roll-result='${encodeURIComponent(
+                    JSON.stringify(targetRollResult, (key, value) =>
                         typeof value === 'function' ? undefined : value,
                     ),
                 )}'>
@@ -98,13 +320,26 @@ async function handlePostAngriff(rollResult, dialog) {
                     target.distance
                 }" data-attacker-id="${
                     dialog.actor.id
-                }" data-attack-type="${attackType}" data-roll-result='${encodeURIComponent(
-                    JSON.stringify(rollResult, (key, value) =>
+                }" data-attack-type="${attackType}" data-attack-message-id="${
+                    dialog.lastAttackMessageId || ''
+                }" data-roll-result='${encodeURIComponent(
+                    JSON.stringify(targetRollResult, (key, value) =>
                         typeof value === 'function' ? undefined : value,
                     ),
                 )}'>
                     <i class="fas fa-running"></i>
                     Verteidigen mit Akrobatik
+                </button>`
+        }
+
+        if (attackType === 'ranged') {
+            buttonsHtml += `
+                <button class="defend-button" data-actor-id="${targetActor.id}"
+                    data-weapon-id="no-defense" data-distance="${target.distance}"
+                    data-attacker-id="${dialog.actor.id}" data-attack-type="${attackType}"
+                    data-attack-message-id="${dialog.lastAttackMessageId || ''}"
+                    data-roll-result='${encodeURIComponent(JSON.stringify(targetRollResult))}'>
+                    Nicht verteidigen
                 </button>`
         }
 
@@ -250,6 +485,6 @@ export function registerCombatDialogHandlers() {
     if (window._ilarisCombatDialogHandlersRegistered) return
     window._ilarisCombatDialogHandlersRegistered = true
 
-    Hooks.on('Ilaris.postAngriff', handlePostAngriff)
+    Hooks.on('Ilaris.postAngriff', dispatchAttackDefensePrompts)
     Hooks.on('Ilaris.postSchaden', handlePostSchaden)
 }

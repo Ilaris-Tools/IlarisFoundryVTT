@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Eis, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du harmonierst mit dem Element Eis. Du bist immun gegen Kälte und Eisschaden.",
+    "text": "Du harmonierst mit dem Element Eis. Du bist immun gegen Kälte und Eisschaden.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Kälte und Eisschaden; Modifikationen: Reise ins Eis, Begleiter, Leib aus Eis.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Reise ins Eis (–4; du kannst dich mit 1 Schritt pro Initiativephase in Eis und Schnee bewegen, als würdest du darin tauchen. Im Eis brauchst du nicht zu atmen.)\nBegleiter (–4; der Zauber betrifft auch eine weitere Person, mit der du permanent Hautkontakt halten musst.)\nLeib aus Eis (–8; Deine Kreaturenklasse wird zu \"Elementar\" mit allen entsprechenden Eigenschaften (S. 99). Du kannst während der Wirkungsdauer keine Zauber wirken.)",
@@ -16,7 +16,18 @@
     "kosten": "16 AsP",
     "erlernen": "Ach, Elf 18; Dru 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

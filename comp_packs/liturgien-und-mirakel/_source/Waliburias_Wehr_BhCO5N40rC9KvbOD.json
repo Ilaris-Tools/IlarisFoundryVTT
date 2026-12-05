@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Guter Kampf, Heiliges Feuer",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Bei jeder deiner Bewegungen stieben Funken und Rauch steigt auf. Für feindlich gesinnte Humanoide, Tiere, Feenwesen oder Mythenwesen giltst du als Schreckgestalt Stufe 2 (S. 38).",
+    "text": "Bei jeder deiner Bewegungen stieben Funken und Rauch steigt auf. Für feindlich gesinnte Humanoide, Tiere, Feenwesen oder Mythenwesen giltst du als Schreckgestalt Stufe 2 (S. 38).\n\nAutomatisierung: Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: Schreckgestalt II gegenüber feindlichen Humanoiden, Tieren, Feenwesen und Mythenwesen.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,16 @@
     "kosten": "8 KaP",
     "erlernen": "Ang 14; Ing 16; Kor 18",
     "pw": 0,
-    "gruppe": 33
+    "gruppe": 33,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": { "enabled": true },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

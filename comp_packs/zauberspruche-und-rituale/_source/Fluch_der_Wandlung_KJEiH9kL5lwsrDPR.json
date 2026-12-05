@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Verwandlung, Geister des Zorns",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Ziel verwandelt sich im Laufe einer Woche in ein Tier, typischerweise in eine Schlange (bei manchen Völkern sind auch andere Tiere verbreitet). Mit Abschluss der Verwandlung verliert es die Erinnerung an sein früheres Leben. In der letzten Woche der Wirkungsdauer verwandelt sich das Ziel in seine ursprüngliche Gestalt zurück und gewinnt dabei auch sein Gedächtnis wieder.",
+    "text": "Das Ziel verwandelt sich im Laufe einer Woche in ein Tier, typischerweise in eine Schlange (bei manchen Völkern sind auch andere Tiere verbreitet). Mit Abschluss der Verwandlung verliert es die Erinnerung an sein früheres Leben. In der letzten Woche der Wirkungsdauer verwandelt sich das Ziel in seine ursprüngliche Gestalt zurück und gewinnt dabei auch sein Gedächtnis wieder.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Gestaltwechsel über eine Woche, Gedächtnisverlust, Rückverwandlung und Permanenz bleiben manuell; ein Monat ist als 30 Tage hinterlegt.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "Permanenz (–4, Wirkungsdauer bis die Bindung gelöst wird, 16 AsP, davon 2 gAsP)",
     "vorbereitung": "1 Stunde",
     "ziel": "Einzelperson",
@@ -16,7 +19,19 @@
     "kosten": "16 AsP",
     "erlernen": "Smn 16",
     "pw": 0,
-    "gruppe": 6
+    "gruppe": 6,
+    "preEffects": [
+      {
+        "baseDuration": 691200,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

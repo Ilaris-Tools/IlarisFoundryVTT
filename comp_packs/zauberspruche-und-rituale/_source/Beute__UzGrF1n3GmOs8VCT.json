@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Eigenschaften, Hexenflüche",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Tiere reagieren aggressiv auf dein Opfer. Proben zum Umgang mit Nutztieren sind um –4 erschwert und Raubtiere greifen stets das Opfer an, wobei sie +1 TP anrichten.",
+    "text": "Tiere reagieren aggressiv auf dein Opfer. Proben zum Umgang mit Nutztieren sind um –4 erschwert und Raubtiere greifen stets das Opfer an, wobei sie +1 TP anrichten.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: aggressives Tierverhalten, −4 beim Umgang mit Nutztieren und +1 TP von Raubtieren; Mächtige-Wirkung: Der Malus steigt um –2, die TP um +1.",
     "maechtig": "Der Malus steigt um –2, die TP um +1.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "4 Aktionen",
     "ziel": "Einzelperson",
@@ -16,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 16",
     "pw": 0,
-    "gruppe": 9
+    "gruppe": 9,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

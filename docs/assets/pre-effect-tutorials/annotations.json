@@ -1,0 +1,268 @@
+{
+  "images": [
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/damage-02-add.png",
+      "output": "docs/assets/pre-effect-tutorials/damage-add.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "Schaden / Wirkung hinzufügen.",
+          "box": {
+            "x": 9,
+            "y": 38,
+            "width": 122,
+            "height": 27
+          },
+          "badge": {
+            "x": 148,
+            "y": 19
+          },
+          "arrow": {
+            "x": 126,
+            "y": 38
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/damage-03-trigger.png",
+      "output": "docs/assets/pre-effect-tutorials/damage-trigger.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "Sofortwirkung aktivieren.",
+          "box": {
+            "x": 10,
+            "y": 66,
+            "width": 416,
+            "height": 33
+          },
+          "badge": {
+            "x": 455,
+            "y": 48
+          },
+          "arrow": {
+            "x": 423,
+            "y": 69
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/damage-04-effect.png",
+      "output": "docs/assets/pre-effect-tutorials/damage-effect.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "Wert und Schadenstyp einstellen.",
+          "box": {
+            "x": 185,
+            "y": 39,
+            "width": 253,
+            "height": 77
+          },
+          "badge": {
+            "x": 156,
+            "y": 37
+          },
+          "arrow": {
+            "x": 185,
+            "y": 48
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/damage-06-result.png",
+      "output": "docs/assets/pre-effect-tutorials/damage-result.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "Die Chatnachricht zeigt das Schadensergebnis.",
+          "box": {
+            "x": 5,
+            "y": 38,
+            "width": 279,
+            "height": 58
+          },
+          "badge": {
+            "x": 207,
+            "y": 19
+          },
+          "arrow": {
+            "x": 222,
+            "y": 38
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/resistance-02-check.png",
+      "output": "docs/assets/pre-effect-tutorials/resistance-02-check.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "KO und festen Widerstandswert 12 einstellen.",
+          "box": {
+            "x": 205,
+            "y": 102,
+            "width": 270,
+            "height": 146
+          },
+          "badge": {
+            "x": 177,
+            "y": 112
+          },
+          "arrow": {
+            "x": 207,
+            "y": 118
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/resistance-03-failure.png",
+      "output": "docs/assets/pre-effect-tutorials/resistance-03-failure.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "Hinweis bei misslungener Widerstandsprobe konfigurieren.",
+          "box": {
+            "x": 10,
+            "y": 24,
+            "width": 437,
+            "height": 184
+          },
+          "badge": {
+            "x": 372,
+            "y": 17
+          },
+          "arrow": {
+            "x": 372,
+            "y": 27
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/resistance-03-success.png",
+      "output": "docs/assets/pre-effect-tutorials/resistance-03-success.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "Hinweis bei gelungener Widerstandsprobe konfigurieren.",
+          "box": {
+            "x": 10,
+            "y": 24,
+            "width": 437,
+            "height": 184
+          },
+          "badge": {
+            "x": 372,
+            "y": 17
+          },
+          "arrow": {
+            "x": 372,
+            "y": 27
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/tutorial-buff-duration.png",
+      "output": "docs/assets/pre-effect-tutorials/tutorial-buff-duration.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "Dauer auf drei Initiativephasen setzen.",
+          "box": {
+            "x": 199,
+            "y": 29,
+            "width": 271,
+            "height": 33
+          },
+          "badge": {
+            "x": 173,
+            "y": 25
+          },
+          "arrow": {
+            "x": 199,
+            "y": 36
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/tutorial-buff-modifier.png",
+      "output": "docs/assets/pre-effect-tutorials/tutorial-buff-modifier.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "Phase Probe, Ziel MU und Wert 2 wählen.",
+          "box": {
+            "x": 191,
+            "y": 53,
+            "width": 257,
+            "height": 153
+          },
+          "badge": {
+            "x": 166,
+            "y": 65
+          },
+          "arrow": {
+            "x": 191,
+            "y": 72
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/tutorial-buff-result.png",
+      "output": "docs/assets/pre-effect-tutorials/tutorial-buff-result.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "Der aktive Effekt zeigt vier Runden.",
+          "box": {
+            "x": 278,
+            "y": 3,
+            "width": 97,
+            "height": 38
+          },
+          "badge": {
+            "x": 392,
+            "y": 20
+          },
+          "arrow": {
+            "x": 374,
+            "y": 20
+          }
+        }
+      ]
+    },
+    {
+      "input": "docs/assets/pre-effect-tutorials/raw/tutorial-buff-mu-probe.png",
+      "output": "docs/assets/pre-effect-tutorials/tutorial-buff-mu-probe.png",
+      "callouts": [
+        {
+          "number": 1,
+          "text": "Der MU-Probendialog zeigt den Bonus und seine Quelle.",
+          "box": {
+            "x": 559,
+            "y": 171,
+            "width": 296,
+            "height": 31
+          },
+          "badge": {
+            "x": 531,
+            "y": 184
+          },
+          "arrow": {
+            "x": 559,
+            "y": 184
+          }
+        }
+      ]
+    }
+  ]
+}

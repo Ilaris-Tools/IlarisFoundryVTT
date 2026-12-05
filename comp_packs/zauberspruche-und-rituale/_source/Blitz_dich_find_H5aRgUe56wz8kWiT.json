@@ -8,6 +8,9 @@
     "text": "Dein Ziel ist geblendet und erleidet eine Erschwernis von –2 auf Proben.",
     "maechtig": "Erhöht den Malus um –1.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "0 Aktionen",
     "ziel": "Einzelwesen",
@@ -16,7 +19,35 @@
     "kosten": "4 AsP",
     "erlernen": "Elf 8; Mag 12; Dru, Hex 14; Ach, Geo, Sch, Srl 16",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 4,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "roll",
+            "target": "probe",
+            "value": "-2",
+            "comparisonValue": "",
+            "selector": {},
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "-1",
+            "diminishedValue": "",
+            "diminishedMaechtigBonus": ""
+          }
+        ],
+        "avoidTest": {
+          "enabled": false,
+          "fertigkeit": "",
+          "talent": "",
+          "attribut": "",
+          "diminishedOnly": false,
+          "resistDifficulty": 12
+        }
+      }
+    ]
   },
   "effects": [],
   "folder": null,

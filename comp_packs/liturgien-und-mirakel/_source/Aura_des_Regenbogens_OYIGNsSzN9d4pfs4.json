@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Friede",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Licht des Regenbogens erleuchtet deine Umgebung im Radius von 8 Schritt. Das Gebiet gilt als geweihter Boden. Zusätzlich erleiden alle Chimären innerhalb der Zone einen Furcht-Effekt Stufe 2.",
+    "text": "Das Licht des Regenbogens erleuchtet deine Umgebung im Radius von 8 Schritt. Das Gebiet gilt als geweihter Boden. Zusätzlich erleiden alle Chimären innerhalb der Zone einen Furcht-Effekt Stufe 2.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Licht im 8-Schritt-Radius, geweihter Boden und Furcht Stufe 2 für Chimären; Mächtige-Wirkung: Mit zwei Stufen gilt der Boden als heilig.",
     "maechtig": "Mit zwei Stufen gilt der Boden als heilig.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "16 KaP",
     "erlernen": "Tsa 18",
     "pw": 0,
-    "gruppe": 50
+    "gruppe": 50,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

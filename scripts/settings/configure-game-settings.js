@@ -1,4 +1,6 @@
 import { IlarisSettingsDialog } from './ilaris-settings.dialog.js'
+import { serializeDefaultDamageTypes } from './damage-types.js'
+import { serializeDefaultSideEffectDefinitions } from './side-effect-definitions.js'
 
 import {
     IlarisGameSettingNames,
@@ -32,6 +34,7 @@ export const registerIlarisGameSettings = () => {
             config: false,
             type: new foundry.data.fields.BooleanField(),
             scope: 'world',
+            default: false,
         },
         {
             settingsName: IlarisGameSettingNames.expandWeaponDamageMultipliers,
@@ -50,6 +53,7 @@ export const registerIlarisGameSettings = () => {
             config: false,
             type: new foundry.data.fields.BooleanField(),
             scope: 'world',
+            default: false,
         },
         {
             // Register restrict energy cost setting
@@ -124,10 +128,29 @@ export const registerIlarisGameSettings = () => {
             default: '',
         },
         {
+            // Register pre-effect beta chat announcement state (world-scoped and hidden)
+            settingsName: IlarisGameSettingNames.lastAnnouncedPreEffectBeta,
+            name: 'Zuletzt angekündigte Pre-Effect-Beta-Einführung',
+            hint: 'Interne Einstellung zur Verfolgung der einmaligen Pre-Effect-Beta-Ankündigung im Chat.',
+            config: false,
+            type: String,
+            scope: 'world',
+            default: '',
+        },
+        {
             // Register default ranged dodge talent setting
             settingsName: IlarisGameSettingNames.defaultRangedDodgeTalent,
             name: 'Alternativ Fernkampf-Ausweichen Talent',
             hint: 'Das Alternativ-Talent, das zum Ausweichen von Fernkampfangriffen verwendet wird. Per Default wird Akrobatik verwendet.',
+            config: false,
+            type: String,
+            scope: 'world',
+            default: '',
+        },
+        {
+            settingsName: IlarisGameSettingNames.defaultConcentrationCheck,
+            name: 'Konzentrationsprobe',
+            hint: 'Standard ist Selbstbeherrschung (Willenskraft). Wenn die gewählte Probe nicht verfügbar ist, fragt das System die Spielleitung nach dem Probenwert.',
             config: false,
             type: String,
             scope: 'world',
@@ -152,8 +175,25 @@ export const registerIlarisGameSettings = () => {
             config: false,
             type: String,
             scope: 'world',
-            default:
-                '[{"value":"PROFAN","label":"Profan (Wunden)","behavior":{"healing":false,"targetsErschoepfung":false,"bypassesArmor":false}},{"value":"STUMPF","label":"Stumpf (Erschöpfung)","behavior":{"healing":false,"targetsErschoepfung":true,"bypassesArmor":false}},{"value":"MAGISCH","label":"Magisch","behavior":{"healing":false,"targetsErschoepfung":false,"bypassesArmor":false}},{"value":"GEWEIHT","label":"Geweiht","behavior":{"healing":false,"targetsErschoepfung":false,"bypassesArmor":false}},{"value":"DAEMONISCH","label":"Dämonisch","behavior":{"healing":false,"targetsErschoepfung":false,"bypassesArmor":false}},{"value":"FEUER","label":"Feuer","behavior":{"healing":false,"targetsErschoepfung":false,"bypassesArmor":false}},{"value":"EIS","label":"Eis","behavior":{"healing":false,"targetsErschoepfung":false,"bypassesArmor":false}},{"value":"ERZ","label":"Erz","behavior":{"healing":false,"targetsErschoepfung":false,"bypassesArmor":false}},{"value":"HUMUS","label":"Humus","behavior":{"healing":false,"targetsErschoepfung":false,"bypassesArmor":false}},{"value":"LUFT","label":"Luft","behavior":{"healing":false,"targetsErschoepfung":false,"bypassesArmor":false}},{"value":"WASSER","label":"Wasser","behavior":{"healing":false,"targetsErschoepfung":false,"bypassesArmor":false}},{"value":"HEALING_WOUND","label":"Heilung (Wunden)","behavior":{"healing":true,"targetsErschoepfung":false,"bypassesArmor":false}},{"value":"HEALING_EXHAUSTION","label":"Heilung (Erschöpfung)","behavior":{"healing":true,"targetsErschoepfung":true,"bypassesArmor":false}},{"value":"TRUE_DAMAGE","label":"SP-Schaden","behavior":{"healing":false,"targetsErschoepfung":false,"bypassesArmor":true}}]',
+            default: serializeDefaultDamageTypes(),
+        },
+        {
+            settingsName: IlarisGameSettingNames.sideEffectDefinitions,
+            name: 'Nebeneffekte',
+            hint: 'Konfiguriert Anzeigenamen, Prüfattribut und eine der vorhandenen Wirkungen für Nebeneffekte.',
+            config: false,
+            type: String,
+            scope: 'world',
+            default: serializeDefaultSideEffectDefinitions(),
+        },
+        {
+            settingsName: IlarisGameSettingNames.supernaturalEffectStacking,
+            name: 'Übernatürliche Effekte stapeln',
+            hint: 'Diese Welteinstellung steuert alle übernatürlichen Ilaris-Modifikatoren. Ilaris wählt je Kontext den stärksten positiven und negativen Modifikator getrennt; Foundry addiert sie. Profane Effekte und Vorteile addieren sich immer.',
+            config: false,
+            type: String,
+            scope: 'world',
+            default: 'ilaris',
         },
     ].forEach((setting) => {
         game.settings.register(ConfigureGameSettingsCategories.Ilaris, setting.settingsName, {
@@ -233,6 +273,29 @@ export const registerIlarisGameSettings = () => {
             onChange: (value) => {
                 Hooks.callAll('ilarisWaffenPacksChanged', JSON.parse(value))
             },
+        },
+        {
+            settingsName: IlarisGameSettingNames.gegenstandPacks,
+            name: 'Gegenstände Kompendien',
+            hint: 'Hier kannst du die Kompendien auswählen, die Gegenstände enthalten.',
+            scope: 'world',
+            config: false,
+            type: String,
+            default: '["Ilaris.gegenstande"]',
+            requiresReload: true,
+            onChange: (value) => {
+                Hooks.callAll('ilarisGegenstandPacksChanged', JSON.parse(value))
+            },
+        },
+        {
+            settingsName: IlarisGameSettingNames.kreaturenPacks,
+            name: 'Kreaturen Kompendien',
+            hint: 'Hier kannst du die Kompendien auswählen, die beschwörbare Kreaturen enthalten.',
+            scope: 'world',
+            config: false,
+            type: String,
+            default: '["Ilaris.kreaturen"]',
+            requiresReload: true,
         },
         {
             // Register talente packs setting

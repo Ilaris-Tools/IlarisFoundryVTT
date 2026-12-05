@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Wind und Wogen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Ziel kann im Wasser atmen und sieht durch Wasser wie durch Luft. Erlaubt Aufrechterhalten.",
+    "text": "Das Ziel kann im Wasser atmen und sieht durch Wasser wie durch Luft. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Atmen und Sehen im Wasser sowie die Zonen-Modifikation Gruß des Versunkenen bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Gruß des Versunkenen (–8, Zone, 16 KaP; der Zauber betrifft alle im Radius von 4 Schritt.)",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Eff 12; Swa 16",
     "pw": 0,
-    "gruppe": 26
+    "gruppe": 26,
+    "preEffects": [
+      {
+        "baseDuration": 1920,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

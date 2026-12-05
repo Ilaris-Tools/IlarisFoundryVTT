@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Feuer, Stabzauber, Verwandlung, Umwelt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Stab verwandelt sich in eine feurige Klinge. Die Kampfwerte entsprechen einem gewöhnlichen Schwert, aber es verursacht Feuerschaden und Nachbrennen (S. 98). Der Zauber endet vorzeitig, wenn du den Stab nicht mehr berührst.",
+    "text": "Dein Stab verwandelt sich in eine feurige Klinge. Die Kampfwerte entsprechen einem gewöhnlichen Schwert, aber es verursacht Feuerschaden und Nachbrennen (S. 98). Der Zauber endet vorzeitig, wenn du den Stab nicht mehr berührst.\n\nAutomatisierung: Das Flammenschwert mit skaliertem Waffenschaden wird erschaffen. Manuell: Vorzeitiges Ende beim Loslassen des Stabs und Schwebendes Schwert mit Fernsteuerung, Angriffswert und Konzentration.",
     "maechtig": "Erhöht die TP um +2.",
     "schwierigkeit": "12",
     "modifikationen": "Schwebendes Schwert (16 Schritt, 16 AsP; du kannst das Schwert mit 4 Schritt pro Initiativephase fernsteuern. Der Angriffswert entspricht dem PW der benutzten Fertigkeit. Das Schwert kann nur Aktionen Konflikt und nur Basismanöver ausführen. Du musst das Schwert nicht berühren, aber der Zauber benötigt Konzentration.)",
@@ -16,7 +16,27 @@
     "kosten": "8 AsP",
     "erlernen": "Mag 16",
     "pw": 0,
-    "gruppe": 15
+    "gruppe": 15,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "changes": [],
+        "ilarisModifiers": [],
+        "summonItem": {
+          "sourceKind": "waffe",
+          "sourceUuid": "Compendium.Ilaris.waffen.Item.KKOHovBsVU9bphLS",
+          "overrides": [
+            {
+              "path": "system.tp",
+              "value": "2W6+2",
+              "amplifiedByMaechtigeMagie": true,
+              "maechtigBonus": "+2"
+            }
+          ]
+        }
+      }
+    ]
   },
   "effects": [],
   "folder": null,

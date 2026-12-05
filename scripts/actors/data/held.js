@@ -46,6 +46,8 @@ export class HeldActor extends IlarisActor {
         this.system.abgeleitete.ws_kopf = ws_stern
 
         this._calculateAbgeleitete(this)
+        this._applyIlarisPreparedGsMultiplier()
+        this._applyIlarisPreparedDhMultiplier()
         this._calculateWounds(this.system)
         this._calculateFear(this.system)
         this._calculateModifikatoren(this.system)
@@ -121,6 +123,22 @@ export class HeldActor extends IlarisActor {
                 this.system.abgeleitete.ws_bauch += ruestung.system.rs_bauch
                 this.system.abgeleitete.ws_brust += ruestung.system.rs_brust
                 this.system.abgeleitete.ws_kopf += ruestung.system.rs_kopf
+            }
+        }
+        const armorProtection = Number(
+            this._ilarisPrepareModifierLedger?.armorProtection?.value || 0,
+        )
+        if (armorProtection !== 0) {
+            for (const threshold of [
+                'ws_stern',
+                'ws_beine',
+                'ws_larm',
+                'ws_rarm',
+                'ws_bauch',
+                'ws_brust',
+                'ws_kopf',
+            ]) {
+                this.system.abgeleitete[threshold] += armorProtection
             }
         }
         // be = hardcoded.behinderung(be, this)

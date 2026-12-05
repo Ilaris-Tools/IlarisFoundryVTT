@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Hexenflüche, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Eklige Warzen entstellen das Gesicht deines Ziels. Die Vorteile Eindrucksvoll I und II werden aufgehoben und alle Proben auf Autorität, Beeinflussung  und Gebräuche sind um –2 erschwert.",
+    "text": "Eklige Warzen entstellen das Gesicht deines Ziels. Die Vorteile Eindrucksvoll I und II werden aufgehoben und alle Proben auf Autorität, Beeinflussung  und Gebräuche sind um –2 erschwert.\n\nAutomatisierung: −2 auf Autorität, Beeinflussung und Gebräuche mit −1 je Mächtige-Stufe; sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: Aufhebung der Vorteile Eindrucksvoll I und II.",
     "maechtig": "Der Malus steigt um –1.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "4 Aktionen",
     "ziel": "Einzelperson",
@@ -16,7 +19,49 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 8",
     "pw": 0,
-    "gruppe": 9
+    "gruppe": 9,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": [
+          {
+            "phase": "roll",
+            "target": "probe",
+            "value": "-2",
+            "selector": {
+              "fertigkeit": "Autorität"
+            },
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "-1"
+          },
+          {
+            "phase": "roll",
+            "target": "probe",
+            "value": "-2",
+            "selector": {
+              "fertigkeit": "Beeinflussung"
+            },
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "-1"
+          },
+          {
+            "phase": "roll",
+            "target": "probe",
+            "value": "-2",
+            "selector": {
+              "fertigkeit": "Gebräuche"
+            },
+            "amplifiedByMaechtigeMagie": true,
+            "maechtigBonus": "-1"
+          }
+        ]
+      }
+    ]
   },
   "effects": [],
   "folder": null,

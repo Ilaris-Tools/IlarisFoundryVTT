@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Luft, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du harmonierst mit dem Element Luft. Du bist immun gegen Luftschaden, wiegst nur noch die Hälfte und Winde beeinflussen dich nicht.",
+    "text": "Du harmonierst mit dem Element Luft. Du bist immun gegen Luftschaden, wiegst nur noch die Hälfte und Winde beeinflussen dich nicht.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Immunität gegen Luftschaden, halbiertes Gewicht und Windunempfindlichkeit; Modifikationen: Reise im Wind, Begleiter, Leib aus Luft.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Reise im Wind (–4; du kannst dich mit GS Schritt pro Initiativephase durch die Luft bewegen, als würdest du darin tauchen.)\nBegleiter (–4; der Zauber betrifft auch eine weitere Person, mit der du permanent Hautkontakt halten musst.)\nLeib aus Luft (–8; Deine Kreaturenklasse wird zu \"Elementar\" mit allen entsprechenden Eigenschaften (S. 99). Du kannst während der Wirkungsdauer keine Zauber wirken.)",
@@ -16,7 +16,18 @@
     "kosten": "16 AsP",
     "erlernen": "Elf 16; Hex 18; Ach, Dru, Geo, Mag 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

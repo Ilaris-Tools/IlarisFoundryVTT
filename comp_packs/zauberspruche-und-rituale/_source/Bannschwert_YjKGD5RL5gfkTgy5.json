@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Antimagie, Dämonisch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du legst bannende Zauber auf eine Waffe mit Reichweite 0. Die Waffe gilt als magisch und erleichtert die Bannung von beschworenen Wesenheiten um +2. Gilt als Objektritual.",
+    "text": "Du legst bannende Zauber auf eine Waffe mit Reichweite 0. Die Waffe gilt als magisch und erleichtert die Bannung von beschworenen Wesenheiten um +2. Gilt als Objektritual.\n\nAutomatisierung: Eine ausgewählte eigene Waffe erhält die Schadensart magisch und +2 auf Bannungsangriffe gegen beschworene Wesenheiten; die Reichweite aus Mächtiger Magie wird bei der Auswahl berücksichtigt. Fremde Waffen und Voraussetzungen des Objektrituals werden manuell geprüft.",
     "maechtig": "Für 2/4 Stufen kannst du eine Waffe mit Reichweite 1/2 verzaubern.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,51 @@
     "kosten": "16 AsP, davon 4 gAsP",
     "erlernen": "Bor, Mag 18; Ach, Alch, Dru, Geo, Elf 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "itemTarget": {
+          "enabled": true,
+          "boundResourceCost": { "enabled": true, "resource": "gasp", "amount": 4 },
+          "types": ["nahkampfwaffe", "fernkampfwaffe"],
+          "lifecycle": {
+            "type": "persistent"
+          },
+          "range": {
+            "base": 0,
+            "maechtigeMagie": [
+              {
+                "stufen": 2,
+                "reichweite": 1
+              },
+              {
+                "stufen": 4,
+                "reichweite": 2
+              }
+            ]
+          },
+          "changes": [
+            {
+              "key": "system.schadenstyp",
+              "type": "override",
+              "value": "MAGISCH"
+            }
+          ],
+          "ilarisModifiers": [
+            {
+              "phase": "roll",
+              "target": "at",
+              "value": "2",
+              "selector": {
+                "situation": "banishmentAgainstSummoned"
+              }
+            }
+          ]
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Erz, Verwandlung",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel erstarrt zu einer unzerstörbaren Statue, der auch Gifte oder Krankheiten nichts anhaben können. Die Statue fühlt und hört nichts, kann aber sehen und riechen.",
+    "text": "Dein Ziel erstarrt zu einer unzerstörbaren Statue, der auch Gifte oder Krankheiten nichts anhaben können. Die Statue fühlt und hört nichts, kann aber sehen und riechen.\n\nAutomatisierung: Sichtbarer Marker auf dem gewählten Wesen für 1 Stunde. Manuell: Statue, Unzerstörbarkeit, Schutz vor Giften und Krankheiten sowie eingeschränkte Sinne.",
     "maechtig": "",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "",
     "vorbereitung": "2 Aktionen",
     "ziel": "Einzelwesen",
@@ -16,7 +19,18 @@
     "kosten": "8 AsP",
     "erlernen": "Mag 12; Geo 16; Alch, Dru 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

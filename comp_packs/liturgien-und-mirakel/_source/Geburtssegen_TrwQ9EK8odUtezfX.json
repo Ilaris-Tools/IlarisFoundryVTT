@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Zwölfgöttlicher Ritus, Neubeginn",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das gesegnete Kind ist immun gegen Einflüsterungen von Dämonen und Kobolden.",
+    "text": "Das gesegnete Kind ist immun gegen Einflüsterungen von Dämonen und Kobolden.\n\nAutomatisierung: Nur Marker; Endbedingung und Entfernen manuell. Immunität gegen dämonische und koboldische Einflüsterungen bleibt manuell; Marker zum zwölften Geburtstag entfernen.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "2 KaP",
     "erlernen": "Tsa 4; Aves, Brn, Eff, Fir, Hes, Ifi, Ing, Nan, Per, Phe, Pra, Rah, Ron, Swa, Tra 8; Kor 12",
     "pw": 0,
-    "gruppe": 20
+    "gruppe": 20,
+    "preEffects": [
+      {
+        "baseDuration": 0,
+        "durationType": "infinite",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

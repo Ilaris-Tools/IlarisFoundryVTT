@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Harmonie, Rausch",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du genießt mit dem Gesegneten gemeinsam den Rausch (egal ob mit Alkohol, Drogen, Sex, Tanz, einem Ausritt oder einem reinen Adrenalinrausch). Danach erfüllt euch die Harmonie Rahjas, durch die Furcht-Effekte um eine Stufe verringert sind.",
+    "text": "Du genießt mit dem Gesegneten gemeinsam den Rausch (egal ob mit Alkohol, Drogen, Sex, Tanz, einem Ausritt oder einem reinen Adrenalinrausch). Danach erfüllt euch die Harmonie Rahjas, durch die Furcht-Effekte um eine Stufe verringert sind.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: gemeinsamen Rausch und um eine Stufe verringerte Furcht-Effekte.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Rah 12",
     "pw": 0,
-    "gruppe": 43
+    "gruppe": 43,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

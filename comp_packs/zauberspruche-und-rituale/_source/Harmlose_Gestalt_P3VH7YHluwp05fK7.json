@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss, Illusion",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Mit dieser Illusion (Sicht, Gehör, Geruch) erscheinst du den Umstehenden als kleines Kind, alter Krüppel, Orkfrau oder als eine andere harmlose Gestalt. Deine Kleidung ist von der Illusion betroffen, zusätzliche Gegenstände wie ein Wanderstab oder ein Rucksack nicht. Erlaubt Aufrechterhalten.",
+    "text": "Mit dieser Illusion (Sicht, Gehör, Geruch) erscheinst du den Umstehenden als kleines Kind, alter Krüppel, Orkfrau oder als eine andere harmlose Gestalt. Deine Kleidung ist von der Illusion betroffen, zusätzliche Gegenstände wie ein Wanderstab oder ein Rucksack nicht. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Erscheinungsbild, Sinnesillusion, Grenzen für Kleidung und Gegenstände sowie Aufrechterhalten bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "4 AsP",
     "erlernen": "Hex 8; Srl 14; Ach, Bor, Dru, Mag, Sch 16; Elf 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 64,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

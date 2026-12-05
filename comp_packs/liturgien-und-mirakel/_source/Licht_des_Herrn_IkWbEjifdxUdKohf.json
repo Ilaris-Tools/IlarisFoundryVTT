@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Licht",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Strahlendes Sonnenlicht erleuchtet deine Umgebung in einem Radius von 16 Schritt. Das Gebiet gilt als geweihter Boden. Die Liturgie gilt außerdem als Konterprobe (12) gegen Dunkelheitszauber, die bei Gelingen aufgehoben werden.",
+    "text": "Strahlendes Sonnenlicht erleuchtet deine Umgebung in einem Radius von 16 Schritt. Das Gebiet gilt als geweihter Boden. Die Liturgie gilt außerdem als Konterprobe (12) gegen Dunkelheitszauber, die bei Gelingen aufgehoben werden.\n\nAutomatisierung: Sichtbarer Marker bei dir für 1 Stunde. Manuell: Sonnenlicht im 16-Schritt-Radius, geweihter Boden und Konterprobe 12 gegen Dunkelheitszauber; Mächtige-Wirkung: Mit zwei Stufen gilt der Boden als heilig.",
     "maechtig": "Mit zwei Stufen gilt der Boden als heilig.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "16 KaP",
     "erlernen": "Pra 14",
     "pw": 0,
-    "gruppe": 40
+    "gruppe": 40,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

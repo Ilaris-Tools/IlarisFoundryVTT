@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Licht, Nächtlicher Schatten, Seefahrt, Stiller Wanderer, Wildnis, Wissen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel kann selbst durch Wolken und Nebel die Sterne erkennen. Proben zur Orientierung sind um +4 erleichtert.",
+    "text": "Dein Ziel kann selbst durch Wolken und Nebel die Sterne erkennen. Proben zur Orientierung sind um +4 erleichtert.\n\nAutomatisierung: Die Sicht auf die Sterne ist erzählerisch darzustellen; passende Orientierungsproben sind manuell um +4 zu erleichtern.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 KaP",
     "erlernen": "Aves, Fir, Ifi, Pra 8; Phe 12; Eff, Hes, Nan, Swa 14",
     "pw": 0,
-    "gruppe": 25
+    "gruppe": 25,
+    "preEffects": [
+      {
+        "baseDuration": 3840,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -9,6 +9,7 @@ import fs from 'fs'
 import path from 'path'
 import { marked } from 'marked'
 import { parseReleaseMetadata } from './changelog-parser.js'
+import { writeBetaTutorialMetadata } from './release-tutorial-metadata.js'
 
 const __dirname = path.join(process.cwd(), 'utils')
 const changelogPath = path.join(__dirname, '..', 'CHANGELOG.md')
@@ -19,6 +20,10 @@ export const breakingChangesTemplateDir = path.join(
     'scripts',
     'changelog',
     'templates',
+)
+export const betaTutorialMetadataPath = path.join(
+    breakingChangesTemplateDir,
+    'release-tutorial-pre-effect-beta.json',
 )
 
 export { parseReleaseMetadata }
@@ -89,6 +94,7 @@ export function main() {
     const metadata = parseReleaseMetadata(changelogText, systemJson.version)
 
     console.log(`Processing version: ${metadata.version} (full: ${systemJson.version})`)
+    writeBetaTutorialMetadata(metadata.betaTutorial, betaTutorialMetadataPath)
     if (!metadata.hasBreakingChanges) {
         cleanupOldBreakingChanges(metadata.version)
         console.log(`No breaking changes found for version ${metadata.version}`)

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Guter Kampf",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du rufst den Kors Kampfrausch auf dich herab und erleidest keine Wundabzüge. Kannst du Wundabzüge ohnehin ignorieren, sind AT und VT um den halben Wundabzug erleichtert. Für je zwei erlittene Wunden richten deine Angriffe +1 TP an. Erlaubt Aufrechterhalten.",
+    "text": "Du rufst den Kors Kampfrausch auf dich herab und erleidest keine Wundabzüge. Kannst du Wundabzüge ohnehin ignorieren, sind AT und VT um den halben Wundabzug erleichtert. Für je zwei erlittene Wunden richten deine Angriffe +1 TP an. Erlaubt Aufrechterhalten.\n\nAutomatisierung: Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: keine Wundabzüge, bedingte AT/VT-Erleichterung und +1 TP je zwei Wunden.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Kor 14",
     "pw": 0,
-    "gruppe": 54
+    "gruppe": 54,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

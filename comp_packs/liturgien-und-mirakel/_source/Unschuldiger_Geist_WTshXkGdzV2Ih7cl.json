@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Neubeginn",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du ermöglichst dem Gesegneten einen unvoreingenommenen Blick auf eine Entscheidung oder eine Person. Der Gesegnete verliert während der Wirkungsdauer alle früheren Erinnerungen, aber auch alle negativen Eigenheiten wie Vorurteile oder andere Charakterschwächen. Solche Entscheidungen erweisen sich meist als richtig – regeltechnisch kannst er den Spielleiter diesbezüglich um einen Tipp bitten (wie mit dem Vorteil Eingebung, S. 59).",
+    "text": "Du ermöglichst dem Gesegneten einen unvoreingenommenen Blick auf eine Entscheidung oder eine Person. Der Gesegnete verliert während der Wirkungsdauer alle früheren Erinnerungen, aber auch alle negativen Eigenheiten wie Vorurteile oder andere Charakterschwächen. Solche Entscheidungen erweisen sich meist als richtig – regeltechnisch kannst er den Spielleiter diesbezüglich um einen Tipp bitten (wie mit dem Vorteil Eingebung, S. 59).\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Vorübergehender Erinnerungs- und Eigenheitsverlust sowie Tipps samt Mächtiger Magie bleiben manuell.",
     "maechtig": "Je zwei Stufen ermöglichen einen zusätzlichen Tipp.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "8 KaP",
     "erlernen": "Tsa 16",
     "pw": 0,
-    "gruppe": 51
+    "gruppe": 51,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

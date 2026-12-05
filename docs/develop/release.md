@@ -9,6 +9,7 @@ Vieles davon gilt auch schon für kleinere Fixes im main-Branch. Wenn du im PR d
 - Falls nötig werden Spielwelten automatisch migriert?
 - Sind die migrations getested und gut dokumentiert? Hinweise/Anleitungen?
 - Sind sonstige Anpassungen der Dokumentation nötig?
+- Bei einer Pre-Effect-Beta: [Zauber- und Liturgienliste](../pre-effect-beta.md) mit `node utils/generate-pre-effect-beta-coverage.mjs --check` gegen die ausgelieferten Kompendien prüfen und auf Reimport sowie Hausregel-Abgleich hinweisen.
 - Ist das Update eine Erwähnung im Forum wert?
 - Branch `foundryvtt-v*` vom letzten kompatiblen stand anlegen wenn eine ältere FoundryVTT version nicht mehr supported wird.
 -   - In der system.json, die alte Versionsnummer verwenden und die download url anpassen

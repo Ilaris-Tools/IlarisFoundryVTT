@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Schlaf",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Dein Ziel wird Nacht für Nacht von der Albtraumgestalt Bishdariels heimgesucht, die Warnungen und Mahnungen überbringt. Es regeneriert in dieser Zeit nicht.",
+    "text": "Dein Ziel wird Nacht für Nacht von der Albtraumgestalt Bishdariels heimgesucht, die Warnungen und Mahnungen überbringt. Es regeneriert in dieser Zeit nicht.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Woche. Manuell: nächtliche Warnungen und ausbleibende Regeneration; Mächtige-Wirkung: Ab dem folgenden Tag sind alle Proben des Ziels sind um –1/–2/ –3/–4 erschwert.",
     "maechtig": "Ab dem folgenden Tag sind alle Proben des Ziels sind um –1/–2/ –3/–4 erschwert.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "16 KaP",
     "erlernen": "Brn 14",
     "pw": 0,
-    "gruppe": 21
+    "gruppe": 21,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

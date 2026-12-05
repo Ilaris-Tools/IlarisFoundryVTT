@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Hellsicht, Kraft",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du bist in der Lage, während der Wirkungsdauer in die Feenwelt zu blicken, sofern sich ein Übergang in der Nähe befindet. Achaz blicken mit diesem Zauber in entrückte Globulen.",
+    "text": "Du bist in der Lage, während der Wirkungsdauer in die Feenwelt zu blicken, sofern sich ein Übergang in der Nähe befindet. Achaz blicken mit diesem Zauber in entrückte Globulen.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Der Blick in die Feenwelt oder entrückte Globulen und die Nähe eines Übergangs bleiben manuell.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,19 @@
     "kosten": "4 AsP",
     "erlernen": "Sch 14; Ach 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

@@ -1,0 +1,48 @@
+# Runtime Verification: author-feasible-spell-liturgy-pre-effects
+
+**Scope:** runtime-relevant
+**Status:** pass
+**World:** `ilaris-e2e-world-v14363-r1`
+**Server:** `http://127.0.0.1:30000`
+**Source revision:** `feature/effect-extension-2` at `c70aafb1`, plus this change before commit
+**Date:** 14 October 2026
+
+## Applicability and acceptance contract
+
+The changed compendium Items add or adjust Pre-Effects, target markers, and Zone profiles. Partial sources keep their original German rules followed by an `Automatisierung:` paragraph naming the manual remainder. Cast controls, target selection, zone placement, and the Effects tab retain their order. The required-form _Attributo_ dialog may show its inline choice hint on opening; it must not emit an error notification until the player attempts to cast without a form. A resistance dialog with a missing configured talent starts on the existing "ohne Talent" PW choice. Immediate closing after a persistent-zone cast keeps the final Region and does not double-delete its draft.
+
+The existing Foundry v14 [Item](https://foundryvtt.com/api/v14/classes/foundry.documents.Item.html), [Actor](https://foundryvtt.com/api/v14/classes/foundry.documents.Actor.html), [ActiveEffect](https://foundryvtt.com/api/v14/classes/foundry.documents.ActiveEffect.html), [CompendiumCollection](https://foundryvtt.com/api/v14/classes/foundry.documents.collections.CompendiumCollection.html), [Scene](https://foundryvtt.com/api/v14/classes/foundry.documents.Scene.html), [TokenDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.TokenDocument.html), [RegionDocument](https://foundryvtt.com/api/v14/classes/foundry.documents.RegionDocument.html), and [community API wiki](https://foundryvtt.wiki/en/development/api) were consulted for the document paths. The narrow dialog and cleanup fixes use existing internal methods and no new Foundry API, Hook, or utility.
+
+## Environment and isolation
+
+- `node utils/foundry-lifecycle.mjs PackAndRestart` repacked the `_source/` edits and started the dedicated world; a later code-only `Restart` loaded the dialog corrections. The lifecycle helper reported Foundry ready on port 30000. `Status` was checked before E2E.
+- E2E-058 used the published GM fixture, the active test Scene and its caster Token, `HatAlles` as caster and `Testlauf-Held` as selected target. It imported source Items by stable compendium IDs from both packs. The cases recorded initial ActiveEffect and Region IDs, Actor snapshots, token targets, target-selection setting, dice source, and chat state before mutation.
+- `afterEach` removed only newly created effect/Region IDs, restored Actor snapshots, settings, targets, dice source, and chat, then checked the published E2E baseline. A temporary orphan effect from an early failed development run was removed by its exact ID before the final passing run; the baseline passed thereafter. No LevelDB file was edited.
+- Player actions used real sheet/dialog controls, cast buttons, target selection, weapon selection, and canvas clicks. Document APIs were used for fixture setup, inspection after visible assertions, and cleanup. E2E-058 captured page errors and browser console errors; no unexpected diagnostic remained in its passing cases.
+
+## Cases and evidence
+
+| Case  | Requirement and observable result                                                                                                                                                                                      | Evidence                                                                                                     | Status |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------ |
+| RV-01 | Complete source: base and Tiergeist _Attributo_ apply MU roll +4 and related skill +2 at one Mächtige stage, excluding unrelated KL; _Rondras wundersame Rüstung_ shows on the Effects tab and grants RS +2.           | E2E-058 cases 1, 2, 4; source-data Jest.                                                                     | pass   |
+| RV-02 | Bounded partial: _Aerofugo_ places a four-step circle with four phases of duration; _Igniplano_ applies direct fire damage. The ledger and source text retain manual clauses rather than claiming complete automation. | E2E-058 cases 6, 8; coverage and source-data Jest.                                                           | pass   |
+| RV-03 | Narrative target marker: selected _Bannbaladin_ target shows a spell-named ActiveEffect on its Effects tab with no numeric changes.                                                                                    | E2E-058 case 5.                                                                                              | pass   |
+| RV-04 | Narrative area marker: _Solidirid_ places a visible bridge-shaped canvas Region with an 8 × 1 profile, 64-phase duration, and no narrative rule enforcement.                                                           | E2E-058 case 7; [real Region screenshot](evidence/solidirid-region.png); E2E-038 zone lifecycle regressions. | pass   |
+| RV-05 | Item target: _Brazoraghs Hieb_ enchants one visibly selected owned weapon with magical damage type and +1 damage, leaving its source value intact.                                                                     | E2E-058 case 9; E2E-053 Item regression cases.                                                               | pass   |
+| RV-06 | All 75 runtime-dependent sources remain byte-for-byte unchanged and have no newly authored payload.                                                                                                                    | `spell-liturgy-coverage.spec.js` checks pinned SHA-256 hashes and all 814 pack/ID rows.                      | pass   |
+| RV-07 | _Attributo_ opens with its required form choices visible and no premature notification; a cast without a form reports the existing German validation error and creates no effect.                                      | E2E-058 cases 1–3; [real dialog screenshot](evidence/attributo-required-choice.png).                         | pass   |
+| RV-08 | Resistance preselects the owned configured talent with PW(T), or "ohne Talent" with PW if the talent is missing; the general skill-dialog default stays unchosen.                                                      | E2E-026 all six cases; focused skill-dialog Jest.                                                            | pass   |
+| RV-09 | Immediate closing after _Solidirid_ succeeds does not issue a second draft deletion, leaves its final Region on the Scene, and produces no missing-Region notification or console error.                               | E2E-058 case 7; concurrent-cleanup unit test; Region screenshot after close.                                 | pass   |
+
+The _Attributo_ screenshot was inspected after the visible dialog opening. The required attribute choices and inline hint are visible in their existing order, the dialog is usable, and no error toast overlays it. The original form fields continue below the viewport with normal scrolling. The _Solidirid_ screenshot was inspected after immediate dialog close: the rectangular Region remains on the canvas and no missing-Region toast overlays it. Both show the existing dark presentation; theme changes were not in scope.
+
+## Regression and validation results
+
+- The final serial Foundry run passed **45/45 E2E cases** after all runtime fixes: E2E-058 **9/9**, E2E-026 **6/6**, and E2E-025/028/030/035/038/053 **30/30**. The immediate-close _Solidirid_ case passed among the nine new cases with no missing-Region notification. Its first red development run had exposed the double-delete error while preserving the final Region.
+- The initial E2E-026 run exposed two existing resistance regressions: a stale exact option-label expectation after the earlier `(PW(T))` UI wording change, and a real missing-talent fallback selecting the unchosen sentinel. The test now asserts the exact current label; the runtime explicitly selects "ohne Talent" for resistance only. The final serial run retained all six resistance assertions.
+- `npm test -- --runInBand --silent`: **82 suites, 1,160 tests passed** after the zone-draft race fix. `npm run lint`, `git diff --check`, and `openspec validate author-feasible-spell-liturgy-pre-effects --type change --strict` passed after it.
+- Independent reviewer gates before and after the zone-race fix: **PASS_WITH_NOTES**; no high-confidence functional, security, or regression blocker was found. The follow-up review checked the in-flight deletion guard, a delayed-document unit test that fails without it, the immediate-close E2E path, and the updated OpenSpec requirement. The earlier stale-status notes were resolved here and in the deferred-mechanics documentation.
+
+## Migration and remaining boundaries
+
+Existing world copies of the affected Items need a reimport to receive revised compendium source data. The project's breaking-change dialog should announce the reimport and prompt a check of customized Hausregeln. No persistent schema migration is involved. The 75 excluded sources and all source-specific manual remainders remain future work; this pass does not claim automation for them. Rollback restores the changed `_source/` JSON and repacks the prior data.

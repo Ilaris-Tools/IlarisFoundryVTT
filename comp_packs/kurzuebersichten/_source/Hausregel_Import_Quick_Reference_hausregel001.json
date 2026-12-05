@@ -1,10 +1,10 @@
 {
   "name": "Übersicht: Hausregel Import",
   "type": "JournalEntry",
-  "_id": "hausregel001",
+  "_id": "hausregel0000001",
   "pages": [
     {
-      "_id": "hauspage001",
+      "_id": "hauspage00000001",
       "name": "Hausregel Import - Übersicht",
       "type": "text",
       "title": {
@@ -26,7 +26,7 @@
         "default": -1
       },
       "flags": {},
-      "_key": "!journal.pages!hausregel001.hauspage001"
+      "_key": "!journal.pages!hausregel0000001.hauspage00000001"
     }
   ],
   "folder": null,
@@ -45,5 +45,5 @@
     "compendiumSource": null,
     "duplicateSource": null
   },
-  "_key": "!journal!hausregel001"
+  "_key": "!journal!hausregel0000001"
 }

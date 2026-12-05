@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Wind und Wogen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Die von dir gesegnete Person erhält den Vorteil Tierempathie (Delphine für Eff oder Pottwale für Swa) und erleidet keine Erschöpfung durch den Einsatz dieser Gabe. Beherrscht sie die Gabe bereits, sind damit verbundene Proben um +4 erleichtert. Segnest du dich selbst, kannst du notwendige Proben auf Wind und Wogen statt auf Überleben ablegen.",
+    "text": "Die von dir gesegnete Person erhält den Vorteil Tierempathie (Delphine für Eff oder Pottwale für Swa) und erleidet keine Erschöpfung durch den Einsatz dieser Gabe. Beherrscht sie die Gabe bereits, sind damit verbundene Proben um +4 erleichtert. Segnest du dich selbst, kannst du notwendige Proben auf Wind und Wogen statt auf Überleben ablegen.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Stunde. Manuell: Tierempathie mit Delphinen/Pottwalen, Erschöpfungsfreiheit, +4 bei vorhandener Gabe und Probenersatz durch Wind und Wogen; Mächtige-Wirkung: Der Vorteil gilt für alle Walartigen/Fische/Meeresbewohner.",
     "maechtig": "Der Vorteil gilt für alle Walartigen/Fische/Meeresbewohner.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "4 KaP",
     "erlernen": "Eff, Swa 16",
     "pw": 0,
-    "gruppe": 26
+    "gruppe": 26,
+    "preEffects": [
+      {
+        "baseDuration": 960,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

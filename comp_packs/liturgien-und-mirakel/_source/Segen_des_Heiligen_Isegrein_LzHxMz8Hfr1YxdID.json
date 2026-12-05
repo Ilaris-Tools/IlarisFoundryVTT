@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Stiller Wanderer, Wildnis",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Der Gesegnete wird eins mit seiner Umgebung. In der Wildnis wird er wie mit der Gabe Gefahreninstinkt vor natürlichen Gefahren gewarnt. Besitzt er die Gabe bereits, sind damit verbundene Proben um +4 erleichtert. Wirkt nicht unter der Erde, auf dem Meer oder in dämonisch pervertiertem Gebiet.",
+    "text": "Der Gesegnete wird eins mit seiner Umgebung. In der Wildnis wird er wie mit der Gabe Gefahreninstinkt vor natürlichen Gefahren gewarnt. Besitzt er die Gabe bereits, sind damit verbundene Proben um +4 erleichtert. Wirkt nicht unter der Erde, auf dem Meer oder in dämonisch pervertiertem Gebiet.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 2 Tage. Manuell: Gefahreninstinkt nur in geeigneter Wildnis, +4 bei vorhandener Gabe und Gebietsausschlüsse; Mächtige-Wirkung: Überleben-Proben sind um +2 erleichtert.",
     "maechtig": "Überleben-Proben sind um +2 erleichtert.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Fir, Ifi 14; Aves 16",
     "pw": 0,
-    "gruppe": 28
+    "gruppe": 28,
+    "preEffects": [
+      {
+        "baseDuration": 46080,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

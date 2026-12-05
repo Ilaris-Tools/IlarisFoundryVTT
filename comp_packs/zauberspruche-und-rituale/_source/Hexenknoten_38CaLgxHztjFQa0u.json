@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Einfluss, Illusion",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Wenn den Umstehenden keine Konterprobe (MR, 16) gelingt, erscheint ihnen der Zauber als eine bis zu 4 Schritt lange, furchteinflößende Barriere, die sie keinesfalls durchschreiten wollen. Das Aussehen der Barriere bestimmt die Hexe.",
+    "text": "Wenn den Umstehenden keine Konterprobe (MR, 16) gelingt, erscheint ihnen der Zauber als eine bis zu 4 Schritt lange, furchteinflößende Barriere, die sie keinesfalls durchschreiten wollen. Das Aussehen der Barriere bestimmt die Hexe.\n\nAutomatisierung: Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: MR-16-Konterprobe, furchteinflößenden Anblick und die Entscheidung über das Durchschreiten der Barriere.",
     "maechtig": "Erhöht die Länge der Barriere um 4 Schritt.",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,33 @@
     "kosten": "8 AsP",
     "erlernen": "Hex 8; Dru, Mag, Srl 20",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "zone": {
+      "shape": "rectangle",
+      "distance": 4,
+      "width": 1,
+      "scaling": {
+        "distancePerQs": 4
+      },
+      "placement": {
+        "anchor": "free",
+        "range": 4,
+        "pivot": "topLeft"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 64,
+        "originalValue": 64
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Ehre, Gutes Gold, Ordnung, Rausch, Vergessen",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Das Ziel befolgt einen gottgefälligen Befehl, wenn ihm keine Konterprobe (Willenskraft, 20) gelingt.",
+    "text": "Das Ziel befolgt einen gottgefälligen Befehl, wenn ihm keine Konterprobe (Willenskraft, 20) gelingt.\n\nAutomatisierung: Sichtbarer Marker auf der gewählten Person für 1 Tag. Manuell: gottgefälligen Befehl und Willenskraft-20-Konterprobe.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "",
@@ -16,7 +16,18 @@
     "kosten": "8 KaP",
     "erlernen": "Pra 8; Brn, Ron 12; Kor, Rah 14",
     "pw": 0,
-    "gruppe": 23
+    "gruppe": 23,
+    "preEffects": [
+      {
+        "baseDuration": 161280,
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

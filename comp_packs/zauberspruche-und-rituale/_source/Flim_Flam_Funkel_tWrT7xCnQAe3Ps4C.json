@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Umwelt",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Ein bläuliches Licht erscheint und steigert die Helligkeit in einem Radius von 4 Schritt um eine Stufe (etwa von Mondlicht auf Dämmerung S. 38). Erlaubt Aufrechterhalten.",
+    "text": "Ein bläuliches Licht erscheint und steigert die Helligkeit in einem Radius von 4 Schritt um eine Stufe (etwa von Mondlicht auf Dämmerung S. 38). Erlaubt Aufrechterhalten.\n\nAutomatisierung: Eine feste Zone mit Wirkungsdauer wird verwaltet. Manuell: Helligkeitsstufe, Aufrechterhalten, variable Helligkeit, bewegte Kugel, Leuchtturm und Lichtblitz.",
     "maechtig": "Steigert die Helligkeit um eine weitere Stufe. Nach je 4 Schritt Radius nimmt die Helligkeit um eine Stufe weniger zu.",
     "schwierigkeit": "12",
     "modifikationen": "Variable Helligkeit (–4; du kannst die Helligkeit beliebig reduzieren und wieder auf das ursprüngliche Maß erhöhen.)\nBegleiter (–4; die Lichtkugel bewegt sich mit dir.)\nLeuchtturm (–4; Die Lichtkugel erscheint in 10 Schritt Höhe.)\nLichtblitz (–8, 8 AsP; du kannst die Kugel in einer Aktion Bereit machen explodieren lassen. Alle Beobachter sind 2 Initiativphasen lang geblendet, ihre Proben sind um die doppelte Helligkeitsstufe erschwert.)",
@@ -16,7 +16,29 @@
     "kosten": "1 AsP",
     "erlernen": "Ach, Alch, Elf, Mag 8; Dru, Hex 12;  Geo 14; Sch, Srl 16",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "zone": {
+      "shape": "circle",
+      "distance": 4,
+      "placement": {
+        "anchor": "free",
+        "range": 8,
+        "pivot": "center"
+      },
+      "lifecycle": "persistent",
+      "effectMode": "passive",
+      "duration": {
+        "remaining": 64,
+        "originalValue": 64
+      },
+      "trigger": {
+        "triggerOnCreate": true,
+        "onEnter": true
+      },
+      "targeting": {
+        "includeCaster": true
+      }
+    }
   },
   "effects": [],
   "folder": null,

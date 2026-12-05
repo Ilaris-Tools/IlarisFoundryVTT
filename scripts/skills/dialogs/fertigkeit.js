@@ -1,5 +1,16 @@
 import { evaluate_roll_with_crit, postRollToChat } from '../../dice/wuerfel_misc.js'
 import { formatDiceFormula } from '../../core/utilities.js'
+import { getGermanRollModes } from '../../dice/roll-mode-labels.js'
+import {
+    IlarisModifierPhase,
+    IlarisModifierTarget,
+} from '../../effects/utils/ilaris-modifier-constants.js'
+import { resolveIlarisModifiers } from '../../effects/utils/ilaris-modifier-resolver.js'
+import {
+    getIlarisSituationTags,
+    IlarisRollSituation,
+    IlarisSkillSituationOptions,
+} from '../../effects/utils/ilaris-roll-situations.js'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 
@@ -9,6 +20,7 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
  */
 export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     static DEFAULT_OPTIONS = {
+        tag: 'form',
         classes: ['ilaris', 'combat-dialog', 'fertigkeit-dialog'],
         position: { width: 900, height: 'auto' },
         window: {
@@ -17,6 +29,10 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         },
         actions: {
             previewClick: FertigkeitDialog.#onPreviewClick,
+        },
+        form: {
+            handler: FertigkeitDialog.#onSubmitForm,
+            closeOnSubmit: false,
         },
     }
 
@@ -42,17 +58,34 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         this.probeType = probeType
         this.fertigkeitKey = options.fertigkeitKey ?? null
         this.fertigkeitName = options.fertigkeitName || ''
+        this.skillCategory = options.skillCategory || ''
         this.pw = options.pw || 0
         this.success_val = options.success_val || null
-        this.talentList = options.talentList || {}
+        this.talentOptions = (
+            options.talentOptions ||
+            Object.values(options.talentList || {}).map((name) => ({ name, owned: true }))
+        ).map((option, index) => ({
+            key: String(index),
+            name: option.name,
+            owned: option.owned,
+            label: `${option.name} · ${option.owned ? 'erworben (PW(T))' : 'nicht erworben (PW)'}`,
+        }))
+        this.talentList = Object.fromEntries(this.talentOptions.map(({ key, name }) => [key, name]))
+        this.hasOwnedTalents = this.talentOptions.some((option) => option.owned)
         this.initialTalent = options.initialTalent || ''
         this.initialTalentKey =
+            options.initialTalentKey ??
             Object.entries(this.talentList).find(
                 ([, talentName]) => talentName === this.initialTalent,
-            )?.[0] ?? '-2'
+            )?.[0] ??
+            '-3'
         this.speaker = ChatMessage.getSpeaker({ actor: this.actor })
         this.dialogId = `dialog-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`
         this.initialXd20 = options.initialXd20 ?? '1'
+        this.attributeTargets = (options.attributeTargets || []).map((attribute) =>
+            String(attribute).toLowerCase(),
+        )
+        this.situation = options.situation || (options.sozialesDuell ? 'sozialesDuell' : '')
         this._hasEmittedRenderedHook = false
         this.summary = this.getDefaultSummaryContext()
         this._initialPreviewPromise = null
@@ -61,6 +94,10 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     static #onPreviewClick(event, target) {
         event.preventDefault()
         this._executeRoll()
+    }
+
+    static async #onSubmitForm() {
+        await this._executeRoll()
     }
 
     static _getDialogTitle(probeType, options) {
@@ -101,18 +138,24 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             probeType: this.probeType,
             fertigkeitKey: this.fertigkeitKey,
             fertigkeitName: this.fertigkeitName,
+            skillCategory: this.skillCategory,
             pw: this.pw,
             talentList: this.talentList,
+            talentOptions: this.talentOptions,
             selectedTalentKey: this.initialTalentKey,
+            noTalentSelected: this.initialTalentKey === '-3',
             hasTalents: Object.keys(this.talentList).length > 0,
+            hasOwnedTalents: this.hasOwnedTalents,
             choices_xd20: CONFIG.ILARIS.xd20_choice,
             checked_xd20: this.initialXd20,
             choices_schips: CONFIG.ILARIS.schips_choice,
             checked_schips: '0',
             hasSchips,
-            rollModes: CONFIG.ChatMessage.modes,
+            rollModes: getGermanRollModes(CONFIG.ChatMessage.modes),
             defaultRollMode: game.settings.get('core', 'messageMode'),
             dialogId: this.dialogId,
+            situationOptions: IlarisSkillSituationOptions,
+            selectedSituation: this.situation,
             summary: this.summary,
         }
     }
@@ -169,6 +212,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             clearTimeout(this._updateTimeout)
         }
         this._updateTimeout = setTimeout(() => {
+            if (!this.element) return
             void this._updateModifierDisplay('change')
         }, 150)
     }
@@ -183,11 +227,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         // Update talent warning visibility in template
         const talentWarning = this.element.querySelector('.talent-warning')
         if (talentWarning) {
-            if (noTalentSelected) {
-                talentWarning.style.display = ''
-            } else {
-                talentWarning.style.display = 'none'
-            }
+            talentWarning.hidden = !noTalentSelected
         }
 
         this.summary = this._buildSummaryContext(modifierState)
@@ -210,8 +250,50 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         }
     }
 
+    _getIlarisProbeResult(talent = '') {
+        const targets = new Set([IlarisModifierTarget.Probe])
+        if (talent) targets.add(IlarisModifierTarget.Talent)
+        for (const attribute of this.attributeTargets) targets.add(attribute)
+
+        return resolveIlarisModifiers({
+            actor: this.actor,
+            phase: IlarisModifierPhase.Roll,
+            target: Array.from(targets),
+            probeKind: this.probeType === 'attribut' ? 'attribut' : 'fertigkeit',
+            fertigkeit: this.fertigkeitName,
+            talent,
+            attributes: this.attributeTargets,
+            situation: getIlarisSituationTags(this._getSelectedSituation()),
+        })
+    }
+
+    _getSelectedSituation() {
+        const field = this.element?.querySelector(`#situation-${this.dialogId}`)
+        if (field) this.situation = field.value
+        return this.situation
+    }
+
+    _getIlarisModifierLines(result) {
+        return result.selected.map((entry) => ({
+            label: `Ilaris: ${entry.sourceName}`,
+            value: entry.parsed.expectedValue,
+        }))
+    }
+
+    _getIlarisSuppressionContext(result) {
+        if (!result.hasSuppression) return null
+        return {
+            label: 'Unterdrückte Ilaris-Modifikatoren anzeigen',
+            entries: result.suppressed.map((entry) => ({
+                sourceName: entry.sourceName,
+                value: entry.parsed.raw,
+                reason: entry.reason,
+            })),
+        }
+    }
+
     _buildSummaryContext(modifierState) {
-        const { diceFormula, totalMod, modLines, finalPW, effectivePW, label, usesTalent } =
+        const { diceFormula, totalMod, modLines, finalPW, effectivePW, label, usesPWT } =
             modifierState
         const formattedDice = formatDiceFormula(diceFormula)
         const finalFormula =
@@ -221,7 +303,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         // Build rows array
         const rows = [
             {
-                label: usesTalent ? 'Basis PW(T)' : 'Basis PW',
+                label: usesPWT ? 'Basis PW(T)' : 'Basis PW',
                 value: `${effectivePW}`,
                 cssClass: 'modifier-item base-value',
             },
@@ -271,6 +353,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
                                       totalMod > 0 ? 'positive' : 'negative'
                                   }`,
                               },
+                    suppression: this._getIlarisSuppressionContext(modifierState.ilaris),
                     showDivider: true,
                 },
             ],
@@ -287,6 +370,10 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             probeType: this.probeType,
             fertigkeitKey: this.fertigkeitKey,
             fertigkeitName: this.fertigkeitName,
+            skillCategory: this.skillCategory,
+            physicalExertion:
+                this.skillCategory === 'koerperlich' &&
+                this._getSelectedSituation() === IlarisRollSituation.PhysicalExertion,
             label: modifierState.label,
             basePW: this.pw,
             effectivePW: modifierState.effectivePW,
@@ -296,12 +383,25 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             formattedDiceFormula: formatDiceFormula(modifierState.diceFormula),
             noTalentSelected: modifierState.noTalentSelected,
             usesTalent: modifierState.usesTalent,
+            usesPWT: modifierState.usesPWT,
             talent: talentSelection,
             modifiers: {
                 globalermod: modifierState.globalermod,
                 hoheQualitaet: modifierState.hoheQualitaet,
                 hoheQualitaetMod: modifierState.hoheQualitaetMod,
                 modifikator: modifierState.modifikator,
+                ilaris: {
+                    value: modifierState.ilaris.value,
+                    selected: modifierState.ilaris.selected.map((entry) => ({
+                        sourceName: entry.sourceName,
+                        value: entry.parsed.raw,
+                    })),
+                    suppressed: modifierState.ilaris.suppressed.map((entry) => ({
+                        sourceName: entry.sourceName,
+                        value: entry.parsed.raw,
+                        reason: entry.reason,
+                    })),
+                },
                 lines: modifierState.modLines.map((line) => ({ ...line })),
             },
             schips: {
@@ -328,14 +428,14 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
 
         if (selectedValue >= 0 && this.talentList[selectedValue]) {
             selectedName = this.talentList[selectedValue]
-        } else if (selectedValue === -1) {
+        } else if (selectedValue === -1 && this.hasOwnedTalents) {
             selectedName = 'Talent'
         }
 
         return {
             selectedValue,
             selectedName,
-            choices: Object.values(this.talentList),
+            choices: this.talentOptions.map((option) => option.name),
         }
     }
 
@@ -350,6 +450,9 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         }
         if (modifierState.modifikator !== 0) {
             text = text.concat(`Modifikator: ${modifierState.modifikator}\n`)
+        }
+        for (const entry of modifierState.ilaris.selected) {
+            text = text.concat(`Ilaris – ${entry.sourceName}: ${entry.parsed.raw}\n`)
         }
 
         return text
@@ -419,8 +522,8 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         let diceFormula = this._getDiceFormula(diceCount, selectedSchipsChoice)
 
         // Hohe Qualität
-        let hoheQualitaet =
-            Number(html.querySelector(`#hohequalitaet-${this.dialogId}`)?.value) || 0
+        const formData = new foundry.applications.ux.FormDataExtended(html).object
+        let hoheQualitaet = Number(formData.hoheQualitaet) || 0
         if (hoheQualitaet !== 0) {
             modLines.push({ label: 'Hohe Qualität', value: hoheQualitaet * -4 })
         }
@@ -436,31 +539,42 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         let label = this.fertigkeitName
         let noTalentSelected = false
         let usesTalent = false
+        let usesPWT = false
 
         if (this.probeType === 'fertigkeit' && this.fertigkeitKey !== null) {
             const skill = this.actor.items.get(this.fertigkeitKey)
             const talentChoice = Number(html.querySelector(`#talent-${this.dialogId}`)?.value)
-            if (talentChoice === -2) {
+            if (talentChoice === -3 || talentChoice === -2) {
                 // ohne Talent - use pw
-                effectivePW = skill?.system.pw || this.pw
+                effectivePW = skill?.system.pw ?? this.pw
                 // Show warning if talents are available but none selected
-                noTalentSelected = hasTalents
-            } else if (talentChoice === -1) {
+                noTalentSelected = hasTalents && talentChoice === -3
+            } else if (talentChoice === -1 && this.hasOwnedTalents) {
                 // mit Talent - use pwt
-                effectivePW = skill?.system.pwt || this.pw
+                effectivePW = skill?.system.pwt ?? this.pw
                 label = `${this.fertigkeitName} (Talent)`
                 usesTalent = true
-            } else if (talentChoice >= 0 && this.talentList[talentChoice]) {
-                // specific talent - use pwt
-                effectivePW = skill?.system.pwt || this.pw
-                label = `${this.fertigkeitName} (${this.talentList[talentChoice]})`
+                usesPWT = true
+            } else if (talentChoice >= 0 && this.talentOptions[talentChoice]) {
+                const selected = this.talentOptions[talentChoice]
+                effectivePW = selected.owned
+                    ? (skill?.system.pwt ?? this.pw)
+                    : (skill?.system.pw ?? this.pw)
+                label = `${this.fertigkeitName} (${selected.name})`
                 usesTalent = true
+                usesPWT = selected.owned
             }
         }
 
+        const selectedTalent =
+            this.talentOptions[Number(html.querySelector(`#talent-${this.dialogId}`)?.value)]
+                ?.name || (usesTalent ? 'Talent' : '')
+        const ilaris = this._getIlarisProbeResult(selectedTalent)
+        modLines.push(...this._getIlarisModifierLines(ilaris))
+
         // Calculate totals
         const hoheQualitaetMod = hoheQualitaet * -4
-        const totalMod = globalermod + hoheQualitaetMod + modifikator
+        const totalMod = globalermod + hoheQualitaetMod + modifikator + ilaris.value
         const finalPW = effectivePW + totalMod
 
         return {
@@ -472,11 +586,13 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             label,
             noTalentSelected,
             usesTalent,
+            usesPWT,
             // Additional values for roll execution
             globalermod,
             hoheQualitaet,
             hoheQualitaetMod,
             modifikator,
+            ilaris,
             schipsChoice: selectedSchipsChoice,
             schipsApplied,
             schipsText,
@@ -523,7 +639,8 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             game.settings.get('core', 'messageMode')
 
         // Build formula
-        const formula = `${modifierState.diceFormula} + ${modifierState.effectivePW} + ${modifierState.globalermod} + ${modifierState.hoheQualitaetMod} + ${modifierState.modifikator}`
+        const ilarisFormula = modifierState.ilaris.value ? ` + ${modifierState.ilaris.value}` : ''
+        const formula = `${modifierState.diceFormula} + ${modifierState.effectivePW} + ${modifierState.globalermod} + ${modifierState.hoheQualitaetMod} + ${modifierState.modifikator}${ilarisFormula}`
 
         const preRollPayload = this._buildRollPayload({
             statePayload,

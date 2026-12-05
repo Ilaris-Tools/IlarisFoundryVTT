@@ -5,9 +5,12 @@
   "system": {
     "fertigkeiten": "Hellsicht, Zaubertänze",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du siehst die Gedanken deines Ziels als verschwommene Bilder vor dir. Weiß das Ziel, dass seine Gedanken gelesen werden, kann es dich mit einer Konterprobe (Willenskraft, 16) in die Irre führen. Die Wirkung endet, wenn du aufhörst zu tanzen. Erlaubt Aufrechterhalten, erfordert Konzentration.",
+    "text": "Du siehst die Gedanken deines Ziels als verschwommene Bilder vor dir. Weiß das Ziel, dass seine Gedanken gelesen werden, kann es dich mit einer Konterprobe (Willenskraft, 16) in die Irre führen. Die Wirkung endet, wenn du aufhörst zu tanzen. Erlaubt Aufrechterhalten, erfordert Konzentration.\n\nAutomatisierung: Nur Marker und Dauer im Encounter; außerhalb Ende manuell. Gedankenbilder und deren Klarheit durch Mächtige Magie, Irreführung durch Willenskraft, Konzentration, Aufrechterhalten, Ende beim Tanzabbruch und Tanz des Wahrheitssinns bleiben manuell.",
     "maechtig": "Du erhältst einen deutlichen/klaren Eindruck in die Gedanken deines Ziels.",
     "schwierigkeit": "Magieresistenz",
+    "magicResistance": {
+      "enabled": true
+    },
     "modifikationen": "Tanz des Wahrheitssinns (–8, Zone, 16 AsP; du liest die Gedanken aller Humanoiden im Radius von 4 Schritt, denen eine Konterprobe (MR, 12) misslingt.)",
     "vorbereitung": "16 Aktionen",
     "ziel": "Einzelperson",
@@ -16,7 +19,19 @@
     "kosten": "8 AsP",
     "erlernen": "Ztz 16",
     "pw": 0,
-    "gruppe": 19
+    "gruppe": 19,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "durationType": "ownerTurns",
+        "instant": false,
+        "marker": {
+          "enabled": true
+        },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,

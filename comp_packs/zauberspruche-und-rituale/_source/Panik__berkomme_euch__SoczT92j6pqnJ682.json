@@ -5,7 +5,7 @@
   "system": {
     "fertigkeiten": "Dämonisch, Einfluss",
     "fertigkeit_ausgewaehlt": "auto",
-    "text": "Du erscheinst jedem, der dich sehen kann und der keine Konterprobe (Magieresistenz, 12) besteht, als ein Wesen mit Schreckgestalt II.",
+    "text": "Du erscheinst jedem, der dich sehen kann und der keine Konterprobe (Magieresistenz, 12) besteht, als ein Wesen mit Schreckgestalt II.\n\nAutomatisierung: Sichtbarer Marker bei dir für 16 Initiativphasen. Manuell: Sichtkontakt, Konterprobe der Betrachter, Schreckgestalt II und Modifikation Objekt.",
     "maechtig": "",
     "schwierigkeit": "12",
     "modifikationen": "Objekt (–4, Einzelobjekt)",
@@ -16,7 +16,16 @@
     "kosten": "8 AsP",
     "erlernen": "Bor 18",
     "pw": 0,
-    "gruppe": 0
+    "gruppe": 0,
+    "preEffects": [
+      {
+        "baseDuration": 16,
+        "instant": false,
+        "marker": { "enabled": true },
+        "changes": [],
+        "ilarisModifiers": []
+      }
+    ]
   },
   "effects": [],
   "folder": null,
