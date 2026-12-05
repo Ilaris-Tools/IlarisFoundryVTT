@@ -106,4 +106,8 @@
 - [x] 11.5 Name the manifest link in the tutorial, FAQ and link dialog, state that the ZIP is never downloaded, and retake the four screenshots that changed; run `npm run pack-all`.
 - [x] 11.6 Bring the delta spec and design in line; run the unit suite, lint, `openspec validate --strict`, E2E-035 and E2E-016.
 
+## 12. Selection per Character and Manoeuvres per Rule Set (added 2026-12-05)
+
+- [x] 12.1 Manoeuvres: add failing tests, then offer a group-imported character only the manoeuvre packs of its own rule set (`manoeverPackIdsFor`), and pass the actor from `combat-item.js` and `angriff.js`.
+
 The tutorial journal is the only compendium `_source` change; `npm run pack-all` ran for it (tasks 7.5 and 9.8).

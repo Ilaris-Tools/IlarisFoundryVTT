@@ -25,6 +25,13 @@ Enthalten mehrere eingestellte Manöver-Kompendien ein Manöver gleichen Namens,
 und Angriff es einmal: mit dem Eintrag aus dem Kompendium, das in der Liste zuletzt steht. Ein
 Hausregel-Manöver ersetzt so das gleichnamige des Systems.
 
+Hat eine Welt mehrere Hausregelwerke von sephrasto.de, sieht ein mit seiner Gruppe importierter
+Charakter nur die Manöver seines eigenen Regelwerks: die Kompendien des Systems, von Hand
+eingetragene Kompendien und die seiner Hausregeln, nicht die der anderen Regelwerke. Ein Charakter
+auf den Grundregeln sieht keine Manöver eines Hausregelwerks. Akteure ohne eigenes Regelwerk (nicht
+verknüpfte, über den eigenen XML-Link verknüpfte, Kreaturen) sehen weiter alle eingestellten
+Kompendien.
+
 Die Kompendien für **abgeleitete Werte** werden von der Synchronisation nie eingetragen, weil das die
 Berechnung für alle Charaktere der Welt ändern würde. Wer die abgeleiteten Werte eines Hausregelwerks
 nutzen will, wählt dessen Kompendium dort selbst aus.

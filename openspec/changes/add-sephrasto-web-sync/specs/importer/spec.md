@@ -162,3 +162,22 @@ The attack dialog and the Angriff sheet SHALL list a manoeuvre once when several
 
 - **WHEN** `manoeverPacks` lists the system pack and then a house-rule pack, and both hold "Sturmangriff"
 - **THEN** the dialogs SHALL list "Sturmangriff" once, with the entry of the house-rule pack
+
+### Requirement: Manoeuvres of the character's own rule set
+
+For a `held` actor that a group import linked to a rule set, the attack dialog and the Angriff sheet SHALL leave out the configured manoeuvre packs that the rule-set registry assigns to another rule set. Packs that the registry assigns to no rule set SHALL apply to every actor. An actor without a rule set of its own (not linked, linked by an individual XML link, a creature) SHALL be offered every configured pack.
+
+#### Scenario: Two rule sets change the same manoeuvre
+
+- **WHEN** a world holds the rule sets A and B, both with a manoeuvre "Hammerschlag", and a character is linked to rule set A
+- **THEN** the dialogs SHALL list "Hammerschlag" once for that character, with the entry of rule set A, whatever the order of the packs in `manoeverPacks`
+
+#### Scenario: Character on the base rules
+
+- **WHEN** a character is linked by a group import and its rule set is the base rules
+- **THEN** the dialogs SHALL offer it no manoeuvre from the packs of a synchronised house-rule set
+
+#### Scenario: Actor without a rule set
+
+- **WHEN** an actor is not linked by a group import, or is a creature
+- **THEN** the dialogs SHALL read every pack in `manoeverPacks`, one entry per name, from the pack configured last

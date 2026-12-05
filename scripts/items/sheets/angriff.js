@@ -32,8 +32,8 @@ export class AngriffSheet extends IlarisItemSheet {
     }
 
     async _getAvailableManeuvers() {
-        // Maneuvers of the selected packs, each name once
-        const packItems = await loadConfiguredManoevers()
+        // Maneuvers of the selected packs, each name once, for the owning actor
+        const packItems = await loadConfiguredManoevers(this.document?.actor ?? null)
 
         // Filter for maneuvers and create options
         const maneuvers = packItems

@@ -255,8 +255,9 @@ export class CombatItem extends IlarisItem {
         }
 
         // Maneuvers of the selected packs, each name once (a house-rule pack
-        // replaces the system's entry of the same name)
-        const packItems = await loadConfiguredManoevers()
+        // replaces the system's entry of the same name). An actor imported with
+        // a house-rule set does not get the manoeuvres of other rule sets.
+        const packItems = await loadConfiguredManoevers(this.actor)
 
         this.manoever = []
         if (
