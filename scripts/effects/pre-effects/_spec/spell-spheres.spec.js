@@ -3,6 +3,7 @@ import {
     createSpellSphereFromPreEffect,
     createSpellSphereFromRequest,
     damageAtDistance,
+    retainedDiceAtDistance,
     detonateSpellSphere,
     mayDetonateSphere,
     registerSpellSphereDetonation,
@@ -11,6 +12,7 @@ import {
     sphereGridTargets,
 } from '../spell-spheres.js'
 import * as damageHelpers from '../../../combat/dialogs/shared-dialog-helpers.js'
+import { serializeDefaultDamageTypes } from '../../../settings/damage-types.js'
 
 describe('detonatable spell spheres', () => {
     const profile = { baseDice: 4, dicePerQs: 1, stepDistance: 1, damageType: 'FEUER' }
@@ -75,6 +77,7 @@ describe('detonatable spell spheres', () => {
 
     it('removes the lowest die per full Schritt and excludes the outer zero-damage boundary', () => {
         const dice = [6, 2, 5, 1]
+        expect(retainedDiceAtDistance(dice, 2, profile)).toEqual([5, 6])
         expect(damageAtDistance(dice, 0, profile)).toBe(14)
         expect(damageAtDistance(dice, 0.99, profile)).toBe(14)
         expect(damageAtDistance(dice, 1, profile)).toBe(13)
@@ -88,6 +91,60 @@ describe('detonatable spell spheres', () => {
         expect(damageAtDistance([6, 2, 5, 1, 4], 1, profile)).toBe(17)
         expect(damageAtDistance([6, 2, 5, 1, 4], 4, profile)).toBe(6)
     })
+
+    it('formats an escaped German dice detail and omits it for ordinary damage', () => {
+        global.foundry = { utils: { escapeHTML: (value) => value.replace('<', '&lt;') } }
+        expect(
+            damageHelpers.formatDamageRollDetail(
+                '<Ignisphaero',
+                { retainedDice: 2, totalDice: 4 },
+                11,
+            ),
+        ).toBe('<p>&lt;Ignisphaero · 2 von 4W6 · 11 TP</p>')
+        expect(damageHelpers.formatDamageRollDetail('', null, 11)).toBe('')
+    })
+
+    it.each([false, true])(
+        'reports retained dice below WS* with LeP mode %s',
+        async (lepSystem) => {
+            global.game = {
+                settings: {
+                    get: (_scope, key) =>
+                        key === 'damageTypes'
+                            ? serializeDefaultDamageTypes()
+                            : key === 'lepSystem' && lepSystem,
+                },
+            }
+            global.CONST = { CHAT_MESSAGE_STYLES: { OTHER: 0 } }
+            global.ChatMessage = { create: jest.fn() }
+            global.foundry = { utils: { escapeHTML: (value) => value } }
+            const target = {
+                name: 'Ziel',
+                system: { abgeleitete: { ws: 5, ws_stern: 7 }, gesundheit: { wunden: 0 } },
+                update: jest.fn(),
+            }
+
+            await damageHelpers._applyDamageDirectly(
+                target,
+                6,
+                'FEUER',
+                false,
+                {},
+                {
+                    sourceName: 'Ignisphaero',
+                    damageRoll: { retainedDice: 1, totalDice: 4 },
+                },
+            )
+
+            expect(target.update).not.toHaveBeenCalled()
+            expect(ChatMessage.create).toHaveBeenCalledTimes(1)
+            expect(ChatMessage.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    content: expect.stringContaining('Ignisphaero · 1 von 4W6 · 6 TP'),
+                }),
+            )
+        },
+    )
 
     it('checks caster provenance and owner permission, including GM', () => {
         const sphere = { flags: { ilaris: { spellSphere: { casterUuid: 'Actor.caster' } } } }
@@ -243,6 +300,10 @@ describe('detonatable spell spheres', () => {
         expect(damage.mock.calls.map(([, amount, type]) => [amount, type])).toEqual([
             [14, 'FEUER'],
             [6, 'FEUER'],
+        ])
+        expect(damage.mock.calls.map(([, , , , , options]) => options.damageRoll)).toEqual([
+            { retainedDice: 4, totalDice: 4 },
+            { retainedDice: 1, totalDice: 4 },
         ])
         expect(CONFIG.Region.documentClass).toHaveBeenCalledTimes(1)
         expect(sphere.delete).toHaveBeenCalledTimes(1)

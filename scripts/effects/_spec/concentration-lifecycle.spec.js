@@ -171,7 +171,9 @@ function spellSphereInterruptionFixture() {
 }
 
 beforeEach(() => {
-    global.foundry = { utils: { randomID: jest.fn(() => 'concentration-id') } }
+    global.foundry = {
+        utils: { randomID: jest.fn(() => 'concentration-id'), escapeHTML: (value) => value },
+    }
     global.Hooks = { on: jest.fn() }
     global.window = {}
     global.game = { actors: collection([]), scenes: collection([]) }
@@ -352,7 +354,10 @@ describe('concentration lifecycle', () => {
 
         expect(Roll).toHaveBeenCalledTimes(1)
         expect(damage).toHaveBeenCalledTimes(1)
-        expect(damage).toHaveBeenCalledWith(target.actor, 14, 'FEUER', false, expect.anything())
+        expect(damage).toHaveBeenCalledWith(target.actor, 14, 'FEUER', false, expect.anything(), {
+            sourceName: sphere.name,
+            damageRoll: { retainedDice: 4, totalDice: 4 },
+        })
         expect(sphere.update).toHaveBeenCalledTimes(1)
         expect(sphere.delete).toHaveBeenCalledTimes(1)
         expect(scene.tokens.has(sphereToken.id)).toBe(false)

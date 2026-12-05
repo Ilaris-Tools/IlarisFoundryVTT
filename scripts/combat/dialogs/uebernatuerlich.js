@@ -64,6 +64,18 @@ import {
     requiresConcentration,
 } from '../../effects/concentration-lifecycle.js'
 
+const SINGLE_ACTOR_TARGETS = new Set([
+    'Einzelperson',
+    'Einzelwesen',
+    'Einzelobjekt',
+    'Einzelwesen, Einzelobjekt',
+    'einzelnes Elementar',
+    'Tier',
+    'einzelner Dämon',
+    'einzelnes Tier',
+    'Vertrautentier',
+])
+
 export class UebernatuerlichDialog extends CombatDialog {
     /** @override */
     static DEFAULT_OPTIONS = {
@@ -475,6 +487,7 @@ export class UebernatuerlichDialog extends CombatDialog {
         const itemTargetSelectors = this._getItemTargetSelectors()
 
         const zonePlacementEnabled = this._hasZonePlacementRequirement()
+        const targetRequirement = this._getSingleActorTargetRequirement()
         return {
             ...context,
             choices_xd20: CONFIG.ILARIS.xd20_choice,
@@ -496,6 +509,7 @@ export class UebernatuerlichDialog extends CombatDialog {
             zonePlacement: this.zonePlacement,
             zonePlacementEnabled,
             zonePlacementReady: this._hasZoneDraft(),
+            targetRequirement,
             magicResistance: this._getMagicResistanceTemplateContext(),
             hasCreatureSummon: this.getEffectiveSpellModificationContext().preEffects.some(
                 (preEffect) => preEffect?.summonCreature?.enabled,
@@ -515,6 +529,10 @@ export class UebernatuerlichDialog extends CombatDialog {
     /* -------------------------------------------- */
 
     async _angreifenKlick() {
+        this._updateSpellModificationSelection()
+        const targetResolution = this._resolveCastRecipient({ notify: true })
+        if (!targetResolution.valid) return
+        this._validatedCastRecipient = targetResolution
         const spellProfile = this.getEffectiveSpellModificationContext().profile
         if (spellProfile.aimedHitZone?.enabled && !this.aimedHitZoneSelection) {
             ui.notifications.warn('Wähle für Gezielter Strahl eine Trefferzone aus.')
@@ -573,6 +591,12 @@ export class UebernatuerlichDialog extends CombatDialog {
             this.fumble_val,
             true,
         )
+        if (!this._isCastRecipientAvailable(targetResolution)) {
+            ui.notifications.warn(
+                'Das ausgewählte Ziel ist nicht mehr verfügbar; der Zauber wurde nicht abgeschlossen.',
+            )
+            return
+        }
 
         if (spellProfile.aimedHitZone?.enabled) {
             rollResult.ilarisAimedHitZone = {
@@ -627,7 +651,7 @@ export class UebernatuerlichDialog extends CombatDialog {
         }
         super._updateSchipsStern()
 
-        if (isSuccess) await this._resolveSuccessfulSpellEffects(rollResult)
+        if (isSuccess) await this._resolveSuccessfulSpellEffects(rollResult, targetResolution)
         else {
             this._concentrationProvenance = null
             await this._discardZoneDraft()
@@ -635,6 +659,10 @@ export class UebernatuerlichDialog extends CombatDialog {
     }
 
     async _energieAbrechnenKlick(isSuccess) {
+        this._updateSpellModificationSelection()
+        const targetResolution = this._resolveCastRecipient({ notify: true })
+        if (!targetResolution.valid) return
+        this._validatedCastRecipient = targetResolution
         if (this._isMagicResistancePending()) {
             ui.notifications.warn('Fordere zuerst den W20 für die Magieresistenz an.')
             return
@@ -642,8 +670,15 @@ export class UebernatuerlichDialog extends CombatDialog {
         if ((await this.manoeverAuswaehlen()) === false) return
         await this.updateManoeverMods()
         if (!(await this._requireZonePlacement())) return
+        const effectiveContext = this.getEffectiveSpellModificationContext()
+        const ballisticTarget = Boolean(
+            isSuccess && this._usesBallisticTargetResolution(effectiveContext, targetResolution),
+        )
+        const ballisticZone = Boolean(
+            isSuccess && this._isBallisticSpell() && this._hasZonePlacementRequirement(),
+        )
         let attackTotal
-        if (isSuccess && this._isBallisticSpell() && this._hasZonePlacementRequirement()) {
+        if (ballisticTarget || ballisticZone) {
             const input = await foundry.applications.api.DialogV2.input({
                 window: { title: 'Ballistischer Zauber' },
                 content:
@@ -658,6 +693,12 @@ export class UebernatuerlichDialog extends CombatDialog {
             )
                 return
             attackTotal = Number(input.total)
+        }
+        if (!this._isCastRecipientAvailable(targetResolution)) {
+            ui.notifications.warn(
+                'Das ausgewählte Ziel ist nicht mehr verfügbar; der Zauber wurde nicht abgeschlossen.',
+            )
+            return
         }
         await interruptCasterConcentration(this.actor)
         this._concentrationProvenance = requiresConcentration(this.item)
@@ -714,11 +755,18 @@ export class UebernatuerlichDialog extends CombatDialog {
         })
         this.castMessageId = castMessage?.id || ''
 
+        if (ballisticTarget) {
+            const rollResult = { success: true, roll: { total: attackTotal } }
+            this.attackType = 'ranged'
+            callIlarisHookAllWithGlobalMirror('Ilaris.postAngriff', rollResult, this)
+        }
+
         if (isSuccess)
             await this._resolveSuccessfulSpellEffects(
                 attackTotal === undefined
                     ? { success: true }
                     : { success: true, roll: { total: attackTotal } },
+                targetResolution,
             )
         else {
             this._concentrationProvenance = null
@@ -1016,7 +1064,7 @@ export class UebernatuerlichDialog extends CombatDialog {
         }
     }
 
-    async _resolveSuccessfulSpellEffects(rollResult) {
+    async _resolveSuccessfulSpellEffects(rollResult, targetResolution = null) {
         const context = this.getEffectiveSpellModificationContext()
         const concentration =
             this._concentrationProvenance ||
@@ -1028,7 +1076,18 @@ export class UebernatuerlichDialog extends CombatDialog {
             castMessageId: this.castMessageId,
             concentration,
         }
-        if (this._usesBallisticTargetResolution(context)) return
+        const recipient = targetResolution || this._resolveCastRecipient()
+        if (recipient.singleActorTarget) {
+            preEffectContext.targets = recipient.targets
+            preEffectContext.targetingMode = recipient.targetingMode
+            if (!this._isCastRecipientAvailable(recipient)) {
+                ui.notifications.warn(
+                    'Das ausgewählte Ziel ist nach dem Zauber nicht mehr verfügbar; die Zieleffekte wurden nicht angewendet.',
+                )
+                return
+            }
+        }
+        if (this._usesBallisticTargetResolution(context, recipient)) return
         if (!context.zone || !this._isZoneAutomationEnabled()) {
             if (context.preEffects.length)
                 await applyPreEffects(rollResult, this, this.armedInputValues, preEffectContext)
@@ -1138,12 +1197,144 @@ export class UebernatuerlichDialog extends CombatDialog {
         return this.getEffectiveSpellModificationContext().profile.ballistic?.enabled === true
     }
 
-    _usesBallisticTargetResolution(context) {
+    updateSelectedActorsDisplay() {
+        super.updateSelectedActorsDisplay()
+        const warning = this.element?.querySelector('.target-selection-warning')
+        if (!warning) return
+        const message = this._getSingleActorTargetRequirement().message
+        warning.textContent = message
+        warning.hidden = !message
+    }
+
+    _getSingleActorTargetRequirement() {
+        const profile = this.getEffectiveSpellModificationContext().profile
+        const target = String(profile.target || '').trim()
+        const self = target.toLocaleLowerCase('de') === 'selbst'
+        const zone = this._hasZonePlacementRequirement()
+        const modificationContext = this.getEffectiveSpellModificationContext()
+        const preEffects = modificationContext.preEffects || []
+        const hasItemOnlyTargeting =
+            target === 'Einzelobjekt' &&
+            preEffects.some(
+                (effect) =>
+                    effect?.itemTarget?.enabled ||
+                    effect?.weaponEnchantment?.enabled ||
+                    effect?.summonItem?.enabled ||
+                    effect?.summonItem?.sourceUuid,
+            ) &&
+            preEffects.every(
+                (effect) =>
+                    effect?.itemTarget?.enabled ||
+                    effect?.weaponEnchantment?.enabled ||
+                    effect?.summonItem?.enabled ||
+                    effect?.summonItem?.sourceUuid,
+            )
+        const singleActorTarget = SINGLE_ACTOR_TARGETS.has(target) && !hasItemOnlyTargeting
+        const automated = this._isTargetAutomationEnabled()
+        const selection = this.selectedActors || []
+        let message = ''
+        if (singleActorTarget && automated && !zone) {
+            if (selection.length === 0) message = 'Wähle genau ein gültiges Ziel aus.'
+            else if (selection.length > 1) message = 'Wähle genau ein Ziel aus.'
+            else if (!resolveTargetActorForDamage(selection[0]).targetActor)
+                message =
+                    'Das ausgewählte Ziel ist nicht mehr verfügbar. Wähle ein gültiges Ziel aus.'
+        }
+        return {
+            required: singleActorTarget && automated && !zone,
+            singleActorTarget,
+            self,
+            zone,
+            message,
+        }
+    }
+
+    _resolveCastRecipient({ notify = false } = {}) {
+        const requirement = this._getSingleActorTargetRequirement()
+        const { required, singleActorTarget, self, zone } = requirement
+        if (self) {
+            return {
+                valid: true,
+                singleActorTarget: true,
+                targetingMode: 'self',
+                targets: [this._getCasterTargetReference()],
+            }
+        }
+        if (!singleActorTarget || zone)
+            return { valid: true, singleActorTarget: false, targets: [] }
+        if (!required) {
+            return {
+                valid: true,
+                singleActorTarget: true,
+                targetingMode: 'manual',
+                targets: [this._getCasterTargetReference()],
+            }
+        }
+
+        const selection = this.selectedActors || []
+        const resolved =
+            selection.length === 1 ? resolveTargetActorForDamage(selection[0]).targetActor : null
+        if (selection.length === 1 && resolved) {
+            return {
+                valid: true,
+                singleActorTarget: true,
+                targetingMode: 'automatic',
+                targets: [selection[0]],
+            }
+        }
+        if (notify) {
+            const message =
+                selection.length > 1
+                    ? 'Wähle genau ein Ziel aus.'
+                    : selection.length === 1
+                      ? 'Das ausgewählte Ziel ist nicht mehr verfügbar. Wähle ein gültiges Ziel aus.'
+                      : 'Wähle genau ein gültiges Ziel aus.'
+            ui.notifications.warn(message)
+        }
+        return { valid: false, singleActorTarget: true, targets: [] }
+    }
+
+    _isCastRecipientAvailable(recipient) {
+        if (!recipient?.valid) return false
+        if (!recipient.singleActorTarget || recipient.targetingMode === 'manual') return true
+        const target = recipient.targets?.[0]
+        if (!target) return false
+        if (target.isCasterTarget) return true
+        return Boolean(resolveTargetActorForDamage(target).targetActor)
+    }
+
+    _getCasterTargetReference() {
+        const tokenDocument = this.actor?.isToken
+            ? this.actor.token
+            : this.actor
+                  ?.getActiveTokens?.(false, true)
+                  ?.find((token) => token?.actor?.id === this.actor?.id)
+        return {
+            actorId: this.actor.id,
+            ...(tokenDocument?.id ? { tokenId: tokenDocument.id } : {}),
+            ...(tokenDocument?.parent?.id
+                ? { sceneId: tokenDocument.parent.id }
+                : tokenDocument?.scene?.id
+                  ? { sceneId: tokenDocument.scene.id }
+                  : {}),
+            ...(tokenDocument ? { actorLink: tokenDocument.actorLink ?? !this.actor.isToken } : {}),
+            isCasterTarget: true,
+        }
+    }
+
+    _usesBallisticTargetResolution(context, recipient = null) {
+        const target = String(context?.profile?.target || '')
+            .trim()
+            .toLocaleLowerCase('de')
+        const selectedTargets = recipient?.singleActorTarget
+            ? recipient.targets
+            : this.selectedActors
         return Boolean(
             context?.profile?.ballistic?.enabled &&
+            target !== 'selbst' &&
             !context.zone &&
             this._isTargetAutomationEnabled() &&
-            this.selectedActors?.length,
+            selectedTargets?.length === 1,
         )
     }
 
@@ -1167,6 +1358,12 @@ export class UebernatuerlichDialog extends CombatDialog {
             rollResult,
             target,
             async ({ defended, resolutionId }) => {
+                if (!resolveTargetActorForDamage(target).targetActor) {
+                    ui.notifications.warn(
+                        'Das ausgewählte Ziel ist nicht mehr verfügbar; die Zieleffekte wurden nicht angewendet.',
+                    )
+                    return
+                }
                 if (defended) {
                     await this._postBallisticOutcome(target, 'wird erfolgreich abgewehrt von')
                     return

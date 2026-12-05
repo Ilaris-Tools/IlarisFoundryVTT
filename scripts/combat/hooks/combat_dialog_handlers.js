@@ -241,7 +241,13 @@ export async function dispatchAttackDefensePrompts(rollResult, dialog) {
     )
     if (!useTargetSelection) return
 
-    if (!dialog.selectedActors || dialog.selectedActors.length === 0) return
+    const castRecipient = dialog._validatedCastRecipient
+    const targets = castRecipient?.singleActorTarget
+        ? castRecipient.targetingMode === 'automatic'
+            ? castRecipient.targets
+            : []
+        : dialog.selectedActors
+    if (!targets?.length) return
 
     const attackType = dialog.attackType
 
@@ -249,7 +255,7 @@ export async function dispatchAttackDefensePrompts(rollResult, dialog) {
     // for melee always dispatch.
     if (!((rollResult.success && attackType === 'ranged') || attackType === 'melee')) return
 
-    for (const target of dialog.selectedActors) {
+    for (const target of targets) {
         const { targetActor } = resolveTargetActorForDamage(target)
         if (!targetActor) continue
 

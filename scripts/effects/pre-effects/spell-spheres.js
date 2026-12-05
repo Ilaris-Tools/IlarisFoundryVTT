@@ -32,15 +32,19 @@ export function registerSpellSphereDetonation() {
 
 /** The rule removes the lowest die for each complete Schritt from the centre. */
 export function damageAtDistance(dice, distance, profile) {
+    return retainedDiceAtDistance(dice, distance, profile).reduce((sum, die) => sum + die, 0)
+}
+
+/** Return the dice retained by the distance rule, in ascending blast-roll order. */
+export function retainedDiceAtDistance(dice, distance, profile) {
     const step = Number(profile?.stepDistance)
-    if (!Array.isArray(dice) || !Number.isFinite(step) || step <= 0 || distance < 0) return 0
+    if (!Array.isArray(dice) || !Number.isFinite(step) || step <= 0 || distance < 0) return []
     const removed = Math.floor(distance / step)
     return dice
         .map(Number)
         .filter(Number.isFinite)
         .sort((left, right) => left - right)
         .slice(removed)
-        .reduce((sum, die) => sum + die, 0)
 }
 
 export function sphereTargets(tokens, center, pixelsPerSchritt, radius) {
@@ -162,6 +166,7 @@ export async function createSpellSphereFromPreEffect({
     const state = {
         casterUuid: caster.uuid,
         spellUuid: spellItem.uuid,
+        spellName: spellItem.name,
         applicationId,
         preEffectIndex,
         profile,
@@ -345,7 +350,8 @@ async function resolveSpellSphereDetonation(sphereActorId, userId) {
             await import('../../combat/dialogs/shared-dialog-helpers.js')
         const speaker = ChatMessage.getSpeaker({ actor: caster })
         for (const target of targets) {
-            const damage = damageAtDistance(dice, target.distance, profile)
+            const retainedDice = retainedDiceAtDistance(dice, target.distance, profile)
+            const damage = retainedDice.reduce((sum, die) => sum + die, 0)
             if (damage > 0)
                 await _applyDamageDirectly(
                     target.token.actor,
@@ -353,6 +359,13 @@ async function resolveSpellSphereDetonation(sphereActorId, userId) {
                     profile.damageType,
                     false,
                     speaker,
+                    {
+                        sourceName: state.spellName || sphere.name || 'Zauberkugel',
+                        damageRoll: {
+                            retainedDice: retainedDice.length,
+                            totalDice: dice.length,
+                        },
+                    },
                 )
         }
         return true

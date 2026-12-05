@@ -81,6 +81,16 @@ function getSelectedWeaponSlot(armedInputValues) {
     return ''
 }
 
+function isOwnerLocalPreEffect(preEffect) {
+    return Boolean(
+        preEffect?.itemTarget?.enabled ||
+        preEffect?.summonItem?.enabled ||
+        preEffect?.summonItem?.sourceUuid ||
+        preEffect?.summonCreature?.enabled ||
+        preEffect?.spellSphere?.enabled,
+    )
+}
+
 /** Apply the bounded non-effect maneuver operations after a pre-effect resolves. */
 export async function applyPreEffectOperation(targetActor, preEffect, armedInputValues = {}) {
     if (preEffect?.operation !== 'deselectEquippedWeapon') return
@@ -307,7 +317,9 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
     const summonedCreaturePreEffects = new Set()
     const summonedSpherePreEffects = new Set()
     for (const target of targets) {
-        const { targetActor } = resolveTargetActorForDamage(target)
+        const targetActor = target?.isCasterTarget
+            ? caster
+            : resolveTargetActorForDamage(target).targetActor
         if (!targetActor) continue
         const isSelfCast = caster.id === targetActor.id
         const passiveZone = context.passiveZone || null
@@ -318,6 +330,10 @@ export async function applyPreEffects(rollResult, dialog, armedInputValues = {},
               : foundry.utils.randomID()
 
         for (const { preEffectIndex, preEffect } of targetPreEffects) {
+            // External single-target spells in manual mode still resolve
+            // caster-owned operations and item/summon choices, but must never
+            // turn an absent target into an automatic effect on the caster.
+            if (context.targetingMode === 'manual' && !isOwnerLocalPreEffect(preEffect)) continue
             const appliedPreEffect = { ...preEffect, castSkill, concentration }
             if (Array.isArray(appliedPreEffect.elementalSideEffectIds)) {
                 const independentIds = getIndependentSideEffectIds(appliedPreEffect)

@@ -171,7 +171,10 @@ describe('UebernatuerlichDialog roll execution', () => {
             { messageMode: false },
         )
         expect(dialog.applyEnergyCost).toHaveBeenCalledWith(true, true)
-        expect(dialog._resolveSuccessfulSpellEffects).toHaveBeenCalledWith(expect.any(Object))
+        expect(dialog._resolveSuccessfulSpellEffects).toHaveBeenCalledWith(
+            expect.any(Object),
+            expect.objectContaining({ singleActorTarget: false }),
+        )
         expect(dialog.maechtigeMagieQs).toBe(2)
         expect(dialog.maneuverDurationBonus).toBe(3)
     })
@@ -337,6 +340,8 @@ describe('UebernatuerlichDialog roll execution', () => {
             .fn()
             .mockReturnValueOnce('defended-target')
             .mockReturnValueOnce('undefended-target')
+            .mockReturnValueOnce('removed-target')
+        global.game.actors = new Map([['target', { id: 'target' }]])
         global.canvas = {
             tokens: {
                 get: jest.fn().mockReturnValue({ center: { x: 200, y: 100 }, document: {} }),
@@ -372,6 +377,16 @@ describe('UebernatuerlichDialog roll execution', () => {
             expect.objectContaining({ success: true }),
             expect.objectContaining({ targets: [target], applicationId: 'undefended-target' }),
         )
+
+        const removedRoll = dialog.createBallisticTargetRoll({ success: true }, target)
+        global.canvas.tokens.get.mockReturnValue(null)
+        await resolveBallisticDefenseOutcome({
+            ...removedRoll.ilarisBallisticSpell,
+            defended: false,
+        })
+        expect(dialog._applyBallisticPreEffects).toHaveBeenCalledTimes(1)
+        expect(dialog._postBallisticOutcome).toHaveBeenCalledTimes(2)
+        expect(ui.notifications.warn).toHaveBeenCalledWith(expect.stringContaining('nicht mehr'))
     })
 
     test('associates an explicitly selected aimed hit zone with the target defense roll', () => {
@@ -588,6 +603,157 @@ describe('UebernatuerlichDialog roll execution', () => {
 
         expect(dialog._hasZonePlacementRequirement()).toBe(false)
         expect(dialog._isZonePlacementMissing()).toBe(false)
+    })
+
+    test('requires one live recipient for an effective single-actor target profile', () => {
+        const dialog = Object.create(UebernatuerlichDialog.prototype)
+        dialog.actor = { id: 'caster' }
+        dialog.selectedActors = []
+        dialog.getEffectiveSpellModificationContext = () => ({
+            profile: { target: 'Einzelperson' },
+            zone: null,
+        })
+        global.game.settings.get.mockReturnValue(true)
+        global.game.actors = { get: jest.fn(() => null) }
+        const sceneTokens = new Map()
+        global.game.scenes = {
+            get: jest.fn(() => ({ tokens: sceneTokens })),
+        }
+
+        expect(dialog._resolveCastRecipient()).toMatchObject({ valid: false })
+        dialog.selectedActors = [{ actorId: 'stale-target', tokenId: 'gone' }]
+        expect(dialog._resolveCastRecipient()).toMatchObject({ valid: false })
+        dialog.selectedActors = [{ actorId: 'first' }, { actorId: 'second' }]
+        expect(dialog._resolveCastRecipient()).toMatchObject({ valid: false })
+
+        const actor = { id: 'selected-actor' }
+        global.game.actors.get.mockReturnValue(actor)
+        sceneTokens.set('selected-token', { actor, actorLink: true })
+        const selection = { actorId: actor.id, tokenId: 'selected-token', sceneId: 'scene-id' }
+        dialog.selectedActors = [selection]
+        expect(dialog._resolveCastRecipient()).toEqual({
+            valid: true,
+            singleActorTarget: true,
+            targetingMode: 'automatic',
+            targets: [selection],
+        })
+    })
+
+    test('keeps self spells on the caster despite unrelated selections and disabled targeting', () => {
+        const dialog = Object.create(UebernatuerlichDialog.prototype)
+        dialog.actor = { id: 'caster' }
+        dialog.selectedActors = [{ actorId: 'unrelated' }]
+        dialog.getEffectiveSpellModificationContext = () => ({
+            profile: { target: 'selbst' },
+            zone: null,
+        })
+        global.game.settings.get.mockReturnValue(false)
+
+        expect(dialog._resolveCastRecipient()).toEqual({
+            valid: true,
+            singleActorTarget: true,
+            targetingMode: 'self',
+            targets: [{ actorId: 'caster', isCasterTarget: true }],
+        })
+    })
+
+    test('uses the selected form target profile instead of the base spell target', () => {
+        const dialog = Object.create(UebernatuerlichDialog.prototype)
+        dialog.actor = { id: 'caster' }
+        dialog.selectedActors = []
+        dialog.item = {
+            system: {
+                ziel: 'Einzelperson',
+                spellModifications: [
+                    {
+                        id: 'self-form',
+                        name: 'Selbstform',
+                        profile: { target: 'selbst' },
+                    },
+                ],
+            },
+        }
+        dialog.selectedSpellModificationIds = ['self-form']
+        dialog.spellModificationContext = null
+        dialog.summonCreatureSelections = new Map()
+        global.game.settings.get.mockReturnValue(true)
+
+        expect(dialog._resolveCastRecipient()).toMatchObject({
+            valid: true,
+            targetingMode: 'self',
+        })
+    })
+
+    test('preserves the synthetic caster token for self and manual resolution', () => {
+        const dialog = Object.create(UebernatuerlichDialog.prototype)
+        const token = { id: 'caster-token', actor: { id: 'caster' }, parent: { id: 'scene' } }
+        dialog.actor = {
+            id: 'caster',
+            isToken: true,
+            token,
+            getActiveTokens: jest.fn(),
+        }
+
+        expect(dialog._getCasterTargetReference()).toEqual({
+            actorId: 'caster',
+            tokenId: 'caster-token',
+            sceneId: 'scene',
+            actorLink: false,
+            isCasterTarget: true,
+        })
+        expect(dialog.actor.getActiveTokens).not.toHaveBeenCalled()
+    })
+
+    test('leaves externally targeted spells manual when automation is disabled', () => {
+        const dialog = Object.create(UebernatuerlichDialog.prototype)
+        dialog.actor = { id: 'caster' }
+        dialog.selectedActors = [{ actorId: 'unrelated' }]
+        dialog.getEffectiveSpellModificationContext = () => ({
+            profile: { target: 'Einzelwesen' },
+            zone: null,
+        })
+        global.game.settings.get.mockReturnValue(false)
+
+        expect(dialog._resolveCastRecipient()).toEqual({
+            valid: true,
+            singleActorTarget: true,
+            targetingMode: 'manual',
+            targets: [{ actorId: 'caster', isCasterTarget: true }],
+        })
+    })
+
+    test('does not treat a placed Zone profile as a selected single recipient', () => {
+        const dialog = Object.create(UebernatuerlichDialog.prototype)
+        dialog.actor = { id: 'caster' }
+        dialog.selectedActors = []
+        dialog.zonePlacement = null
+        dialog.getEffectiveSpellModificationContext = () => ({
+            profile: { target: 'Einzelwesen' },
+            zone: { shape: 'cone' },
+        })
+        global.game.settings.get.mockReturnValue(true)
+
+        expect(dialog._resolveCastRecipient()).toMatchObject({
+            valid: true,
+            singleActorTarget: false,
+        })
+    })
+
+    test('keeps item-only Einzelobjekt forms on the existing owned-item selector', () => {
+        const dialog = Object.create(UebernatuerlichDialog.prototype)
+        dialog.actor = { id: 'caster' }
+        dialog.selectedActors = []
+        dialog.getEffectiveSpellModificationContext = () => ({
+            profile: { target: 'Einzelobjekt', ballistic: { enabled: false } },
+            zone: null,
+            preEffects: [{ itemTarget: { enabled: true } }],
+        })
+        global.game.settings.get.mockReturnValue(true)
+
+        expect(dialog._resolveCastRecipient()).toMatchObject({
+            valid: true,
+            singleActorTarget: false,
+        })
     })
 
     test('uses the confirmed wall geometry from the Scene when the GM casts successfully', async () => {

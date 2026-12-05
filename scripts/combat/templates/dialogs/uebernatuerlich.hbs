@@ -224,6 +224,7 @@
                 Andere Akteure
             </button>
         </div>
+        <p class="notification warning target-selection-warning" {{#unless targetRequirement.message}}hidden{{/unless}}>{{targetRequirement.message}}</p>
         <hr />
         {{/if}}
             {{#if magicResistance.enabled}}
