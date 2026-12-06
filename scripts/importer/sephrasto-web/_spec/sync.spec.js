@@ -1296,6 +1296,83 @@ describe('rule sets of a group', () => {
         expect(JSON.parse(world.settingValues.talentePacks)).toEqual(['Ilaris.talente'])
     })
 
+    it('gives the manoeuvres of the house rules the automation of the system', async () => {
+        const updateDocuments = jest.fn(async () => [])
+        const manoeuvres = (id, entries) =>
+            Object.assign(createPack(id, entries), {
+                getDocuments: async () => entries,
+                documentClass: { updateDocuments },
+            })
+        const systemEntry = {
+            name: 'Wuchtschlag',
+            type: 'manoever',
+            system: {
+                probe: 'AT -X',
+                gruppe: 0,
+                input: { field: 'NUMBER', max: 8 },
+                modifications: [{ type: 'ATTACK' }, { type: 'DAMAGE' }],
+            },
+        }
+        world.packMap.set('Ilaris.manover', manoeuvres('Ilaris.manover', [systemEntry]))
+        ruleImport.mockImplementationOnce(async () => {
+            const entry = {
+                _id: 'wucht',
+                name: 'Wuchtschlag',
+                type: 'manoever',
+                system: {
+                    probe: 'AT -X',
+                    gruppe: 0,
+                    input: { label: 'Number', field: 'NUMBER' },
+                    modifications: [
+                        {
+                            type: 'ATTACK',
+                            value: 1,
+                            operator: 'SUBTRACT',
+                            affectedByInput: true,
+                            target: '',
+                        },
+                    ],
+                },
+                flags: { ilaris: { ruleImport: true } },
+            }
+            world.packMap.set(
+                'world.krokodil-manoever',
+                manoeuvres('world.krokodil-manoever', [entry]),
+            )
+            return importResult({
+                packIds: { ...KROKODIL_PACK_IDS, manoever: 'world.krokodil-manoever' },
+            })
+        })
+
+        await importGroup()
+
+        const [[updates, options]] = updateDocuments.mock.calls
+        expect(options).toEqual({ pack: 'world.krokodil-manoever' })
+        expect(updates).toEqual([
+            expect.objectContaining({
+                _id: 'wucht',
+                system: expect.objectContaining({
+                    modifications: [{ type: 'ATTACK' }, { type: 'DAMAGE' }],
+                }),
+            }),
+        ])
+        expect(JSON.parse(world.settingValues.manoeverPacks)).toContain('world.krokodil-manoever')
+    })
+
+    it('names what the house rules hold that Foundry does not take over', async () => {
+        world.serve(OVERLAY_URL, {
+            body: '<Datenbank><Einstellung name="Basis Energie">8</Einstellung><Remove name="Hammerschlag" typ="Regel"/></Datenbank>',
+        })
+
+        const { summary } = await importGroup()
+
+        expect(summary.hinweise).toContainEqual(
+            expect.stringContaining(
+                'die Foundry nicht übernimmt: 1 entfernter Eintrag (Hammerschlag); 1 Einstellung (Basis Energie).',
+            ),
+        )
+    })
+
     it('wires a compendium that a new version adds', async () => {
         const { folder } = await importGroup()
         await game.settings.set('Ilaris', 'talentePacks', '[]')
@@ -1312,6 +1389,30 @@ describe('rule sets of a group', () => {
 
         expect(JSON.parse(world.settingValues.waffenPacks)).toEqual(['world.krokodil-waffen'])
         expect(JSON.parse(world.settingValues.talentePacks)).toEqual([])
+    })
+
+    it('wires the packs on the next run when a pack setting could not be written', async () => {
+        const write = game.settings.set
+        let failOnce = true
+        game.settings.set = jest.fn(async (scope, key, value) => {
+            if (key === 'vorteilePacks' && failOnce) {
+                failOnce = false
+                throw new Error('Verbindung unterbrochen')
+            }
+            return write(scope, key, value)
+        })
+
+        const { folder, summary } = await importGroup()
+        expect(summary.regelwerke.map((entry) => entry.status)).toEqual(['fehler'])
+        expect(world.settingValues.sephrastoRegelwerke[IDS.krokodilRef].unvollstaendig).toBe(true)
+
+        const plan = await prepareGroupUpdate(folder)
+        await applyGroupPlan(plan, { selectedKeys: plan.rows.map((row) => row.key) })
+
+        expect(JSON.parse(world.settingValues.vorteilePacks)).toContain('world.krokodil-vorteile')
+        expect(world.settingValues.sephrastoRegelwerke[IDS.krokodilRef].unvollstaendig).toBe(
+            undefined,
+        )
     })
 
     it('does not go back to an older version another group still uses', async () => {

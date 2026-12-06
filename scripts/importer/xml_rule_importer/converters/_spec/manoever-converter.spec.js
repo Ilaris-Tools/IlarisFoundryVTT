@@ -232,3 +232,22 @@ describe('ManoeverConverter', () => {
         })
     })
 })
+
+describe('ManoeverConverter group', () => {
+    const regel = (attributes) => ({
+        getAttribute: (name) => attributes[name] ?? null,
+        textContent: 'Text',
+    })
+
+    it.each([
+        // Sephrasto's "Regeln: Kategorien" → the dialogs' manoeuvre groups.
+        [{ kategorie: '0', probe: 'AT -4' }, 0],
+        [{ kategorie: '0', probe: 'VT -4' }, 13],
+        [{ kategorie: '1', probe: 'FK -2' }, 1],
+        [{ kategorie: '2' }, 2],
+        [{ kategorie: '3' }, 3],
+        [{ kategorie: '6' }, 4],
+    ])('puts %j in group %i', (attributes, gruppe) => {
+        expect(new ManoeverConverter().convert(regel(attributes)).system.gruppe).toBe(gruppe)
+    })
+})

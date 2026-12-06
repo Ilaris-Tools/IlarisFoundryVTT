@@ -7,6 +7,8 @@
  * Foundry against that user's permissions. No client asks another client to
  * write anything.
  */
+import { alignManoeverAutomation } from './manoever-automation.js'
+import { unsupportedRules } from './unsupported-rules.js'
 import { XmlCharacterImporter } from '../xml_character_importer.js'
 import { XMLRuleImporter } from '../xml_rule_importer/index.js'
 import { CompendiumCreator } from '../xml_rule_importer/utils/compendium-creator.js'
@@ -264,14 +266,27 @@ export function ownSelection(link, defaults = DEFAULT_PARTS) {
     return stored && typeof stored === 'object' ? normalizeParts(stored, defaults) : null
 }
 
+/**
+ * The parts that exist for an actor: a creature has no equipment or notes of
+ * its own on sephrasto.de, so a selection never waits for them.
+ */
+function partKeysFor(actor) {
+    const keys = Object.keys(DEFAULT_PARTS)
+    return actor?.type === 'kreatur'
+        ? keys.filter((key) => key !== 'ausruestung' && key !== 'notizen')
+        : keys
+}
+
 /** Whether a run with `applied` leaves out a data part that `parts` covers. */
-function leavesOut(applied, parts) {
-    return ['werte', 'ausruestung', 'notizen'].some((key) => parts[key] && !applied[key])
+function leavesOut(applied, parts, actor) {
+    return ['werte', 'ausruestung', 'notizen']
+        .filter((key) => partKeysFor(actor).includes(key))
+        .some((key) => parts[key] && !applied[key])
 }
 
 /** Whether `next` takes over a part that `previous` left out. */
-function isWider(previous, next) {
-    return Object.keys(DEFAULT_PARTS).some((key) => next[key] && !previous[key])
+function isWider(previous, next, actor) {
+    return partKeysFor(actor).some((key) => next[key] && !previous[key])
 }
 
 /** The default of the group an actor belongs to. */
@@ -312,7 +327,7 @@ export async function saveSelection(actor, parts) {
     const { standard, own } = selectionState(actor)
     const next = parts ? normalizeParts(parts, standard) : null
     const changes = { auswahl: next }
-    if (isWider(own ?? standard, next ?? standard)) changes.ausstehend = true
+    if (isWider(own ?? standard, next ?? standard, actor)) changes.ausstehend = true
     await actor.update({ 'flags.ilaris.sephrasto': changes })
 }
 
@@ -456,6 +471,12 @@ async function syncRuleSets(ruleSets, { summary, onProgress }) {
             // Single entries that failed do not hold the characters back, but
             // the rule set stays marked and is imported again next time.
             const entryErrors = errors.filter((entry) => entry.type !== 'folder')
+            // Manoeuvres the house rules only reword keep the system's automation.
+            try {
+                await alignManoeverAutomation(result.packIds?.manoever)
+            } catch (error) {
+                entryErrors.push({ name: `Manöver (${errorMessage(error)})`, type: 'manoever' })
+            }
 
             const entry = {
                 version: ruleSet.version,
@@ -463,20 +484,28 @@ async function syncRuleSets(ruleSets, { summary, onProgress }) {
                 packIds: result.packIds ?? {},
             }
             if (entryErrors.length > 0) entry.unvollstaendig = true
+            // Only packs that are new to the rule set are added: a pack the
+            // game master took out of a setting stays out. They are wired
+            // before the rule set is recorded: a run that fails or is cut off
+            // in between imports it again and wires what is still missing.
+            settingsChanged =
+                (await wirePackSettings(newPackIds(result.packIds, known))) || settingsChanged
             registry[ruleSet.key] = entry
             await game.settings.set(SETTINGS_SCOPE, IlarisGameSettingNames.sephrastoRegelwerke, {
                 ...storedRegistry(),
                 [ruleSet.key]: entry,
             })
-            // Only packs that are new to the rule set are added: a pack the
-            // game master took out of a setting stays out.
-            settingsChanged =
-                (await wirePackSettings(newPackIds(result.packIds, known))) || settingsChanged
 
             summary.regelwerke.push({
                 name: label,
                 status: ruleSet.status === RULE_STATUS.NEU ? 'importiert' : 'aktualisiert',
             })
+            const unsupported = unsupportedRules(text)
+            if (unsupported.length > 0) {
+                summary.hinweise.push(
+                    `Das Regelwerk „${ruleSet.name}“ enthält Einträge, die Foundry nicht übernimmt: ${unsupported.join('; ')}. Entfernte Einträge bleiben in Foundry so, wie das Ilaris-System sie mitbringt.`,
+                )
+            }
             if (details.kept?.length) {
                 summary.hinweise.push(
                     `Im Regelwerk „${ruleSet.name}“ fehlen Einträge in der neuen Fassung, die nicht aus dem Regelimport stammen. Sie wurden behalten: ${names(details.kept)}.`,
@@ -721,7 +750,13 @@ export async function prepareGroupUpdate(folder, { force = false } = {}) {
             'Dieser Ordner ist nicht mit sephrasto.de verknüpft.',
         )
     }
-    const { linked } = collectWorldState(link.manifestUrl, folder)
+    // An actor whose entry left the group cannot be updated: its marks, and
+    // an incomplete rule set only it uses, would keep the group from ever
+    // answering "nothing changed" again.
+    const gone = new Set(Array.isArray(link.entfernt) ? link.entfernt : [])
+    const linked = collectWorldState(link.manifestUrl, folder).linked.filter(
+        (entry) => !gone.has(entry.actorId),
+    )
     // A rule set that has to be imported again is not a change of the manifest.
     const registry = getRegistry()
     // The base rules are imported only on request and never hold a group up.
@@ -729,20 +764,20 @@ export async function prepareGroupUpdate(folder, { force = false } = {}) {
         const ref = entry.link.regelwerk?.ref ?? null
         return ref !== null && registryEntry(registry, ruleSetKey(ref))?.unvollstaendig
     })
-    // An actor whose entry left the group cannot be updated: its marks would
-    // keep the group from ever answering "nothing changed" again.
-    const gone = new Set(Array.isArray(link.entfernt) ? link.entfernt : [])
-    const waiting = hasPendingChange(linked.filter((entry) => !gone.has(entry.actorId)))
+    const waiting = hasPendingChange(linked)
     const etag = force || rulesPending || waiting ? null : (link.manifestEtag ?? null)
     const result = await fetchManifest(link.manifestUrl, { etag })
     if (result.status === 'unchanged') return { status: 'unchanged', folder }
     return buildGroupPlan({ folder, manifestUrl: link.manifestUrl, ...result })
 }
 
-function groupLink({ plan, charakter, previous, wertePart, images, ordnerId }) {
+function groupLink({ plan, charakter, previous, wertePart, images, ordnerId, offen = false }) {
     return {
-        // Whatever waited for this run has been applied by it.
-        ausstehend: null,
+        // Whatever waited for this run has been applied by it, unless the
+        // image part of the actor's selection is still open (no permission,
+        // a failed upload): a forced image has the ETag it had, so only the
+        // mark lists the actor again.
+        ausstehend: offen && previous?.ausstehend ? true : null,
         quelle: 'gruppe',
         manifestUrl: plan.manifestUrl,
         charakterId: charakter.id,
@@ -969,16 +1004,25 @@ async function syncGroupCharacter(row, context) {
         summary.nichtVerschoben.push(actor.name)
     }
 
+    // What applies to the actor from now on, whatever this run's game master
+    // could apply: its own selection, or the default the group keeps.
+    const effective = own ?? context.defaultParts ?? parts
+    const imageRun = { ...run, bilderOffen: false }
     const images = await syncImages(actor, charakter, previous, {
         ...imageOptions,
+        run: imageRun,
         enabled: parts.bilder,
         force: parts.bilderErzwingen,
+        wanted: effective.bilder,
+        wantedForce: effective.bilderErzwingen,
     })
+    run.imageDirectory = imageRun.imageDirectory
     await actor.update({
         'flags.ilaris.sephrasto': groupLink({
             plan,
             charakter,
             previous,
+            offen: imageRun.bilderOffen,
             // A selection of the actor's own is its owner's lasting word on what
             // to take over: once it is applied, the actor is up to date. Under
             // the group's default a run without the values leaves it listed.
@@ -1108,6 +1152,7 @@ export async function applyGroupPlan(
                 plan,
                 folder,
                 parts: chosenParts,
+                defaultParts,
                 registry,
                 summary,
                 run,
@@ -1312,9 +1357,9 @@ export async function applyActorUpdate(plan, { parts, merken } = {}) {
     // ticking the added part, an image without the upload permission, an
     // upload that failed. Such a rest waits for the next run and is listed in
     // the group update, whose conditional request would not show it.
-    const widened = merken !== undefined && isWider(before, effective)
+    const widened = merken !== undefined && isWider(before, effective, actor)
     const waiting =
-        (widened || !!link.ausstehend) && (leavesOut(chosen, effective) || !!run.bilderOffen)
+        (widened || !!link.ausstehend) && (leavesOut(chosen, effective, actor) || !!run.bilderOffen)
     const applied = (merken === true && !!own) || chosen.werte
     await actor.update({
         'flags.ilaris.sephrasto': {

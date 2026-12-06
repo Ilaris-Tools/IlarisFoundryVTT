@@ -279,7 +279,10 @@ export function formatSummary(summary) {
         ...section('Aktualisiert', summary.aktualisiert),
         ...section('Verknüpft und aktualisiert', summary.verknuepft),
         ...section('Nicht in den Kompendien gefunden', itemLists(summary.nichtGefunden)),
-        ...section('Pre-Effekte vom Ilaris-Standard übernommen', itemLists(summary.preEffekte)),
+        ...section(
+            'Automatisierung (Pre-Effekte und mehr) vom Ilaris-Standard übernommen',
+            itemLists(summary.preEffekte),
+        ),
         ...section(
             'Bilder',
             summary.bilderHochgeladen > 0 ? [`${summary.bilderHochgeladen} hochgeladen`] : [],

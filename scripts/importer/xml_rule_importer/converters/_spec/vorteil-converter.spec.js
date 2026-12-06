@@ -634,3 +634,21 @@ Deine Waffe ignoriert die übliche Erschwernis für Nebenwaffen.`
         })
     })
 })
+
+describe('VorteilConverter group', () => {
+    const vorteil = (kategorie) => ({
+        getAttribute: (name) => ({ name: 'Test', kategorie })[name] ?? null,
+        textContent: 'Text',
+    })
+
+    it.each([
+        ['0', 0],
+        ['3', 3],
+        ['7', 7],
+        // Sephrasto: 8 Dämonische Traditionen, 9 Tiergeister; the system has them the other way.
+        ['8', 9],
+        ['9', 8],
+    ])('puts Sephrasto category %s in group %i', (kategorie, gruppe) => {
+        expect(new VorteilConverter().convert(vorteil(kategorie)).system.gruppe).toBe(gruppe)
+    })
+})

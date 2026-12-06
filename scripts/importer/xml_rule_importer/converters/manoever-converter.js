@@ -4,6 +4,12 @@ import { createManoeverDefaults } from '../../../items/model-data/shared.js'
 /**
  * Converter for Manöver
  */
+/**
+ * Sephrasto's "Regeln: Kategorien" in the system's manoeuvre groups where they
+ * differ: the dialogs list Dämonische Modifikationen as invocations (group 4).
+ */
+const MANOEVER_GRUPPE = Object.freeze({ 6: 4 })
+
 export class ManoeverConverter extends BaseConverter {
     /**
      * Parse probe string to determine input type and modifications
@@ -86,7 +92,7 @@ export class ManoeverConverter extends BaseConverter {
         const voraussetzung = this.getAttribute(element, 'voraussetzungen')
 
         // Determine gruppe based on probe content for kategorie 0
-        let gruppe = kategorie
+        let gruppe = MANOEVER_GRUPPE[kategorie] ?? kategorie
         if (kategorie === 0) {
             // For kategorie 0: Check if probe contains "VT" to determine if it's gruppe 13 (defense) or 0 (attack)
             gruppe = probe && probe.includes('VT') ? 13 : 0

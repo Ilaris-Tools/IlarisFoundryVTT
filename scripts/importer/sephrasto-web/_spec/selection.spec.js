@@ -409,3 +409,125 @@ describe('selection of one actor', () => {
         })
     })
 })
+
+describe('mark after a group run', () => {
+    const FORCED = {
+        werte: true,
+        ausruestung: false,
+        notizen: false,
+        bilder: true,
+        bilderErzwingen: true,
+    }
+    const assistant = { isGM: true, can: jest.fn((permission) => permission !== 'FILES_UPLOAD') }
+    let kreatur
+
+    beforeEach(async () => {
+        install()
+        await importGroup()
+        kreatur = world.actors.find((actor) => actor.type === 'kreatur')
+    })
+
+    it('keeps an actor listed whose forced image the group run could not upload', async () => {
+        test.img = OWN_IMAGE
+        await saveSelection(test, FORCED)
+        expect(getLink(test).ausstehend).toBe(true)
+
+        const plan = await prepareGroupUpdate(folder)
+        expect(rowOf(plan).gruende).toEqual(['auswahl'])
+        world.filePicker.upload.mockRejectedValueOnce(new Error('Speicher voll'))
+        const summary = await applyGroupPlan(plan, { selectedKeys: [IDS.test] })
+        expect(summary.fehler).toHaveLength(1)
+        expect(test.img).toBe(OWN_IMAGE)
+
+        const next = await prepareGroupUpdate(folder)
+        expect([rowOf(next).status, rowOf(next).gruende]).toEqual([
+            STATUS.AKTUALISIERT,
+            ['auswahl'],
+        ])
+    })
+
+    it('keeps it listed after the run of a game master who may not upload', async () => {
+        test.img = OWN_IMAGE
+        await saveSelection(test, FORCED)
+
+        as(assistant)
+        const plan = await prepareGroupUpdate(folder)
+        await applyGroupPlan(plan, { selectedKeys: [IDS.test], parts: NO_IMAGES })
+        expect(test.img).toBe(OWN_IMAGE)
+
+        as(gameMaster)
+        const next = await prepareGroupUpdate(folder)
+        expect([rowOf(next).status, rowOf(next).gruende]).toEqual([
+            STATUS.AKTUALISIERT,
+            ['auswahl'],
+        ])
+    })
+
+    it('keeps waiting for the forced default of the group after such a run', async () => {
+        await applyGroupPlan(await prepareGroupUpdate(folder, { force: true }), {
+            selectedKeys: [],
+            parts: FORCED,
+        })
+        await saveSelection(test, NO_IMAGES)
+        test.img = OWN_IMAGE
+        await saveSelection(test, null)
+        expect(getLink(test).ausstehend).toBe(true)
+
+        as(assistant)
+        const plan = await prepareGroupUpdate(folder)
+        const summary = await applyGroupPlan(plan, { selectedKeys: [IDS.test], parts: NO_IMAGES })
+        expect(summary.fehler).toEqual([])
+        expect(getLink(folder).updateAuswahl).toMatchObject({ bilder: true, bilderErzwingen: true })
+
+        as(gameMaster)
+        expect((await prepareGroupUpdate(folder)).status).not.toBe('unchanged')
+    })
+
+    it('clears the mark once a group run brought the forced image', async () => {
+        test.img = OWN_IMAGE
+        await saveSelection(test, FORCED)
+
+        await applyGroupPlan(await prepareGroupUpdate(folder), { selectedKeys: [IDS.test] })
+
+        expect(test.img).not.toBe(OWN_IMAGE)
+        expect(getLink(test).ausstehend ?? null).toBeNull()
+        expect((await prepareGroupUpdate(folder)).status).toBe('unchanged')
+    })
+
+    it('does not mark a creature for a part a creature does not have', async () => {
+        as(uploader)
+        let plan = await prepareActorUpdate(kreatur)
+        await applyActorUpdate(plan, { parts: plan.parts, merken: true })
+        as(gameMaster)
+        await applyGroupPlan(await prepareGroupUpdate(folder, { force: true }), {
+            selectedKeys: [],
+            parts: { ...FORCED, bilderErzwingen: false, notizen: true },
+        })
+        expect((await prepareGroupUpdate(folder)).status).toBe('unchanged')
+
+        as(uploader)
+        plan = await prepareActorUpdate(kreatur)
+        // What the creature dialog submits: it has only these two boxes.
+        await applyActorUpdate(plan, { parts: { werte: true, bilder: true }, merken: false })
+
+        as(gameMaster)
+        expect(getLink(kreatur).ausstehend ?? null).toBeNull()
+        expect((await prepareGroupUpdate(folder)).status).toBe('unchanged')
+    })
+
+    it('answers "nothing changed" when only a removed actor is on an incomplete rule set', async () => {
+        const registry = world.settingValues.sephrastoRegelwerke
+        registry[IDS.krokodilRef] = { ...registry[IDS.krokodilRef], unvollstaendig: true }
+        const manifest = rawManifest()
+        manifest.charaktere.shift()
+        manifest.regelwerke.pop()
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-2"' } })
+
+        const plan = await prepareGroupUpdate(folder)
+        expect(rowOf(plan).status).toBe(STATUS.ENTFERNT)
+        await applyGroupPlan(plan, { selectedKeys: [] })
+        expect(getLink(folder).entfernt).toEqual([test.id])
+
+        expect((await prepareGroupUpdate(folder)).status).toBe('unchanged')
+    })
+})

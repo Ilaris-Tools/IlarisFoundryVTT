@@ -440,7 +440,10 @@ describe('formatSummary', () => {
             { label: 'Regelwerke', items: ['Krokodil (Version 3): importiert'] },
             { label: 'Neu angelegt', items: ['Test'] },
             { label: 'Nicht in den Kompendien gefunden', items: ['Test: Tiergeist, Zauberer I'] },
-            { label: 'Pre-Effekte vom Ilaris-Standard übernommen', items: ['Test: Ignifaxius'] },
+            {
+                label: 'Automatisierung (Pre-Effekte und mehr) vom Ilaris-Standard übernommen',
+                items: ['Test: Ignifaxius'],
+            },
             { label: 'Bilder', items: ['2 hochgeladen'] },
             { label: 'Nicht unterstützt', items: ['Kutsche'] },
         ])

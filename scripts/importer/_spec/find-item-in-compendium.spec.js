@@ -1,6 +1,25 @@
 import { XmlCharacterImporter } from '../xml_character_importer.js'
 import { createCharacterData, createPack, installFoundryGlobals } from './importer-test-helpers.js'
 
+const SYSTEM_AUTOMATION = {
+    magicResistance: { enabled: true },
+    ballistic: { enabled: true },
+    requiresConcentration: true,
+    zone: { radius: 4 },
+    spellModifications: [{ id: 'weiter' }],
+    spellModificationGroups: [{ id: 'gruppe' }],
+}
+// What a compendium entry holds that nobody set: the data model's defaults.
+const EMPTY_AUTOMATION = {
+    magicResistance: { enabled: false },
+    ballistic: { enabled: false },
+    requiresConcentration: false,
+    preEffects: [],
+    zone: null,
+    spellModifications: [],
+    spellModificationGroups: [],
+}
+
 const PRE_EFFECTS = [
     { instant: true, changes: [{ key: 'system.gesundheit.wunden', value: '4W6' }] },
 ]
@@ -10,7 +29,12 @@ function setup({ houseSpell = {}, extraPacks = [], settings = {} } = {}) {
         {
             name: 'Ignifaxius',
             type: 'zauber',
-            system: { text: 'Standard', fertigkeiten: 'Feuer', preEffects: PRE_EFFECTS },
+            system: {
+                text: 'Standard',
+                fertigkeiten: 'Feuer',
+                preEffects: PRE_EFFECTS,
+                ...SYSTEM_AUTOMATION,
+            },
         },
         { name: 'Flim Flam', type: 'zauber', system: { text: 'Standard', preEffects: [] } },
     ])
@@ -176,9 +200,40 @@ describe('Pre-Effekt inheritance for house-rule spells', () => {
         expect(importer.report.inheritedPreEffects).toEqual(['Ignifaxius'])
     })
 
+    it('copies the rest of the system automation onto a house-rule spell without any', async () => {
+        const { importer } = setup({ houseSpell: EMPTY_AUTOMATION })
+        importer.packOrder = HOUSE_ORDER
+
+        const [spell] = await importer.buildRuleItems(spells('Ignifaxius'))
+
+        expect(spell.system).toMatchObject({
+            text: 'Hausregel',
+            preEffects: PRE_EFFECTS,
+            ...SYSTEM_AUTOMATION,
+        })
+        expect(importer.report.inheritedPreEffects).toEqual(['Ignifaxius'])
+    })
+
+    it('keeps each automation field the house-rule spell has itself', async () => {
+        const { importer } = setup({
+            houseSpell: {
+                ...EMPTY_AUTOMATION,
+                ballistic: { enabled: false, x: 1 },
+                zone: { radius: 9 },
+            },
+        })
+        importer.packOrder = HOUSE_ORDER
+
+        const [spell] = await importer.buildRuleItems(spells('Ignifaxius'))
+
+        expect(spell.system.zone).toEqual({ radius: 9 })
+        expect(spell.system.ballistic).toEqual({ enabled: false, x: 1 })
+        expect(spell.system.magicResistance).toEqual({ enabled: true })
+    })
+
     it('keeps the Pre-Effekte a house-rule spell already has', async () => {
         const own = [{ instant: false, changes: [] }]
-        const { importer } = setup({ houseSpell: { preEffects: own } })
+        const { importer } = setup({ houseSpell: { ...SYSTEM_AUTOMATION, preEffects: own } })
         importer.packOrder = HOUSE_ORDER
 
         const [spell] = await importer.buildRuleItems(spells('Ignifaxius'))

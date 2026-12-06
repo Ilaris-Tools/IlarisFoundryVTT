@@ -4,6 +4,10 @@ import {
 } from './../settings/configure-game-settings.model.js'
 import { XmlCharacterImportDialogs } from './xml-character-import-dialogs.js'
 import { currentRegistry, scopePackIds } from './sephrasto-web/rule-scope.js'
+import {
+    COMPENDIUM_SUPERNATURAL_FIELDS,
+    XML_SUPERNATURAL_FIELDS,
+} from '../items/supernatural-field-policy.js'
 import { WeaponConverter } from './xml_rule_importer/converters/weapon-converter.js'
 import { createHeldActorSystemDefaults } from './../actors/model-data/shared.js'
 
@@ -23,6 +27,22 @@ const CANONICAL_TO_LEGACY_ITEM_TYPE_MAP = {
 
 /** Item types that carry Pre-Effekte and may inherit them from the system packs. */
 const PRE_EFFECT_ITEM_TYPES = ['zauber', 'liturgie', 'anrufung']
+
+/** Automation a spell gets from the compendium, never from a Sephrasto file. */
+const AUTOMATION_FIELDS = COMPENDIUM_SUPERNATURAL_FIELDS.filter(
+    (field) => !XML_SUPERNATURAL_FIELDS.includes(field),
+)
+
+/** Whether a value is what the data model holds when nobody set it. */
+function isUnset(value) {
+    if (value === undefined || value === null || value === false) return true
+    if (Array.isArray(value)) return value.length === 0
+    if (typeof value === 'object') {
+        const keys = Object.keys(value)
+        return keys.length === 0 || (keys.length === 1 && value.enabled === false)
+    }
+    return false
+}
 
 /** System packs whose Pre-Effekte a same-named house-rule item inherits. */
 export const SYSTEM_PRE_EFFECT_PACKS = [
@@ -1182,28 +1202,37 @@ export class XmlCharacterImporter {
     }
 
     /**
-     * Give a spell, liturgy or invocation that resolved without Pre-Effekte those
-     * of the same-named item in the system packs. A house-rule pack holds every
-     * base spell but no Pre-Effekte, because the rule importer does not generate
-     * them; without this a whole group would lose its spell automation.
-     * Text and values stay those of the resolved item.
+     * Give a spell, liturgy or invocation from a house-rule compendium the
+     * automation of the same-named item in the system packs, field by field
+     * where it has none of its own: Pre-Effekte, magic resistance, ballistic
+     * attack, concentration, zone and spell modifications. The rule importer
+     * creates none of these, so a house rule that changes a spell's text would
+     * otherwise take its automation away. Text and values stay those of the
+     * resolved item; a field a game master filled in in the house-rule
+     * compendium is kept.
      * @param {Object} itemData - Item data about to be created on an actor
      * @param {string|null} sourcePackId - Pack the item was resolved from
-     * @returns {Promise<boolean>} Whether Pre-Effekte were inherited
+     * @returns {Promise<boolean>} Whether anything was inherited
      */
     async inheritPreEffects(itemData, sourcePackId = null) {
         if (!PRE_EFFECT_ITEM_TYPES.includes(itemData.type)) return false
-        if (itemData.system?.preEffects?.length) return false
         if (SYSTEM_PRE_EFFECT_PACKS.includes(sourcePackId)) return false
+
+        itemData.system ??= {}
+        const missing = AUTOMATION_FIELDS.filter((field) => isUnset(itemData.system[field]))
+        if (missing.length === 0) return false
 
         const systemItem = await this._findInPacks(SYSTEM_PRE_EFFECT_PACKS, itemData.name, [
             itemData.type,
         ])
-        const preEffects = systemItem?.toObject().system?.preEffects
-        if (!preEffects?.length) return false
+        const system = systemItem?.toObject().system
+        if (!system) return false
+        const inherited = missing.filter((field) => !isUnset(system[field]))
+        if (inherited.length === 0) return false
 
-        itemData.system ??= {}
-        itemData.system.preEffects = foundry.utils.deepClone(preEffects)
+        for (const field of inherited) {
+            itemData.system[field] = foundry.utils.deepClone(system[field])
+        }
         this.report.inheritedPreEffects.push(itemData.name)
         return true
     }
