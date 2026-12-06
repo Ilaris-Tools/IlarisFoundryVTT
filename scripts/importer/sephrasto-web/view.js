@@ -155,6 +155,8 @@ export function buildGroupView(plan) {
         detail: rowDetail(row),
         selectable: row.selectable,
         checked: row.selected,
+        // A match by name is a guess: "select all" leaves the row to the user.
+        einzeln: row.status === STATUS.VERKNUEPFEN,
         auswahl: rowSelection(row, plan.parts),
     }))
     const hasSelections = rows.some((row) => row.auswahl)

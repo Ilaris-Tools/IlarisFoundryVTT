@@ -3,6 +3,7 @@ import {
     ConfigureGameSettingsCategories,
 } from './../settings/configure-game-settings.model.js'
 import { XmlCharacterImportDialogs } from './xml-character-import-dialogs.js'
+import { currentRegistry, scopePackIds } from './sephrasto-web/rule-scope.js'
 import { WeaponConverter } from './xml_rule_importer/converters/weapon-converter.js'
 import { createHeldActorSystemDefaults } from './../actors/model-data/shared.js'
 
@@ -1086,8 +1087,12 @@ export class XmlCharacterImporter {
         // An entry without a name (a weapon without `id` in a very old file) resolves to nothing.
         if (typeof itemName !== 'string' || !itemName) return null
 
-        // The character's own rule set first, then the configured compendiums
-        const orderedPackIds = [...(packOrder ?? [])]
+        // The character's own rule set first, then the configured compendiums.
+        // Among those, the compendiums of house rules a group import brought
+        // come last, wherever the settings list them: they only answer for a
+        // name no other compendium knows, so that a character outside such a
+        // group resolves as it did before the house rules arrived.
+        const configuredPackIds = []
         for (const type of typesToSearch) {
             const canonicalType = LEGACY_TO_CANONICAL_ITEM_TYPE_MAP[type] || type
             const settingName = typeToSettingMap[canonicalType]
@@ -1097,14 +1102,15 @@ export class XmlCharacterImporter {
                         ConfigureGameSettingsCategories.Ilaris,
                         settingName,
                     )
-                    orderedPackIds.push(...JSON.parse(packsJson))
+                    configuredPackIds.push(...JSON.parse(packsJson))
                 } catch (error) {
                     console.warn(`Error loading setting ${settingName}:`, error)
                 }
             }
         }
 
-        const packIds = [...new Set(orderedPackIds)]
+        const { shared, own, foreign } = scopePackIds(configuredPackIds, currentRegistry())
+        const packIds = [...new Set([...(packOrder ?? []), ...shared, ...own, ...foreign])]
         if (packIds.length === 0) {
             console.warn(`No compendiums configured for item types: ${typesToSearch.join(', ')}`)
             return null

@@ -5,7 +5,7 @@ const PRE_EFFECTS = [
     { instant: true, changes: [{ key: 'system.gesundheit.wunden', value: '4W6' }] },
 ]
 
-function setup({ houseSpell = {}, extraPacks = [] } = {}) {
+function setup({ houseSpell = {}, extraPacks = [], settings = {} } = {}) {
     const system = createPack('Ilaris.zauberspruche-und-rituale', [
         {
             name: 'Ignifaxius',
@@ -40,6 +40,7 @@ function setup({ houseSpell = {}, extraPacks = [] } = {}) {
                 'world.krokodil-uebernatuerlichetalente',
                 'world.krokodil-talente',
             ]),
+            ...settings,
         },
     })
     return { importer: new XmlCharacterImporter(), system, house, talents }
@@ -63,6 +64,52 @@ describe('rule-set ordered compendium resolution', () => {
         const item = await importer.findItemInCompendium('Schwerter', 'talent', HOUSE_ORDER)
 
         expect(item.system.text).toBe('Hausregel')
+    })
+
+    describe('with house rules of a group import in the world', () => {
+        // The settings dialog saves the lists in Foundry's pack order: world packs first.
+        const settings = {
+            talentePacks: JSON.stringify([
+                'world.krokodil-uebernatuerlichetalente',
+                'world.krokodil-talente',
+                'Ilaris.zauberspruche-und-rituale',
+                'Ilaris.talente',
+            ]),
+            sephrastoRegelwerke: {
+                'ref-krokodil': {
+                    packIds: {
+                        talente: 'world.krokodil-talente',
+                        uebernatuerlicheTalente: 'world.krokodil-uebernatuerlichetalente',
+                    },
+                },
+            },
+        }
+
+        it('resolves a character outside the group against the other packs first', async () => {
+            const { importer } = setup({ settings })
+
+            const talent = await importer.findItemInCompendium('Schwerter', 'talent')
+            const spell = await importer.findItemInCompendium('Ignifaxius', 'zauber')
+
+            expect(talent.pack).toBe('Ilaris.talente')
+            expect(spell.pack).toBe('Ilaris.zauberspruche-und-rituale')
+        })
+
+        it('still finds an entry only the house rules hold', async () => {
+            const { importer } = setup({ settings })
+
+            const spell = await importer.findItemInCompendium('Krokodilsbiss', 'zauber')
+
+            expect(spell.system.text).toBe('Nur Hausregel')
+        })
+
+        it("keeps the character's own rule set first", async () => {
+            const { importer } = setup({ settings })
+
+            const item = await importer.findItemInCompendium('Schwerter', 'talent', HOUSE_ORDER)
+
+            expect(item.system.text).toBe('Hausregel')
+        })
     })
 
     it('falls back to the configured packs when the pack list lacks the item', async () => {

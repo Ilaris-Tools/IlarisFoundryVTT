@@ -72,6 +72,7 @@ export async function wuerfelwurf(target, actor) {
             const { options: talentOptions } = await buildAssociatedTalentOptions(
                 fertigkeitData.name,
                 getOwnedSkillTalents(actor, fertigkeitData),
+                actor,
             )
 
             await openSkillDialog(actor, {

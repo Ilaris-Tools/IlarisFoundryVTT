@@ -8,6 +8,7 @@
             name="row"
             value="{{key}}"
             aria-label="{{name}}"
+            {{#if einzeln}}data-einzeln title="Wird von „Alle auswählen“ nicht angekreuzt: Bitte prüfe, ob der vorhandene Akteur wirklich dieser Eintrag ist."{{/if}}
             {{#if checked}}checked{{/if}}
         />
         {{/if}}

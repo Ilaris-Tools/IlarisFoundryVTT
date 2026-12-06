@@ -202,6 +202,7 @@ async function handleResistClick(actor, preEffectData, button) {
         const { options: talentOptions } = await buildAssociatedTalentOptions(
             skill.name,
             getOwnedSkillTalents(actor, skill),
+            actor,
         )
         const initialTalent = resolveInitialResistTalent(talentOptions, avoidTest.talent)
 

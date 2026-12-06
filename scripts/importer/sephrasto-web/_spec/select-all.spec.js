@@ -1,11 +1,12 @@
 import { selectAllState, wireSelectAll } from '../select-all.js'
 
 /** A checkbox as far as the wiring uses one. */
-function box(checked = false, name = 'row') {
+function box(checked = false, name = 'row', dataset = {}) {
     const listeners = []
     return {
         name,
         checked,
+        dataset,
         indeterminate: false,
         addEventListener: (type, listener) => listeners.push([type, listener]),
         /** What a click of the user does: toggle, then tell the listeners. */
@@ -101,6 +102,40 @@ describe('wireSelectAll', () => {
         expect(master.checked).toBe(false)
         expect(master.indeterminate).toBe(true)
         expect(counter.textContent).toBe('1 von 2 ausgewählt')
+    })
+
+    describe('with a row that has to be confirmed on its own', () => {
+        // "verknüpfen?": an existing actor matched by name only.
+        const withGuess = (states, guess) => {
+            const parts = dialog(states)
+            parts.rows.push(box(guess, 'row', { einzeln: '' }))
+            return parts
+        }
+
+        it('does not tick it with "select all"', () => {
+            const { root, master, rows, counter } = withGuess([false, false], false)
+            wireSelectAll(root)
+
+            master.click()
+
+            expect(rows.map((row) => row.checked)).toEqual([true, true, false])
+            expect(master.checked).toBe(true)
+            expect(master.indeterminate).toBe(false)
+            expect(counter.textContent).toBe('2 von 3 ausgewählt')
+        })
+
+        it('keeps a tick the game master set by hand, and removes it with "none"', () => {
+            const { root, master, rows, counter } = withGuess([true, false], false)
+            wireSelectAll(root)
+
+            rows[2].click()
+            master.click()
+            expect(rows.map((row) => row.checked)).toEqual([true, true, true])
+            expect(counter.textContent).toBe('3 von 3 ausgewählt')
+
+            master.click()
+            expect(rows.map((row) => row.checked)).toEqual([false, false, false])
+        })
     })
 
     it('does nothing in a dialog without the box', () => {

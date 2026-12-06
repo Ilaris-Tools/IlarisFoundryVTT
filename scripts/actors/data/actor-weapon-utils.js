@@ -15,11 +15,11 @@ export async function equipWeaponInHand(actor, weapon, hand) {
     const relevantWeapons = actor.items.filter(
         (item) => item.id === weapon.id || item.type === 'fernkampfwaffe',
     )
-    await cache.load(relevantWeapons.flatMap(properties))
+    await cache.load(relevantWeapons.flatMap(properties), actor)
     const usesBothHands = (item) =>
         item.system.computed?.handsRequired === 2 ||
         properties(item).some((property) => {
-            const definition = cache.getForProperty(property)?.system
+            const definition = cache.getForProperty(property, actor)?.system
             return (
                 definition?.kategorie === 'wielding' && definition.wieldingRequirements?.hands === 2
             )

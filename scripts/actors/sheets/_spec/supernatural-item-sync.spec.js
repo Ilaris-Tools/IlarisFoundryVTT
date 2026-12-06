@@ -71,6 +71,48 @@ describe('supernatural compendium synchronization', () => {
         })
     })
 
+    describe('with house rules of a group import in the world', () => {
+        const system = { ...source, pack: 'Ilaris.zauber' }
+        const house = { ...source, uuid: 'Compendium.world.haus.Item.h', pack: 'world.haus' }
+        const other = { ...source, uuid: 'Compendium.world.zwei.Item.z', pack: 'world.zwei' }
+        const outside = {
+            shared: ['Ilaris.zauber'],
+            own: [],
+            foreign: ['world.haus', 'world.zwei'],
+        }
+        const member = { shared: ['Ilaris.zauber'], own: ['world.haus'], foreign: ['world.zwei'] }
+
+        it('keeps matching an item of an actor outside the group by name', () => {
+            // Before the house rules arrived the name matched exactly one entry.
+            expect(selectCompendiumSource(actorItem(), [house, system, other], outside)).toBe(
+                system,
+            )
+        })
+
+        it("matches a group character's item in its own rule set first", () => {
+            expect(selectCompendiumSource(actorItem(), [system, other, house], member)).toBe(house)
+        })
+
+        it('falls back to an entry only house rules hold, if it is the only one', () => {
+            expect(selectCompendiumSource(actorItem(), [house], outside)).toBe(house)
+            expect(selectCompendiumSource(actorItem(), [house, other], outside)).toBeNull()
+        })
+
+        it('still rejects two matches among the compendiums that apply to everyone', () => {
+            const second = { ...system, uuid: 'Compendium.world.hand.Item.x', pack: 'world.hand' }
+            const scope = { ...outside, shared: ['Ilaris.zauber', 'world.hand'] }
+
+            expect(selectCompendiumSource(actorItem(), [system, second, house], scope)).toBeNull()
+        })
+
+        it('follows the recorded source whatever the rule set', () => {
+            const item = actorItem()
+            item._stats = { compendiumSource: other.uuid }
+
+            expect(selectCompendiumSource(item, [system, house, other], outside)).toBe(other)
+        })
+    })
+
     it('uses provenance and rejects ambiguous name matches', () => {
         const actor = actorItem()
         const other = { ...source, uuid: 'Compendium.world.house.Item.other', id: 'other' }

@@ -1,8 +1,20 @@
+import {
+    currentRegistry,
+    ruleSetKeyOf,
+    scopePackIds,
+} from '../../../importer/sephrasto-web/rule-scope.js'
+
 /**
  * Global shared cache for waffeneigenschaft items
  * Uses a singleton pattern to ensure all weapons share the same cache
  */
 const globalCache = new Map()
+/**
+ * What the house rules of a synchronised rule set say about a name, for the
+ * characters imported with that rule set: rule-set key → name → item, or
+ * `null` where the rule set has nothing of its own and `globalCache` decides.
+ */
+const ruleSetCaches = new Map()
 let globalLoaded = false
 let globalLoading = false
 let hooksRegistered = false
@@ -32,6 +44,7 @@ function registerGlobalHooks() {
     // Listen for waffeneigenschaften pack changes
     Hooks.on('ilarisWaffeneigenschaftenPacksChanged', () => {
         globalCache.clear()
+        ruleSetCaches.clear()
         globalLoaded = false
         console.log('Ilaris | EigenschaftCache: Cache cleared due to pack configuration change')
     })
@@ -67,6 +80,23 @@ function onItemChange(item, action) {
 
     const name = item.name
 
+    // An entry of a compendium decides nothing by being written: which entry
+    // of a name applies follows from the configured compendiums and from the
+    // rule set of the actor. Forget the name and look it up again, so that the
+    // running session computes what a reload would.
+    if (item.pack) {
+        const scopes = [...ruleSetCaches.keys()]
+        forgetEigenschaft(name)
+        resolveEigenschaft(name, scopes)
+            .then(() => refreshActorsWithEigenschaft(name))
+            .catch((error) =>
+                console.warn(`Ilaris | EigenschaftCache: Failed to reload "${name}"`, error),
+            )
+        return
+    }
+    // A world item goes before every compendium, for every actor.
+    for (const cache of ruleSetCaches.values()) cache.delete(name)
+
     if (action === 'delete') {
         // Remove from cache
         if (globalCache.has(name)) {
@@ -82,6 +112,97 @@ function onItemChange(item, action) {
         // Trigger refresh for all actors with weapons using this eigenschaft
         refreshActorsWithEigenschaft(name)
     }
+}
+
+/** Drop what is cached under a name, for the base rules and every rule set. */
+function forgetEigenschaft(name) {
+    globalCache.delete(name)
+    for (const cache of ruleSetCaches.values()) cache.delete(name)
+}
+
+/**
+ * Look a name up again for the base rules and the given rule sets.
+ * @param {string} name
+ * @param {string[]} scopes - Rule-set keys
+ */
+async function resolveEigenschaft(name, scopes) {
+    await loadBaseEigenschaft(name)
+    for (const scope of scopes) await loadRuleSetEigenschaft(name, scope)
+}
+
+/**
+ * The configured compendiums in the order they are searched for an actor's
+ * rule set.
+ * @param {string|null} scope - Rule-set key, `null` for the base rules
+ * @returns {{own: string[], base: string[]}} `own`: compendiums of the rule
+ *   set; `base`: those every actor uses, followed by the compendiums of
+ *   synchronised rule sets, which only answer for a name no other one knows
+ */
+function packIdsByScope(scope) {
+    const { shared, own, foreign } = scopePackIds(
+        getConfiguredPacks(),
+        currentRegistry(),
+        scope ?? undefined,
+    )
+    return scope
+        ? { own, base: [...shared, ...foreign] }
+        : { own: [], base: [...shared, ...own, ...foreign] }
+}
+
+/**
+ * The rule set an actor's weapon properties are looked up for, or `null`
+ * where the base rules apply: for every actor that was not imported with
+ * house rules, and for a rule set without weapon properties of its own.
+ * @param {Actor|null} [actor]
+ * @returns {string|null}
+ */
+function scopeOf(actor) {
+    if (!actor?.flags?.ilaris?.sephrasto) return null
+    const key = ruleSetKeyOf(actor)
+    const registry = currentRegistry()
+    if (!registry[key]) return null
+    return scopePackIds(getConfiguredPacks(), registry, key).own.length > 0 ? key : null
+}
+
+async function findInPacks(packIds, name) {
+    for (const packId of packIds) {
+        const pack = game.packs.get(packId)
+        if (pack && pack.metadata.type === 'Item') {
+            const items = await pack.getDocuments()
+            const item = items.find((i) => i.type === 'waffeneigenschaft' && i.name === name)
+            if (item) return item
+        }
+    }
+    return undefined
+}
+
+/** Load a name for the base rules: world items, then the compendiums. */
+async function loadBaseEigenschaft(name) {
+    if (globalCache.has(name)) return globalCache.get(name)
+    let item = game.items.find((i) => i.type === 'waffeneigenschaft' && i.name === name)
+    if (!item) item = await findInPacks(packIdsByScope(null).base, name)
+    // Cache the result (even if not found to avoid repeated searches)
+    globalCache.set(name, item)
+    return item
+}
+
+/** Load what a rule set's own compendiums say about a name; the rest is the base rules'. */
+async function loadRuleSetEigenschaft(name, scope) {
+    let cache = ruleSetCaches.get(scope)
+    if (!cache) ruleSetCaches.set(scope, (cache = new Map()))
+    if (!cache.has(name)) {
+        const inWorld = game.items.find((i) => i.type === 'waffeneigenschaft' && i.name === name)
+        const own = inWorld ? undefined : await findInPacks(packIdsByScope(scope).own, name)
+        cache.set(name, own ?? null)
+    }
+    return cache.get(name) ?? (await loadBaseEigenschaft(name))
+}
+
+function isCached(name, scope) {
+    if (!scope) return globalCache.has(name)
+    const cache = ruleSetCaches.get(scope)
+    if (!cache?.has(name)) return false
+    return !!cache.get(name) || globalCache.has(name)
 }
 
 /**
@@ -135,9 +256,10 @@ export class EigenschaftCache {
     /**
      * Check if all required eigenschaften for this instance are loaded
      * @param {string[]|Array<{key, parameters}>} [eigenschaftNames] - Optional names to check, defaults to _requiredNames
+     * @param {Actor|null} [actor] - The actor that owns the weapon; its rule set decides which entry applies
      * @returns {boolean}
      */
-    isLoaded(eigenschaftNames) {
+    isLoaded(eigenschaftNames, actor = null) {
         const namesToCheck = eigenschaftNames || this._requiredNames
         // Ensure namesToCheck is an array
         if (!Array.isArray(namesToCheck)) return true
@@ -146,7 +268,8 @@ export class EigenschaftCache {
 
         // Extract keys from eigenschaften (handle both string and object formats)
         const keys = namesToCheck.map((eig) => this._extractKey(eig))
-        return keys.every((key) => globalCache.has(key))
+        const scope = scopeOf(actor)
+        return keys.every((key) => isCached(key, scope))
     }
 
     /**
@@ -161,9 +284,10 @@ export class EigenschaftCache {
      * Load all eigenschaft items for the given names
      * Supports both string array and object array formats
      * @param {Array<string|{key, parameters}>} eigenschaftNames - Names/objects of eigenschaften to load
+     * @param {Actor|null} [actor] - The actor that owns the weapon
      * @returns {Promise<void>}
      */
-    async load(eigenschaftNames) {
+    async load(eigenschaftNames, actor = null) {
         if (this._loading) return
 
         // Ensure eigenschaftNames is an array
@@ -174,7 +298,7 @@ export class EigenschaftCache {
         this._requiredNames = eigenschaftNames
 
         // Check if all are already cached
-        if (this.isLoaded()) return
+        if (this.isLoaded(undefined, actor)) return
 
         this._loading = true
         globalLoading = true
@@ -183,9 +307,10 @@ export class EigenschaftCache {
             // Extract unique keys from eigenschaften
             const keys = [...new Set(eigenschaftNames.map((eig) => this._extractKey(eig)))]
 
+            const scope = scopeOf(actor)
             for (const key of keys) {
-                if (!globalCache.has(key)) {
-                    await this._loadEigenschaftItem(key)
+                if (!isCached(key, scope)) {
+                    await this._loadEigenschaftItem(key, scope)
                 }
             }
         } finally {
@@ -197,14 +322,18 @@ export class EigenschaftCache {
     /**
      * Get an eigenschaft item from cache (synchronous)
      * @param {string} name - Name of the eigenschaft
+     * @param {Actor|null} [actor] - The actor that owns the weapon: a character
+     *   imported with house rules gets their entry, every other actor the base rules'
      * @returns {Item|null} The eigenschaft item or null if not found
      */
-    get(name) {
-        return globalCache.get(name) || null
+    get(name, actor = null) {
+        const scope = scopeOf(actor)
+        const own = scope ? ruleSetCaches.get(scope)?.get(name) : null
+        return own || globalCache.get(name) || null
     }
 
-    getForProperty(property) {
-        return this.get(this._extractKey(property))
+    getForProperty(property, actor = null) {
+        return this.get(this._extractKey(property), actor)
     }
 
     /**
@@ -257,34 +386,12 @@ export class EigenschaftCache {
     /**
      * Load a single eigenschaft item from world or compendiums
      * @param {string} name - Name of the eigenschaft
+     * @param {string|null} [scope] - Rule-set key, `null` for the base rules
      * @returns {Promise<Item|null>} The eigenschaft item or null
      * @private
      */
-    async _loadEigenschaftItem(name) {
-        // Check cache first
-        if (globalCache.has(name)) {
-            return globalCache.get(name)
-        }
-
-        // Search world items
-        let item = game.items.find((i) => i.type === 'waffeneigenschaft' && i.name === name)
-
-        // Search configured compendiums if not found
-        if (!item) {
-            const selectedPacks = getConfiguredPacks()
-            for (const packId of selectedPacks) {
-                const pack = game.packs.get(packId)
-                if (pack && pack.metadata.type === 'Item') {
-                    const items = await pack.getDocuments()
-                    item = items.find((i) => i.type === 'waffeneigenschaft' && i.name === name)
-                    if (item) break
-                }
-            }
-        }
-
-        // Cache the result (even if null to avoid repeated searches)
-        globalCache.set(name, item)
-        return item
+    async _loadEigenschaftItem(name, scope = null) {
+        return scope ? loadRuleSetEigenschaft(name, scope) : loadBaseEigenschaft(name)
     }
 
     /**
@@ -310,6 +417,7 @@ export class EigenschaftCache {
  */
 export function resetGlobalCache() {
     globalCache.clear()
+    ruleSetCaches.clear()
     globalLoaded = false
     globalLoading = false
 }
@@ -335,8 +443,9 @@ export async function preloadAllEigenschaften() {
             globalCache.set(item.name, item)
         }
 
-        // Load from configured compendiums only
-        const selectedPacks = getConfiguredPacks()
+        // Load from configured compendiums only; those of a synchronised rule
+        // set last, so that they only answer for a name no other one knows
+        const selectedPacks = packIdsByScope(null).base
         for (const packId of selectedPacks) {
             const pack = game.packs.get(packId)
             if (pack && pack.metadata.type === 'Item') {

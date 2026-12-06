@@ -30,10 +30,10 @@ export class WaffeItem extends CombatItem {
 
         // Ensure eigenschaft items are loaded
         const eigenschaften = this.system.eigenschaften || []
-        if (!this._eigenschaftCache.isLoaded(eigenschaften)) {
+        if (!this._eigenschaftCache.isLoaded(eigenschaften, this.parent)) {
             // Wait for loading to complete
             console.log('Loading eigenschaften for weapon:', this.name)
-            await this._eigenschaftCache.load(eigenschaften)
+            await this._eigenschaftCache.load(eigenschaften, this.parent)
         }
 
         this._calculateWeaponStats()
@@ -46,7 +46,7 @@ export class WaffeItem extends CombatItem {
     _queueEigenschaftLoad() {
         if (this._eigenschaftCache.isLoading()) return
 
-        this._eigenschaftCache.load(this.system.eigenschaften || []).then(() => {
+        this._eigenschaftCache.load(this.system.eigenschaften || [], this.parent).then(() => {
             // Trigger recalculation
             if (this.parent) {
                 this.parent.prepareData()
@@ -302,7 +302,7 @@ export class WaffeItem extends CombatItem {
      */
     _processEigenschaft(key, parameters, computed, actor) {
         // Get the eigenschaft item from cache (by base key)
-        const eigenschaftItem = this._eigenschaftCache.get(key)
+        const eigenschaftItem = this._eigenschaftCache.get(key, actor)
 
         if (!eigenschaftItem) {
             console.warn(`Waffeneigenschaft "${key}" not found - skipping`)
@@ -365,7 +365,7 @@ export class WaffeItem extends CombatItem {
         // If eigenschaften changed and we're embedded in an actor, reload and recalculate
         if (changed.system?.eigenschaften && this.parent?.documentName === 'Actor') {
             console.log(`Eigenschaften changed for ${this.name}, reloading...`)
-            this._eigenschaftCache.load(this.system.eigenschaften || []).then(() => {
+            this._eigenschaftCache.load(this.system.eigenschaften || [], this.parent).then(() => {
                 console.log(`Eigenschaften loaded for ${this.name}, triggering actor refresh`)
                 this.parent.prepareData()
                 // Also refresh the actor sheet if it's open

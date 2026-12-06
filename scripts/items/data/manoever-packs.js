@@ -2,57 +2,67 @@ import {
     ConfigureGameSettingsCategories,
     IlarisGameSettingNames,
 } from '../../settings/configure-game-settings.model.js'
-import { ruleSetKey } from '../../importer/sephrasto-web/manifest.js'
+import {
+    currentRegistry,
+    ruleSetKeyOf,
+    scopePackIds,
+} from '../../importer/sephrasto-web/rule-scope.js'
 
 /**
- * One entry per name: of several manoeuvres with the same name the one from the
- * pack that is configured last stays, at the position of the first. A house-rule
- * compendium that changes a manoeuvre is listed after the system's compendium
- * and so replaces the system's entry instead of doubling it. Only the name is
- * compared: which packs take part is decided before, in `manoeverPackIdsFor`.
- * @param {Object[]} items - Items in the order of the configured packs
- * @returns {Object[]} Items with unique names
+ * The manoeuvres of an actor's own house-rule set in the place of the
+ * same-named ones of the other compendiums; manoeuvres the house rules add
+ * follow at the end. The other compendiums stay as they are configured: two
+ * of them that hold the same name are both listed.
+ * @param {Object[]} shared - Items of the compendiums that apply to everyone
+ * @param {Object[]} own - Items of the compendiums of the actor's rule set
+ * @returns {Object[]} The list for the actor
  */
-export function uniqueManoevers(items) {
-    const byName = new Map()
-    for (const item of items) {
-        byName.set(item.type === 'manoever' ? `manoever:${item.name}` : item, item)
+export function replaceByOwn(shared, own) {
+    const isManoever = (item) => item.type === 'manoever'
+    // A name can stand for several entries: one per group of a manoeuvre that
+    // exists for attack and for defence.
+    const ownByName = new Map()
+    for (const item of own.filter(isManoever)) {
+        ownByName.set(item.name, [...(ownByName.get(item.name) ?? []), item])
     }
-    return [...byName.values()]
+    if (ownByName.size === 0) return [...shared, ...own]
+    const placed = new Set()
+    const result = []
+    for (const item of shared) {
+        const replacement = isManoever(item) ? ownByName.get(item.name) : undefined
+        if (!replacement) result.push(item)
+        else if (!placed.has(item.name)) {
+            placed.add(item.name)
+            result.push(...replacement)
+        }
+    }
+    return [...result, ...own.filter((item) => !isManoever(item) || !placed.has(item.name))]
 }
 
 /**
  * The configured manoeuvre packs that apply to an actor.
  *
- * A world can hold several house-rule sets imported from sephrasto.de, and two
- * of them may change the same manoeuvre differently. A character that was
- * imported with a rule set therefore sees that rule set's packs and not those
- * of the others; a character on the base rules sees none of them. Packs that
- * belong to no synchronised rule set (the system's, a manual rule import)
- * apply to everyone. An actor without a rule set of its own (not linked,
- * linked by its own XML link, a creature) keeps every configured pack.
+ * A world can hold several house-rule sets imported from sephrasto.de. Their
+ * compendiums apply to the characters that were imported with that rule set
+ * and to nobody else: a character of another rule set, a character on the
+ * base rules, and every actor that is not part of a group import (made by
+ * hand, imported from a file, linked by its own XML link, a creature) get the
+ * manoeuvres they had before the house rules arrived. Packs that belong to no
+ * synchronised rule set (the system's, a manual rule import) apply to everyone.
  * @param {Actor|null} actor - The actor the manoeuvres are listed for
  * @param {string[]} selectedPacks - Pack ids of the `manoeverPacks` setting
  * @param {Object} registry - World setting `sephrastoRegelwerke`:
  *   `{ [ref]: { packIds: { [packKey]: collectionId } } }`
- * @returns {string[]} Pack ids, in the configured order
+ * @returns {{shared: string[], own: string[]}} Pack ids for everyone and of
+ *   the actor's rule set, each in the configured order
  */
 export function manoeverPackIdsFor(actor, selectedPacks, registry) {
-    const link = actor?.flags?.ilaris?.sephrasto
-    if (actor?.type !== 'held' || link?.quelle !== 'gruppe' || !link.regelwerk) {
-        return selectedPacks
-    }
-    const ownKey = ruleSetKey(link.regelwerk.ref ?? null)
-    const foreign = new Set()
-    for (const [key, entry] of Object.entries(registry ?? {})) {
-        if (key === ownKey) continue
-        for (const packId of Object.values(entry?.packIds ?? {})) foreign.add(packId)
-    }
-    return selectedPacks.filter((packId) => !foreign.has(packId))
+    const { shared, own } = scopePackIds(selectedPacks, registry, ruleSetKeyOf(actor))
+    return { shared, own }
 }
 
 /**
- * The manoeuvres of the compendiums the world configured, each name once.
+ * The manoeuvres of the configured compendiums that apply to an actor.
  * @param {Actor|null} [actor] - The actor they are listed for; see `manoeverPackIdsFor`
  * @returns {Promise<Object[]>} Item documents
  */
@@ -63,20 +73,14 @@ export async function loadConfiguredManoevers(actor = null) {
             IlarisGameSettingNames.manoeverPacks,
         ),
     )
-    const selectedPacks = actor
-        ? manoeverPackIdsFor(
-              actor,
-              configured,
-              game.settings.get(
-                  ConfigureGameSettingsCategories.Ilaris,
-                  IlarisGameSettingNames.sephrastoRegelwerke,
-              ),
-          )
-        : configured
-    const packItems = []
-    for (const packId of selectedPacks) {
-        const pack = game.packs.get(packId)
-        if (pack) packItems.push(...(await pack.getDocuments()))
+    const { shared, own } = manoeverPackIdsFor(actor, configured, currentRegistry())
+    const documentsOf = async (packIds) => {
+        const items = []
+        for (const packId of packIds) {
+            const pack = game.packs.get(packId)
+            if (pack) items.push(...(await pack.getDocuments()))
+        }
+        return items
     }
-    return uniqueManoevers(packItems)
+    return replaceByOwn(await documentsOf(shared), await documentsOf(own))
 }
