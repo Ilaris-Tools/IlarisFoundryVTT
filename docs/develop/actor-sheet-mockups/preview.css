@@ -80,7 +80,7 @@ body {
 
 .ilaris-preview__controls {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 24px;
 }
@@ -125,6 +125,26 @@ body {
 .ilaris-preview__group select:focus-visible {
   outline: 2px solid #9a7941;
   outline-offset: 2px;
+}
+
+.ilaris-preview__group .ilaris-preview__checkbox {
+  display: flex;
+  align-items: center;
+  min-block-size: 38px;
+  gap: 0.45rem;
+  color: var(--preview-ink);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.ilaris-preview__checkbox input {
+  accent-color: #48794d;
+}
+
+@media (max-width: 860px) {
+  .ilaris-preview__controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .ilaris-preview__stage {

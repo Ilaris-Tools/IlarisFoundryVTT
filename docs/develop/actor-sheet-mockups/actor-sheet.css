@@ -11,6 +11,11 @@
   --ilaris-actor-sheet-focus: #366eae;
   --ilaris-actor-sheet-warning: #814116;
   --ilaris-actor-sheet-warning-surface: #f9ecdc;
+  --ilaris-actor-sheet-wounds: #9c4941;
+  --ilaris-actor-sheet-exhaustion: #a86e39;
+  --ilaris-actor-sheet-health-good: #48794d;
+  --ilaris-actor-sheet-health-wounded: #a36424;
+  --ilaris-actor-sheet-health-critical: #a1423a;
   --ilaris-actor-sheet-disabled: #64645a;
   --ilaris-actor-sheet-shadow: 0 16px 40px rgb(52 43 29 / 12%);
   --ilaris-actor-sheet-display-font: Georgia, 'Times New Roman', serif;
@@ -41,6 +46,11 @@
   --ilaris-actor-sheet-focus: #9dcaff;
   --ilaris-actor-sheet-warning: #ffd2a5;
   --ilaris-actor-sheet-warning-surface: #472f20;
+  --ilaris-actor-sheet-wounds: #dc9485;
+  --ilaris-actor-sheet-exhaustion: #d3a071;
+  --ilaris-actor-sheet-health-good: #a4ca92;
+  --ilaris-actor-sheet-health-wounded: #e6b170;
+  --ilaris-actor-sheet-health-critical: #ef9187;
   --ilaris-actor-sheet-disabled: #b6b9ae;
   --ilaris-actor-sheet-shadow: 0 16px 40px rgb(0 0 0 / 28%);
   color-scheme: dark;
@@ -81,6 +91,19 @@
   background: var(--ilaris-actor-sheet-raised);
 }
 
+.ilaris-actor-sheet[data-ilaris-portrait-health] .ilaris-actor-sheet__portrait {
+  outline: 2px solid var(--ilaris-actor-sheet-health-color, var(--ilaris-actor-sheet-health-good));
+  outline-offset: 3px;
+}
+
+.ilaris-actor-sheet[data-health-severity='wounded'] {
+  --ilaris-actor-sheet-health-color: var(--ilaris-actor-sheet-health-wounded);
+}
+
+.ilaris-actor-sheet[data-health-severity='critical'] {
+  --ilaris-actor-sheet-health-color: var(--ilaris-actor-sheet-health-critical);
+}
+
 .ilaris-actor-sheet__name,
 .ilaris-actor-sheet__title {
   margin: 0;
@@ -102,6 +125,99 @@
 
 .ilaris-actor-sheet__identity .ilaris-actor-sheet__meta {
   margin-block-start: 0.3rem;
+}
+
+.ilaris-actor-sheet__header-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.ilaris-actor-sheet__health {
+  display: grid;
+  gap: 0.55rem;
+  min-inline-size: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--ilaris-actor-sheet-border);
+  border-radius: 0.625rem;
+  background: var(--ilaris-actor-sheet-panel);
+}
+
+.ilaris-actor-sheet__health-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.6rem;
+}
+
+.ilaris-actor-sheet__health-summary strong {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ilaris-actor-sheet__health-penalty {
+  margin-inline-start: auto;
+  color: var(--ilaris-actor-sheet-warning);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.ilaris-actor-sheet__health-penalty[data-health-neutral] {
+  color: var(--ilaris-actor-sheet-muted);
+}
+
+.ilaris-actor-sheet__health-track {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.ilaris-actor-sheet__health-track > span,
+.ilaris-actor-sheet__health-key {
+  block-size: 0.625rem;
+  border-radius: 0.2rem;
+  background: var(--ilaris-actor-sheet-raised);
+}
+
+.ilaris-actor-sheet__health [data-health-segment='wounds'] {
+  background: var(--ilaris-actor-sheet-wounds);
+}
+
+.ilaris-actor-sheet__health [data-health-segment='exhaustion'] {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--ilaris-actor-sheet-exhaustion) 0 3px,
+    var(--ilaris-actor-sheet-warning-surface) 3px 5px
+  );
+}
+
+.ilaris-actor-sheet__health-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+}
+
+.ilaris-actor-sheet__health-control {
+  display: flex;
+  flex: 1 1 11rem;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.ilaris-actor-sheet__health-key {
+  inline-size: 0.625rem;
+  flex: none;
+}
+
+.ilaris-actor-sheet__health-control > button:first-of-type {
+  margin-inline-start: auto;
+}
+
+.ilaris-actor-sheet__health-count {
+  min-inline-size: 2ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .ilaris-actor-sheet__resources {
@@ -288,6 +404,12 @@
   cursor: default;
 }
 
+.ilaris-actor-sheet__step {
+  min-inline-size: 2rem;
+  padding: 0;
+  font-size: 1rem;
+}
+
 .ilaris-actor-sheet__facts {
   display: flex;
   flex-wrap: wrap;
@@ -350,6 +472,7 @@
 }
 
 @container ilaris-sheet (width < 44rem) {
+  .ilaris-actor-sheet__header-status,
   .ilaris-actor-sheet__split {
     grid-template-columns: minmax(0, 1fr);
   }

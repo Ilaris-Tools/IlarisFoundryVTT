@@ -18,8 +18,8 @@
                 <fieldset class="ilaris-preview__group">
                     <legend>Beispielheld</legend>
                     <select id="preview-fixture" aria-label="Beispielheld">
-                        <option value="magic">Mira Dornhain · Magie und Karma</option>
-                        <option value="mundane">Leomar Fels · Kundschafter</option>
+                        <option value="magic">Mira Dornhain</option>
+                        <option value="mundane">Leomar Fels</option>
                     </select>
                 </fieldset>
                 <fieldset class="ilaris-preview__group">
@@ -36,10 +36,22 @@
                         <option value="compact">Kompakt · 600 px</option>
                     </select>
                 </fieldset>
+                <fieldset class="ilaris-preview__group">
+                    <legend>Porträt</legend>
+                    <label class="ilaris-preview__checkbox">
+                        <input id="preview-portrait-health" type="checkbox" checked />
+                        Gesundheitsrahmen anzeigen
+                    </label>
+                </fieldset>
             </div>
 
             <div class="ilaris-preview__stage">
-                <article class="ilaris-actor-sheet" aria-label="Heldenbogen">
+                <article
+                    class="ilaris-actor-sheet"
+                    aria-label="Heldenbogen"
+                    data-ilaris-portrait-health
+                    data-health-severity="wounded"
+                >
                     <header class="ilaris-actor-sheet__header">
                         <div class="ilaris-actor-sheet__identity">
                             <img
@@ -66,28 +78,120 @@
                                 <p class="ilaris-actor-sheet__meta">Kundschafter · Weiden</p>
                             </div>
                         </div>
-                        <dl class="ilaris-actor-sheet__resources">
-                            <div class="ilaris-actor-sheet__resource">
-                                <dt>Wunden</dt>
-                                <dd>2</dd>
-                            </div>
-                            <div class="ilaris-actor-sheet__resource">
-                                <dt>Erschöpfung</dt>
-                                <dd>1</dd>
-                            </div>
-                            <div class="ilaris-actor-sheet__resource" data-preview-magic>
-                                <dt>AsP</dt>
-                                <dd>18 / 26</dd>
-                            </div>
-                            <div class="ilaris-actor-sheet__resource" data-preview-magic>
-                                <dt>KaP</dt>
-                                <dd>11 / 18</dd>
-                            </div>
-                            <div class="ilaris-actor-sheet__resource">
-                                <dt>Schips</dt>
-                                <dd>2 / 4</dd>
-                            </div>
-                        </dl>
+                        <div class="ilaris-actor-sheet__header-status">
+                            <section class="ilaris-actor-sheet__health" aria-label="Gesundheit">
+                                <div class="ilaris-actor-sheet__health-summary" role="status">
+                                    <strong data-preview-health-total>3 Einschränkungen</strong>
+                                    <span
+                                        class="ilaris-actor-sheet__meta"
+                                        data-preview-health-condition
+                                        >Verwundet</span
+                                    >
+                                    <span
+                                        class="ilaris-actor-sheet__health-penalty"
+                                        data-preview-health-penalty
+                                        >−2 auf Proben</span
+                                    >
+                                </div>
+                                <div class="ilaris-actor-sheet__health-track" aria-hidden="true">
+                                    <span data-health-segment="wounds"></span>
+                                    <span data-health-segment="wounds"></span>
+                                    <span data-health-segment="exhaustion"></span>
+                                    <span data-health-segment></span>
+                                    <span data-health-segment></span>
+                                    <span data-health-segment></span>
+                                    <span data-health-segment></span>
+                                    <span data-health-segment></span>
+                                    <span data-health-segment></span>
+                                </div>
+                                <div class="ilaris-actor-sheet__health-controls">
+                                    <div
+                                        class="ilaris-actor-sheet__health-control"
+                                        role="group"
+                                        aria-label="Wunden"
+                                    >
+                                        <span
+                                            class="ilaris-actor-sheet__health-key"
+                                            data-health-segment="wounds"
+                                            aria-hidden="true"
+                                        ></span>
+                                        <span>Wunden</span>
+                                        <button
+                                            class="ilaris-actor-sheet__button ilaris-actor-sheet__step"
+                                            type="button"
+                                            aria-label="Wunde entfernen"
+                                            data-preview-health="wounds"
+                                            data-delta="-1"
+                                        >
+                                            −
+                                        </button>
+                                        <strong
+                                            class="ilaris-actor-sheet__health-count"
+                                            data-preview-health-count="wounds"
+                                            >2</strong
+                                        >
+                                        <button
+                                            class="ilaris-actor-sheet__button ilaris-actor-sheet__step"
+                                            type="button"
+                                            aria-label="Wunde hinzufügen"
+                                            data-preview-health="wounds"
+                                            data-delta="1"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                    <div
+                                        class="ilaris-actor-sheet__health-control"
+                                        role="group"
+                                        aria-label="Erschöpfung"
+                                    >
+                                        <span
+                                            class="ilaris-actor-sheet__health-key"
+                                            data-health-segment="exhaustion"
+                                            aria-hidden="true"
+                                        ></span>
+                                        <span>Erschöpfung</span>
+                                        <button
+                                            class="ilaris-actor-sheet__button ilaris-actor-sheet__step"
+                                            type="button"
+                                            aria-label="Erschöpfung entfernen"
+                                            data-preview-health="exhaustion"
+                                            data-delta="-1"
+                                        >
+                                            −
+                                        </button>
+                                        <strong
+                                            class="ilaris-actor-sheet__health-count"
+                                            data-preview-health-count="exhaustion"
+                                            >1</strong
+                                        >
+                                        <button
+                                            class="ilaris-actor-sheet__button ilaris-actor-sheet__step"
+                                            type="button"
+                                            aria-label="Erschöpfung hinzufügen"
+                                            data-preview-health="exhaustion"
+                                            data-delta="1"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+                            </section>
+                            <dl class="ilaris-actor-sheet__resources">
+                                <div class="ilaris-actor-sheet__resource" data-preview-magic>
+                                    <dt>AsP</dt>
+                                    <dd>18 / 26</dd>
+                                </div>
+                                <div class="ilaris-actor-sheet__resource" data-preview-magic>
+                                    <dt>KaP</dt>
+                                    <dd>11 / 18</dd>
+                                </div>
+                                <div class="ilaris-actor-sheet__resource">
+                                    <dt>Schips</dt>
+                                    <dd>2 / 4</dd>
+                                </div>
+                            </dl>
+                        </div>
                     </header>
 
                     <nav class="ilaris-actor-sheet__nav" aria-label="Bereiche des Heldenbogens">

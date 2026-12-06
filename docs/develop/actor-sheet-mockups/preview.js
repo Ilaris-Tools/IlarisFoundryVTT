@@ -13,6 +13,53 @@
         width: preview.querySelector('#preview-width'),
         fixture: preview.querySelector('#preview-fixture'),
     }
+    const healthByFixture = {
+        magic: { wounds: 2, exhaustion: 1 },
+        mundane: { wounds: 1, exhaustion: 0 },
+    }
+    const healthTrack = sheet.querySelectorAll('.ilaris-actor-sheet__health-track span')
+    const healthTotal = sheet.querySelector('[data-preview-health-total]')
+    const healthCondition = sheet.querySelector('[data-preview-health-condition]')
+    const healthPenalty = sheet.querySelector('[data-preview-health-penalty]')
+    const healthButtons = sheet.querySelectorAll('[data-preview-health]')
+    const portraitHealth = preview.querySelector('#preview-portrait-health')
+    const setPortraitHealth = () => {
+        sheet.toggleAttribute('data-ilaris-portrait-health', portraitHealth.checked)
+    }
+    portraitHealth.addEventListener('change', setPortraitHealth)
+    setPortraitHealth()
+
+    const renderHealth = ({ wounds, exhaustion }) => {
+        const total = wounds + exhaustion
+        const penalty = Math.max(0, total - 2) * 2
+        healthTotal.textContent = total === 1 ? '1 Einschränkung' : `${total} Einschränkungen`
+        if (total === 0) healthCondition.textContent = 'Volle Gesundheit'
+        else if (total <= 2) healthCondition.textContent = 'Kaum ein Kratzer'
+        else if (total <= 4) healthCondition.textContent = 'Verwundet'
+        else if (total <= 8) healthCondition.textContent = 'Kampfunfähig'
+        else healthCondition.textContent = 'Tot'
+        sheet.dataset.healthSeverity = total <= 2 ? 'good' : total <= 4 ? 'wounded' : 'critical'
+        healthPenalty.textContent = penalty ? `−${penalty} auf Proben` : 'Kein Probenabzug'
+        healthPenalty.toggleAttribute('data-health-neutral', penalty === 0)
+        healthTrack.forEach((segment, index) => {
+            segment.dataset.healthSegment =
+                index < wounds ? 'wounds' : index < total ? 'exhaustion' : ''
+        })
+        for (const [kind, count] of Object.entries({ wounds, exhaustion })) {
+            sheet.querySelector(`[data-preview-health-count="${kind}"]`).textContent = count
+            sheet.querySelector(`[data-preview-health="${kind}"][data-delta="-1"]`).disabled =
+                count === 0
+        }
+    }
+
+    healthButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            const health = healthByFixture[controls.fixture.value]
+            const { previewHealth: kind, delta } = button.dataset
+            health[kind] = Math.max(0, health[kind] + Number(delta))
+            renderHealth(health)
+        })
+    })
 
     const setTheme = () => {
         const theme = controls.theme?.value === 'dark' ? 'dark' : 'light'
@@ -56,6 +103,7 @@
             element.hidden = fixture !== 'mundane'
         })
         filters.forEach(filterResults)
+        renderHealth(healthByFixture[fixture])
     }
 
     Object.entries(controls).forEach(([name, control]) => {
