@@ -124,6 +124,11 @@ When a `zauber`, `liturgie` or `anrufung` resolves to an item without `system.pr
 - **WHEN** Foundry does not create an entry of a rule import and returns without it
 - **THEN** the entry SHALL be reported as an error of type `item` and SHALL NOT be reported as created
 
+#### Scenario: Entry name trimmed by Foundry
+
+- **WHEN** a rule entry's name begins or ends with white space and Foundry stores it trimmed
+- **THEN** the entry SHALL count as created
+
 #### Scenario: Rule set without entries
 
 - **WHEN** a rule file holds no entry

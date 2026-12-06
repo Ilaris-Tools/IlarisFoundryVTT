@@ -7,7 +7,7 @@ Base: develop / origin/develop merged at d08e4bb, the 14.2 release (earlier merg
 ## Automated checks
 
 - npm ci: passed before tests; no dependency changes.
-- npm test (Jest, silent): 131 suites, 1,924 tests passed on the state after the merge of the 14.2 release and the feedback of 2026-12-05. Of these, 303 tests in 10 suites cover `scripts/importer/sephrasto-web/`. Before the merge the branch had 58 suites and 942 tests; the rest came with `develop`.
+- npm test (Jest, silent): 135 suites, 2,000 tests passed on the state after the second review (2026-12-06). Of these, 364 tests in 13 suites cover `scripts/importer/sephrasto-web/`. (131 suites and 1,924 tests after the merge of the 14.2 release, 132 and 1,967 after task group 12.) Before the merge the branch had 58 suites and 942 tests; the rest came with `develop`.
 - npm run lint: passed without findings. Prettier check on the changed docs, OpenSpec files, importer sources, the tutorial page and the E2E case: passed.
 - openspec validate add-sephrasto-web-sync --strict: valid.
 - npm run pack-all: all 15 packs compiled; the tutorial page template was merged into its journal source. Run again after the creature section was added to the tutorial; only the journal source changed. Run once more after the review corrected the tutorial text.
@@ -144,7 +144,7 @@ The maintainer tried the import with a large collection and could not reach the 
 - E2E-035 (both tests) and E2E-016 pass on a reset world after the merge (3 passed, 49.3 s).
 - Select all: `select-all.spec.js` was written first and failed (module missing). Base rules: the tests "never imports the base rules", "resolves a base-rule character in the configured compendiums only" and "leaves the base rules to the compendiums of the system" failed before the change.
 - What the removed base-rules option did was read from the code, not measured again: the copy was added to the pack settings, base-rule characters looked their items up in it first, and its manoeuvres replaced the system's by name. The loss of automation of a converted copy was measured on 2026-12-04 with complete house-rule copies (8 Vorteile without effects, 44 of 71 manoeuvres without modifiers).
-- ZIP link: `normalizeManifestUrl` completes the ZIP address to the manifest address and only that is stored; no code path requests the ZIP. E2E-035 and both staging runs of 2026-12-04 counted the requests of an import that started from the ZIP form.
+- ZIP link: `normalizeManifestUrl` completes the ZIP address to the manifest address and only that is stored; no code path requests the ZIP. The completion of a pasted ZIP address is covered by the unit tests of `normalizeManifestUrl` only: E2E-035 pastes the manifest address, and the staging run of 2026-12-04 pasted the ZIP form for a group that existed already and saw its update open. (An earlier wording here claimed E2E and staging imports from the ZIP form; the second review found that false.)
 - Tutorial: screenshots 02, 05, 06 and 09 retaken on the local instance (manifest row marked, new hint in the link dialog, "Alle auswählen" in both group dialogs); `npm run pack-all` regenerated the journal.
 - Not run again on 2026-12-05: staging. The changes of this day are dialog layout, the removed option and texts.
 
@@ -152,14 +152,50 @@ The maintainer tried the import with a large collection and could not reach the 
 
 The system's main developer asked whether the manoeuvre list compares more than the name; the maintainer asked for the parts of an update per character.
 
-- Manoeuvres: `manoever-packs.spec.js` got eight new tests that failed first (`manoeverPackIdsFor` missing, `loadConfiguredManoevers` ignoring the actor). Before the change the list compared names only and the pack configured last won for every actor; that was a known note of the review ("two rule sets that change the same manoeuvre").
+- Manoeuvres: `manoever-packs.spec.js` got nine new tests that failed first (`manoeverPackIdsFor` missing, `loadConfiguredManoevers` ignoring the actor). Before the change the list compared names only and the pack configured last won for every actor; that was a known note of the review ("two rule sets that change the same manoeuvre").
 - Selection: 31 tests were written before the code and failed (seven suites: `sync`, `diff`, `images`, `view`, `select-all`, `individual-link`, and the new `parts-form`). Four of them failed once more after the first implementation because their setup widened a selection by accident (notes added to the default); the setup was corrected, not the code.
 - Unit suite after the change: 132 suites, 1,967 tests, all passing (337 in `scripts/importer/sephrasto-web/`). `npm run lint` and Prettier clean, `openspec validate add-sephrasto-web-sync --strict` valid, `npm run pack-all` compiles.
 - Foundry 14.363, baseline world, E2E-035: a player remembers a selection without values (stored with the image part of the group, because the player may not upload) and finds it ticked again; the game master sees the highlighted control with the tooltip "Eigene Auswahl: Portrait und Token.", gives the creature a selection through the row control, widens the character's selection by the forced image option (row turns to "Auswahl geändert" and is selected), updates, and finds the values untouched, the portrait chosen in Foundry replaced, the creature's values untouched, the waiting mark cleared and "Alles aktuell" with a conditional request on the next click. E2E-035 (two tests) and E2E-016 pass (3 passed, 42.3 s). The case now finds the folder of its own group by name; it had clicked the first linked folder of the world and failed on a world that held another group.
-- Combat dialogs with the actor passed to the manoeuvre list: E2E-001, 003, 009 and 017 pass. Three tests of `e2e-035-maneuver-pre-effects` (two Binden tests, Niederwerfen flow) fail in this environment; they fail the same way on the code before the manoeuvre change and wait for the target selection, which needs tokens on a scene (no GPU here).
+- Combat dialogs with the actor passed to the manoeuvre list: E2E-001, 003, 009 and 017 pass. Their world holds no rule-set registry, so they show that nothing broke, not the new filter; that is shown by the unit tests of `manoeverPackIdsFor` and, since 2026-12-06, by tests that the two callers pass their actor. Three tests of `e2e-035-maneuver-pre-effects` (two Binden tests, Niederwerfen flow) fail in this environment; they fail the same way on the code before the manoeuvre change and wait for the target selection, which needs tokens on a scene (no GPU here).
 - Large list: a group of 120 linked entries (20 characters, 100 creatures; imported in 166 s against local answers) at 1280×720. Update dialog 720 px high, confirm button at y 663 to 703, no horizontal overflow of the list, 120 row controls. The selection dialog (y 149 to 571) and the owner dialog (y 114 to 606) lie inside the window. After saving a selection for the 119th row the list is rendered again, the row is listed as "Auswahl geändert" and selected ("1 von 120 ausgewählt"), and the buttons stay where they were.
 - Tutorial: screenshots 06, 09 and 11 retaken and 13 added on the local instance; the journal opens from the compendium with 13 images, none broken.
-- Not run on 2026-12-05: staging. Not read by a reviewer: this task group.
+- Not run on 2026-12-05: staging. This task group was read by reviewers on 2026-12-06, see below.
+
+## Second independent review (2026-12-06, task group 13)
+
+The maintainer asked for an independent review again. Three fresh reviewers, each in a checkout of its own at `01f08f2`, read the four commits no reviewer had read (`14e1f15`, `0517a18`, `85c5005`, `01f08f2`) without being told what to expect: one the sync logic and stored state, one the dialogs and user-facing texts, one the manoeuvres, the rule importer and the test evidence. Verdicts: BLOCK, PASS_WITH_NOTES, PASS_WITH_NOTES. Every finding was checked against the code before it was acted on; none was rejected.
+
+Confirmed and fixed, each with a test that failed first:
+
+- **Owner update lost what the selection now covers** (found by two reviewers independently, nine proof tests by one of them, all red at `01f08f2`). An owner who unticked "Für diesen Charakter merken" on a selection without values kept the old values, and the group update answered "Alles aktuell" until the character changed again on sephrasto.de. The same hid an image after a dropped selection without images, after a failed upload, and cleared a mark the game master had set. The mark now stays or is set whenever the run brought less than the actor's parts cover.
+- **Upload permission asked for images outside the selection**: an owner without `FILES_UPLOAD` got the hint and a waiting mark although the selection left the images out.
+- **Mark on a removed actor** kept every later update unconditional. A clean run now records which actors the manifest no longer lists; their marks are ignored.
+- **Two rule sets of one name** (regression of `14e1f15`): when the first import failed before a compendium existed, the second took the same name in the same run and both ended in the same compendiums.
+- **Trimmed entry names**: an entry whose name carries edge white space was created but reported as rejected (Foundry trims the stored name; read in `common/data/fields.mjs` of 14.363). Affects the plain rule import too.
+- **Enter cancelled every sync dialog** (older than the four commits): Enter in the link field or the folder name pressed "Abbrechen", the first submit button of the form. Enter on a row tick box would have started the run after that fix, so it is kept from submitting.
+- **Names rendered as markup in notifications** (older than the four commits): Foundry's cleaning keeps images, links and styles, so a character name could show a full-window image and a foreign link in the game master's client. No script ran. Messages are escaped now.
+- **Group default lost the image part** when a game master without `FILES_UPLOAD` ran an update with the locked box.
+- **Row re-ticked and focus lost** after a row's selection was saved; **nothing happened** for the control of an actor deleted meanwhile.
+- **Newer, incomplete rule set shown as "vorhanden"**; the dialog now says that a group with that version repairs it.
+- Texts: the FAQ's "Alles aktuell" and "Nichts wird gelöscht" entries and two tutorial sentences ("Alle auswählen", the symbol per row) did not match the code.
+
+Test gaps closed (mutations that survived at `01f08f2` and are caught now): the actor passed by `combat-item.js` and `angriff.js`, the creature flag as the import writes it, rejected entries of a pack for a new entry type, entries of the same name, and for the selection: the owner path of "applied selection counts as up to date", the mark cleared by a complete owner run, a selection stored wider, the dialog's parts in the run that drops a selection, the image part of an owner without upload permission, the selection read when the run starts, and a forced option without the image part. Ten mutations of the new code were run against the new tests; all were caught.
+
+False or stale statements in this file that the review found are corrected in place: the ZIP-form claim, the count of manoeuvre tests, the suite totals, and what the combat E2E cases show.
+
+Evidence after the fixes:
+
+- Unit suite: 135 suites, 2,000 tests, all passing. `npm run lint` clean, Prettier clean, `openspec validate add-sephrasto-web-sync --strict` valid, `npm run pack-all` compiles.
+- Foundry 14.363, reset baseline world: E2E-035 (two tests) and E2E-016 pass. E2E-035 now confirms the link dialog with Enter, presses Enter on a row tick box (dialog stays, nothing imported; the step fails without the guard, checked by removing it), unticks a row before its selection is changed and finds it unticked afterwards with the focus on the row's control.
+- The reviewer for the dialogs ran the real dialogs with Foundry's own client code and styles in a headless browser against a stubbed world: 150 rows at 1280×720 keep the buttons at y 663 to 703 and scroll; also at 1024×600 with 85-character names. The layout was not changed by the fixes.
+
+Left as it is, on purpose:
+
+- A group-linked character adopted without values has no recorded rule set and reads every manoeuvre pack until its values are taken over; a world in which the game master removed the system's manoeuvre pack from the setting gives base-rule characters an empty list. Both follow from the specified rule.
+- A leftover registry entry of the removed base-rules option (worlds that ran a development build) still lets that copy override the system's manoeuvres for base-rule characters.
+- "auch wenn das Bild in Foundry geändert wurde" is part of the group default: once ticked in a group update it is preselected in later updates and owner dialogs.
+- `dialogs.js` itself has no unit test; its wiring is covered by `dialog-wiring.spec.js`, `parts-form.spec.js`, `select-all.spec.js` and E2E-035.
+- Not run: staging. The fixes change bookkeeping of flags, dialog wiring and texts, not requests.
 
 ## Test-first evidence
 

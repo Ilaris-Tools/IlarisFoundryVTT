@@ -78,6 +78,16 @@ The system SHALL offer game masters a "Gruppe von sephrasto.de" button in the ac
 - **WHEN** the group dialog lists entries that can be selected
 - **THEN** one box above the list SHALL select every entry, or none when all were selected, SHALL show a mixed state when only some are selected, and a counter SHALL say how many of the entries are selected
 
+#### Scenario: Enter in a dialog
+
+- **WHEN** the user presses Enter in a text field of a sync dialog
+- **THEN** the dialog SHALL act as if its confirming button was pressed and SHALL NOT be cancelled; Enter on a tick box SHALL neither confirm nor close the dialog
+
+#### Scenario: Names shown as text
+
+- **WHEN** a notification, dialog or summary of the sync shows a name that comes from sephrasto.de or from another user
+- **THEN** the name SHALL be shown as written, and markup inside it (an image, a link, a style) SHALL NOT be rendered
+
 #### Scenario: Collection longer than the window
 
 - **WHEN** the group dialog lists more entries than fit into the browser window
@@ -162,6 +172,16 @@ The system SHALL import each house-rule set referenced by the manifest (`ref` no
 - **WHEN** the first import of a rule set failed or was cut off after it created compendiums, and the rule set is imported again
 - **THEN** the import SHALL use the same compendium name as the first attempt and SHALL NOT create a second set of compendiums
 
+#### Scenario: Two rule sets of one name, the first import failed
+
+- **WHEN** a manifest names two rule sets with the same name and the import of the first fails before a compendium exists
+- **THEN** the second rule set SHALL be imported under a name of its own in the same run, and the two SHALL NOT share compendiums after the first is imported later
+
+#### Scenario: Newer version in the world is incomplete
+
+- **WHEN** a manifest asks for a lower version of a rule set than the recorded one and the recorded one counts as incomplete
+- **THEN** the group dialog SHALL say that the recorded version is incomplete and that a group with that version imports it again
+
 #### Scenario: Single entries failed
 
 - **WHEN** the rule import reports entries that could not be written while its compendiums exist
@@ -236,6 +256,11 @@ The system SHALL offer game masters "Von sephrasto.de aktualisieren" on the link
 - **WHEN** a linked actor's character id is absent from the manifest
 - **THEN** the actor SHALL be reported as no longer in the group and SHALL NOT be deleted
 
+#### Scenario: Marks of a removed actor
+
+- **WHEN** a group run that left nothing to do found an actor whose character is absent from the manifest, and that actor carries a cleared change marker or a waiting mark
+- **THEN** the next group update SHALL still send the stored manifest ETag, because no run can do anything for that actor
+
 #### Scenario: Only selected characters written
 
 - **WHEN** the update is confirmed
@@ -304,6 +329,11 @@ A group-linked actor SHALL be able to carry its own selection of parts, stored o
 - **WHEN** an owner confirms the update with "Für diesen Charakter merken" not ticked
 - **THEN** the run SHALL apply the parts chosen in the dialog, and a stored selection SHALL be removed, so the actor follows the default of its group again
 
+#### Scenario: Group default of a game master without the upload permission
+
+- **WHEN** a game master who lacks `FILES_UPLOAD` runs a group import or update
+- **THEN** "Portrait und Token" and its forced option SHALL stay in the stored default of the group as they were, whatever the locked boxes submit
+
 #### Scenario: Image part of an owner without the upload permission
 
 - **WHEN** an owner who lacks `FILES_UPLOAD` remembers a selection
@@ -322,7 +352,12 @@ A group-linked actor SHALL be able to carry its own selection of parts, stored o
 #### Scenario: Game master changes a selection in the group dialog
 
 - **WHEN** a game master activates the control of a row and saves the dialog it opens
-- **THEN** the selection SHALL be stored on that actor, or removed when "Eigene Auswahl" is not ticked, without any request to sephrasto.de, and the row SHALL show the new state while the ticks of the other rows stay as they were
+- **THEN** the selection SHALL be stored on that actor, or removed when "Eigene Auswahl" is not ticked, without any request to sephrasto.de, and the row SHALL show the new state while the ticks of the other rows stay as they were. The changed row SHALL keep the tick the game master gave it unless its status changed, and the keyboard focus SHALL return to its control
+
+#### Scenario: Row of an actor that was deleted meanwhile
+
+- **WHEN** a game master activates the control of a row whose actor was deleted while the dialog was open
+- **THEN** a warning SHALL say so and the list SHALL be built again
 
 #### Scenario: Applied selection counts as up to date
 
@@ -337,7 +372,17 @@ A group-linked actor SHALL be able to carry its own selection of parts, stored o
 #### Scenario: Widened selection waits for a run
 
 - **WHEN** a selection is stored or removed without an update and the actor's parts now include a part they did not include before
-- **THEN** the actor SHALL be marked as waiting, the next group update SHALL request the manifest unconditionally and list the actor as changed with "Auswahl geändert", and a run that updates the actor SHALL clear the mark
+- **THEN** the actor SHALL be marked as waiting, the next group update SHALL request the manifest unconditionally and list the actor as changed with "Auswahl geändert", and a run that brings everything the actor's parts now cover SHALL clear the mark
+
+#### Scenario: Owner update leaves a rest of the selection
+
+- **WHEN** an owner's update stores or removes a selection so that the actor's parts include a part they did not include before, or runs on an actor that is marked as waiting, and that run does not bring everything the actor's parts now cover (a part left unticked in the dialog, an image the owner may not upload, an upload that failed)
+- **THEN** the actor SHALL be marked as waiting afterwards, so the next group update lists it
+
+#### Scenario: Image outside the selection needs no permission
+
+- **WHEN** an owner who lacks `FILES_UPLOAD` updates an actor whose parts leave out "Portrait und Token" and an image of the character changed
+- **THEN** the summary SHALL NOT mention the upload permission and the actor SHALL NOT be marked as waiting for that image
 
 #### Scenario: Creature selection
 

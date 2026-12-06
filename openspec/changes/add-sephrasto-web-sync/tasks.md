@@ -117,4 +117,15 @@
 - [x] 12.7 Update tutorial, FAQ, settings page and changelog; retake the three screenshots that changed and add the one of the selection dialog; run `npm run pack-all`.
 - [x] 12.8 Bring the delta specs, design and proposal in line; run the unit suite, lint and `openspec validate --strict`.
 
+## 13. Second Independent Review (added 2026-12-06)
+
+- [x] 13.1 Have three fresh reviewers read the commits no reviewer had read (`14e1f15`, `0517a18`, `85c5005`, `01f08f2`): sync logic and stored state, dialogs and user-facing texts, manoeuvres with the rule importer and the test evidence. Check every finding before acting on it.
+- [x] 13.2 Waiting mark: take over the reviewer's failing tests, then keep or set the mark after an owner update that does not bring everything the actor's parts cover, report a missing upload permission only for images the parts cover, and ignore the marks of actors a clean run found removed.
+- [x] 13.3 Rule sets: add failing tests, then let the second of two same-named rule sets see a name reserved in the same run, compare trimmed names for entries Foundry did not create, and label a newer, incomplete rule set in the group dialog.
+- [x] 13.4 Dialogs: add failing tests, then make "Abbrechen" a plain button so Enter confirms, keep Enter on a tick box from submitting, escape notifications, keep the image part of the group default for a game master without upload permission, keep a row's tick while its status stays, return the focus to the row control, and warn about a deleted actor (`dialog-wiring.js`).
+- [x] 13.5 Add tests for behaviour whose mutation survived: the manoeuvre callers, a creature flag as the import writes it, the pack of a new entry type, and the owner path of the selection scenarios.
+- [x] 13.6 Correct FAQ and tutorial statements the review found wrong; run `npm run pack-all`.
+- [x] 13.7 Extend E2E-035 (Enter in the link field and on a tick box, kept tick and focus after a row's selection changed); run E2E-035 and E2E-016.
+- [x] 13.8 Bring the delta specs and the validation record in line, correct the claims the review found false, and run the unit suite, lint and `openspec validate --strict`.
+
 The tutorial journal is the only compendium `_source` change; `npm run pack-all` ran for it (tasks 7.5 and 9.8).
