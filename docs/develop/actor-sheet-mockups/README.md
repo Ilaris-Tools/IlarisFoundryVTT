@@ -1,0 +1,28 @@
+# Held sheet mockups
+
+Open [index.html](index.html) directly in a modern browser. Choose a sample hero, light or dark, and a standard (950 px) or compact (600 px) sheet. The seven sheet links switch between views. The action buttons acknowledge the selected workflow in the gallery, and all values are illustrative fixtures. The portraits come from the [pre-effect showcase](../../../showcase/pre-effect-beta-story/assets/).
+
+## What to review
+
+- **Übersicht and Kampf** group current resources, equipped weapon actions, defense, and effect counters. Combat rows use separate controls for rolling, expanding equipment details, and editing.
+- **Zauber & Liturgien** demonstrates search, type filters, a spell row, a liturgy row, and expanded rules. Switch to Leomar to see the empty view and a header with profane resources only.
+- **Fertigkeiten, Inventar, Effekte, and Charakter** show representative entries. Compare PW and PW(T), look for the purchased talent indicator, filter effects, and find the attributes and notes.
+
+The browser review exercised all seven views in both themes at 950 and 600 pixels, plus a 390-pixel viewport. It covered theme and fixture switching, keyboard focus, collapsed and expanded details, disabled controls, search and filters, effect counters, and horizontal overflow. It also checked that the dark sheet retained its styling after removing the preview stylesheet.
+
+## CSS handoff
+
+Use [actor-sheet.css](actor-sheet.css) and the component markup inside `.ilaris-actor-sheet` as the starting point for the Handlebars parts. [preview.css](preview.css) and [preview.js](preview.js) belong to the standalone gallery.
+
+| Class                                                                 | Role                                              |
+| --------------------------------------------------------------------- | ------------------------------------------------- |
+| `.ilaris-actor-sheet`                                                 | Theme scope and container sizing                  |
+| `.ilaris-actor-sheet__header`, `__identity`, `__resources`            | Actor identity and current resources              |
+| `.ilaris-actor-sheet__nav`, `__tab`, `__view`                         | Navigation and the active content region          |
+| `.ilaris-actor-sheet__split`, `__section`, `__section-header`         | Responsive columns and grouped content            |
+| `.ilaris-actor-sheet__action-row`, `__entry`, `__button`, `__details` | Roll or cast controls and expandable item details |
+| `.ilaris-actor-sheet__facts`, `__badge`, `__filters`, `__field`       | Values, duration or charges, and list filtering   |
+
+Use the full `.ilaris-actor-sheet` prefix for the abbreviated class suffixes above. CSS custom properties with the `--ilaris-actor-sheet-*` prefix cover surfaces, foregrounds, borders, accent, focus, selection, warning, and disabled states. The mockup sets `data-ilaris-theme` on the sheet root so the same markup works in both themes. The Foundry integration should map these properties to verified native theme variables and apply theme selection from the enclosing Foundry application.
+
+Map the preview's links and buttons to the system's existing tab groups, roll handlers, item actions, and effect controls when moving the markup into Handlebars. Check native button and field styles, the application frame, scrolling, focus restoration, and both themes in the deployed Foundry version. [Foundry v14 ActorSheetV2](https://foundryvtt.com/api/v14/classes/foundry.applications.sheets.ActorSheetV2.html)

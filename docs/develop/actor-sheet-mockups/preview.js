@@ -1,0 +1,107 @@
+;(() => {
+    'use strict'
+
+    const preview = document.querySelector('.ilaris-preview')
+    if (!preview) return
+
+    const sheet = preview.querySelector('.ilaris-actor-sheet')
+    const stage = preview.querySelector('.ilaris-preview__stage')
+    if (!sheet || !stage) return
+
+    const controls = {
+        theme: preview.querySelector('#preview-theme'),
+        width: preview.querySelector('#preview-width'),
+        fixture: preview.querySelector('#preview-fixture'),
+    }
+
+    const setTheme = () => {
+        const theme = controls.theme?.value === 'dark' ? 'dark' : 'light'
+        sheet.dataset.ilarisTheme = theme
+        preview.dataset.previewTheme = theme
+    }
+
+    const setWidth = () => {
+        const width = controls.width?.value === 'compact' ? 'compact' : 'standard'
+        stage.dataset.previewWidth = width
+    }
+
+    const filters = [...preview.querySelectorAll('[data-preview-filter]')]
+    const filterResults = (filter) => {
+        const query = filter
+            .querySelector('[data-preview-query]')
+            .value.trim()
+            .toLocaleLowerCase('de')
+        const kind = filter.querySelector('[data-preview-kind]').value
+        const fixture = controls.fixture.value
+        let hasResults = false
+        for (const row of filter.querySelectorAll('[data-preview-result]')) {
+            const matchesFixture = fixture === 'magic' || !row.hasAttribute('data-preview-magic')
+            const matchesKind = kind === 'all' || row.dataset.previewResult === kind
+            const name =
+                row.dataset.previewName ??
+                row.querySelector('.ilaris-actor-sheet__entry').textContent
+            const matchesQuery = name.toLocaleLowerCase('de').includes(query)
+            row.hidden = !(matchesFixture && matchesKind && matchesQuery)
+            hasResults ||= !row.hidden
+        }
+        filter.querySelector('[data-preview-empty]').hidden = hasResults
+    }
+
+    const setFixture = () => {
+        const fixture = controls.fixture?.value === 'mundane' ? 'mundane' : 'magic'
+        preview.querySelectorAll('[data-preview-magic]').forEach((element) => {
+            element.hidden = fixture !== 'magic'
+        })
+        preview.querySelectorAll('[data-preview-mundane]').forEach((element) => {
+            element.hidden = fixture !== 'mundane'
+        })
+        filters.forEach(filterResults)
+    }
+
+    Object.entries(controls).forEach(([name, control]) => {
+        if (!control) return
+        const update = { theme: setTheme, width: setWidth, fixture: setFixture }[name]
+        control.addEventListener('change', update)
+        update()
+    })
+
+    const tabs = [...preview.querySelectorAll('[data-preview-tab]')]
+    const panels = [...preview.querySelectorAll('[data-preview-panel]')]
+    const feedback = sheet.querySelector('[data-preview-feedback]')
+    const activateTab = () => {
+        const requested = window.location.hash.slice(1)
+        const activeId = panels.some((panel) => panel.id === requested) ? requested : 'overview'
+        feedback.textContent = ''
+        panels.forEach((panel) => {
+            panel.hidden = panel.id !== activeId
+        })
+        tabs.forEach((tab) => {
+            const active = tab.getAttribute('href') === `#${activeId}`
+            if (active) tab.setAttribute('aria-current', 'page')
+            else tab.removeAttribute('aria-current')
+        })
+        if (requested !== activeId) {
+            const url = new URL(window.location.href)
+            url.hash = activeId
+            window.history.replaceState(null, '', url)
+        }
+    }
+    window.addEventListener('hashchange', activateTab)
+    activateTab()
+
+    for (const filter of filters) {
+        filter
+            .querySelector('[data-preview-query]')
+            .addEventListener('input', () => filterResults(filter))
+        filter
+            .querySelector('[data-preview-kind]')
+            .addEventListener('change', () => filterResults(filter))
+    }
+
+    preview.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-preview-action]')
+        if (!button || !preview.contains(button)) return
+        const label = button.dataset.previewAction || button.textContent.trim()
+        feedback.textContent = `Vorschau · ${label}`
+    })
+})()
