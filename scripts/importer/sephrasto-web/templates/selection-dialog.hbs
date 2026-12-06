@@ -1,0 +1,13 @@
+<div class="ilaris-sephrasto ilaris-sephrasto-selection">
+    <p class="ilaris-sephrasto-lead"><strong>{{name}}</strong></p>
+    <label class="checkbox">
+        <input type="checkbox" name="own" {{#if own}}checked{{/if}} />
+        {{ownLabel}}
+    </label>
+    <p class="hint">Ohne Haken gilt der {{standardText}}</p>
+    <fieldset>
+        <legend>Was wird übernommen?</legend>
+        {{> sephrasto-parts}}
+    </fieldset>
+    <p class="hint">{{hint}}</p>
+</div>

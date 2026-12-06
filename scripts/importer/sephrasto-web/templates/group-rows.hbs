@@ -1,0 +1,38 @@
+{{!-- The rows of the group dialog. Rendered again when a selection changes. --}}
+{{#each rows}}
+<tr data-status="{{status}}" data-key="{{key}}">
+    <td>
+        {{#if selectable}}
+        <input
+            type="checkbox"
+            name="row"
+            value="{{key}}"
+            aria-label="{{name}}"
+            {{#if einzeln}}data-einzeln title="Wird von „Alle auswählen“ nicht angekreuzt: Bitte prüfe, ob der vorhandene Akteur wirklich dieser Eintrag ist."{{/if}}
+            {{#if checked}}checked{{/if}}
+        />
+        {{/if}}
+    </td>
+    <td>{{name}}</td>
+    <td>{{ordner}}</td>
+    <td>
+        <span class="ilaris-sephrasto-status">{{statusLabel}}</span>
+        {{#if detail}}<span class="ilaris-sephrasto-detail">{{detail}}</span>{{/if}}
+    </td>
+    {{#if ../hasSelections}}
+    <td class="ilaris-sephrasto-auswahl-cell">
+        {{#if auswahl}}
+        <button
+            type="button"
+            class="ilaris-sephrasto-auswahl{{#if auswahl.own}} is-own{{/if}}"
+            data-auswahl-actor="{{auswahl.actorId}}"
+            data-tooltip="{{auswahl.tooltip}}"
+            aria-label="{{auswahl.label}}: {{name}}"
+        >
+            <i class="fas {{#if auswahl.own}}fa-user-cog{{else}}fa-sliders-h{{/if}}" inert></i>
+        </button>
+        {{/if}}
+    </td>
+    {{/if}}
+</tr>
+{{/each}}

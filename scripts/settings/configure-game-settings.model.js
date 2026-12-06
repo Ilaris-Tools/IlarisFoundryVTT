@@ -36,6 +36,8 @@ export const IlarisGameSettingNames = {
     llmApiUrl: 'llmApiUrl',
     llmApiKey: 'llmApiKey',
     llmModel: 'llmModel',
+    // Hidden registry of rule sets imported through the sephrasto.de group sync
+    sephrastoRegelwerke: 'sephrastoRegelwerke',
 }
 
 // the heading for Automatisierung gets added via hooks.js

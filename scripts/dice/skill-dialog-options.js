@@ -1,4 +1,5 @@
 import { IlarisGameSettingNames } from '../settings/configure-game-settings.model.js'
+import { scopePackIdsFor } from '../importer/sephrasto-web/rule-scope.js'
 
 /** Build the semantic context for a direct attribute probe. */
 export function buildAttributeProbeDialogOptions(attribute, systemData, situation) {
@@ -14,8 +15,12 @@ export function buildAttributeProbeDialogOptions(attribute, systemData, situatio
 
 const LEGACY_SKILL_CATEGORIES = Object.freeze({ Athletik: 'koerperlich' })
 
-/** Load associated talents without importing them into the Actor. */
-export async function buildAssociatedTalentOptions(skillName, ownedTalents = []) {
+/**
+ * Load associated talents without importing them into the Actor.
+ * Talents of house rules a group import brought are offered to the characters
+ * imported with that rule set only.
+ */
+export async function buildAssociatedTalentOptions(skillName, ownedTalents = [], actor = null) {
     const ownedNames = new Set(ownedTalents.map((talent) => talent.name).filter(Boolean))
     const names = new Set(ownedNames)
     const missingPacks = []
@@ -26,7 +31,8 @@ export async function buildAssociatedTalentOptions(skillName, ownedTalents = [])
             game.settings.get('Ilaris', IlarisGameSettingNames.talentePacks) || '[]',
         )
         if (!Array.isArray(configured)) throw new TypeError('talentePacks must be an array')
-        packIds = configured
+        const { shared, own } = scopePackIdsFor(configured, actor)
+        packIds = [...shared, ...own]
     } catch (error) {
         console.warn('Ilaris | Invalid talent pack setting:', error)
         missingPacks.push('talentePacks')

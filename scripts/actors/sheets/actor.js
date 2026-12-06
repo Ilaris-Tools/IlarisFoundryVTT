@@ -9,6 +9,7 @@ import { removeConditionSource } from '../../effects/status-conditions.js'
 import { endSummonedItemEffect } from '../../effects/combat-turn-hooks.js'
 import { SUPERNATURAL_TYPES } from '../../items/supernatural-field-policy.js'
 import { buildSupernaturalSyncUpdate, selectCompendiumSource } from './supernatural-item-sync.js'
+import { scopePackIdsFor } from '../../importer/sephrasto-web/rule-scope.js'
 
 const { HandlebarsApplicationMixin } = foundry.applications.api
 const { ActorSheetV2 } = foundry.applications.sheets
@@ -579,8 +580,10 @@ export class IlarisActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
                 compendiumItems.push(...(await pack.getDocuments()))
             }
 
+            // House rules of a group import apply to the characters imported with them.
+            const scope = scopePackIdsFor(selectedPacks, this.actor)
             for (const actorItem of itemsToSync) {
-                const compendiumItem = selectCompendiumSource(actorItem, compendiumItems)
+                const compendiumItem = selectCompendiumSource(actorItem, compendiumItems, scope)
                 if (compendiumItem) {
                     // Check if type matches, if not we need to update
                     const typeChanged = actorItem.type !== compendiumItem.type

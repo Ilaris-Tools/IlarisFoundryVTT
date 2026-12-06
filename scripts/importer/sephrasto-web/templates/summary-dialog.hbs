@@ -1,0 +1,31 @@
+<div class="ilaris-sephrasto ilaris-sephrasto-summary">
+    {{#if empty}}
+    <p>Es wurde nichts geändert.</p>
+    {{/if}}
+
+    {{#if errors.length}}
+    <section class="ilaris-sephrasto-errors" role="alert">
+        <h4>Fehler</h4>
+        <ul>
+            {{#each errors}}
+            <li>{{this}}</li>
+            {{/each}}
+        </ul>
+    </section>
+    {{/if}}
+
+    {{#each sections}}
+    <section>
+        <h4>{{label}}</h4>
+        <ul>
+            {{#each items}}
+            <li>{{this}}</li>
+            {{/each}}
+        </ul>
+    </section>
+    {{/each}}
+
+    {{#each notes}}
+    <p class="ilaris-sephrasto-notice">{{this}}</p>
+    {{/each}}
+</div>

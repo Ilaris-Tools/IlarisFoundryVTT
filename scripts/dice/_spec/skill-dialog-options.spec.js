@@ -100,6 +100,38 @@ describe('associated profane talent options', () => {
         })
     })
 
+    it('offers the talents of house rules only to the characters imported with them', async () => {
+        const talents = (...names) => ({
+            getIndex: jest.fn(async () =>
+                names.map((name) => ({
+                    name,
+                    type: 'talent',
+                    system: { fertigkeit: 'Selbstbeherrschung' },
+                })),
+            ),
+        })
+        game.packs.set('Ilaris.talents', talents('Zähigkeit'))
+        game.packs.set('world.haus-talente', talents('Krokodilruhe'))
+        const settings = {
+            talentePacks: '["world.haus-talente","Ilaris.talents"]',
+            sephrastoRegelwerke: { 'ref-haus': { packIds: { talente: 'world.haus-talente' } } },
+        }
+        game.settings.get = jest.fn((scope, name) => settings[name])
+        const names = async (actor) =>
+            (await buildAssociatedTalentOptions('Selbstbeherrschung', [], actor)).options.map(
+                (option) => option.name,
+            )
+        const member = {
+            type: 'held',
+            flags: { ilaris: { sephrasto: { quelle: 'gruppe', regelwerk: { ref: 'ref-haus' } } } },
+        }
+
+        expect(await names({ type: 'held', flags: {} })).toEqual(['Zähigkeit'])
+        expect(await names(member)).toEqual(['Krokodilruhe', 'Zähigkeit'])
+        // Without an actor nothing is known about the rule set: the base rules.
+        expect(await names(undefined)).toEqual(['Zähigkeit'])
+    })
+
     it('keeps owned talents and reports unavailable packs', async () => {
         const result = await buildAssociatedTalentOptions('Selbstbeherrschung', [
             { name: 'Wachsamkeit' },

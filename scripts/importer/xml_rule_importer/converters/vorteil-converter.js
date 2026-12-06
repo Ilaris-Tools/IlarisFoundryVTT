@@ -3,6 +3,13 @@ import { BaseConverter } from './base-converter.js'
 /**
  * Converter for Vorteil
  */
+/**
+ * Sephrasto's "Vorteile: Kategorien" in the system's Vorteil groups. They are
+ * the same except for 8 and 9: Sephrasto has Dämonische Traditionen before
+ * Tiergeister, the system has the Tiergeister first.
+ */
+const VORTEIL_GRUPPE = Object.freeze({ 8: 9, 9: 8 })
+
 export class VorteilConverter extends BaseConverter {
     /**
      * Parse text to detect patterns and generate foundryScript
@@ -252,7 +259,7 @@ export class VorteilConverter extends BaseConverter {
 
         const systemData = {
             voraussetzung, // XML uses 'voraussetzungen', template uses 'voraussetzung' (singular)
-            gruppe: kategorie,
+            gruppe: VORTEIL_GRUPPE[kategorie] ?? kategorie,
             text,
             sephrastoScript, // XML uses 'script', template uses 'sephrastoScript'
             stilBedingungen, // XML uses 'bedingungen', template uses 'stilBedingungen'

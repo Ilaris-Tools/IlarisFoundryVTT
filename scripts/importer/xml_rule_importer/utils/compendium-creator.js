@@ -25,7 +25,104 @@ export class CompendiumCreator {
     }
 
     /**
-     * Create compendium packs from imported data
+     * The class that creates world compendiums. Foundry 14 keeps it in a
+     * namespace; the global of the same name is deprecated.
+     * @returns {Object} CompendiumCollection
+     */
+    static get compendiumCollection() {
+        return (
+            globalThis.foundry?.documents?.collections?.CompendiumCollection ??
+            globalThis.CompendiumCollection
+        )
+    }
+
+    /**
+     * Item data as the rule importer stores it in a pack: without internal
+     * keys and marked as owned by the rule importer (see CompendiumUpdater).
+     * @param {Object} item - Item data from the XML
+     * @returns {Object} Creation data
+     */
+    static toPackItemData(item) {
+        const { _key, _stats, _id, ...itemData } = item
+        const flags = itemData.flags ?? {}
+        return {
+            ...itemData,
+            flags: { ...flags, ilaris: { ...(flags.ilaris ?? {}), ruleImport: true } },
+        }
+    }
+
+    /**
+     * Create one compendium pack of a rule set and fill it
+     * @param {Object} packDef - Entry of PACK_DEFINITIONS
+     * @param {Object[]} items - Item data for the pack
+     * @param {string} xmlFileName - Name of the XML file (without extension)
+     * @param {string} [folderId] - Compendium folder the pack goes into
+     * @returns {Promise<Object>} `{key, packId, label, itemCount}`
+     */
+    static async createPack(packDef, items, xmlFileName, folderId) {
+        const label = `${xmlFileName} - ${packDef.label}`
+        const name = `${this.sanitizePackId(xmlFileName)}-${this.sanitizePackId(packDef.key)}`
+
+        const pack = await this.compendiumCollection.createCompendium({
+            name,
+            label,
+            type: packDef.type,
+            folder: folderId,
+            package: 'world',
+            system: game.system.id,
+        })
+
+        // Foundry 14 does not place a new pack in the folder named at creation.
+        if (folderId && typeof pack.setFolder === 'function') {
+            try {
+                await pack.setFolder(folderId)
+            } catch (error) {
+                console.warn(`Ilaris | Kompendium ${label} nicht in den Ordner verschoben:`, error)
+            }
+        }
+
+        const itemsToCreate = items.map((item) => this.toPackItemData(item))
+        const created = await Item.createDocuments(itemsToCreate, { pack: pack.collection })
+        const rejected = this.rejectedNames(itemsToCreate, created)
+
+        return {
+            key: packDef.key,
+            packId: pack.collection,
+            label,
+            itemCount: itemsToCreate.length - rejected.length,
+            rejected,
+        }
+    }
+
+    /** Message for an entry Foundry did not create. */
+    static get REJECTED() {
+        return 'Foundry hat den Eintrag abgelehnt (Details in der Konsole).'
+    }
+
+    /**
+     * Names of the entries Foundry did not create. It reports an invalid
+     * document and goes on, so the call returns fewer documents than asked for
+     * instead of throwing. Names are compared trimmed, as Foundry stores them.
+     * @param {Object[]} requested - Item data handed to Foundry
+     * @param {Object[]|undefined} created - What the call returned
+     * @returns {string[]}
+     */
+    static rejectedNames(requested, created) {
+        if (!Array.isArray(created)) return []
+        const stored = (name) => (typeof name === 'string' ? name.trim() : name)
+        const remaining = created.map((doc) => stored(doc?.name))
+        const rejected = []
+        for (const item of requested) {
+            const index = remaining.indexOf(stored(item.name))
+            if (index === -1) rejected.push(item.name)
+            else remaining.splice(index, 1)
+        }
+        return rejected
+    }
+
+    /**
+     * Create compendium packs from imported data. Entry types without items get
+     * no pack, and a rule set without any entry gets no folder either.
      * @param {Object} importedData - Object containing arrays of imported items by type
      * @param {string} xmlFileName - Name of the XML file (without extension) for folder/pack naming
      * @returns {Promise<Object>} Results object with createdPacks, errors, and folderName
@@ -36,6 +133,11 @@ export class CompendiumCreator {
             createdPacks: [],
             errors: [],
         }
+
+        const filledPacks = PACK_DEFINITIONS.filter(
+            (packDef) => importedData[packDef.key]?.length > 0,
+        )
+        if (filledPacks.length === 0) return results
 
         // First, create a folder for this XML import
         let folder = null
@@ -50,47 +152,18 @@ export class CompendiumCreator {
             results.errors.push({ type: 'folder', name: xmlFileName, error: error.message })
         }
 
-        // Create compendium packs for each item type
-        for (const packDef of PACK_DEFINITIONS) {
-            const items = importedData[packDef.key]
-            if (!items || items.length === 0) {
-                continue
-            }
-
+        for (const packDef of filledPacks) {
             try {
-                // Create pack name as "xmlFileName - Label"
-                const packName = `${xmlFileName} - ${packDef.label}`
-
-                // Sanitize the xmlFileName for use in pack ID
-                const sanitizedFileName = this.sanitizePackId(xmlFileName)
-                const sanitizedKey = this.sanitizePackId(packDef.key)
-                const packId = `${sanitizedFileName}-${sanitizedKey}`
-
-                // Create the compendium pack
-                const pack = await CompendiumCollection.createCompendium({
-                    name: packId,
-                    label: packName,
-                    type: packDef.type,
-                    folder: folder?.id,
-                    package: 'world',
-                    system: game.system.id,
-                })
-
-                // Add items to the pack
-                const itemsToCreate = items.map((item) => {
-                    // Remove _key and _stats fields that shouldn't be in the creation data
-                    const { _key, _stats, _id, ...itemData } = item
-                    return itemData
-                })
-
-                await Item.createDocuments(itemsToCreate, { pack: pack.collection })
-
-                results.createdPacks.push({
-                    key: packDef.key,
-                    packId: pack.collection,
-                    label: packName,
-                    itemCount: itemsToCreate.length,
-                })
+                const { rejected, ...created } = await this.createPack(
+                    packDef,
+                    importedData[packDef.key],
+                    xmlFileName,
+                    folder?.id,
+                )
+                results.createdPacks.push(created)
+                for (const name of rejected) {
+                    results.errors.push({ type: 'item', name, error: this.REJECTED })
+                }
             } catch (error) {
                 console.error(`❌ Error creating pack for ${packDef.label}:`, error)
                 results.errors.push({

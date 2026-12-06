@@ -39,8 +39,13 @@ jest.mock('../../core/config.js', () => ({
     },
 }))
 
+jest.mock('../data/manoever-packs.js', () => ({
+    loadConfiguredManoevers: jest.fn(async () => []),
+}))
+
 // Import the actual class we want to test
 const { CombatItem } = require('../data/combat-item.js')
+const { loadConfiguredManoevers } = require('../data/manoever-packs.js')
 
 describe('CombatItem', () => {
     let combatItem
@@ -68,6 +73,16 @@ describe('CombatItem', () => {
             choices: ['Hauptwaffe', 'Nebenwaffe'],
             value: '',
         })
+    })
+
+    // The actor decides which house-rule packs are read (see manoever-packs.js).
+    it('lists the manoeuvres for its own actor', async () => {
+        const item = new CombatItem({ name: 'Schild', type: 'ruestung', system: {} })
+        item.actor = { id: 'actor-1', type: 'held' }
+
+        await item.setManoevers()
+
+        expect(loadConfiguredManoevers).toHaveBeenCalledWith(item.actor)
     })
 
     describe('_parseModifikationen', () => {

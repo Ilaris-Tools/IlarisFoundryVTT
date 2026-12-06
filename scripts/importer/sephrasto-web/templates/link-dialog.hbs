@@ -1,0 +1,22 @@
+<div class="ilaris-sephrasto ilaris-sephrasto-link">
+    <div class="form-group stacked">
+        <label for="ilaris-sephrasto-link-input">{{label}}</label>
+        <input
+            type="url"
+            id="ilaris-sephrasto-link-input"
+            name="link"
+            value="{{value}}"
+            placeholder="{{placeholder}}"
+            autocomplete="off"
+            required
+        />
+        <p class="hint">{{hint}}</p>
+    </div>
+    {{#if error}}
+    <p class="ilaris-sephrasto-error" role="alert">{{error}}</p>
+    {{/if}}
+    <p class="ilaris-sephrasto-notice">
+        <i class="fas fa-eye" inert></i>
+        {{notice}}
+    </p>
+</div>

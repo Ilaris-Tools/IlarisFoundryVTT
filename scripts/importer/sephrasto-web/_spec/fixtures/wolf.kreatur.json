@@ -1,0 +1,118 @@
+{
+  "format": "sephrasto-kreaturen",
+  "version": 1,
+  "kreaturen": [
+    {
+      "typ": "Tier",
+      "name": "Wolf",
+      "tags": ["Ilaris", "Tier"],
+      "werte": {
+        "MR": 2,
+        "WS": 4,
+        "INI": 2,
+        "WS*": 5
+      },
+      "quelle": {
+        "url": "https://ilarisblog.wordpress.com/wp-content/uploads/2021/07/ilaris.pdf",
+        "autor": "",
+        "seite": "108",
+        "titel": "Ilaris 2 (Mai 2021, Errata Juli 2021)",
+        "lizenz": ""
+      },
+      "angriffe": [
+        {
+          "at": 6,
+          "lz": "",
+          "rw": "0",
+          "tp": "2W6",
+          "vt": 6,
+          "art": "nahkampf",
+          "name": "Biss",
+          "ruestung": null,
+          "kampfstil": null,
+          "eigenschaften": [
+            {
+              "key": "Zerbrechlich",
+              "typ": "Waffeneigenschaft",
+              "name": "",
+              "notiz": "",
+              "parameter": {}
+            }
+          ],
+          "konfiguration": ""
+        }
+      ],
+      "bewegung": [
+        {
+          "art": "Boden",
+          "wert": 8
+        }
+      ],
+      "attribute": {
+        "GE": 14,
+        "KK": 6,
+        "KO": 6,
+        "MU": 6
+      },
+      "abschnitte": [
+        {
+          "text": "Großer Hund: gleiche Werte.\nKampfhund: GS −1, Kampfwerte +1, KK und KO +2, Laufen −4.\nKhoramsbestie: Kampfwerte +2, KK und KO +2.\nRudelführer: WS/WS* +2, Kampfwerte +4, TP +2; Anführen 15, Haltet stand!, Keine Gefangenen!",
+          "titel": "Varianten",
+          "eintraege": []
+        }
+      ],
+      "beschreibung": "Verbreitetes Rudeltier.",
+      "fertigkeiten": [
+        {
+          "name": "Laufen",
+          "wert": "24"
+        },
+        {
+          "name": "Pirschen",
+          "wert": "12"
+        },
+        {
+          "name": "Wachsamkeit",
+          "wert": "18"
+        },
+        {
+          "name": "Zähigkeit",
+          "wert": "4"
+        }
+      ],
+      "eigenschaften": [
+        {
+          "key": "Angepasst II",
+          "typ": "Vorteil",
+          "name": "",
+          "notiz": "",
+          "parameter": {
+            "umgebung": "Dunkelheit"
+          }
+        },
+        {
+          "key": "Niederwerfen",
+          "typ": "Regel",
+          "name": "",
+          "notiz": "",
+          "parameter": {}
+        },
+        {
+          "key": "Standfest",
+          "typ": "Vorteil",
+          "name": "",
+          "notiz": "",
+          "parameter": {}
+        },
+        {
+          "key": "Sturmangriff",
+          "typ": "Regel",
+          "name": "",
+          "notiz": "",
+          "parameter": {}
+        }
+      ],
+      "schema_version": 1
+    }
+  ]
+}

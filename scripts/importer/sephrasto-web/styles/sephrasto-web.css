@@ -1,0 +1,237 @@
+/* ----------------------------------------- */
+/*  sephrasto.de sync                         */
+/* ----------------------------------------- */
+
+/* Actor directory controls */
+.import-sephrasto-group {
+    margin: 4px 0;
+}
+
+.sephrasto-actor-action {
+    font-size: 18px;
+    width: 32px;
+    height: 48px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+}
+
+.directory-item-controls:has(.sephrasto-actor-action) .sync-xml-character {
+    width: 32px;
+}
+
+.sephrasto-folder-sync {
+    flex: 0 0 28px;
+    margin-left: 6px;
+    text-align: center;
+    cursor: pointer;
+}
+
+/* Dialogs */
+
+/* A dialog never grows past the window: its content scrolls and the buttons
+   below it stay in view, however long a collection is. */
+.ilaris-sephrasto-dialog .window-content {
+    min-height: 0;
+}
+
+.ilaris-sephrasto-dialog .dialog-form {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 100%;
+}
+
+.ilaris-sephrasto-dialog .dialog-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.ilaris-sephrasto-dialog .form-footer {
+    flex: 0 0 auto;
+}
+
+.ilaris-sephrasto {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.ilaris-sephrasto p {
+    margin: 0;
+}
+
+.ilaris-sephrasto fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0;
+}
+
+.ilaris-sephrasto label.checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* An option that belongs to the part above it. */
+.ilaris-sephrasto label.checkbox.ilaris-sephrasto-sub {
+    margin-left: 1.6rem;
+    font-size: var(--font-size-13, 0.8125rem);
+}
+
+.ilaris-sephrasto label.checkbox:has(input:disabled) {
+    opacity: 0.6;
+}
+
+.ilaris-sephrasto label.checkbox.ilaris-sephrasto-merken {
+    margin-top: 0.35rem;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--color-border, #7a7971);
+}
+
+/* The control of a row: whose selection applies to its actor. */
+.ilaris-sephrasto .ilaris-sephrasto-rows .ilaris-sephrasto-auswahl-cell {
+    width: 2.25rem;
+    text-align: center;
+}
+
+.ilaris-sephrasto button.ilaris-sephrasto-auswahl {
+    width: 1.75rem;
+    height: 1.75rem;
+    min-height: 0;
+    padding: 0;
+    line-height: 1;
+    border: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+    opacity: 0.55;
+    cursor: pointer;
+}
+
+.ilaris-sephrasto button.ilaris-sephrasto-auswahl:hover,
+.ilaris-sephrasto button.ilaris-sephrasto-auswahl:focus-visible {
+    opacity: 1;
+    border-color: currentColor;
+}
+
+.ilaris-sephrasto button.ilaris-sephrasto-auswahl.is-own {
+    opacity: 1;
+    color: #c9822b;
+    border-color: #c9822b;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-notice {
+    font-size: var(--font-size-12, 0.75rem);
+    opacity: 0.85;
+    border-left: 3px solid #956729;
+    padding-left: 0.5rem;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-error,
+.ilaris-sephrasto .ilaris-sephrasto-errors {
+    border-left: 3px solid #b3261e;
+    padding-left: 0.5rem;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rules {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rules li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rows {
+    width: 100%;
+    margin: 0;
+}
+
+/* The system styles every table row with a light background (sidebar.css);
+   inside a dialog that hides the dialog's own text colour. */
+.ilaris-sephrasto .ilaris-sephrasto-rows tr {
+    background-color: transparent;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rows thead tr {
+    border-bottom: 1px solid var(--color-border, #7a7971);
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rows th {
+    text-align: left;
+    color: inherit;
+    text-shadow: none;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rows th,
+.ilaris-sephrasto .ilaris-sephrasto-rows td {
+    padding: 0.3rem 0.4rem;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-rows td:first-child,
+.ilaris-sephrasto .ilaris-sephrasto-rows th:first-child {
+    width: 2rem;
+}
+
+/* The list scrolls on its own, below the box that selects all rows. */
+.ilaris-sephrasto-group .ilaris-sephrasto-scroll {
+    max-height: min(35vh, 22rem);
+    overflow-y: auto;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-select-all {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0 0.4rem;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-select-all [data-select-count] {
+    font-size: var(--font-size-12, 0.75rem);
+    opacity: 0.85;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-status {
+    font-weight: bold;
+}
+
+.ilaris-sephrasto .ilaris-sephrasto-detail {
+    display: block;
+    font-size: var(--font-size-12, 0.75rem);
+    opacity: 0.85;
+}
+
+.ilaris-sephrasto tr[data-status='unveraendert'],
+.ilaris-sephrasto tr[data-status='kreatur'],
+.ilaris-sephrasto tr[data-status='entfernt'] {
+    opacity: 0.7;
+}
+
+.ilaris-sephrasto .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.ilaris-sephrasto-summary {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.ilaris-sephrasto-summary h4 {
+    margin: 0 0 0.25rem;
+}
+
+.ilaris-sephrasto-summary ul {
+    margin: 0;
+    padding-left: 1.25rem;
+}
