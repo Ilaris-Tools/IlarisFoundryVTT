@@ -108,11 +108,11 @@ Findings that are confirmed and not fixed here:
 - Directory icons on other clients are stale until the directory renders again.
 - The report of inherited Pre-Effekte is not shown by the manual rule dialogs.
 - An Eigenheit reworded on sephrasto.de is added next to the old one.
-- "Mit Kompendium-Vorteilen synchronisieren" on the hero sheet scans all packs, not the rule set's first.
+- "Mit Kompendium-Vorteilen synchronisieren" on the hero sheet scans all packs; since task group 14 it asks the actor's own rule set first and takes another rule set's entry only for a name nobody else has.
 - An owner whose client cannot read a rule pack sees the creature's entries reported as not found.
 - A Vorteil changed by house rules whose script the converter cannot automate (`modifyRS`, `modifySchiP`, `modifyGuPBasis`) arrives without effect.
-- Two rule sets that change the same manoeuvre: the pack configured last won for the whole world. Since task 12.1 a group-imported character reads only the packs of its own rule set; for actors without a rule set of their own the pack configured last still wins.
-- `<Remove>` markers of a house-rule file are ignored, so an entry the house rules remove is still found in the system packs.
+- Two rule sets that change the same manoeuvre: the pack configured last won for the whole world. Since task 12.1 a group-imported character reads only the packs of its own rule set; since task group 14 no other actor reads a house-rule pack at all.
+- `<Remove>` markers of a house-rule file are not applied, so an entry the house rules remove is still found in the system packs. Since task group 14 the summary names them.
 - The regenerated-link detection goes by server, group name and one linked member; two collections of the same name on one server that share a member would be taken for one.
 - The link token travels with an exported actor (documented in the FAQ).
 
@@ -195,7 +195,54 @@ Left as it is, on purpose:
 - A leftover registry entry of the removed base-rules option (worlds that ran a development build) still lets that copy override the system's manoeuvres for base-rule characters.
 - "auch wenn das Bild in Foundry geändert wurde" is part of the group default: once ticked in a group update it is preselected in later updates and owner dialogs.
 - `dialogs.js` itself has no unit test; its wiring is covered by `dialog-wiring.spec.js`, `parts-form.spec.js`, `select-all.spec.js` and E2E-035.
-- Not run: staging. The fixes change bookkeeping of flags, dialog wiring and texts, not requests.
+- Not run on staging at that point (the fixes change bookkeeping of flags, dialog wiring and texts, not requests); the staging run of task group 14 covers them.
+
+## Third independent review and staging run with house rules (2026-12-06, task group 14)
+
+The maintainer asked for another independent review, a test against staging with house rules, and a check of what happens to characters that are not in the sync link when house rules arrive. Three fresh reviewers, each in a checkout of its own at `e88224f`, read the code without being told what to expect: one the fixes of `db21041`, one the effect of a house-rule import on every other actor of the world, one the house-rule import path end to end with the real rule importer and the system packs. Verdicts: PASS_WITH_NOTES, BLOCK, PASS_WITH_NOTES. Every finding was checked against the code before it was acted on.
+
+### Staging, before the fixes
+
+World: the reset E2E baseline with seven actors outside every group (three sample heroes, a compendium creature, two XML imports, one actor with an individual link), the base-rules collection "Löwengarde" (6 characters, 2 creatures; 16 requests) and the collection "Foundry-Sync-Test (Krokodil)" with house rules (3 characters; 7 requests, only `hausregeln.xml`). The house rules were then raised to version 5 on staging with test entries: a changed manoeuvre "Wuchtschlag", a new manoeuvre, "Kopflastig" without script, changed "Zweihänder", "Hiebwaffen" and "Abgehärtet I". Group update: 5 requests.
+
+- Stored data of every outside actor and of the base-rule group (sources, derived values, item data, applied effects) stayed identical after version 4 and after version 5, also after a reload. A manual XML sync of an outside character kept the system's "Zauberer I" with its effect.
+- But at runtime the outside actors changed: their attack dialogs listed the new house-rule manoeuvre and took "Wuchtschlag" from the house-rule pack, for sample heroes, XML imports, the individually linked actor and every creature, including the creatures of the base-rule group. The reviewer of other actors found the same for weapon properties (a group update put the house-rule entry into the global cache of the running session) and showed that the pack order decides in opposite directions in different readers and is rewritten by any save of the settings dialog. Saving the settings put the world packs first (checked on staging).
+
+### Confirmed and fixed, each with a test that failed first
+
+- **House rules reach actors outside their group** (BLOCK). Manoeuvre lists, the weapon-property cache, the importer's lookup by name, "Sync Items" and the talent options of the skill dialog now split the configured packs by the rule-set registry (`rule-scope.js`) instead of by list position. Shared packs are no longer de-duplicated by name, which also undoes a regression for worlds with a hand-wired manual rule import.
+- **A manoeuvre with an attack and a defence entry** (split from "AT -4 oder VT -4") kept only the defence entry.
+- **"Alle auswählen"** also ticked rows that adopt an existing actor by name.
+- **Group run cleared a waiting mark** it could not settle (failed upload, game master without the upload permission, an actor waiting for the forced group default).
+- **A creature was marked as waiting** for "Ausrüstung" or "Notizen" (regression of `db21041`).
+- **An incomplete rule set of a removed actor** kept every update unconditional.
+- **Pack settings written after the registry**: a failed write left the packs unwired for good. They are wired first now.
+- **House-rule spells kept only the Pre-Effekte** of the system's spell, not magic resistance, ballistic attack, zone, concentration and spell modifications (151 system spells have such fields).
+- **House-rule manoeuvres lost their automation** (54 of 63 converted base manoeuvres differ from the system's), and a probe changed by a new version never reached the modifications. Their automation is aligned after each import (`manoever-automation.js`).
+- **Sephrasto categories**: Vorteile of categories 8 and 9 landed in the wrong group (Tiergeister counted as Paktierer traditions and the reverse), a rule of category 6 in a group no dialog lists.
+- **Silent elements**: settings, free skills, species, removed entries and rules or talents of other categories vanished without a word; the summary names them now. A `<Remove>` followed by the same element counts as a rewrite (found on staging: the server writes a changed base talent that way).
+- Docs and tutorial: what house rules mean for the rest of the world.
+
+### Staging, after the fixes
+
+Fresh world, same outside actors, the same two collections (16 and 7 requests), house rules at version 5:
+
+- Every outside actor and every character of the base-rule group: identical stored data and identical manoeuvre lists before and after the house rules. "Wuchtschlag" and "Entwaffnen" come from `Ilaris.manover` with their full modifiers, the new house-rule manoeuvre is not offered, "Kopflastig" comes from `Ilaris.waffeneigenschaften`.
+- The two characters of the Krokodil rule set get "Wuchtschlag" from `world.krokodil-manoever` with the system's automation (attack and damage, input up to 8), the new manoeuvre, and "Kopflastig" from the house rules.
+- With the pack settings rewritten world-first, as the settings dialog saves them, all of the above stays the same. A manual XML sync of the two outside XML characters keeps every system entry; the character built with Krokodil rules finds "Tiergeist (Krokodil)", which only the house rules hold.
+- The summary named the house rules' removed entries; after the fix, a removed-and-rewritten talent is no longer counted.
+
+Evidence:
+
+- Unit suite: 139 suites, 2,074 tests, all passing; `npm run pack-all` compiles. Lint clean, Prettier clean, `openspec validate add-sephrasto-web-sync --strict` valid.
+- Foundry 14.363, reset baseline world: E2E-035 (two tests) and E2E-016 pass, and so do the combat dialog cases E2E-001, 003, 009 and 017 (18 tests), which read the manoeuvre lists through the changed code.
+
+Left as it is, on purpose:
+
+- A house-rule spell or manoeuvre whose automation field is at the data-model default cannot be told from one a game master switched off; it gets the system's.
+- A converted Vorteil still carries only the effects the converter can generate (17 system Vorteile have more).
+- The reviewer's note that "Alles aktuell" can hide a changed portrait after a selection without images is dropped under a default without images: no run under that default could bring it.
+- `<Remove>` is reported, not applied; the house-rule pack still has no way to hide a system entry.
 
 ## Test-first evidence
 

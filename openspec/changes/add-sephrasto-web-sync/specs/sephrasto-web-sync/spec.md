@@ -78,6 +78,11 @@ The system SHALL offer game masters a "Gruppe von sephrasto.de" button in the ac
 - **WHEN** the group dialog lists entries that can be selected
 - **THEN** one box above the list SHALL select every entry, or none when all were selected, SHALL show a mixed state when only some are selected, and a counter SHALL say how many of the entries are selected
 
+#### Scenario: Select all leaves a match by name alone
+
+- **WHEN** the group dialog lists an entry as "verknüpfen?" (an existing actor matched by name) and the game master uses "Alle auswählen"
+- **THEN** that entry SHALL stay as it is; it SHALL only be ticked by hand, and "none" SHALL untick it
+
 #### Scenario: Enter in a dialog
 
 - **WHEN** the user presses Enter in a text field of a sync dialog
@@ -146,6 +151,26 @@ The system SHALL import each house-rule set referenced by the manifest (`ref` no
 
 - **WHEN** a recorded rule set is imported again under a changed name
 - **THEN** the system SHALL update the compendiums of its first import instead of creating new ones
+
+#### Scenario: Pack settings written before the rule set is recorded
+
+- **WHEN** a pack setting cannot be written while a rule set is imported
+- **THEN** the rule set SHALL be reported as failed and not be recorded with its version, and the next run SHALL import it again and wire its packs
+
+#### Scenario: House-rule manoeuvre keeps the system's automation
+
+- **WHEN** the house rules change a manoeuvre's text but keep the probe of the same-named system manoeuvre
+- **THEN** its entry in the rule set's manoeuvre pack SHALL get the system entry's input, modifications and Pre-Effekte; with a probe of its own it SHALL get what its probe says, also when a later version changes the probe, unless a game master edited the entry's automation in Foundry
+
+#### Scenario: Sephrasto categories
+
+- **WHEN** a house-rule Vorteil has Sephrasto category 8 (Dämonische Traditionen) or 9 (Tiergeister), or a rule has category 6 (Dämonische Modifikationen)
+- **THEN** it SHALL be stored in the system's group for that kind (9, 8, and the invocation group 4)
+
+#### Scenario: Entries Foundry does not take over
+
+- **WHEN** a house-rule file holds settings, free skills, species, removed entries or rules and talents of other categories
+- **THEN** the summary SHALL name them by kind; an entry removed and written again in the same file SHALL count as changed, not removed
 
 #### Scenario: Known rule-set version skipped
 
@@ -378,6 +403,16 @@ A group-linked actor SHALL be able to carry its own selection of parts, stored o
 
 - **WHEN** an owner's update stores or removes a selection so that the actor's parts include a part they did not include before, or runs on an actor that is marked as waiting, and that run does not bring everything the actor's parts now cover (a part left unticked in the dialog, an image the owner may not upload, an upload that failed)
 - **THEN** the actor SHALL be marked as waiting afterwards, so the next group update lists it
+
+#### Scenario: Group run that cannot bring a waiting image
+
+- **WHEN** an actor is marked as waiting for an image its parts cover, and a group run does not bring it (the upload fails, or the game master may not upload)
+- **THEN** the actor SHALL stay marked, and the next group update SHALL list it again
+
+#### Scenario: Creature parts
+
+- **WHEN** a creature's selection or the group default changes "Ausrüstung" or "Notizen"
+- **THEN** the creature SHALL NOT be marked as waiting for them, because a creature has neither
 
 #### Scenario: Image outside the selection needs no permission
 

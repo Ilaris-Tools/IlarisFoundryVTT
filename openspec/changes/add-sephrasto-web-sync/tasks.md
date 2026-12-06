@@ -128,4 +128,14 @@
 - [x] 13.7 Extend E2E-035 (Enter in the link field and on a tick box, kept tick and focus after a row's selection changed); run E2E-035 and E2E-016.
 - [x] 13.8 Bring the delta specs and the validation record in line, correct the claims the review found false, and run the unit suite, lint and `openspec validate --strict`.
 
+## 14. Third Independent Review and Staging Run with House Rules (added 2026-12-06)
+
+- [x] 14.1 Have three fresh reviewers read `e88224f`: the fixes of `db21041`, the effect of a house-rule import on other actors, and the house-rule import path end to end. Check every finding before acting on it.
+- [x] 14.2 Staging: import a base-rule collection and a house-rule collection next to actors outside every group, raise the house rules to a new version, and compare the outside actors' stored data, derived values, effects, manoeuvre lists and weapon properties.
+- [x] 14.3 Add failing tests, then let house rules decide lookups by name only for the characters of their rule set (`rule-scope.js`): manoeuvres, weapon properties, the importer's lookup, "Sync Items", talent options; keep both entries of a split manoeuvre; leave rows matched by name out of "Alle auswählen".
+- [x] 14.4 Add failing tests, then keep a waiting mark a group run cannot settle, stop marking creatures for parts they lack, ignore incomplete rule sets of removed actors, and wire pack settings before recording a rule set.
+- [x] 14.5 Add failing tests, then give house-rule spells every missing automation field of the system's spell, align the automation of house-rule manoeuvres after each import, map Sephrasto categories to the system's groups, and name what the import does not take over.
+- [x] 14.6 Rerun the staging comparison on a fresh world, also with the pack settings saved in Foundry's order and with a manual XML sync of outside characters.
+- [x] 14.7 Update docs, tutorial, design, delta specs and this record; run the unit suite, lint, `openspec validate --strict`, E2E-035, E2E-016 and the combat dialog cases.
+
 The tutorial journal is the only compendium `_source` change; `npm run pack-all` ran for it (tasks 7.5 and 9.8).

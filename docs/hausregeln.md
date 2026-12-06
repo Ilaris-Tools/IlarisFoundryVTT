@@ -33,13 +33,22 @@ automatisch importiert und bei einer neuen Version aktualisiert. Die Synchronisa
 importiert nur die Einträge, die das Hausregelwerk hinzufügt oder ändert. Alles andere
 kommt weiter aus den System-Kompendien, mit deren Effekten und Manöver-Modifikatoren.
 Ein Charakter des Hausregelwerks findet seine Einträge zuerst in dessen Kompendien und
-danach in denen des Systems. Was das Hausregelwerk streicht, bleibt im System-Kompendium
-stehen; der Charakter aus sephrasto.de hat es dann einfach nicht.
+danach in denen des Systems; das gilt auch für Manöver und Waffeneigenschaften. Alle anderen
+Akteure der Welt bleiben von den Hausregeln unberührt (siehe [Einstellungen](einstellungen.md#kompendien-und-sephrastode)).
+Was das Hausregelwerk streicht, bleibt im System-Kompendium stehen; der Charakter aus
+sephrasto.de hat es dann einfach nicht. Die Zusammenfassung nennt gestrichene Einträge und alles,
+was Foundry aus der Hausregeldatei nicht übernimmt (etwa Einstellungen oder freie Fertigkeiten).
 
 Zauber, Liturgien und Anrufungen aus einer Hausregeldatenbank enthalten keine
-Pre-Effekte. Beim Import eines Charakters werden deshalb die Pre-Effekte des
-gleichnamigen Eintrags aus den System-Kompendien übernommen. Wer für einen Hausregel-Zauber
-eigene Pre-Effekte im Kompendium pflegt, behält diese: sie haben Vorrang und überstehen Updates.
+Automatisierung. Beim Import eines Charakters übernimmt der Zauber deshalb vom gleichnamigen
+Eintrag der System-Kompendien, was ihm fehlt: Pre-Effekte, Magieresistenz, ballistischen Angriff,
+Zone, Konzentration und Zaubermodifikationen. Wer für einen Hausregel-Zauber eigene Werte im
+Kompendium pflegt, behält diese: sie haben Vorrang und überstehen Updates.
+
+Manöver einer Hausregeldatenbank bekommen nach jedem Import die Automatisierung des
+gleichnamigen System-Manövers, solange die Hausregeln dessen Probe nicht ändern. Mit eigener
+Probe gilt, was die Probe hergibt; ändert eine neue Version die Probe, folgen die Modifikatoren.
+Hat die SL die Modifikatoren eines solchen Manövers in Foundry bearbeitet, bleiben sie, wie sie sind.
 
 > Als SL können die mitinstallierten System-Kompendien zwar entsperrt und
 > bearbeitet werden, aber diese werden bei Updates möglicherweise wieder

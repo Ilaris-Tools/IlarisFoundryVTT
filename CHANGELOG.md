@@ -27,8 +27,8 @@ Tutorials: @UUID[Compendium.Ilaris.kurzuebersichten.JournalEntry.sephrastosync00
 #### Weitere Features
 
 - Die manuelle Aktion "Sync Character with XML" steht jetzt allen zur Verfügung, die den Charakter besitzen. Der XML-Import eines neuen Charakters braucht nur noch die Berechtigung, Akteure zu erstellen.
-- Charaktere, die zu einem importierten Hausregelwerk gehören, finden ihre Fertigkeiten, Talente und Vorteile zuerst in dessen Kompendien. Zauber, Liturgien und Anrufungen aus Hausregel-Kompendien ohne eigene Pre-Effekte übernehmen die Pre-Effekte aus den System-Kompendien.
-- Im Angriffsdialog und am Angriff erscheint ein Manöver nur noch einmal, wenn mehrere eingestellte Kompendien es enthalten. Es gilt der Eintrag aus dem Kompendium, das in den Einstellungen zuletzt steht; so ersetzt ein Hausregel-Manöver das gleichnamige des Systems. Ein Charakter, der mit einer Gruppe von sephrasto.de importiert wurde, bekommt dabei nur die Manöver seiner eigenen Hausregeln angeboten, nicht die anderer Hausregelwerke derselben Welt.
+- Charaktere, die zu einem importierten Hausregelwerk gehören, finden ihre Fertigkeiten, Talente, Vorteile, Manöver und Waffeneigenschaften zuerst in dessen Kompendien. Alle anderen Akteure der Welt bleiben von den Hausregeln unberührt, gleich in welcher Reihenfolge die Kompendien eingestellt sind. Zauber, Liturgien und Anrufungen aus Hausregel-Kompendien übernehmen fehlende Automatisierung (Pre-Effekte, Magieresistenz, Zonen und mehr) aus den System-Kompendien; Hausregel-Manöver mit unveränderter Probe behalten die Modifikatoren des System-Manövers.
+- Im Angriffsdialog und am Angriff ersetzt ein Manöver der eigenen Hausregeln das gleichnamige des Systems, statt daneben zu stehen. Manöver anderer Hausregelwerke derselben Welt werden nicht angeboten.
 
 #### Fixes
 

@@ -21,23 +21,24 @@ Waffen, Manöver und Waffeneigenschaften sucht. Der Import einer Gruppe von seph
 importierten Hausregeln dort automatisch ein, jedes genau einmal. Sie lassen sich wie alle anderen
 wieder abwählen; ein abgewähltes Kompendium trägt eine spätere Aktualisierung nicht wieder ein.
 
-Enthalten mehrere eingestellte Manöver-Kompendien ein Manöver gleichen Namens, zeigen Angriffsdialog
-und Angriff es einmal: mit dem Eintrag aus dem Kompendium, das in der Liste zuletzt steht. Ein
-Hausregel-Manöver ersetzt so das gleichnamige des Systems.
+Die Kompendien eines Hausregelwerks von sephrasto.de gelten nur für die Charaktere, die mit
+diesem Regelwerk importiert wurden. Für sie ersetzt ein Hausregel-Manöver, eine Waffeneigenschaft
+oder ein anderer Eintrag den gleichnamigen des Systems. Alle anderen Akteure (nicht verknüpfte,
+über den eigenen XML-Link verknüpfte, Kreaturen, Charaktere auf den Grundregeln oder eines anderen
+Hausregelwerks) sehen weiter die Einträge, die sie ohne die Hausregeln hätten. Nur einen Namen, den
+kein anderes Kompendium kennt, finden auch sie im Hausregel-Kompendium, etwa beim XML-Import eines
+Charakters, der mit diesen Hausregeln gebaut wurde. Die Reihenfolge der Kompendien in den Listen
+spielt dafür keine Rolle.
 
-Hat eine Welt mehrere Hausregelwerke von sephrasto.de, sieht ein mit seiner Gruppe importierter
-Charakter nur die Manöver seines eigenen Regelwerks: die Kompendien des Systems, von Hand
-eingetragene Kompendien und die seiner Hausregeln, nicht die der anderen Regelwerke. Ein Charakter
-auf den Grundregeln sieht keine Manöver eines Hausregelwerks. Akteure ohne eigenes Regelwerk (nicht
-verknüpfte, über den eigenen XML-Link verknüpfte, Kreaturen) sehen weiter alle eingestellten
-Kompendien.
+Von Hand eingetragene Kompendien (auch ein [manueller Regelimport](hausregeln.md)) gelten für alle.
+Enthalten zwei davon ein Manöver gleichen Namens, stehen beide im Angriffsdialog.
 
 Die Kompendien für **abgeleitete Werte** werden von der Synchronisation nie eingetragen, weil das die
 Berechnung für alle Charaktere der Welt ändern würde. Wer die abgeleiteten Werte eines Hausregelwerks
 nutzen will, wählt dessen Kompendium dort selbst aus.
 
 Nach einem Import mit neuen Kompendien empfiehlt die Zusammenfassung, die Welt neu zu laden (F5),
-damit alle offenen Fenster die neuen Kompendien kennen.
+damit alle offenen Fenster und Auswahllisten die neuen Kompendien kennen.
 
 ## Nebeneffekte
 

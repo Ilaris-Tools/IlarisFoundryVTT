@@ -57,15 +57,23 @@ export function unsupportedRules(xml) {
         if (!found.has(kind)) found.set(kind, [])
         found.get(kind).push(name ?? '?')
     }
-    // Elements directly below <Datenbank>: the file has them at the start of a line.
+    // A <Remove> followed by an element of the same kind and name replaces
+    // the base element: Sephrasto applies the file in order.
+    const removed = new Map()
     for (const [tag, kind] of String(xml ?? '').matchAll(/<([A-Za-zÄÖÜäöü]+)\b[^>]*>/g)) {
         if (kind === 'Datenbank') continue
         const name = attribute(tag, 'name')
         const kategorie = Number.parseInt(attribute(tag, 'kategorie') ?? '0', 10) || 0
+        if (kind === 'Remove') {
+            removed.set(`${attribute(tag, 'typ')}:${name}`, name)
+            continue
+        }
+        removed.delete(`${kind}:${name}`)
         if (kind === 'Regel' && !SUPPORTED_MANOEVER_TYPES.includes(kategorie)) add(kind, name)
         else if (kind === 'Talent' && kategorie > 3) add(kind, name)
         else if (!SUPPORTED.has(kind) && /^[A-ZÄÖÜ]/.test(kind) && name !== null) add(kind, name)
     }
+    for (const name of removed.values()) add('Remove', name)
     const order = Object.keys(LABELS)
     return [...found.entries()]
         .sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))

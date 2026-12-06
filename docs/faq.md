@@ -51,7 +51,9 @@ unter **Übersicht: Sephrasto-Web-Sync**.
 3. Das System legt einen Ordner für die Gruppe mit ihren Unterordnern an, importiert jeden Charakter
    und jede Kreatur mit Portrait und Token-Bild und importiert als Welt-Kompendien, was die
    Hausregeln der Gruppe hinzufügen oder ändern. Alles andere kommt weiter aus den
-   System-Kompendien.
+   System-Kompendien. Die Hausregeln gelten nur für die Charaktere dieser Gruppe: Alle anderen
+   Akteure der Welt (selbst angelegte, per XML importierte, Kreaturen, Charaktere anderer
+   Gruppen) behalten ihre Manöver, Waffeneigenschaften und Einträge.
 4. Später genügt ein Klick auf das Wolken-Symbol am Ordner (oder Rechtsklick,
    **Von sephrasto.de aktualisieren**). Ein Dialog zeigt, welche Charaktere neu, geändert oder
    unverändert sind. Übernommen werden nur die ausgewählten Charaktere und Bereiche:

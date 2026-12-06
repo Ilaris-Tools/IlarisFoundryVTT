@@ -12,6 +12,8 @@ describe('unsupportedRules', () => {
   <Einstellung name="Basis Energie" typ="Int">8</Einstellung>
   <FreieFertigkeit name="Krokodilkunde" kategorie="0">x</FreieFertigkeit>
   <Remove name="Hammerschlag" typ="Regel" />
+  <Remove name="Attributo" typ="Talent"/>
+  <Talent name="Attributo" kategorie="1">umbenannt und neu geschrieben</Talent>
   <Remove name="Ochsenherde" typ="Waffe"/>
 </Datenbank>`
 

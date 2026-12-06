@@ -79,25 +79,35 @@ Updating an existing [Actor](https://foundryvtt.com/api/v14/classes/foundry.docu
 #### Scenario: No pack list given
 
 - **WHEN** no pack list is passed
-- **THEN** resolution SHALL behave exactly as before
+- **THEN** resolution SHALL behave exactly as before, except that packs the rule-set registry assigns to a synchronised house-rule set SHALL be searched after all other configured packs, wherever the settings list them
+
+#### Scenario: Character outside every group after house rules arrived
+
+- **WHEN** a character file is imported or synchronised by hand and a name exists in a system pack and in a house-rule pack of a group import
+- **THEN** the item SHALL come from the system pack; a name that only the house-rule pack holds SHALL still be found there
 
 ### Requirement: Pre-Effekt inheritance for house-rule spells
 
-When a `zauber`, `liturgie` or `anrufung` resolves to an item without `system.preEffects`, the importer SHALL copy the Pre-Effekte of the same-named item in the system packs onto the actor item, leaving all other data from the resolved item.
+When a `zauber`, `liturgie` or `anrufung` resolves to an item outside the system packs, the importer SHALL copy onto the actor item each automation field of the same-named item in the system packs that the resolved item leaves at its default: `preEffects`, `magicResistance`, `ballistic`, `requiresConcentration`, `zone`, `spellModifications`, `spellModificationGroups`. Text and the fields a Sephrasto file holds SHALL stay those of the resolved item.
 
 #### Scenario: House-rule spell without Pre-Effekte
 
 - **WHEN** a spell resolves to a house-rule item without Pre-Effekte and the system pack has a same-named spell with Pre-Effekte
 - **THEN** the actor item SHALL carry the system pack's Pre-Effekte and the house-rule item's text and values
 
+#### Scenario: House-rule spell without the rest of the automation
+
+- **WHEN** the house rules change only the text of a spell whose system entry has magic resistance, a ballistic attack or a zone
+- **THEN** the actor item SHALL carry those settings of the system entry as well
+
 #### Scenario: Own Pre-Effekte win
 
-- **WHEN** the resolved house-rule item has its own Pre-Effekte
-- **THEN** they SHALL be kept and nothing SHALL be inherited
+- **WHEN** the resolved house-rule item has its own Pre-Effekte or another automation field set
+- **THEN** that field SHALL be kept and only the fields it leaves at their default SHALL be inherited
 
 #### Scenario: Inheritance reported
 
-- **WHEN** Pre-Effekte were inherited during a sync
+- **WHEN** automation was inherited during a sync
 - **THEN** the result SHALL list the affected items
 
 ### Requirement: Safe rule compendium updates
@@ -159,30 +169,46 @@ When a `zauber`, `liturgie` or `anrufung` resolves to an item without `system.pr
 - **WHEN** two rule sets have names where one is a substring of the other
 - **THEN** an update of one SHALL NOT touch the other's packs
 
-### Requirement: One manoeuvre per name in the attack dialogs
+### Requirement: House rules apply to the characters of their rule set
 
-The attack dialog and the Angriff sheet SHALL list a manoeuvre once when several of the packs in `manoeverPacks` hold a manoeuvre of that name, and SHALL use the entry from the pack that is configured last.
+The packs that the rule-set registry assigns to a synchronised house-rule set SHALL decide a lookup by name only for the `held` actors a group import linked to that rule set. Every other actor (not linked, linked by an individual XML link, a creature, a character of another rule set or of the base rules) SHALL resolve as if those packs were not configured, except for a name that no other configured pack holds. This SHALL hold for the manoeuvre lists of the attack dialog and the Angriff sheet, for the weapon properties used to compute weapon values, for the importer's lookup by name, for the sheet's "Sync Items" and for the talent options of the skill dialog, and SHALL NOT depend on the order of the packs in the settings. Packs that belong to no synchronised rule set (the system's, a manual rule import) SHALL apply to everyone as before.
 
-#### Scenario: House-rule manoeuvre replaces the system's
+#### Scenario: House-rule manoeuvre replaces the system's for its characters
 
-- **WHEN** `manoeverPacks` lists the system pack and then a house-rule pack, and both hold "Sturmangriff"
-- **THEN** the dialogs SHALL list "Sturmangriff" once, with the entry of the house-rule pack
-
-### Requirement: Manoeuvres of the character's own rule set
-
-For a `held` actor that a group import linked to a rule set, the attack dialog and the Angriff sheet SHALL leave out the configured manoeuvre packs that the rule-set registry assigns to another rule set. Packs that the registry assigns to no rule set SHALL apply to every actor. An actor without a rule set of its own (not linked, linked by an individual XML link, a creature) SHALL be offered every configured pack.
+- **WHEN** `manoeverPacks` lists the system pack and the pack of rule set A, both hold "Sturmangriff", and a character is linked to rule set A
+- **THEN** the dialogs SHALL list "Sturmangriff" once for that character, with the entry of rule set A, at the position of the system's entry
 
 #### Scenario: Two rule sets change the same manoeuvre
 
 - **WHEN** a world holds the rule sets A and B, both with a manoeuvre "Hammerschlag", and a character is linked to rule set A
 - **THEN** the dialogs SHALL list "Hammerschlag" once for that character, with the entry of rule set A, whatever the order of the packs in `manoeverPacks`
 
-#### Scenario: Character on the base rules
+#### Scenario: Actor outside the group
 
-- **WHEN** a character is linked by a group import and its rule set is the base rules
-- **THEN** the dialogs SHALL offer it no manoeuvre from the packs of a synchronised house-rule set
+- **WHEN** an actor that no group import linked to a house-rule set opens the attack dialog after house rules were imported
+- **THEN** it SHALL be offered the manoeuvres it was offered before, from the same packs, and none that only the house rules add
 
-#### Scenario: Actor without a rule set
+#### Scenario: Manoeuvre with an attack and a defence entry
 
-- **WHEN** an actor is not linked by a group import, or is a creature
-- **THEN** the dialogs SHALL read every pack in `manoeverPacks`, one entry per name, from the pack configured last
+- **WHEN** the house rules hold a manoeuvre whose probe has an attack and a defence part, imported as two entries of one name
+- **THEN** the character of that rule set SHALL be offered both entries
+
+#### Scenario: Manually configured compendiums
+
+- **WHEN** two packs that belong to no synchronised rule set hold a manoeuvre of the same name
+- **THEN** both entries SHALL be listed, as before the sync existed
+
+#### Scenario: Weapon property changed by house rules
+
+- **WHEN** the house rules of rule set A change the weapon property "Kopflastig", and a group update writes the changed entry while the world is open
+- **THEN** the weapons of the characters of rule set A SHALL use the house-rule entry, the weapons of every other actor SHALL keep the system's entry, and a reload SHALL give the same result
+
+#### Scenario: Settings saved in another order
+
+- **WHEN** the game master saves the Ilaris settings and the pack lists now name the house-rule packs before the system's
+- **THEN** every actor SHALL resolve manoeuvres, weapon properties and items as before the save
+
+#### Scenario: Sync Items on an actor outside the group
+
+- **WHEN** an item without a recorded source exists once in the system packs and once in a house-rule pack, and the actor is not of that rule set
+- **THEN** "Sync Items" SHALL take the system's entry instead of skipping the item as ambiguous
