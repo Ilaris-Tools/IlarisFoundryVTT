@@ -6,6 +6,7 @@ Open [index.html](index.html) directly in a modern browser. Choose a sample hero
 
 - **Übersicht and Kampf** group current resources, equipped weapon actions, defense, and effect counters. Combat rows use separate controls for rolling, expanding equipment details, and editing.
 - **Gesundheit** combines wounds and exhaustion in one track. The inline plus and minus buttons update the breakdown, total restrictions, and mock penalty immediately. Switch heroes to review a starting state without exhaustion. The preview checkbox controls the portrait ring independently of the health track and its text.
+- **AsP** exposes the current pool as a number field and keeps the bound amount visible. The disclosure contains fields for manual bound and purchased points. The demo recalculates capacity on confirmation and keeps the current pool at or below it.
 - **Zauber & Liturgien** demonstrates search, type filters, a spell row, a liturgy row, and expanded rules. Switch to Leomar to see the empty view and a header with profane resources only.
 - **Fertigkeiten, Inventar, Effekte, and Charakter** show representative entries. Compare PW and PW(T), look for the purchased talent indicator, filter effects, and find the attributes and notes.
 
@@ -30,3 +31,5 @@ Use the full `.ilaris-actor-sheet` prefix for the abbreviated class suffixes abo
 Map the preview's links and buttons to the system's existing tab groups, roll handlers, item actions, and effect controls when moving the markup into Handlebars. Check native button and field styles, the application frame, scrolling, focus restoration, and both themes in the deployed Foundry version. [Foundry v14 ActorSheetV2](https://foundryvtt.com/api/v14/classes/foundry.applications.sheets.ActorSheetV2.html)
 
 The fixture uses the default wound penalty thresholds. The live health block should read the prepared health values and penalty from the actor so that world settings and ignored wound penalties are reflected in the sheet. The sheet root exposes the portrait ring through `data-ilaris-portrait-health` and its color through `data-health-severity`. The checkbox demonstrates a per-view presentation choice in the gallery.
+
+The live AsP fields should use the actor's current, bound, and purchased energy values and its calculated capacity. Item-linked bindings remain managed by the associated enchantment.

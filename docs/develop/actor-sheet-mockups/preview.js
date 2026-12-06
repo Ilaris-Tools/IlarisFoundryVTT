@@ -61,6 +61,32 @@
         })
     })
 
+    const aspFields = {
+        current: sheet.querySelector('[data-preview-asp-current]'),
+        bound: sheet.querySelector('[data-preview-asp-bound]'),
+        purchased: sheet.querySelector('[data-preview-asp-purchased]'),
+    }
+    const asp = { base: 28, current: 18, bound: 4, purchased: 2 }
+    const updateAstralEnergy = () => {
+        for (const [kind, field] of Object.entries(aspFields)) {
+            if (Number.isFinite(field.valueAsNumber)) {
+                asp[kind] = Math.max(0, Math.trunc(field.valueAsNumber))
+            }
+        }
+        const capacity = Math.max(0, asp.base + asp.purchased - asp.bound)
+        asp.current = Math.min(asp.current, capacity)
+        aspFields.current.max = capacity
+        sheet.querySelector('[data-preview-asp-max]').textContent = capacity
+        sheet.querySelector('[data-preview-asp-bound-count]').textContent = asp.bound
+        for (const [kind, field] of Object.entries(aspFields)) field.value = asp[kind]
+    }
+    for (const field of Object.values(aspFields)) {
+        field.addEventListener('change', updateAstralEnergy)
+        field.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') updateAstralEnergy()
+        })
+    }
+
     const setTheme = () => {
         const theme = controls.theme?.value === 'dark' ? 'dark' : 'light'
         sheet.dataset.ilarisTheme = theme

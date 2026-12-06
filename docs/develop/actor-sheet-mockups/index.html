@@ -178,9 +178,58 @@
                                 </div>
                             </section>
                             <dl class="ilaris-actor-sheet__resources">
-                                <div class="ilaris-actor-sheet__resource" data-preview-magic>
+                                <div
+                                    class="ilaris-actor-sheet__resource ilaris-actor-sheet__resource--editable"
+                                    data-preview-magic
+                                >
                                     <dt>AsP</dt>
-                                    <dd>18 / 26</dd>
+                                    <dd>
+                                        <div class="ilaris-actor-sheet__resource-value">
+                                            <input
+                                                class="ilaris-actor-sheet__resource-input"
+                                                aria-label="Aktuelle AsP"
+                                                type="number"
+                                                min="0"
+                                                max="26"
+                                                step="1"
+                                                value="18"
+                                                data-preview-asp-current
+                                            />
+                                            <span class="ilaris-actor-sheet__meta"
+                                                >/ <span data-preview-asp-max>26</span></span
+                                            >
+                                        </div>
+                                        <p class="ilaris-actor-sheet__resource-note">
+                                            <span data-preview-asp-bound-count>4</span> gebunden
+                                        </p>
+                                        <details
+                                            class="ilaris-actor-sheet__details ilaris-actor-sheet__resource-details"
+                                        >
+                                            <summary>Details</summary>
+                                            <label class="ilaris-actor-sheet__resource-field">
+                                                Gebundene AsP
+                                                <input
+                                                    class="ilaris-actor-sheet__resource-input"
+                                                    type="number"
+                                                    min="0"
+                                                    step="1"
+                                                    value="4"
+                                                    data-preview-asp-bound
+                                                />
+                                            </label>
+                                            <label class="ilaris-actor-sheet__resource-field">
+                                                Zugekaufte AsP
+                                                <input
+                                                    class="ilaris-actor-sheet__resource-input"
+                                                    type="number"
+                                                    min="0"
+                                                    step="1"
+                                                    value="2"
+                                                    data-preview-asp-purchased
+                                                />
+                                            </label>
+                                        </details>
+                                    </dd>
                                 </div>
                                 <div class="ilaris-actor-sheet__resource" data-preview-magic>
                                     <dt>KaP</dt>
