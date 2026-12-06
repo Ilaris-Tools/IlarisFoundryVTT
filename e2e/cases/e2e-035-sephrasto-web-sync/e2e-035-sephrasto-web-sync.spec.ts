@@ -402,7 +402,8 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
             const linkDialog = dialogWith(gmPage, 'ilaris-sephrasto-link')
             await expect(linkDialog).toContainText('für alle Spielerinnen und Spieler dieser Welt')
             await linkDialog.locator('input[name="link"]').fill(MANIFEST_URL)
-            await linkDialog.locator('button[data-action="confirm"]').click()
+            // Enter in the field confirms; it must never press "Abbrechen".
+            await linkDialog.locator('input[name="link"]').press('Enter')
 
             const groupDialog = dialogWith(gmPage, 'ilaris-sephrasto-group')
             await expect(groupDialog).toContainText(GROUP_NAME, { timeout: 30000 })
@@ -424,6 +425,11 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
                 '0 von 2 ausgewählt',
             )
             await selectAll.check()
+            await expect(checkedRows).toHaveCount(2)
+            // Enter on a tick box neither starts the import nor closes the dialog.
+            await groupDialog.locator('input[name="row"]').first().press('Enter')
+            await gmPage.waitForTimeout(500)
+            await expect(groupDialog).toBeVisible()
             await expect(checkedRows).toHaveCount(2)
             // Nothing is created before the import is confirmed.
             expect(await groupCharacter(gmPage)).toBeNull()
@@ -764,7 +770,9 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
             await expect(creatureRowNow.locator('input[name="row"]')).toBeChecked()
 
             // The character's selection is widened: the image of sephrasto.de
-            // in any case. The row says that its selection changed.
+            // in any case. The row says that its selection changed. A tick the
+            // game master took out stays out, and the focus returns to the row.
+            await characterRow.locator('input[name="row"]').uncheck()
             await characterControl.click()
             const characterSelection = dialogWith(gmPage, 'ilaris-sephrasto-selection')
             await expect(characterSelection.locator('input[name="own"]')).toBeChecked()
@@ -772,9 +780,12 @@ test.describe('E2E-035 sephrasto.de Gruppen-Sync', () => {
             await characterSelection.locator('button[data-action="confirm"]').click()
             await expect(characterSelection).toBeHidden()
             await expect(characterRow).toContainText('Auswahl geändert')
+            await expect(characterRow.locator('input[name="row"]')).not.toBeChecked()
             await expect(selectionDialog.locator('[data-select-count]')).toHaveText(
-                '2 von 2 ausgewählt',
+                '1 von 2 ausgewählt',
             )
+            await expect(characterControl).toBeFocused()
+            await characterRow.locator('input[name="row"]').check()
 
             await selectionDialog.locator('button[data-action="confirm"]').click()
             await closeSummary(gmPage)

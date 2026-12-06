@@ -149,6 +149,23 @@ describe('buildGroupView', () => {
             status: 'Version 2 → 3',
         })
     })
+
+    // Only a group that names the newer version repairs it.
+    it('says so when the world holds a newer version of a rule set that is incomplete', () => {
+        const manifest = validateManifest(rawManifest())
+        const view = buildGroupView(
+            plan({
+                ruleSets: diffRuleSets(manifest, {
+                    [IDS.krokodilRef]: { version: 5, name: 'Krokodil', unvollstaendig: true },
+                }),
+            }),
+        )
+
+        expect(view.ruleSets).toContainEqual({
+            label: 'Krokodil (Version 3)',
+            status: 'Version 5 vorhanden, aber unvollständig; eine Gruppe mit Version 5 importiert sie erneut',
+        })
+    })
 })
 
 describe('buildActorView', () => {

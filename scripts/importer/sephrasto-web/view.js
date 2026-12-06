@@ -30,6 +30,11 @@ function ruleSetStatus(ruleSet) {
     if (ruleSet.status === RULE_STATUS.UNVOLLSTAENDIG) {
         return 'unvollständig, wird erneut importiert'
     }
+    // The world keeps the newer version; this group cannot repair it.
+    if (ruleSet.unvollstaendig) {
+        const version = ruleSet.alteVersion ?? '?'
+        return `Version ${version} vorhanden, aber unvollständig; eine Gruppe mit Version ${version} importiert sie erneut`
+    }
     return 'vorhanden'
 }
 

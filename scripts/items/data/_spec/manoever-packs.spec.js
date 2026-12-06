@@ -111,7 +111,18 @@ describe('manoeverPackIdsFor', () => {
         ['a character with an individual link', held({ quelle: 'selbst', xmlUrl: 'x' })],
         [
             'a creature, whose file names no rule set',
-            { type: 'kreatur', flags: { ilaris: { sephrasto: { quelle: 'gruppe' } } } },
+            {
+                type: 'kreatur',
+                flags: {
+                    ilaris: {
+                        sephrasto: {
+                            quelle: 'gruppe',
+                            // As the group import records it for a creature.
+                            regelwerk: { ref: null, version: null },
+                        },
+                    },
+                },
+            },
         ],
         ['no actor at all', null],
     ])('keeps every configured pack for %s', (label, actor) => {

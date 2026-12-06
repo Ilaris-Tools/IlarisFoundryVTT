@@ -3,9 +3,11 @@
  * would happen, writes only after the user confirmed, and ends with exactly
  * one summary dialog.
  */
+import { keepEnterOffCheckboxes, keepsTick, notify } from './dialog-wiring.js'
 import { SephrastoSyncError } from './manifest.js'
 import { readParts, wireParts } from './parts-form.js'
 import { wireSelectAll } from './select-all.js'
+import { MESSAGES } from './texts.js'
 import {
     applyActorUpdate,
     applyGroupPlan,
@@ -31,8 +33,11 @@ const TEMPLATE_PATH = 'systems/Ilaris/scripts/importer/sephrasto-web/templates'
 const PROGRESS_ID = 'ilaris-import-progress'
 const DIALOG_CLASS = 'ilaris-sephrasto-dialog'
 
+// Not a submit button: Enter in a field presses the first submit button of
+// the form, and that has to be the button that confirms.
 const CANCEL_BUTTON = Object.freeze({
     action: 'cancel',
+    type: 'button',
     icon: 'fas fa-times',
     label: 'Abbrechen',
 })
@@ -46,7 +51,14 @@ function dialogs() {
  * styles keep the buttons in view: the content scrolls, the footer does not.
  */
 function waitForDialog(config) {
-    return dialogs().wait({ ...config, classes: [DIALOG_CLASS, ...(config.classes ?? [])] })
+    return dialogs().wait({
+        ...config,
+        classes: [DIALOG_CLASS, ...(config.classes ?? [])],
+        render: (event, dialog) => {
+            keepEnterOffCheckboxes(dialog.element)
+            config.render?.(event, dialog)
+        },
+    })
 }
 
 function render(template, data) {
@@ -87,14 +99,6 @@ async function withProgress(message, task) {
     } finally {
         document.getElementById(PROGRESS_ID)?.remove()
     }
-}
-
-/**
- * Show a notification. Messages can contain names from sephrasto.de, so they
- * are always cleaned as untrusted input.
- */
-function notify(type, message) {
-    ui.notifications[type](message, { clean: true })
 }
 
 /** Show an error from a flow; unexpected errors also go to the console. */
@@ -207,32 +211,37 @@ async function showSelectionFlow(actor) {
     return true
 }
 
-const rowSignature = (row) => `${row.status}|${row.gruende.join(',')}`
-
 /**
  * Render the rows of an open group dialog again after a selection changed.
  * A row keeps its tick unless its status changed; then it takes the new
- * preselection.
+ * preselection. The keyboard focus returns to the control it was on.
+ * @param {string} [focusActorId] - Actor whose row control had the focus
  */
-async function renderRowsAgain(root, plan, showSelectAll) {
+async function renderRowsAgain(root, plan, showSelectAll, focusActorId) {
     const ticks = new Map(
         [...root.querySelectorAll('input[name="row"]')].map((input) => [
             input.value,
             input.checked,
         ]),
     )
-    const before = new Map(plan.rows.map((row) => [row.key, rowSignature(row)]))
+    const before = new Map(plan.rows.map((row) => [row.key, row]))
     refreshGroupRows(plan)
     const body = root.querySelector('.ilaris-sephrasto-rows tbody')
     // Rendered by Handlebars: names from the manifest are escaped.
     body.innerHTML = await render('group-rows', buildGroupView(plan))
     for (const input of body.querySelectorAll('input[name="row"]')) {
         const row = plan.rows.find((entry) => entry.key === input.value)
-        if (row && ticks.has(row.key) && before.get(row.key) === rowSignature(row)) {
+        if (row && ticks.has(row.key) && keepsTick(before.get(row.key), row)) {
             input.checked = ticks.get(row.key)
         }
     }
     showSelectAll()
+    if (focusActorId) {
+        const control = [...body.querySelectorAll('[data-auswahl-actor]')].find(
+            (entry) => entry.dataset.auswahlActor === focusActorId,
+        )
+        control?.focus()
+    }
 }
 
 /** The controls of a row that set the selection of its actor. */
@@ -242,9 +251,14 @@ function wireRowSelections(root, plan, showSelectAll) {
         if (!control) return
         event.preventDefault()
         try {
-            const actor = game.actors.get(control.dataset.auswahlActor)
-            if (actor && (await showSelectionFlow(actor))) {
+            const actorId = control.dataset.auswahlActor
+            const actor = game.actors.get(actorId)
+            if (!actor) {
+                // Deleted while the dialog was open.
+                notify('warn', MESSAGES.actorGone)
                 await renderRowsAgain(root, plan, showSelectAll)
+            } else if (await showSelectionFlow(actor)) {
+                await renderRowsAgain(root, plan, showSelectAll, actorId)
             }
         } catch (error) {
             reportError(error)

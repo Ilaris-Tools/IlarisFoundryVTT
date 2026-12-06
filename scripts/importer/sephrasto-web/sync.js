@@ -264,6 +264,11 @@ export function ownSelection(link, defaults = DEFAULT_PARTS) {
     return stored && typeof stored === 'object' ? normalizeParts(stored, defaults) : null
 }
 
+/** Whether a run with `applied` leaves out a data part that `parts` covers. */
+function leavesOut(applied, parts) {
+    return ['werte', 'ausruestung', 'notizen'].some((key) => parts[key] && !applied[key])
+}
+
 /** Whether `next` takes over a part that `previous` left out. */
 function isWider(previous, next) {
     return Object.keys(DEFAULT_PARTS).some((key) => next[key] && !previous[key])
@@ -419,19 +424,19 @@ async function syncRuleSets(ruleSets, { summary, onProgress }) {
             // The name is kept before the first compendium exists. An import
             // that fails or is cut off is repeated into the same compendiums
             // instead of taking what it left behind for a manual rule import.
+            // The other rule sets of this run have to see the name as taken too.
             if (!known) {
+                const reserved = {
+                    version: null,
+                    name: fileName,
+                    packIds: {},
+                    unvollstaendig: true,
+                }
+                registry[ruleSet.key] = reserved
                 await game.settings.set(
                     SETTINGS_SCOPE,
                     IlarisGameSettingNames.sephrastoRegelwerke,
-                    {
-                        ...storedRegistry(),
-                        [ruleSet.key]: {
-                            version: null,
-                            name: fileName,
-                            packIds: {},
-                            unvollstaendig: true,
-                        },
-                    },
+                    { ...storedRegistry(), [ruleSet.key]: reserved },
                 )
             }
             const result = await new XMLRuleImporter().updateAndSyncPacks(file, { notify: false })
@@ -512,6 +517,10 @@ const IMAGE_FIELDS = { portrait: 'img', token: 'prototypeToken.texture.src' }
  * @param {Object} options
  * @param {boolean} options.enabled - Whether "Portrait und Token" is chosen
  * @param {boolean} [options.force] - Also replace an image chosen in Foundry
+ * @param {boolean} [options.wanted] - Whether the actor's selection covers the
+ *   images. An owner's run can apply less than that: what it leaves for a
+ *   later run is reported as `run.bilderOffen`.
+ * @param {boolean} [options.wantedForce] - `force` of the actor's selection
  * @returns {Promise<{portraitEtag: string|null, tokenEtag: string|null}>} The ETags
  *   to record: the manifest's for a handled image, the previous one for an image
  *   that still has to be uploaded by someone else.
@@ -520,7 +529,7 @@ async function syncImages(
     actor,
     charakter,
     previous,
-    { enabled, force = false, canUpload, summary, run },
+    { enabled, force = false, wanted = enabled, wantedForce = force, canUpload, summary, run },
 ) {
     const etags = {}
     const updates = {}
@@ -528,7 +537,7 @@ async function syncImages(
         const etag = charakter[`${kind}Etag`] ?? null
         const storedEtag = previous?.[`${kind}Etag`] ?? null
         etags[kind] = storedEtag
-        const decision = decideImageUpdate({
+        const image = {
             url: charakter[`${kind}Url`],
             etag,
             storedEtag,
@@ -537,15 +546,21 @@ async function syncImages(
             canUpload,
             // A creature starts with the icon of its type, whichever that is.
             placeholders: actor.type === 'kreatur' ? CREATURE_TYPE_ICONS : [],
-            force: enabled && force,
-        })
+        }
+        const decision = decideImageUpdate({ ...image, force: enabled && force })
+        // What the actor's selection asks for. An image outside of it is
+        // nobody's to upload, so a missing permission is not reported for it.
+        const asked = wanted
+            ? decideImageUpdate({ ...image, force: wantedForce })
+            : IMAGE_DECISION.UNCHANGED
+        if (asked === IMAGE_DECISION.NO_PERMISSION) summary.keineBildBerechtigung = true
+        let uploaded = false
 
         if (decision === IMAGE_DECISION.NO_PERMISSION) {
-            summary.keineBildBerechtigung = true
-            continue
-        }
-        if (!enabled) continue
-        if (decision === IMAGE_DECISION.MISSING || decision === IMAGE_DECISION.UNCHANGED) {
+            // Nothing to do here: the image waits for someone who may upload.
+        } else if (!enabled) {
+            // Left out by this run.
+        } else if (decision === IMAGE_DECISION.MISSING || decision === IMAGE_DECISION.UNCHANGED) {
             etags[kind] = etag
         } else if (decision === IMAGE_DECISION.FOREIGN) {
             etags[kind] = etag
@@ -567,12 +582,22 @@ async function syncImages(
                 })
                 etags[kind] = etag
                 summary.bilderHochgeladen += 1
+                uploaded = true
             } catch (error) {
                 summary.fehler.push({
                     name: actor.name,
                     message: `Bild (${kind === 'portrait' ? 'Portrait' : 'Token'}): ${errorMessage(error)}`,
                 })
             }
+        }
+        // The selection covers an image that this run did not bring or settle.
+        if (
+            wanted &&
+            (asked === IMAGE_DECISION.NO_PERMISSION ||
+                (asked === IMAGE_DECISION.UPLOAD && !uploaded) ||
+                etags[kind] !== etag)
+        ) {
+            run.bilderOffen = true
         }
     }
     if (Object.keys(updates).length > 0) await actor.update(updates)
@@ -704,8 +729,11 @@ export async function prepareGroupUpdate(folder, { force = false } = {}) {
         const ref = entry.link.regelwerk?.ref ?? null
         return ref !== null && registryEntry(registry, ruleSetKey(ref))?.unvollstaendig
     })
-    const etag =
-        force || rulesPending || hasPendingChange(linked) ? null : (link.manifestEtag ?? null)
+    // An actor whose entry left the group cannot be updated: its marks would
+    // keep the group from ever answering "nothing changed" again.
+    const gone = new Set(Array.isArray(link.entfernt) ? link.entfernt : [])
+    const waiting = hasPendingChange(linked.filter((entry) => !gone.has(entry.actorId)))
+    const etag = force || rulesPending || waiting ? null : (link.manifestEtag ?? null)
     const result = await fetchManifest(link.manifestUrl, { etag })
     if (result.status === 'unchanged') return { status: 'unchanged', folder }
     return buildGroupPlan({ folder, manifestUrl: link.manifestUrl, ...result })
@@ -983,6 +1011,16 @@ export async function applyGroupPlan(
     const { manifest } = plan
     const isImport = !plan.folder
     const chosenParts = normalizeParts(parts, plan.parts)
+    // The default the group keeps. The image part is not for a game master to
+    // choose who may not upload (its box is locked): it stays as it was.
+    const defaultParts =
+        plan.canUpload === false
+            ? normalizeParts({
+                  ...chosenParts,
+                  bilder: plan.parts.bilder,
+                  bilderErzwingen: plan.parts.bilderErzwingen,
+              })
+            : chosenParts
     const summary = createSummary(
         isImport
             ? `Gruppe „${manifest.gruppe}“ importiert`
@@ -1001,7 +1039,7 @@ export async function applyGroupPlan(
                         gruppe: manifest.gruppe,
                         manifestEtag: null,
                         letzterSync: null,
-                        updateAuswahl: chosenParts,
+                        updateAuswahl: defaultParts,
                     },
                 },
             },
@@ -1091,8 +1129,12 @@ export async function applyGroupPlan(
             manifestUrl: plan.manifestUrl,
             gruppe: manifest.gruppe,
             manifestEtag: complete ? (plan.etag ?? null) : null,
+            // The actors this manifest no longer lists; read with its ETag only.
+            entfernt: rowsAfter
+                .filter((row) => row.status === STATUS.ENTFERNT)
+                .map((row) => row.actorId),
             letzterSync: new Date().toISOString(),
-            updateAuswahl: chosenParts,
+            updateAuswahl: defaultParts,
         },
     })
     summary.folderId = folder.id
@@ -1253,17 +1295,26 @@ export async function applyActorUpdate(plan, { parts, merken } = {}) {
     })
     await source.apply(actor)
 
+    // The parts that apply to the actor from now on.
+    const effective = own ?? plan.standard ?? before
+    const run = {}
     const images = await syncImages(actor, charakter, link, {
         enabled: chosen.bilder,
         force: chosen.bilderErzwingen,
+        wanted: effective.bilder,
+        wantedForce: effective.bilderErzwingen,
         canUpload: plan.canUpload,
         summary,
-        run: {},
+        run,
     })
-    // This run applied what the owner chose. What it could not do for lack of
-    // the upload permission still waits for the game master.
-    const widened = merken !== undefined && isWider(before, own ?? plan.standard ?? before)
-    const waiting = (widened || !!link.ausstehend) && summary.keineBildBerechtigung
+    // This run applied what the owner chose in the dialog, which can be less
+    // than what applies from now on: a selection dropped or widened without
+    // ticking the added part, an image without the upload permission, an
+    // upload that failed. Such a rest waits for the next run and is listed in
+    // the group update, whose conditional request would not show it.
+    const widened = merken !== undefined && isWider(before, effective)
+    const waiting =
+        (widened || !!link.ausstehend) && (leavesOut(chosen, effective) || !!run.bilderOffen)
     const applied = (merken === true && !!own) || chosen.werte
     await actor.update({
         'flags.ilaris.sephrasto': {

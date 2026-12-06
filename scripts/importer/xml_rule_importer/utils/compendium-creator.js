@@ -102,17 +102,18 @@ export class CompendiumCreator {
     /**
      * Names of the entries Foundry did not create. It reports an invalid
      * document and goes on, so the call returns fewer documents than asked for
-     * instead of throwing.
+     * instead of throwing. Names are compared trimmed, as Foundry stores them.
      * @param {Object[]} requested - Item data handed to Foundry
      * @param {Object[]|undefined} created - What the call returned
      * @returns {string[]}
      */
     static rejectedNames(requested, created) {
         if (!Array.isArray(created)) return []
-        const remaining = created.map((doc) => doc?.name)
+        const stored = (name) => (typeof name === 'string' ? name.trim() : name)
+        const remaining = created.map((doc) => stored(doc?.name))
         const rejected = []
         for (const item of requested) {
-            const index = remaining.indexOf(item.name)
+            const index = remaining.indexOf(stored(item.name))
             if (index === -1) rejected.push(item.name)
             else remaining.splice(index, 1)
         }

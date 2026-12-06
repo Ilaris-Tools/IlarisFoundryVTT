@@ -73,7 +73,11 @@ Gut zu wissen:
   und fügst ihn über **Gruppe von sephrasto.de** ein. Das System erkennt die Gruppe wieder und stellt
   Ordner und Akteure auf den neuen Link um; es wird nichts doppelt angelegt.
 - **"Alles aktuell" heißt: nichts offen.** Solange ein Charakter nicht übernommen wurde oder eine
-  Änderung auf einen abgewählten Bereich wartet, zeigt die Aktualisierung die Liste wieder an.
+  Änderung seiner Werte, seines Portraits oder Tokens noch nicht angekommen ist, zeigt die
+  Aktualisierung die Liste wieder an. Ausrüstung und Notizen halten die Liste nicht offen. Hat ein
+  Charakter eine eigene Auswahl, zählt nur, was diese Auswahl übernimmt: ohne "Werte und Fähigkeiten"
+  gilt er nach der Aktualisierung als aktuell, ohne "Portrait und Token" wird ein neues Bild nicht
+  als Änderung gezeigt.
 - **Bilder werden kopiert, nicht verlinkt.** Portrait und Token werden beim Synchronisieren in die Welt
   hochgeladen (`worlds/<Welt>/sephrasto/`). Im laufenden Spiel wird nichts von sephrasto.de geladen.
   Ein Bild, das in Foundry von Hand gesetzt wurde, wird nicht überschrieben, außer unter
@@ -84,8 +88,8 @@ Gut zu wissen:
   Charakter, auch wenn die SL die Gruppe aktualisiert. Die SL sieht das am hervorgehobenen Symbol in
   der Zeile des Charakters und kann die Auswahl mit einem Klick darauf ändern. So pflegt eine
   Spielerin ihre Ausrüstung auf sephrasto.de und ein anderer Spieler seine in Foundry.
-- **Nichts wird gelöscht.** Charaktere, die nicht mehr in der Gruppe sind, und leer gewordene Ordner
-  werden nur gemeldet. Ein von Hand verschobener Charakter bleibt, wo er ist.
+- **Nichts wird gelöscht.** Charaktere, die nicht mehr in der Gruppe sind, werden nur gemeldet, und
+  leer gewordene Ordner bleiben stehen. Ein von Hand verschobener Charakter bleibt, wo er ist.
 - **Kreaturen** der Sammlung werden als Kreatur-Akteure importiert: Werte, Angriffe, Eigenschaften,
   Vorteile, Fertigkeiten und Zauber. Die Regeltexte kommen aus den Kompendien der Welt. Was dort fehlt,
   wird mit seinem Namen angelegt und in der Zusammenfassung genannt. Eine Aktualisierung ersetzt nur,

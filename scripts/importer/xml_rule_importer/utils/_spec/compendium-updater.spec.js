@@ -369,6 +369,53 @@ describe('CompendiumUpdater', () => {
             delete global.Folder
             delete global.CompendiumCollection
         })
+
+        it('reports the entries the pack of a new entry type did not take', async () => {
+            const pack = createRulePack('hausregeln-talente', [])
+            installPacks([pack])
+            global.CompendiumCollection = {
+                createCompendium: jest.fn(async (metadata) => ({
+                    collection: `world.${metadata.name}`,
+                })),
+            }
+            Item.createDocuments.mockResolvedValueOnce([{ name: 'Finte' }])
+
+            const results = await CompendiumUpdater.updateCompendiumPacks(
+                {
+                    manoever: [
+                        { name: 'Finte', type: 'manoever', system: {}, flags: {} },
+                        { name: 'Hammerschlag', type: 'manoever', system: {}, flags: {} },
+                    ],
+                },
+                'Hausregeln',
+            )
+
+            expect(results.created.map((entry) => entry.name)).toEqual(['Finte'])
+            expect(results.errors).toEqual([
+                {
+                    type: 'item',
+                    name: 'Hammerschlag',
+                    error: expect.stringContaining('abgelehnt'),
+                },
+            ])
+            delete global.CompendiumCollection
+        })
+
+        // Foundry trims a name when it stores the document.
+        it('takes an entry as created whose name Foundry trimmed', () => {
+            expect(
+                CompendiumCreator.rejectedNames([{ name: ' Finte ' }], [{ name: 'Finte' }]),
+            ).toEqual([])
+        })
+
+        it('counts entries of the same name one by one', () => {
+            expect(
+                CompendiumCreator.rejectedNames(
+                    [{ name: 'Finte' }, { name: 'Finte' }, { name: 'Klettern' }],
+                    [{ name: 'Finte' }, { name: 'Klettern' }],
+                ),
+            ).toEqual(['Finte'])
+        })
     })
 
     describe('deletion', () => {

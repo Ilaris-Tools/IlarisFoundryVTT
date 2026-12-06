@@ -632,6 +632,37 @@ describe('group update', () => {
         ])
     })
 
+    it('keeps the compendiums of two rule sets of one name apart when the first import failed', async () => {
+        const otherRef = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+        const manifest = rawManifest()
+        manifest.regelwerke.push({
+            ...manifest.regelwerke[1],
+            ref: otherRef,
+            version: 1,
+            url: 'https://sephrasto.de/api/sammlungs-link/testtoken/regeln/other/1.xml',
+            hausregeln_url: null,
+        })
+        manifest.charaktere[1].regelwerk = { ref: otherRef, version: 1, name: 'Krokodil' }
+        world.serve(MANIFEST_URL, { body: manifest, headers: { ETag: '"manifest-1"' } })
+        world.serve(manifest.regelwerke[2].url, { body: '<Datenbank/>' })
+        // The rule importer cannot read the first rule set: no compendium is
+        // created, but its name is taken from then on.
+        ruleImport.mockResolvedValueOnce({ success: false, error: 'Datei unlesbar' })
+
+        const { folder, summary } = await importGroup()
+        await applyGroupPlan(await prepareGroupUpdate(folder), { selectedKeys: [IDS.test] })
+
+        expect(summary.regelwerke.map((entry) => entry.status)).toEqual(['fehler', 'importiert'])
+        expect(ruleImport.mock.calls.map(([file]) => file.name)).toEqual([
+            'Krokodil.xml',
+            'Krokodil bbbbbbbb.xml',
+            'Krokodil.xml',
+        ])
+        const registry = world.settingValues.sephrastoRegelwerke
+        expect(registry[IDS.krokodilRef].packIds.vorteile).toBe('world.krokodil-vorteile')
+        expect(registry[otherRef].packIds.vorteile).toBe('world.krokodil-bbbbbbbb-vorteile')
+    })
+
     it('moves an actor the sync placed and leaves one that was moved by hand', async () => {
         const { folder } = await importGroup()
         const manifest = rawManifest()

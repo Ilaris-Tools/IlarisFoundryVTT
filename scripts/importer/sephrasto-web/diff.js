@@ -88,7 +88,13 @@ export function diffRuleSets(manifest, registry = {}) {
         // repair them: that is left to a group that has the newer version.
         else if ((known.version ?? 0) < (ruleSet.version ?? 0)) status = RULE_STATUS.VERSION
         else if (known.unvollstaendig && sameVersion) status = RULE_STATUS.UNVOLLSTAENDIG
-        return { ...ruleSet, status, alteVersion: known?.version ?? null }
+        return {
+            ...ruleSet,
+            status,
+            alteVersion: known?.version ?? null,
+            // Recorded as incomplete and left alone by this manifest.
+            unvollstaendig: status === RULE_STATUS.AKTUELL && !!known?.unvollstaendig,
+        }
     })
 }
 
