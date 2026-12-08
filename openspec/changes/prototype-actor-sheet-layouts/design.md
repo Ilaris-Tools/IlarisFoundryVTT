@@ -25,6 +25,8 @@ Each melee weapon has one row with AT, VT, and damage and one **Würfeln** entry
 
 The per-weapon HW and NW buttons represent the actor's shared main and off hand slots across melee and ranged weapons. In Kampf, the current assignments are visible above the weapon groups and as labeled badges on the weapon rows. Übersicht shows the distinct equipped weapons. Kampf shows the full set in separate melee and ranged groups, side by side at standard width and stacked at compact width. Reuse the actor's hand assignment logic during integration. [Equip helper](../../../scripts/actors/data/actor-weapon-utils.js)
 
+The collapsed profane skill row shows the complete set of talents in two groups. Acquired talents use the existing direct talent roll and PW(T). Other associated talents remain available at PW through the existing skill dialog. The preview uses names from the default packs. The live sheet should share the dialog's association and ownership rules, including configured talent packs. Skill details add information about the skill itself. [Talent resolver](../../../scripts/dice/skill-dialog-options.js)
+
 Tidy's play view informs the entry point, DSA5's sheet informs casting and probe row labels, and PF2e informs inline roll placement. The Ilaris view order follows its own play tasks. [Tidy 5e Sheets](https://github.com/kgar/foundry-vtt-tidy-5e-sheets#character-sheets) · [DSA5 character sheet](https://plushtoast.github.io/dsa5-foundryVTT-wiki/de/de-Charakterbogen/) · [PF2e actions](https://github.com/foundryvtt/pf2e/wiki/Making-a-PC#actions)
 
 ### Portable Ilaris CSS

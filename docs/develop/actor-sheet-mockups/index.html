@@ -414,71 +414,105 @@
                                             Würfeln
                                         </button>
                                     </div>
-                                    <details class="ilaris-actor-sheet__details">
-                                        <summary>Zugeordnete Talente</summary>
-                                        <ul class="ilaris-actor-sheet__list">
-                                            <li class="ilaris-actor-sheet__action-row">
-                                                <span
-                                                    class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
-                                                    ><img
-                                                        class="ilaris-actor-sheet__item-icon"
-                                                        src="../../../assets/images/skills/profan-talent.svg"
-                                                        alt=""
-                                                    /><strong>Wachsamkeit</strong
-                                                    ><span class="ilaris-actor-sheet__meta"
-                                                        >Gekauft · PW 16</span
-                                                    ></span
-                                                ><button
-                                                    class="ilaris-actor-sheet__button"
+                                    <dl
+                                        class="ilaris-actor-sheet__talent-groups"
+                                        aria-label="Talente zu Wahrnehmung"
+                                    >
+                                        <div>
+                                            <dt>Erworben · PW(T)</dt>
+                                            <dd>
+                                                <button
+                                                    class="ilaris-actor-sheet__button ilaris-actor-sheet__talent-roll"
                                                     type="button"
                                                     aria-label="Wachsamkeit würfeln"
-                                                    data-preview-action="Talentprobe auf Wachsamkeit"
+                                                    data-preview-action="Talentprobe auf Wachsamkeit · PW(T) 16"
                                                 >
-                                                    Würfeln
-                                                </button>
-                                            </li>
-                                            <li class="ilaris-actor-sheet__action-row">
-                                                <span
-                                                    class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
-                                                    ><img
-                                                        class="ilaris-actor-sheet__item-icon"
+                                                    <img
+                                                        class="ilaris-actor-sheet__talent-icon"
                                                         src="../../../assets/images/skills/profan-talent.svg"
                                                         alt=""
-                                                    /><strong>Sinnenschärfe</strong
-                                                    ><span class="ilaris-actor-sheet__meta"
-                                                        >Nicht gekauft · PW 12</span
-                                                    ></span
-                                                ><button
-                                                    class="ilaris-actor-sheet__button"
-                                                    type="button"
-                                                    aria-label="Sinnenschärfe würfeln"
-                                                    data-preview-action="Talentprobe auf Sinnenschärfe"
-                                                >
-                                                    Würfeln
+                                                    />
+                                                    Wachsamkeit
                                                 </button>
-                                            </li>
-                                        </ul>
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt>Nicht erworben · PW</dt>
+                                            <dd>
+                                                <ul class="ilaris-actor-sheet__talent-list">
+                                                    <li>Hören</li>
+                                                    <li>Menschenkenntnis</li>
+                                                    <li>Riechen</li>
+                                                    <li>Schmecken</li>
+                                                    <li>Sehen</li>
+                                                    <li>Sinnenschärfe</li>
+                                                    <li>Tasten</li>
+                                                </ul>
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                    <details class="ilaris-actor-sheet__details">
+                                        <summary>Wahrnehmung · Details</summary>
+                                        <dl class="ilaris-actor-sheet__facts">
+                                            <div>
+                                                <dt>Attribute</dt>
+                                                <dd>IN / IN / KL</dd>
+                                            </div>
+                                        </dl>
+                                        <p>Feine Sinneseindrücke erkennen und richtig einordnen.</p>
                                     </details>
                                 </li>
-                                <li class="ilaris-actor-sheet__action-row">
-                                    <span
-                                        class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
-                                        ><img
-                                            class="ilaris-actor-sheet__item-icon"
-                                            src="../../../assets/images/skills/profan-skill.svg"
-                                            alt=""
-                                        /><strong>Selbstbeherrschung</strong
-                                        ><span class="ilaris-actor-sheet__meta"
-                                            >PW 11 · PW(T) 14</span
-                                        ></span
-                                    ><button
-                                        class="ilaris-actor-sheet__button"
-                                        type="button"
-                                        aria-label="Selbstbeherrschung würfeln"
-                                        data-preview-action="Fertigkeitsprobe auf Selbstbeherrschung"
+                                <li>
+                                    <div class="ilaris-actor-sheet__action-row">
+                                        <span
+                                            class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
+                                        >
+                                            <img
+                                                class="ilaris-actor-sheet__item-icon"
+                                                src="../../../assets/images/skills/profan-skill.svg"
+                                                alt=""
+                                            />
+                                            <strong>Selbstbeherrschung</strong>
+                                            <span class="ilaris-actor-sheet__meta">PW 11</span>
+                                        </span>
+                                        <button
+                                            class="ilaris-actor-sheet__button"
+                                            type="button"
+                                            aria-label="Selbstbeherrschung würfeln"
+                                            data-preview-action="Fertigkeitsprobe auf Selbstbeherrschung"
+                                        >
+                                            Würfeln
+                                        </button>
+                                    </div>
+                                    <dl
+                                        class="ilaris-actor-sheet__talent-groups"
+                                        aria-label="Talente zu Selbstbeherrschung"
                                     >
-                                        Würfeln
-                                    </button>
+                                        <div>
+                                            <dt>Erworben</dt>
+                                            <dd class="ilaris-actor-sheet__meta">Keine</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Nicht erworben · PW</dt>
+                                            <dd>
+                                                <ul class="ilaris-actor-sheet__talent-list">
+                                                    <li>Willenskraft</li>
+                                                    <li>Zähigkeit</li>
+                                                    <li>Zechen</li>
+                                                </ul>
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                    <details class="ilaris-actor-sheet__details">
+                                        <summary>Selbstbeherrschung · Details</summary>
+                                        <dl class="ilaris-actor-sheet__facts">
+                                            <div>
+                                                <dt>Attribute</dt>
+                                                <dd>MU / MU / KO</dd>
+                                            </div>
+                                        </dl>
+                                        <p>Schmerzen und andere Ablenkungen ausblenden.</p>
+                                    </details>
                                 </li>
                             </ul>
                         </section>

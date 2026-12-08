@@ -24,6 +24,12 @@ The project SHALL provide a browser-openable HTML gallery for the proposed Held 
 - **AND** equipped weapon rows SHALL show their hand assignments with details closed
 - **AND** Übersicht SHALL show only the selected weapons, using one row for a two-handed bow
 
+#### Scenario: Review associated talents without expanding a profane skill
+
+- **WHEN** a reviewer locates a profane skill with its details closed
+- **THEN** its associated talents SHALL all be visible in distinct acquired and unacquired groups based on the demo actor
+- **AND** the row SHALL show that acquired talents use PW(T) and unacquired talents use PW through the existing skill dialog
+
 ### Requirement: Reusable Ilaris sheet styling
 
 The preview SHALL style the sheet with named, sheet-scoped Ilaris component classes. It SHALL keep portable sheet styling separate from preview framing and controls. The preview README SHALL identify the portable stylesheet, the class roles, and the integration points for Foundry classes and theme variables.
