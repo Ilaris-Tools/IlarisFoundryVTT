@@ -177,69 +177,20 @@
                                     </div>
                                 </div>
                             </section>
-                            <dl class="ilaris-actor-sheet__resources">
+                            <section class="ilaris-actor-sheet__resources" aria-label="Ressourcen">
+                                <p class="ilaris-actor-sheet__resource-legend" data-preview-magic>
+                                    Aktuell / Maximum / Gebunden
+                                </p>
                                 <div
-                                    class="ilaris-actor-sheet__resource ilaris-actor-sheet__resource--editable"
+                                    class="ilaris-actor-sheet__energy-pools"
+                                    data-preview-energy-pools
                                     data-preview-magic
-                                >
-                                    <dt>AsP</dt>
-                                    <dd>
-                                        <div class="ilaris-actor-sheet__resource-value">
-                                            <input
-                                                class="ilaris-actor-sheet__resource-input"
-                                                aria-label="Aktuelle AsP"
-                                                type="number"
-                                                min="0"
-                                                max="26"
-                                                step="1"
-                                                value="18"
-                                                data-preview-asp-current
-                                            />
-                                            <span class="ilaris-actor-sheet__meta"
-                                                >/ <span data-preview-asp-max>26</span></span
-                                            >
-                                        </div>
-                                        <p class="ilaris-actor-sheet__resource-note">
-                                            <span data-preview-asp-bound-count>4</span> gebunden
-                                        </p>
-                                        <details
-                                            class="ilaris-actor-sheet__details ilaris-actor-sheet__resource-details"
-                                        >
-                                            <summary>Details</summary>
-                                            <label class="ilaris-actor-sheet__resource-field">
-                                                Gebundene AsP
-                                                <input
-                                                    class="ilaris-actor-sheet__resource-input"
-                                                    type="number"
-                                                    min="0"
-                                                    step="1"
-                                                    value="4"
-                                                    data-preview-asp-bound
-                                                />
-                                            </label>
-                                            <label class="ilaris-actor-sheet__resource-field">
-                                                Zugekaufte AsP
-                                                <input
-                                                    class="ilaris-actor-sheet__resource-input"
-                                                    type="number"
-                                                    min="0"
-                                                    step="1"
-                                                    value="2"
-                                                    data-preview-asp-purchased
-                                                />
-                                            </label>
-                                        </details>
-                                    </dd>
-                                </div>
-                                <div class="ilaris-actor-sheet__resource" data-preview-magic>
-                                    <dt>KaP</dt>
-                                    <dd>11 / 18</dd>
-                                </div>
-                                <div class="ilaris-actor-sheet__resource">
+                                ></div>
+                                <dl class="ilaris-actor-sheet__resource-simple">
                                     <dt>Schips</dt>
                                     <dd>2 / 4</dd>
-                                </div>
-                            </dl>
+                                </dl>
+                            </section>
                         </div>
                     </header>
 
@@ -1069,5 +1020,54 @@
                 </article>
             </div>
         </main>
+        <template id="preview-energy-pool">
+            <div class="ilaris-actor-sheet__resource" role="group">
+                <div class="ilaris-actor-sheet__resource-line">
+                    <strong data-preview-energy-label></strong>
+                    <div class="ilaris-actor-sheet__resource-value">
+                        <input
+                            class="ilaris-actor-sheet__resource-input"
+                            type="number"
+                            min="0"
+                            step="1"
+                            data-preview-energy-input="current"
+                        />
+                        <span aria-hidden="true">/</span>
+                        <output data-preview-energy-max></output>
+                        <span aria-hidden="true">/</span>
+                        <output data-preview-energy-bound></output>
+                    </div>
+                    <button
+                        class="ilaris-actor-sheet__resource-toggle"
+                        type="button"
+                        aria-expanded="false"
+                    >
+                        Details
+                    </button>
+                </div>
+                <div class="ilaris-actor-sheet__resource-details" hidden>
+                    <label class="ilaris-actor-sheet__resource-field">
+                        Gebundene Punkte
+                        <input
+                            class="ilaris-actor-sheet__resource-input"
+                            type="number"
+                            min="0"
+                            step="1"
+                            data-preview-energy-input="bound"
+                        />
+                    </label>
+                    <label class="ilaris-actor-sheet__resource-field">
+                        Zugekaufte Punkte
+                        <input
+                            class="ilaris-actor-sheet__resource-input"
+                            type="number"
+                            min="0"
+                            step="1"
+                            data-preview-energy-input="purchased"
+                        />
+                    </label>
+                </div>
+            </div>
+        </template>
     </body>
 </html>

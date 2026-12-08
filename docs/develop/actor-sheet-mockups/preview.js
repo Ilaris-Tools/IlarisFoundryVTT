@@ -61,30 +61,62 @@
         })
     })
 
-    const aspFields = {
-        current: sheet.querySelector('[data-preview-asp-current]'),
-        bound: sheet.querySelector('[data-preview-asp-bound]'),
-        purchased: sheet.querySelector('[data-preview-asp-purchased]'),
-    }
-    const asp = { base: 28, current: 18, bound: 4, purchased: 2 }
-    const updateAstralEnergy = () => {
-        for (const [kind, field] of Object.entries(aspFields)) {
-            if (Number.isFinite(field.valueAsNumber)) {
-                asp[kind] = Math.max(0, Math.trunc(field.valueAsNumber))
-            }
+    const energyPools = [
+        { label: 'AsP', base: 28, current: 18, bound: 4, purchased: 2 },
+        { label: 'KaP', base: 20, current: 11, bound: 2, purchased: 0 },
+        { label: 'GuP', base: 12, current: 7, bound: 3, purchased: 1 },
+    ]
+    const energyTemplate = preview.ownerDocument.querySelector('#preview-energy-pool')
+    const energyList = sheet.querySelector('[data-preview-energy-pools]')
+    for (const pool of energyPools) {
+        const row = energyTemplate.content.firstElementChild.cloneNode(true)
+        const { label } = pool
+        const fields = {
+            current: row.querySelector('[data-preview-energy-input="current"]'),
+            bound: row.querySelector('[data-preview-energy-input="bound"]'),
+            purchased: row.querySelector('[data-preview-energy-input="purchased"]'),
         }
-        const capacity = Math.max(0, asp.base + asp.purchased - asp.bound)
-        asp.current = Math.min(asp.current, capacity)
-        aspFields.current.max = capacity
-        sheet.querySelector('[data-preview-asp-max]').textContent = capacity
-        sheet.querySelector('[data-preview-asp-bound-count]').textContent = asp.bound
-        for (const [kind, field] of Object.entries(aspFields)) field.value = asp[kind]
-    }
-    for (const field of Object.values(aspFields)) {
-        field.addEventListener('change', updateAstralEnergy)
-        field.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') updateAstralEnergy()
+        const capacityOutput = row.querySelector('[data-preview-energy-max]')
+        const boundOutput = row.querySelector('[data-preview-energy-bound]')
+        const details = row.querySelector('.ilaris-actor-sheet__resource-details')
+        const toggle = row.querySelector('.ilaris-actor-sheet__resource-toggle')
+        details.id = `preview-${label.toLowerCase()}-details`
+        row.setAttribute('aria-label', label)
+        row.querySelector('[data-preview-energy-label]').textContent = label
+        fields.current.setAttribute('aria-label', `Aktuelle ${label}`)
+        fields.bound.setAttribute('aria-label', `Gebundene ${label}`)
+        fields.purchased.setAttribute('aria-label', `Zugekaufte ${label}`)
+        capacityOutput.setAttribute('aria-label', `Maximale ${label}`)
+        boundOutput.setAttribute('aria-label', `Gebundene ${label}`)
+        toggle.setAttribute('aria-label', `Details für ${label}`)
+        toggle.setAttribute('aria-controls', details.id)
+        toggle.addEventListener('click', () => {
+            details.hidden = !details.hidden
+            toggle.setAttribute('aria-expanded', String(!details.hidden))
         })
+
+        const renderEnergy = () => {
+            const capacity = Math.max(0, pool.base + pool.purchased - pool.bound)
+            pool.current = Math.min(pool.current, capacity)
+            fields.current.max = capacity
+            capacityOutput.value = capacity
+            boundOutput.value = pool.bound
+            for (const [kind, field] of Object.entries(fields)) field.value = pool[kind]
+        }
+        for (const [kind, field] of Object.entries(fields)) {
+            const update = () => {
+                if (Number.isFinite(field.valueAsNumber)) {
+                    pool[kind] = Math.max(0, Math.trunc(field.valueAsNumber))
+                }
+                renderEnergy()
+            }
+            field.addEventListener('change', update)
+            field.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') update()
+            })
+        }
+        renderEnergy()
+        energyList.append(row)
     }
 
     const setTheme = () => {
