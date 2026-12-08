@@ -9,6 +9,7 @@ Open [index.html](index.html) directly in a modern browser. Choose a sample hero
 - **AsP, KaP, and GuP** use the same row template: editable current pool / calculated maximum / bound points. Each row has a disclosure for manual bound and purchased points. Mira's sample data shows all three pools together for comparison. The demo recalculates capacity on confirmation and keeps the current pool at or below it.
 - **Zauber & Liturgien** demonstrates search, type filters, a spell row, a liturgy row, and expanded rules. Switch to Leomar to see the empty view and a header with profane resources only.
 - **Fertigkeiten, Inventar, Effekte, and Charakter** show representative entries. Compare PW and PW(T), look for the purchased talent indicator, filter effects, and find the attributes and notes.
+- **Item images** sit beside the written names for weapons, skills and talents, and supernatural entries. The sample skills and spells use the artwork referenced by their compendium items. The two example weapons use distinct fixture images because their compendium entries use the same bag icon.
 
 The browser review exercised all seven views in both themes at 950 and 600 pixels, plus a 390-pixel viewport. It covered theme and fixture switching, keyboard focus, collapsed and expanded details, disabled controls, search and filters, effect counters, and horizontal overflow. It also checked that the dark sheet retained its styling after removing the preview stylesheet.
 
@@ -24,6 +25,7 @@ Use [actor-sheet.css](actor-sheet.css) and the component markup inside `.ilaris-
 | `.ilaris-actor-sheet__nav`, `__tab`, `__view`                         | Navigation and the active content region          |
 | `.ilaris-actor-sheet__split`, `__section`, `__section-header`         | Responsive columns and grouped content            |
 | `.ilaris-actor-sheet__action-row`, `__entry`, `__button`, `__details` | Roll or cast controls and expandable item details |
+| `.ilaris-actor-sheet__entry--with-icon`, `__item-icon`                | Item thumbnail beside the written entry name      |
 | `.ilaris-actor-sheet__facts`, `__badge`, `__filters`, `__field`       | Values, duration or charges, and list filtering   |
 
 Use the full `.ilaris-actor-sheet` prefix for the abbreviated class suffixes above. CSS custom properties with the `--ilaris-actor-sheet-*` prefix cover surfaces, foregrounds, borders, accent, focus, selection, warning, and disabled states. The mockup sets `data-ilaris-theme` on the sheet root so the same markup works in both themes. The Foundry integration should map these properties to verified native theme variables and apply theme selection from the enclosing Foundry application.
@@ -33,3 +35,7 @@ Map the preview's links and buttons to the system's existing tab groups, roll ha
 The fixture uses the default wound penalty thresholds. The live health block should read the prepared health values and penalty from the actor so that world settings and ignored wound penalties are reflected in the sheet. The sheet root exposes the portrait ring through `data-ilaris-portrait-health` and its color through `data-health-severity`. The checkbox demonstrates a per-view presentation choice in the gallery.
 
 Use one Handlebars partial for the three live energy rows. The markup in `#preview-energy-pool` is the handoff for that partial. Populate it with the actor's `getEnergyState` values and paths for each supported pool. Show rows for the actor's applicable energies. Item-linked bindings remain managed by the associated enchantment.
+
+Use the displayed Item's `img` for the live thumbnail, including custom images on embedded items. Render it beside the name with empty alternative text. The name and its text actions carry the accessible labels.
+
+The weapon fixture artwork is by Lorc under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [Pocket bow](https://game-icons.net/1x1/lorc/pocket-bow.html) · [Broadsword](https://game-icons.net/1x1/lorc/broadsword.html)

@@ -17,6 +17,7 @@
   --ilaris-actor-sheet-health-wounded: #a36424;
   --ilaris-actor-sheet-health-critical: #a1423a;
   --ilaris-actor-sheet-disabled: #64645a;
+  --ilaris-actor-sheet-icon-surface: #354739;
   --ilaris-actor-sheet-shadow: 0 16px 40px rgb(52 43 29 / 12%);
   --ilaris-actor-sheet-display-font: Georgia, 'Times New Roman', serif;
 
@@ -52,6 +53,7 @@
   --ilaris-actor-sheet-health-wounded: #e6b170;
   --ilaris-actor-sheet-health-critical: #ef9187;
   --ilaris-actor-sheet-disabled: #b6b9ae;
+  --ilaris-actor-sheet-icon-surface: #415847;
   --ilaris-actor-sheet-shadow: 0 16px 40px rgb(0 0 0 / 28%);
   color-scheme: dark;
 }
@@ -438,6 +440,28 @@
   min-inline-size: 0;
   gap: 0.1rem;
   overflow-wrap: anywhere;
+}
+
+.ilaris-actor-sheet__entry--with-icon {
+  grid-template-columns: 2rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+  align-items: center;
+}
+
+.ilaris-actor-sheet__item-icon {
+  grid-row: 1 / span 2;
+  inline-size: 2rem;
+  block-size: 2rem;
+  align-self: center;
+  border: 1px solid var(--ilaris-actor-sheet-border);
+  border-radius: 0.375rem;
+  background: var(--ilaris-actor-sheet-raised);
+  object-fit: contain;
+}
+
+.ilaris-actor-sheet__item-icon--light-glyph {
+  padding: 0.2rem;
+  background: var(--ilaris-actor-sheet-icon-surface);
 }
 
 .ilaris-actor-sheet__entry-name {
