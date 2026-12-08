@@ -234,54 +234,17 @@
                                     <h3 class="ilaris-actor-sheet__title">Im Einsatz</h3>
                                     <a href="#combat">Zum Kampf</a>
                                 </header>
-                                <ul class="ilaris-actor-sheet__list">
-                                    <li class="ilaris-actor-sheet__action-row">
-                                        <span
-                                            class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
-                                            ><img
-                                                class="ilaris-actor-sheet__item-icon ilaris-actor-sheet__item-icon--light-glyph"
-                                                src="icons/pocket-bow.png"
-                                                alt=""
-                                            /><strong class="ilaris-actor-sheet__entry-name"
-                                                >Langbogen</strong
-                                            ><span class="ilaris-actor-sheet__meta"
-                                                >Fernkampf</span
-                                            ></span
-                                        >
-                                        <span class="ilaris-actor-sheet__value">FK 18</span>
-                                        <button
-                                            class="ilaris-actor-sheet__button ilaris-actor-sheet__button--primary"
-                                            type="button"
-                                            aria-label="Langbogen würfeln"
-                                            data-preview-action="Fernkampfdialog für Langbogen"
-                                        >
-                                            Würfeln
-                                        </button>
-                                    </li>
-                                    <li class="ilaris-actor-sheet__action-row">
-                                        <span
-                                            class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
-                                            ><img
-                                                class="ilaris-actor-sheet__item-icon ilaris-actor-sheet__item-icon--light-glyph"
-                                                src="icons/broadsword.png"
-                                                alt=""
-                                            /><strong class="ilaris-actor-sheet__entry-name"
-                                                >Kurzschwert</strong
-                                            ><span class="ilaris-actor-sheet__meta"
-                                                >Haupthand · 1W6+2 TP</span
-                                            ></span
-                                        >
-                                        <span class="ilaris-actor-sheet__value">AT 15 · VT 12</span>
-                                        <button
-                                            class="ilaris-actor-sheet__button"
-                                            type="button"
-                                            aria-label="Kurzschwert würfeln"
-                                            data-preview-action="Kampf: Kurzschwert · Angriff, Verteidigung und Schaden"
-                                        >
-                                            Würfeln
-                                        </button>
-                                    </li>
-                                </ul>
+                                <ul
+                                    class="ilaris-actor-sheet__list"
+                                    data-preview-equipped-weapons
+                                ></ul>
+                                <p
+                                    class="ilaris-actor-sheet__empty"
+                                    data-preview-empty-hands
+                                    hidden
+                                >
+                                    Beide Hände sind frei.
+                                </p>
                             </section>
 
                             <section class="ilaris-actor-sheet__section">
@@ -353,105 +316,39 @@
                     >
                         <section class="ilaris-actor-sheet__section">
                             <header class="ilaris-actor-sheet__section-header">
-                                <h3 class="ilaris-actor-sheet__title">Waffen</h3>
+                                <h3 class="ilaris-actor-sheet__title">In der Hand</h3>
                             </header>
-                            <ul class="ilaris-actor-sheet__list">
-                                <li>
-                                    <div class="ilaris-actor-sheet__action-row">
-                                        <span
-                                            class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
-                                            ><img
-                                                class="ilaris-actor-sheet__item-icon ilaris-actor-sheet__item-icon--light-glyph"
-                                                src="icons/pocket-bow.png"
-                                                alt=""
-                                            /><strong class="ilaris-actor-sheet__entry-name"
-                                                >Langbogen</strong
-                                            ><span class="ilaris-actor-sheet__meta"
-                                                >Fernkampf · 2W6+2 TP</span
-                                            ></span
-                                        >
-                                        <span class="ilaris-actor-sheet__value">FK 18</span>
-                                        <button
-                                            class="ilaris-actor-sheet__button ilaris-actor-sheet__button--primary"
-                                            type="button"
-                                            aria-label="Langbogen würfeln"
-                                            data-preview-action="Fernkampfdialog für Langbogen"
-                                        >
-                                            Würfeln
-                                        </button>
-                                    </div>
-                                    <details class="ilaris-actor-sheet__details">
-                                        <summary>Langbogen · Details</summary>
-                                        <dl class="ilaris-actor-sheet__facts">
-                                            <div>
-                                                <dt>Reichweite</dt>
-                                                <dd>32 Schritt</dd>
-                                            </div>
-                                            <div>
-                                                <dt>Ladezeit</dt>
-                                                <dd>2 Aktionen</dd>
-                                            </div>
-                                            <div>
-                                                <dt>Munition</dt>
-                                                <dd>12 Pfeile</dd>
-                                            </div>
-                                        </dl>
-                                        <button
-                                            class="ilaris-actor-sheet__button"
-                                            type="button"
-                                            data-preview-action="Waffenbogen für Langbogen"
-                                        >
-                                            Bearbeiten
-                                        </button>
-                                    </details>
-                                </li>
-                                <li>
-                                    <div class="ilaris-actor-sheet__action-row">
-                                        <span
-                                            class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
-                                            ><img
-                                                class="ilaris-actor-sheet__item-icon ilaris-actor-sheet__item-icon--light-glyph"
-                                                src="icons/broadsword.png"
-                                                alt=""
-                                            /><strong class="ilaris-actor-sheet__entry-name"
-                                                >Kurzschwert</strong
-                                            ><span class="ilaris-actor-sheet__meta"
-                                                >Haupthand · 1W6+2 TP</span
-                                            ></span
-                                        >
-                                        <span class="ilaris-actor-sheet__value">AT 15 · VT 12</span>
-                                        <button
-                                            class="ilaris-actor-sheet__button"
-                                            type="button"
-                                            aria-label="Kurzschwert würfeln"
-                                            data-preview-action="Kampf: Kurzschwert · Angriff, Verteidigung und Schaden"
-                                        >
-                                            Würfeln
-                                        </button>
-                                    </div>
-                                    <details class="ilaris-actor-sheet__details">
-                                        <summary>Kurzschwert · Details</summary>
-                                        <dl class="ilaris-actor-sheet__facts">
-                                            <div>
-                                                <dt>Reichweite</dt>
-                                                <dd>0</dd>
-                                            </div>
-                                            <div>
-                                                <dt>Nebenhand</dt>
-                                                <dd>Frei</dd>
-                                            </div>
-                                        </dl>
-                                        <button
-                                            class="ilaris-actor-sheet__button"
-                                            type="button"
-                                            data-preview-action="Waffenbogen für Kurzschwert"
-                                        >
-                                            Bearbeiten
-                                        </button>
-                                    </details>
-                                </li>
-                            </ul>
+                            <div class="ilaris-actor-sheet__filters">
+                                <div class="ilaris-actor-sheet__field">
+                                    <label for="preview-main-hand">Haupthand</label>
+                                    <select id="preview-main-hand"></select>
+                                </div>
+                                <div class="ilaris-actor-sheet__field">
+                                    <label for="preview-off-hand">Nebenhand</label>
+                                    <select id="preview-off-hand"></select>
+                                </div>
+                            </div>
                         </section>
+                        <div class="ilaris-actor-sheet__split">
+                            <section class="ilaris-actor-sheet__section">
+                                <header class="ilaris-actor-sheet__section-header">
+                                    <h3 class="ilaris-actor-sheet__title">Nahkampfwaffen</h3>
+                                </header>
+                                <ul
+                                    class="ilaris-actor-sheet__list"
+                                    data-preview-weapons="melee"
+                                ></ul>
+                            </section>
+                            <section class="ilaris-actor-sheet__section">
+                                <header class="ilaris-actor-sheet__section-header">
+                                    <h3 class="ilaris-actor-sheet__title">Fernkampfwaffen</h3>
+                                </header>
+                                <ul
+                                    class="ilaris-actor-sheet__list"
+                                    data-preview-weapons="ranged"
+                                ></ul>
+                            </section>
+                        </div>
                         <section class="ilaris-actor-sheet__section">
                             <header class="ilaris-actor-sheet__section-header">
                                 <h3 class="ilaris-actor-sheet__title">Rüstung und Kampfstil</h3>
@@ -854,7 +751,7 @@
                                             alt=""
                                         /><strong>Langbogen</strong
                                         ><span class="ilaris-actor-sheet__meta"
-                                            >Fernkampfwaffe · ausgerüstet</span
+                                            >Fernkampfwaffe · mitführend</span
                                         ></span
                                     ><span class="ilaris-actor-sheet__value">1×</span
                                     ><button
@@ -1076,6 +973,44 @@
                 </article>
             </div>
         </main>
+        <template id="preview-weapon-row">
+            <li>
+                <div class="ilaris-actor-sheet__action-row">
+                    <span class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon">
+                        <img
+                            class="ilaris-actor-sheet__item-icon ilaris-actor-sheet__item-icon--light-glyph"
+                            alt=""
+                        />
+                        <strong class="ilaris-actor-sheet__entry-name"></strong>
+                        <span class="ilaris-actor-sheet__meta" data-preview-weapon-meta></span>
+                    </span>
+                    <span class="ilaris-actor-sheet__value" data-preview-weapon-values></span>
+                    <button class="ilaris-actor-sheet__button" type="button" data-preview-action>
+                        Würfeln
+                    </button>
+                </div>
+                <details class="ilaris-actor-sheet__details" data-preview-weapon-details>
+                    <summary></summary>
+                    <dl class="ilaris-actor-sheet__facts">
+                        <div>
+                            <dt>Reichweite</dt>
+                            <dd data-preview-weapon-range></dd>
+                        </div>
+                        <div data-preview-weapon-load>
+                            <dt>Ladezeit</dt>
+                            <dd></dd>
+                        </div>
+                        <div data-preview-weapon-ammunition>
+                            <dt>Munition</dt>
+                            <dd></dd>
+                        </div>
+                    </dl>
+                    <button class="ilaris-actor-sheet__button" type="button" data-preview-action>
+                        Bearbeiten
+                    </button>
+                </details>
+            </li>
+        </template>
         <template id="preview-energy-pool">
             <div class="ilaris-actor-sheet__resource" role="group">
                 <div class="ilaris-actor-sheet__resource-line">

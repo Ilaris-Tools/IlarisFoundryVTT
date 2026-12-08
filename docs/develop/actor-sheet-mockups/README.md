@@ -5,11 +5,12 @@ Open [index.html](index.html) directly in a modern browser. Choose a sample hero
 ## What to review
 
 - **Übersicht and Kampf** show attack, defense, and damage on the melee weapon row. Its shared **Würfeln** button represents the existing melee dialog for all three rolls. The combat view also demonstrates equipment details and editing.
+- **Hand selection** sits above the Nahkampf and Fernkampf groups in Kampf. The seven-weapon fixture starts with a Kurzschwert and Holzschild equipped for Mira. Leomar starts with the two-handed Langbogen. Übersicht shows the distinct equipped weapons for the selected hero, while the Kampf lists show the full set.
 - **Gesundheit** combines wounds and exhaustion in one track. The inline plus and minus buttons update the breakdown, total restrictions, and mock penalty immediately. Switch heroes to review a starting state without exhaustion. The preview checkbox controls the portrait ring independently of the health track and its text.
 - **AsP, KaP, and GuP** use the same row template: editable current pool / calculated maximum / bound points. Each row has a disclosure for manual bound and purchased points. Mira's sample data shows all three pools together for comparison. The demo recalculates capacity on confirmation and keeps the current pool at or below it.
 - **Zauber & Liturgien** demonstrates search, type filters, a spell row, a liturgy row, and expanded rules. Switch to Leomar to see the empty view and a header with profane resources only.
 - **Fertigkeiten, Inventar, Effekte, and Charakter** show representative entries. Compare PW and PW(T), look for the purchased talent indicator, filter effects, and find the attributes and notes.
-- **Item images** sit beside the written names for weapons, skills and talents, and supernatural entries. The sample skills and spells use the artwork referenced by their compendium items. The two example weapons use distinct fixture images because their compendium entries use the same bag icon.
+- **Item images** sit beside the written names for weapons, skills and talents, and supernatural entries. The sample skills and spells use the artwork referenced by their compendium items. The example weapons use distinct fixture images because their compendium entries use the same bag icon.
 
 The browser review exercised all seven views in both themes at 950 and 600 pixels, plus a 390-pixel viewport. It covered theme and fixture switching, keyboard focus, collapsed and expanded details, disabled controls, search and filters, effect counters, and horizontal overflow. It also checked that the dark sheet retained its styling after removing the preview stylesheet.
 
@@ -34,10 +35,12 @@ Map the preview's links and buttons to the system's existing tab groups, roll ha
 
 The melee weapon's dice action uses `angriff_diag` and the weapon item ID. It opens the existing melee dialog with attack, defense, and damage. Preserve the current quick rolls on the AT, VT, and damage values when adapting the live combat tab. [Held combat template](../../../scripts/actors/templates/held/tabs/kampf.hbs) · [Roll dispatch](../../../scripts/dice/wuerfel.js) · [Melee dialog](../../../scripts/combat/dialogs/angriff.js)
 
+The current Held combat view equips weapons through the HW and NW actions. The consolidated selectors in the mockup represent those actions across both weapon types. In the runtime integration, use the existing hand update logic so selection conflicts and two-handed wielding are resolved by the actor's current rules. A two-handed bow appears as one overview row even though its item occupies both hands. [Held hand actions](../../../scripts/actors/sheets/held.js) · [Equip helper](../../../scripts/actors/data/actor-weapon-utils.js)
+
 The fixture uses the default wound penalty thresholds. The live health block should read the prepared health values and penalty from the actor so that world settings and ignored wound penalties are reflected in the sheet. The sheet root exposes the portrait ring through `data-ilaris-portrait-health` and its color through `data-health-severity`. The checkbox demonstrates a per-view presentation choice in the gallery.
 
 Use one Handlebars partial for the three live energy rows. The markup in `#preview-energy-pool` is the handoff for that partial. Populate it with the actor's `getEnergyState` values and paths for each supported pool. Show rows for the actor's applicable energies. Item-linked bindings remain managed by the associated enchantment.
 
 Use the displayed Item's `img` for the live thumbnail, including custom images on embedded items. Render it beside the name with empty alternative text. The name and its text actions carry the accessible labels.
 
-The weapon fixture artwork is by Lorc under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [Pocket bow](https://game-icons.net/1x1/lorc/pocket-bow.html) · [Broadsword](https://game-icons.net/1x1/lorc/broadsword.html)
+The weapon fixture artwork is licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Lorc created [Pocket bow](https://game-icons.net/1x1/lorc/pocket-bow.html), [Broadsword](https://game-icons.net/1x1/lorc/broadsword.html), [Plain dagger](https://game-icons.net/1x1/lorc/plain-dagger.html), [Thrown knife](https://game-icons.net/1x1/lorc/thrown-knife.html), and [Thrown spear](https://game-icons.net/1x1/lorc/thrown-spear.html). Delapouite created [Wood club](https://game-icons.net/1x1/delapouite/wood-club.html) and sbed created [Shield](https://game-icons.net/1x1/sbed/shield.html).

@@ -119,6 +119,175 @@
         energyList.append(row)
     }
 
+    const weapons = new Map([
+        [
+            'dagger',
+            {
+                name: 'Dolch',
+                icon: 'plain-dagger',
+                values: 'AT 13 · VT 10',
+                damage: '1W6+1',
+                range: '0',
+            },
+        ],
+        [
+            'sword',
+            {
+                name: 'Kurzschwert',
+                icon: 'broadsword',
+                values: 'AT 15 · VT 12',
+                damage: '2W6',
+                range: '0',
+            },
+        ],
+        [
+            'shield',
+            {
+                name: 'Holzschild',
+                icon: 'shield',
+                values: 'AT 10 · VT 14',
+                damage: '1W6',
+                range: '0',
+            },
+        ],
+        [
+            'club',
+            {
+                name: 'Knüppel',
+                icon: 'wood-club',
+                values: 'AT 12 · VT 9',
+                damage: '1W6+2',
+                range: '1',
+            },
+        ],
+        [
+            'bow',
+            {
+                name: 'Langbogen',
+                icon: 'pocket-bow',
+                values: 'FK 18',
+                damage: '2W6+3',
+                range: '64 Schritt',
+                load: '1 Aktion',
+                ammunition: '12 Pfeile',
+                ranged: true,
+                twoHanded: true,
+            },
+        ],
+        [
+            'knife',
+            {
+                name: 'Wurfmesser',
+                icon: 'thrown-knife',
+                values: 'FK 14',
+                damage: '1W6',
+                range: '4 Schritt',
+                load: '0 Aktionen',
+                ranged: true,
+            },
+        ],
+        [
+            'spear',
+            {
+                name: 'Wurfspeer',
+                icon: 'thrown-spear',
+                values: 'FK 13',
+                damage: '2W6+3',
+                range: '8 Schritt',
+                load: '0 Aktionen',
+                ranged: true,
+            },
+        ],
+    ])
+    const handsByFixture = {
+        magic: { main: 'sword', off: 'shield' },
+        mundane: { main: 'bow', off: 'bow' },
+    }
+    const handSelects = {
+        main: sheet.querySelector('#preview-main-hand'),
+        off: sheet.querySelector('#preview-off-hand'),
+    }
+    const weaponTemplate = document.querySelector('#preview-weapon-row')
+    const equippedList = sheet.querySelector('[data-preview-equipped-weapons]')
+    const emptyHands = sheet.querySelector('[data-preview-empty-hands]')
+    const weaponRows = new Map()
+
+    for (const [id, weapon] of weapons) {
+        const row = weaponTemplate.content.firstElementChild.cloneNode(true)
+        row.querySelector('img').src = `icons/${weapon.icon}.png`
+        row.querySelector('.ilaris-actor-sheet__entry-name').textContent = weapon.name
+        row.querySelector('[data-preview-weapon-values]').textContent = weapon.values
+        const roll = row.querySelector('.ilaris-actor-sheet__action-row button')
+        roll.setAttribute('aria-label', `${weapon.name} würfeln`)
+        roll.dataset.previewAction = weapon.ranged
+            ? `Fernkampfdialog für ${weapon.name}`
+            : `Kampf: ${weapon.name} · Angriff, Verteidigung und Schaden`
+
+        const details = row.querySelector('[data-preview-weapon-details]')
+        details.querySelector('summary').textContent = `${weapon.name} · Details`
+        details.querySelector('[data-preview-weapon-range]').textContent = weapon.range
+        for (const field of ['load', 'ammunition']) {
+            const fact = details.querySelector(`[data-preview-weapon-${field}]`)
+            fact.hidden = !weapon[field]
+            fact.querySelector('dd').textContent = weapon[field] ?? ''
+        }
+        details.querySelector('button').dataset.previewAction = `Waffenbogen für ${weapon.name}`
+        const kind = weapon.ranged ? 'ranged' : 'melee'
+        sheet.querySelector(`[data-preview-weapons="${kind}"]`).append(row)
+        weaponRows.set(id, row)
+    }
+
+    const renderHands = (hands) => {
+        for (const [hand, select] of Object.entries(handSelects)) select.value = hands[hand]
+        const equipped = new Map()
+        if (hands.main) equipped.set(hands.main, 'Haupthand')
+        if (hands.off)
+            equipped.set(hands.off, hands.off === hands.main ? 'Beide Hände' : 'Nebenhand')
+        for (const [id, row] of weaponRows) {
+            const weapon = weapons.get(id)
+            const handLabel = equipped.get(id) ?? (weapon.twoHanded ? 'Zweihändig' : '')
+            const meta = [handLabel, `${weapon.damage} TP`].filter(Boolean).join(' · ')
+            row.querySelector('[data-preview-weapon-meta]').textContent = meta
+        }
+        equippedList.replaceChildren(
+            ...Array.from(equipped.keys(), (id) => {
+                const row = weaponRows.get(id).cloneNode(true)
+                row.querySelector('[data-preview-weapon-details]').remove()
+                return row
+            }),
+        )
+        emptyHands.hidden = equipped.size > 0
+    }
+
+    for (const [hand, select] of Object.entries(handSelects)) {
+        select.add(new Option('Frei', ''))
+        for (const [label, ranged] of [
+            ['Nahkampf', false],
+            ['Fernkampf', true],
+        ]) {
+            const group = document.createElement('optgroup')
+            group.label = label
+            for (const [id, weapon] of weapons) {
+                if (Boolean(weapon.ranged) !== ranged) continue
+                const text = weapon.twoHanded ? `${weapon.name} (zweihändig)` : weapon.name
+                group.append(new Option(text, id))
+            }
+            select.append(group)
+        }
+        select.addEventListener('change', () => {
+            const hands = handsByFixture[controls.fixture.value]
+            const other = hand === 'main' ? 'off' : 'main'
+            const chosen = select.value
+            if (weapons.get(chosen)?.twoHanded) {
+                hands[other] = chosen
+            } else if (hands[other] === chosen || weapons.get(hands[other])?.twoHanded) {
+                hands[other] = ''
+            }
+            hands[hand] = chosen
+            renderHands(hands)
+        })
+    }
+
     const setTheme = () => {
         const theme = controls.theme?.value === 'dark' ? 'dark' : 'light'
         sheet.dataset.ilarisTheme = theme
@@ -162,6 +331,7 @@
         })
         filters.forEach(filterResults)
         renderHealth(healthByFixture[fixture])
+        renderHands(handsByFixture[fixture])
     }
 
     Object.entries(controls).forEach(([name, control]) => {

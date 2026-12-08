@@ -16,6 +16,12 @@ The project SHALL provide a browser-openable HTML gallery for the proposed Held 
 - **THEN** its row SHALL show attack value, defense value, and damage
 - **AND** the row SHALL have one shared dice button representing the existing melee dialog for attack, defense, and damage
 
+#### Scenario: Review a hero with seven weapons
+
+- **WHEN** a reviewer opens the demo hero with seven weapons
+- **THEN** Kampf SHALL present the two hand selections above grouped melee and ranged weapon rows
+- **AND** Übersicht SHALL show only the selected weapons, using one row for a two-handed bow
+
 ### Requirement: Reusable Ilaris sheet styling
 
 The preview SHALL style the sheet with named, sheet-scoped Ilaris component classes. It SHALL keep portable sheet styling separate from preview framing and controls. The preview README SHALL identify the portable stylesheet, the class roles, and the integration points for Foundry classes and theme variables.
