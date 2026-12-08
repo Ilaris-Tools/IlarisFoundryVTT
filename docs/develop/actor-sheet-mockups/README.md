@@ -4,7 +4,7 @@ Open [index.html](index.html) directly in a modern browser. Choose a sample hero
 
 ## What to review
 
-- **Übersicht and Kampf** group current resources, equipped weapon actions, defense, and effect counters. Combat rows use separate controls for rolling, expanding equipment details, and editing.
+- **Übersicht and Kampf** show attack, defense, and damage on the melee weapon row. Its shared **Würfeln** button represents the existing melee dialog for all three rolls. The combat view also demonstrates equipment details and editing.
 - **Gesundheit** combines wounds and exhaustion in one track. The inline plus and minus buttons update the breakdown, total restrictions, and mock penalty immediately. Switch heroes to review a starting state without exhaustion. The preview checkbox controls the portrait ring independently of the health track and its text.
 - **AsP, KaP, and GuP** use the same row template: editable current pool / calculated maximum / bound points. Each row has a disclosure for manual bound and purchased points. Mira's sample data shows all three pools together for comparison. The demo recalculates capacity on confirmation and keeps the current pool at or below it.
 - **Zauber & Liturgien** demonstrates search, type filters, a spell row, a liturgy row, and expanded rules. Switch to Leomar to see the empty view and a header with profane resources only.
@@ -31,6 +31,8 @@ Use [actor-sheet.css](actor-sheet.css) and the component markup inside `.ilaris-
 Use the full `.ilaris-actor-sheet` prefix for the abbreviated class suffixes above. CSS custom properties with the `--ilaris-actor-sheet-*` prefix cover surfaces, foregrounds, borders, accent, focus, selection, warning, and disabled states. The mockup sets `data-ilaris-theme` on the sheet root so the same markup works in both themes. The Foundry integration should map these properties to verified native theme variables and apply theme selection from the enclosing Foundry application.
 
 Map the preview's links and buttons to the system's existing tab groups, roll handlers, item actions, and effect controls when moving the markup into Handlebars. Check native button and field styles, the application frame, scrolling, focus restoration, and both themes in the deployed Foundry version. [Foundry v14 ActorSheetV2](https://foundryvtt.com/api/v14/classes/foundry.applications.sheets.ActorSheetV2.html)
+
+The melee weapon's dice action uses `angriff_diag` and the weapon item ID. It opens the existing melee dialog with attack, defense, and damage. Preserve the current quick rolls on the AT, VT, and damage values when adapting the live combat tab. [Held combat template](../../../scripts/actors/templates/held/tabs/kampf.hbs) · [Roll dispatch](../../../scripts/dice/wuerfel.js) · [Melee dialog](../../../scripts/combat/dialogs/angriff.js)
 
 The fixture uses the default wound penalty thresholds. The live health block should read the prepared health values and penalty from the actor so that world settings and ignored wound penalties are reflected in the sheet. The sheet root exposes the portrait ring through `data-ilaris-portrait-health` and its color through `data-health-severity`. The checkbox demonstrates a per-view presentation choice in the gallery.
 

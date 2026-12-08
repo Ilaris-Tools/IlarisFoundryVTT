@@ -14,12 +14,14 @@ The Held sheet currently opens on Fertigkeiten, reserves a fixed sidebar, and pl
 
 | View                    | Order and example content                                                                                                                                                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Held overview           | Compact identity and current resources, tab navigation, equipped weapon and defense actions, then active effects with remaining phases or charges. At compact widths, the action block precedes effects in a single column.        |
+| Held overview           | Compact identity and current resources, tab navigation, equipped weapon rows, then active effects with remaining phases or charges. At compact widths, the action block precedes effects in a single column.                       |
 | Held combat             | Ready actions and combat values first, then equipment details, hand assignments, and secondary options.                                                                                                                            |
 | Held Zauber & Liturgien | Name search and type filters, then entries with name, cost, PW, and a visible action to cast. Expanded rows show preparation, range, duration, and rules text. Supernatural skills and traditions follow the casting list.         |
 | Held secondary views    | Include Fertigkeiten, Inventar, Effekte, and Charakter in the preview navigation and show representative content. Demonstrate PW and PW(T), a visible effect search and duration or charge, and where attributes and notes belong. |
 
 Use the same visible controls across views for rolling, opening details, and item actions. Native links, buttons, and disclosure elements should make the affordances clear without hover. Mockup actions may demonstrate local UI states using fixture data. The review should include an actor without supernatural abilities, long German names, and a temporary effect with a charge alongside a timed effect.
+
+Each melee weapon has one row with AT, VT, and damage and one **Würfeln** entry to the existing melee dialog, which contains all three roll actions. The live combat tab also has quick rolls on the three individual values. Preserve those existing actions when integrating the layout. [Combat tab](../../../scripts/actors/templates/held/tabs/kampf.hbs) · [Melee dialog](../../../scripts/combat/dialogs/angriff.js)
 
 Tidy's play view informs the entry point, DSA5's sheet informs casting and probe row labels, and PF2e informs inline roll placement. The Ilaris view order follows its own play tasks. [Tidy 5e Sheets](https://github.com/kgar/foundry-vtt-tidy-5e-sheets#character-sheets) · [DSA5 character sheet](https://plushtoast.github.io/dsa5-foundryVTT-wiki/de/de-Charakterbogen/) · [PF2e actions](https://github.com/foundryvtt/pf2e/wiki/Making-a-PC#actions)
 

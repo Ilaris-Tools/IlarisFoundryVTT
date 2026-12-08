@@ -10,6 +10,12 @@ The project SHALL provide a browser-openable HTML gallery for the proposed Held 
 - **THEN** the preview SHALL show the full proposed navigation and demonstrate the overview, combat, and casting views, including visible roll or cast controls and effect duration or charges
 - **AND** opening an entry's details SHALL have an affordance distinct from rolling or editing it
 
+#### Scenario: Review melee weapon rolls
+
+- **WHEN** a reviewer locates a melee weapon in Übersicht or Kampf
+- **THEN** its row SHALL show attack value, defense value, and damage
+- **AND** the row SHALL have one shared dice button representing the existing melee dialog for attack, defense, and damage
+
 ### Requirement: Reusable Ilaris sheet styling
 
 The preview SHALL style the sheet with named, sheet-scoped Ilaris component classes. It SHALL keep portable sheet styling separate from preview framing and controls. The preview README SHALL identify the portable stylesheet, the class roles, and the integration points for Foundry classes and theme variables.
