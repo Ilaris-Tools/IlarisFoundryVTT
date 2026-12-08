@@ -203,10 +203,8 @@
         magic: { main: 'sword', off: 'shield' },
         mundane: { main: 'bow', off: 'bow' },
     }
-    const handSelects = {
-        main: sheet.querySelector('#preview-main-hand'),
-        off: sheet.querySelector('#preview-off-hand'),
-    }
+    const handNames = { main: 'Haupthand', off: 'Nebenhand' }
+    const handSlots = sheet.querySelectorAll('[data-preview-hand-slot]')
     const weaponTemplate = document.querySelector('#preview-weapon-row')
     const equippedList = sheet.querySelector('[data-preview-equipped-weapons]')
     const emptyHands = sheet.querySelector('[data-preview-empty-hands]')
@@ -231,23 +229,52 @@
             fact.hidden = !weapon[field]
             fact.querySelector('dd').textContent = weapon[field] ?? ''
         }
-        details.querySelector('button').dataset.previewAction = `Waffenbogen für ${weapon.name}`
+        details.querySelector('[data-preview-action]').dataset.previewAction =
+            `Waffenbogen für ${weapon.name}`
+        for (const button of details.querySelectorAll('[data-preview-weapon-hand]')) {
+            const hand = button.dataset.previewWeaponHand
+            button.setAttribute('aria-label', `${handNames[hand]} für ${weapon.name}`)
+            button.addEventListener('click', () => {
+                const hands = handsByFixture[controls.fixture.value]
+                const other = hand === 'main' ? 'off' : 'main'
+                const unequip = hands[hand] === id
+                if (weapon.twoHanded) {
+                    hands[other] = unequip ? '' : id
+                } else if (hands[other] === id || weapons.get(hands[other])?.twoHanded) {
+                    hands[other] = ''
+                }
+                hands[hand] = unequip ? '' : id
+                renderHands(hands)
+            })
+        }
         const kind = weapon.ranged ? 'ranged' : 'melee'
         sheet.querySelector(`[data-preview-weapons="${kind}"]`).append(row)
         weaponRows.set(id, row)
     }
 
     const renderHands = (hands) => {
-        for (const [hand, select] of Object.entries(handSelects)) select.value = hands[hand]
+        for (const slot of handSlots) {
+            const id = hands[slot.dataset.previewHandSlot]
+            slot.textContent = weapons.get(id)?.name ?? 'Frei'
+        }
         const equipped = new Map()
         if (hands.main) equipped.set(hands.main, 'Haupthand')
         if (hands.off)
             equipped.set(hands.off, hands.off === hands.main ? 'Beide Hände' : 'Nebenhand')
         for (const [id, row] of weaponRows) {
             const weapon = weapons.get(id)
-            const handLabel = equipped.get(id) ?? (weapon.twoHanded ? 'Zweihändig' : '')
-            const meta = [handLabel, `${weapon.damage} TP`].filter(Boolean).join(' · ')
-            row.querySelector('[data-preview-weapon-meta]').textContent = meta
+            const handLabel = equipped.get(id)
+            const indicator = row.querySelector('[data-preview-weapon-slot]')
+            indicator.textContent = handLabel ?? ''
+            indicator.hidden = !handLabel
+            row.querySelector('[data-preview-weapon-meta]').textContent =
+                weapon.twoHanded && !handLabel
+                    ? `Zweihändig · ${weapon.damage} TP`
+                    : `${weapon.damage} TP`
+            for (const button of row.querySelectorAll('[data-preview-weapon-hand]')) {
+                const selected = hands[button.dataset.previewWeaponHand] === id
+                button.setAttribute('aria-pressed', String(selected))
+            }
         }
         equippedList.replaceChildren(
             ...Array.from(equipped.keys(), (id) => {
@@ -257,35 +284,6 @@
             }),
         )
         emptyHands.hidden = equipped.size > 0
-    }
-
-    for (const [hand, select] of Object.entries(handSelects)) {
-        select.add(new Option('Frei', ''))
-        for (const [label, ranged] of [
-            ['Nahkampf', false],
-            ['Fernkampf', true],
-        ]) {
-            const group = document.createElement('optgroup')
-            group.label = label
-            for (const [id, weapon] of weapons) {
-                if (Boolean(weapon.ranged) !== ranged) continue
-                const text = weapon.twoHanded ? `${weapon.name} (zweihändig)` : weapon.name
-                group.append(new Option(text, id))
-            }
-            select.append(group)
-        }
-        select.addEventListener('change', () => {
-            const hands = handsByFixture[controls.fixture.value]
-            const other = hand === 'main' ? 'off' : 'main'
-            const chosen = select.value
-            if (weapons.get(chosen)?.twoHanded) {
-                hands[other] = chosen
-            } else if (hands[other] === chosen || weapons.get(hands[other])?.twoHanded) {
-                hands[other] = ''
-            }
-            hands[hand] = chosen
-            renderHands(hands)
-        })
     }
 
     const setTheme = () => {

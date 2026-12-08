@@ -490,6 +490,25 @@
   color: var(--ilaris-actor-sheet-warning);
 }
 
+.ilaris-actor-sheet__weapon-meta,
+.ilaris-actor-sheet__weapon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+}
+
+.ilaris-actor-sheet__weapon-hand[aria-pressed='true'] {
+  border-color: var(--ilaris-actor-sheet-accent);
+  background: var(--ilaris-actor-sheet-selected);
+  color: var(--ilaris-actor-sheet-accent);
+}
+
+.ilaris-actor-sheet__weapon-hand[aria-pressed='true']::after {
+  margin-inline-start: 0.25rem;
+  content: '✓' / '';
+}
+
 .ilaris-actor-sheet__button {
   min-block-size: 2.125rem;
   padding: 0.28rem 0.6rem;

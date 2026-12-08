@@ -318,16 +318,16 @@
                             <header class="ilaris-actor-sheet__section-header">
                                 <h3 class="ilaris-actor-sheet__title">In der Hand</h3>
                             </header>
-                            <div class="ilaris-actor-sheet__filters">
-                                <div class="ilaris-actor-sheet__field">
-                                    <label for="preview-main-hand">Haupthand</label>
-                                    <select id="preview-main-hand"></select>
+                            <dl class="ilaris-actor-sheet__facts">
+                                <div>
+                                    <dt>Haupthand</dt>
+                                    <dd data-preview-hand-slot="main"></dd>
                                 </div>
-                                <div class="ilaris-actor-sheet__field">
-                                    <label for="preview-off-hand">Nebenhand</label>
-                                    <select id="preview-off-hand"></select>
+                                <div>
+                                    <dt>Nebenhand</dt>
+                                    <dd data-preview-hand-slot="off"></dd>
                                 </div>
-                            </div>
+                            </dl>
                         </section>
                         <div class="ilaris-actor-sheet__split">
                             <section class="ilaris-actor-sheet__section">
@@ -982,7 +982,14 @@
                             alt=""
                         />
                         <strong class="ilaris-actor-sheet__entry-name"></strong>
-                        <span class="ilaris-actor-sheet__meta" data-preview-weapon-meta></span>
+                        <span class="ilaris-actor-sheet__weapon-meta">
+                            <span
+                                class="ilaris-actor-sheet__badge"
+                                data-preview-weapon-slot
+                                hidden
+                            ></span>
+                            <span class="ilaris-actor-sheet__meta" data-preview-weapon-meta></span>
+                        </span>
                     </span>
                     <span class="ilaris-actor-sheet__value" data-preview-weapon-values></span>
                     <button class="ilaris-actor-sheet__button" type="button" data-preview-action>
@@ -1005,9 +1012,39 @@
                             <dd></dd>
                         </div>
                     </dl>
-                    <button class="ilaris-actor-sheet__button" type="button" data-preview-action>
-                        Bearbeiten
-                    </button>
+                    <div class="ilaris-actor-sheet__weapon-actions">
+                        <div
+                            class="ilaris-actor-sheet__weapon-actions"
+                            role="group"
+                            aria-label="Handbelegung"
+                        >
+                            <button
+                                class="ilaris-actor-sheet__button ilaris-actor-sheet__weapon-hand"
+                                type="button"
+                                data-preview-weapon-hand="main"
+                                aria-pressed="false"
+                                title="Haupthand"
+                            >
+                                HW
+                            </button>
+                            <button
+                                class="ilaris-actor-sheet__button ilaris-actor-sheet__weapon-hand"
+                                type="button"
+                                data-preview-weapon-hand="off"
+                                aria-pressed="false"
+                                title="Nebenhand"
+                            >
+                                NW
+                            </button>
+                        </div>
+                        <button
+                            class="ilaris-actor-sheet__button"
+                            type="button"
+                            data-preview-action
+                        >
+                            Bearbeiten
+                        </button>
+                    </div>
                 </details>
             </li>
         </template>

@@ -19,7 +19,9 @@ The project SHALL provide a browser-openable HTML gallery for the proposed Held 
 #### Scenario: Review a hero with seven weapons
 
 - **WHEN** a reviewer opens the demo hero with seven weapons
-- **THEN** Kampf SHALL present the two hand selections above grouped melee and ranged weapon rows
+- **THEN** Kampf SHALL display the two current hand assignments above grouped melee and ranged weapon rows
+- **AND** each weapon's expanded details SHALL offer HW and NW toggles with an indicated pressed state
+- **AND** equipped weapon rows SHALL show their hand assignments with details closed
 - **AND** Übersicht SHALL show only the selected weapons, using one row for a two-handed bow
 
 ### Requirement: Reusable Ilaris sheet styling
