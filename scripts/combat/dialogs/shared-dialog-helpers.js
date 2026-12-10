@@ -553,6 +553,18 @@ export async function routeDamageToOwner(
     }
 }
 
+/** Format the optional spell-sphere roll detail for the existing damage message. */
+export function formatDamageRollDetail(sourceName, damageRoll, damage) {
+    if (
+        !sourceName ||
+        !Number.isInteger(damageRoll?.retainedDice) ||
+        !Number.isInteger(damageRoll?.totalDice)
+    )
+        return ''
+    const escapedSource = foundry.utils.escapeHTML(String(sourceName))
+    return `<p>${escapedSource} · ${damageRoll.retainedDice} von ${damageRoll.totalDice}W6 · ${damage} TP</p>`
+}
+
 /**
  * Internal function that actually applies the damage to an actor
  * This is called either directly if user has permission, or by GM via socket
@@ -564,9 +576,13 @@ export async function _applyDamageDirectly(
     damageType,
     trueDamage,
     speaker,
-    { suppressElementalSideEffect = false, sourceName = '' } = {},
+    { suppressElementalSideEffect = false, sourceName = '', damageRoll = null } = {},
 ) {
-    const sourceFlavor = sourceName ? { flavor: foundry.utils.escapeHTML(String(sourceName)) } : {}
+    const damageRollDetail = formatDamageRollDetail(sourceName, damageRoll, damage)
+    const sourceFlavor =
+        sourceName && !damageRollDetail
+            ? { flavor: foundry.utils.escapeHTML(String(sourceName)) }
+            : {}
     const resolvedDamageType = resolveDamageType(damageType)
     const behavior = resolvedDamageType.behavior
     const healthKey = behavior.targetsErschoepfung ? 'erschoepfung' : 'wunden'
@@ -662,11 +678,15 @@ export async function _applyDamageDirectly(
 
             // Send a message to chat
             await ChatMessage.create({
-                content: `${targetActor.name} erleidet ${woundsToAdd} Schaden! (${
-                    damageTypeLabel
-                })`,
+                content: `${damageRollDetail}${targetActor.name} erleidet ${woundsToAdd} Schaden! (${damageTypeLabel})`,
                 speaker: speaker,
                 ...sourceFlavor,
+                style: CONST.CHAT_MESSAGE_STYLES.OTHER,
+            })
+        } else if (damageRollDetail) {
+            await ChatMessage.create({
+                content: `${damageRollDetail}${targetActor.name} erleidet keinen Schaden.`,
+                speaker,
                 style: CONST.CHAT_MESSAGE_STYLES.OTHER,
             })
         }
@@ -683,7 +703,7 @@ export async function _applyDamageDirectly(
 
             // Send a message to chat
             await ChatMessage.create({
-                content: `${targetActor.name} erleidet ${woundsToAdd} Einschränkung${
+                content: `${damageRollDetail}${targetActor.name} erleidet ${woundsToAdd} Einschränkung${
                     woundsToAdd > 1 ? 'en' : ''
                 }! (${damageTypeLabel} Schaden: ${damage})`,
                 speaker: speaker,
@@ -693,7 +713,7 @@ export async function _applyDamageDirectly(
         } else {
             // Send a message when damage wasn't high enough
             await ChatMessage.create({
-                content: `${targetActor.name} erleidet keine Einschränkungen - der Schaden (${damage}) war nicht hoch genug.`,
+                content: `${damageRollDetail}${targetActor.name} erleidet keine Einschränkungen - der Schaden (${damage}) war nicht hoch genug.`,
                 speaker: speaker,
                 ...sourceFlavor,
                 style: CONST.CHAT_MESSAGE_STYLES.OTHER,

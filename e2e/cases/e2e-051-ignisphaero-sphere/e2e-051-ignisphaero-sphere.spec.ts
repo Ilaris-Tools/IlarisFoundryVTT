@@ -576,6 +576,27 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
             const match = message?.match(/(?:Schaden: |Schaden \()(\d+)/)
             return match ? Number(match[1]) : 0
         }
+        const detailFor = (name: string) =>
+            outcome.messages.find((text: string) =>
+                text.includes(`E2E Ignisphaero ${name} erleidet`),
+            )
+        expect(detailFor('Mitte'), JSON.stringify(outcome)).toMatch(
+            new RegExp(`Ignisphaero · 4 von 4W6 · ${damageFor('Mitte')} TP`),
+        )
+        expect(detailFor('Rand'), JSON.stringify(outcome)).toMatch(
+            new RegExp(`Ignisphaero · 1 von 4W6 · ${damageFor('Rand')} TP`),
+        )
+        await openChatSidebar(gm)
+        await gm
+            .locator('.chat-message')
+            .filter({
+                hasText: /Ignisphaero · 1 von 4W6/,
+            })
+            .filter({
+                hasText: 'E2E Ignisphaero Rand',
+            })
+            .last()
+            .screenshot({ path: 'test-results/e2e-051-ignisphaero-chat.png' })
         expect(damageFor('Mitte'), JSON.stringify(outcome)).toBeGreaterThan(damageFor('Rand'))
         expect(damageFor('Rand'), JSON.stringify(outcome)).toBeGreaterThan(0)
         expect(damageFor('Außen')).toBe(0)
@@ -842,6 +863,9 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
             Number(concentrationDamage?.[1]),
             JSON.stringify(concentrationOutcome),
         ).toBeGreaterThan(0)
+        expect(concentrationOutcome.sentinelDamageMessages[0]).toMatch(
+            /Ignisphaero · \d+ von \d+W6 · \d+ TP/,
+        )
         expect(concentrationOutcome.sentinelWounds).toBeGreaterThan(
             secondSphere.sentinelWoundsBefore,
         )
@@ -1378,7 +1402,9 @@ test('Ignisphaero detonates by owner action, concentration loss, and duration ex
             damageMessages('Ablauf Mitte'),
             JSON.stringify({ preExpiryEvidence, timedOutcome }),
         ).toHaveLength(1)
+        expect(damageMessages('Ablauf Mitte')[0]).toMatch(/Ignisphaero · \d+ von \d+W6 · \d+ TP/)
         expect(damageMessages('Ablauf Rand'), JSON.stringify(timedOutcome)).toHaveLength(1)
+        expect(damageMessages('Ablauf Rand')[0]).toMatch(/Ignisphaero · \d+ von \d+W6 · \d+ TP/)
         expect(damageMessages('Ablauf Außen'), JSON.stringify(timedOutcome)).toHaveLength(0)
         expect(damage('Ablauf Mitte')).toBeGreaterThan(damage('Ablauf Rand'))
         expect(damage('Ablauf Rand')).toBeGreaterThan(0)

@@ -18,6 +18,7 @@ import {
     openPreEffectsTab,
     openChatSidebar,
     openSpellDialog,
+    openRangedAttackDialogForWeapon,
     restoreActorFromDefaultSnapshot,
     restoreDiceRandomUniform,
     restoreFoundrySetting,
@@ -123,6 +124,32 @@ async function createTarget(page: import('@playwright/test').Page, select = true
     return { targetTokenId }
 }
 
+async function createSpellFixture(
+    page: import('@playwright/test').Page,
+    sourceName: string,
+    name: string,
+    target: string,
+    preEffects?: unknown[],
+) {
+    return page.evaluate(
+        async ({ casterName, packId, sourceName, name, target, preEffects }) => {
+            const caster = game.actors.getName(casterName) as any
+            const pack = game.packs.get(packId) as any
+            const source = (await pack.getDocuments()).find((item: any) => item.name === sourceName)
+            if (!caster || !source) throw new Error(`Zauber fehlt: ${sourceName}`)
+            const data = source.toObject()
+            delete data._id
+            data.name = name
+            data.system.ziel = target
+            data.system.ballistic = { enabled: false }
+            if (preEffects) data.system.preEffects = foundry.utils.deepClone(preEffects)
+            const [spell] = await caster.createEmbeddedDocuments('Item', [data])
+            return { id: spell.id, uuid: spell.uuid }
+        },
+        { casterName: CASTER_NAME, packId: SPELL_PACK, sourceName, name, target, preEffects },
+    )
+}
+
 test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
     let casterSnapshot: ActorDefaultSnapshot | undefined
     let targetSelectionSetting: Awaited<ReturnType<typeof enableTargetSelectionForTest>> | undefined
@@ -131,6 +158,7 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
     let session: Awaited<ReturnType<typeof createE2ESession>> | undefined
     let defenderContext: import('@playwright/test').BrowserContext | undefined
     let defenderPage: import('@playwright/test').Page | undefined
+    let fixtureSpellUuid: string | undefined
 
     test.beforeAll(async ({ browser }) => {
         session = await createE2ESession(browser)
@@ -143,9 +171,13 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
     test.beforeEach(async ({ browser }, testInfo) => {
         await assertE2EBaseline(session!.page)
         const page = session!.page
+        fixtureSpellUuid = undefined
         defenderContext = undefined
         defenderPage = undefined
-        if (testInfo.title.startsWith('Aeolitus ')) {
+        if (
+            testInfo.title.startsWith('Aeolitus ') ||
+            testInfo.title.startsWith('Ignifaxius offers a manual dodge PW')
+        ) {
             defenderContext = await browser.newContext()
             defenderPage = await defenderContext.newPage()
             await loginAndJoinWorld(defenderPage, {
@@ -199,6 +231,29 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
         const page = session!.page
         await runE2ECleanups([
             { name: 'remove ballistic fixtures', run: () => removeBallisticFixtures(page) },
+            {
+                name: 'remove effects from temporary spell',
+                run: () =>
+                    fixtureSpellUuid
+                        ? page.evaluate(
+                              async ({ casterName, spellUuid }) => {
+                                  const caster = game.actors.getName(casterName) as any
+                                  const ownedEffects = Array.from(caster.effects)
+                                      .filter(
+                                          (effect: any) =>
+                                              effect.flags?.ilaris?.spellUuid === spellUuid,
+                                      )
+                                      .map((effect: any) => effect.id)
+                                  if (ownedEffects.length)
+                                      await caster.deleteEmbeddedDocuments(
+                                          'ActiveEffect',
+                                          ownedEffects,
+                                      )
+                              },
+                              { casterName: CASTER_NAME, spellUuid: fixtureSpellUuid },
+                          )
+                        : Promise.resolve(),
+            },
             { name: 'restore dice source', run: () => restoreDiceRandomUniform(page) },
             {
                 name: 'restore caster',
@@ -377,6 +432,132 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
             )
             .toBe(woundBefore)
     })
+
+    for (const attack of ['Ignifaxius', 'Fernkampf'] as const) {
+        test(`${attack} offers a manual dodge PW when the creature has no rating`, async ({}, testInfo) => {
+            const page = session!.page
+            const ballistic = attack === 'Ignifaxius'
+            const setting = await setFoundrySettingForTest(
+                page,
+                'Ilaris',
+                'defaultRangedDodgeTalent',
+                '',
+            )
+            let defenderId: string | undefined
+            try {
+                const fixture = await page.evaluate(
+                    async ({ name, playerName, ballistic }) => {
+                        const target = game.actors.getName(name) as any
+                        if (
+                            target?.type !== 'kreatur' ||
+                            target.freietalente?.some((talent: any) =>
+                                ['Akrobatik', 'Athletik'].includes(talent.name),
+                            )
+                        )
+                            throw new Error(
+                                'Expected the published creature without a dodge rating',
+                            )
+                        const casterToken = canvas.tokens.placeables.find(
+                            (token: any) => token.actor?.name === 'HatAlles',
+                        )
+                        const owner = ballistic ? game.users.getName(playerName) : game.user
+                        const defender = await target.clone(
+                            {
+                                name: 'E2E Ballistik ohne Akrobatik',
+                                ownership: {
+                                    default: 0,
+                                    [owner.id]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER,
+                                },
+                            },
+                            { save: true },
+                        )
+                        const [token] = await canvas.scene.createEmbeddedDocuments('Token', [
+                            {
+                                name: 'E2E Ballistik ohne Akrobatik',
+                                actorId: defender.id,
+                                actorLink: true,
+                                x: casterToken.document.x + 2 * canvas.grid.size,
+                                y: casterToken.document.y,
+                                flags: { Ilaris: { e2eBallistic: true } },
+                            },
+                        ])
+                        return { targetId: token.id, defenderId: defender.id }
+                    },
+                    {
+                        name: E2E_BASELINE.actors.npc,
+                        playerName: E2E_BASELINE.users.player,
+                        ballistic,
+                    },
+                )
+                const { targetId } = fixture
+                defenderId = fixture.defenderId
+                const defensePage = ballistic ? defenderPage! : page
+                if (ballistic) await openChatSidebar(defensePage)
+                await page.waitForFunction((id) => Boolean(canvas.tokens.get(id)), targetId)
+                await page.evaluate((id) => {
+                    canvas.tokens.get(id).setTarget(true, { releaseOthers: true })
+                    ;(CONFIG.Dice as any).randomUniform = () => 0.5
+                }, targetId)
+                const sheet = await openActorSheet(page, CASTER_NAME)
+                if (ballistic) await openSpellDialog(sheet, SPELL_NAME)
+                else await openRangedAttackDialogForWeapon(sheet)
+                const dialog = page
+                    .locator(
+                        ballistic
+                            ? '.application.uebernatuerlich-dialog'
+                            : '.application.fernkampf-dialog',
+                    )
+                    .last()
+                await expect(dialog).toBeVisible()
+                await sheet.getByRole('button', { name: 'Close Window' }).click()
+                const modifier = dialog.locator('input[id^="modifikator-"]')
+                await modifier.fill('20')
+                await modifier.dispatchEvent('change')
+                await dialog.locator('[data-action="angreifen"]').click()
+                await openChatSidebar(page)
+                const dodge = defensePage.locator('.defend-button.defend-akrobatik').last()
+                const decline = defensePage
+                    .locator('.defend-button[data-weapon-id="no-defense"]')
+                    .last()
+                await expect(dodge).toBeVisible()
+                await dodge.click()
+                const defenseDialog = defensePage.locator('.application').filter({
+                    has: defensePage.getByRole('heading', { name: 'Ausweichen mit Akrobatik' }),
+                })
+                const pw = defenseDialog.getByLabel('Unmodifizierter Probenwert')
+                await expect(pw).toBeVisible()
+                await defenseDialog.getByRole('button', { name: 'Abbrechen' }).click()
+                await expect(defenseDialog).toHaveCount(0)
+                await expect(dodge).toBeEnabled()
+                await expect(decline).toBeEnabled()
+                await dodge.click()
+                await expect(pw).toBeVisible()
+                await defenseDialog.getByRole('button', { name: 'Close Window' }).click()
+                await expect(defenseDialog).toHaveCount(0)
+                await expect(dodge).toBeEnabled()
+                await expect(decline).toBeEnabled()
+                await dodge.click()
+                await pw.fill('99')
+                await defenseDialog.screenshot({ path: testInfo.outputPath('manual-dodge.png') })
+                await defenseDialog.getByRole('button', { name: 'OK' }).click()
+                const result = defensePage
+                    .locator('.ilaris-defense-roll')
+                    .filter({ hasText: 'manueller PW 99' })
+                await expect(result).toHaveCount(1)
+                await expect(result).toContainText('Erfolgreich ausgewichen')
+                if (ballistic) {
+                    await expect(
+                        page.getByText('Ignifaxius Flammenstrahl wird erfolgreich abgewehrt'),
+                    ).toBeVisible()
+                }
+            } finally {
+                await removeBallisticFixtures(page)
+                if (defenderId)
+                    await page.evaluate((id) => game.actors.get(id)?.delete(), defenderId)
+                await restoreFoundrySetting(page, setting)
+            }
+        })
+    }
 
     for (const form of ['Basis', 'Langer Atem']) {
         test(`Aeolitus ${form} resolves geometric occupants' defenses before their KK checks`, async () => {
@@ -617,5 +798,244 @@ test.describe('E2E-042 · Ballistische Zauberauflösung', () => {
                 ),
             )
             .toBe(true)
+    })
+
+    test('an automated ballistic cast with no target commits no roll or cost', async ({}, testInfo) => {
+        const page = session!.page
+        const casterBefore = await page.evaluate((name) => {
+            const caster = game.actors.getName(name) as any
+            return {
+                wounds: caster.system.gesundheit.wunden,
+                energy: caster.system.abgeleitete.asp_stern,
+            }
+        }, CASTER_NAME)
+        const actorSheet = await openActorSheet(page, CASTER_NAME)
+        await openSpellDialog(actorSheet, SPELL_NAME)
+        const dialog = page.locator('.application.uebernatuerlich-dialog').last()
+        await expect(dialog.locator('.target-selection-warning')).toContainText(
+            'Wähle genau ein gültiges Ziel aus.',
+        )
+        await dialog.screenshot({ path: testInfo.outputPath('missing-target.png') })
+        await actorSheet.getByRole('button', { name: 'Close Window' }).click()
+        await dialog.locator('[data-action="angreifen"]').click()
+
+        await expect(dialog).toBeVisible()
+        await expect(page.locator('.chat-message')).toHaveCount(0)
+        await expect
+            .poll(() =>
+                page.evaluate((name) => {
+                    const caster = game.actors.getName(name) as any
+                    return {
+                        wounds: caster.system.gesundheit.wunden,
+                        energy: caster.system.abgeleitete.asp_stern,
+                    }
+                }, CASTER_NAME),
+            )
+            .toEqual(casterBefore)
+    })
+
+    test('manual resolution with no selected token never applies the ballistic effect to the caster', async () => {
+        const page = session!.page
+        const setting = await setFoundrySettingForTest(page, 'Ilaris', 'useTargetSelection', false)
+        try {
+            const casterBefore = await page.evaluate(async (name) => {
+                const caster = game.actors.getName(name) as any
+                await caster.update({ 'system.abgeleitete.asp_stern': 32 })
+                return {
+                    wounds: caster.system.gesundheit.wunden,
+                    energy: caster.system.abgeleitete.asp_stern,
+                }
+            }, CASTER_NAME)
+            const actorSheet = await openActorSheet(page, CASTER_NAME)
+            await openSpellDialog(actorSheet, SPELL_NAME)
+            const dialog = page.locator('.application.uebernatuerlich-dialog').last()
+            await actorSheet.getByRole('button', { name: 'Close Window' }).click()
+            await page.evaluate(() => {
+                ;(CONFIG.Dice as any).randomUniform = () => 0.01
+            })
+            await dialog.locator('[data-action="angreifen"]').click()
+            await openChatSidebar(page)
+            await expect(
+                page.locator('.chat-message').filter({ hasText: SPELL_NAME }).last(),
+            ).toBeVisible()
+            await expect
+                .poll(() =>
+                    page.evaluate((name) => {
+                        const caster = game.actors.getName(name) as any
+                        return caster.system.abgeleitete.asp_stern
+                    }, CASTER_NAME),
+                )
+                .toBeLessThan(casterBefore.energy)
+            const casterAfter = await page.evaluate((name) => {
+                const caster = game.actors.getName(name) as any
+                return {
+                    wounds: caster.system.gesundheit.wunden,
+                    energy: caster.system.abgeleitete.asp_stern,
+                }
+            }, CASTER_NAME)
+            expect(casterAfter.wounds).toBe(casterBefore.wounds)
+            expect(casterAfter.energy).toBeLessThan(casterBefore.energy)
+        } finally {
+            await restoreFoundrySetting(page, setting)
+        }
+    })
+
+    test('a non-ballistic single-target cast blocks without a recipient and accepts the visible Selbst selection', async () => {
+        const page = session!.page
+        const fixture = await createSpellFixture(
+            page,
+            'Adlerauge Luchsenohr',
+            'E2E Einzelziel ohne Ballistik',
+            'Einzelperson',
+            [
+                {
+                    baseDuration: 1,
+                    instant: false,
+                    changes: [{ key: 'system.abgeleitete.globalermod', value: '1', type: 'add' }],
+                    avoidTest: { enabled: false },
+                },
+            ],
+        )
+        fixtureSpellUuid = fixture.uuid
+        const before = await page.evaluate((name) => {
+            const caster = game.actors.getName(name) as any
+            return {
+                energy: caster.system.abgeleitete.asp_stern,
+                effects: caster.effects.size ?? caster.effects.length,
+            }
+        }, CASTER_NAME)
+        const actorSheet = await openActorSheet(page, CASTER_NAME)
+        await openSpellDialog(actorSheet, 'E2E Einzelziel ohne Ballistik')
+        const dialog = page.locator('.application.uebernatuerlich-dialog').last()
+        await expect(dialog.locator('.target-selection-warning')).toContainText(
+            'Wähle genau ein gültiges Ziel aus.',
+        )
+        await actorSheet.getByRole('button', { name: 'Close Window' }).click()
+        await dialog.locator('[data-action="angreifen"]').click()
+        await expect(page.locator('.chat-message')).toHaveCount(0)
+        await expect
+            .poll(() =>
+                page.evaluate((name) => {
+                    const caster = game.actors.getName(name) as any
+                    return {
+                        energy: caster.system.abgeleitete.asp_stern,
+                        effects: caster.effects.size ?? caster.effects.length,
+                    }
+                }, CASTER_NAME),
+            )
+            .toEqual(before)
+
+        await dialog.locator('[data-action="showNearby"]').click()
+        const targets = page.locator('.application.target-selection-dialog').last()
+        await expect(targets.locator('.target-sel-current')).toBeVisible()
+        await targets.locator('.target-sel-current').click()
+        await targets.getByRole('button', { name: 'Auswählen' }).click()
+        await expect(dialog.locator('.target-selection-warning')).toBeHidden()
+        await page.evaluate(() => {
+            ;(CONFIG.Dice as any).randomUniform = () => 0.01
+        })
+        await dialog.locator('[data-action="angreifen"]').click()
+        await openChatSidebar(page)
+        await expect(
+            page
+                .locator('.chat-message')
+                .filter({ hasText: 'E2E Einzelziel ohne Ballistik' })
+                .last(),
+        ).toBeVisible()
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    ({ casterName, spellUuid }) => {
+                        const caster = game.actors.getName(casterName) as any
+                        return Array.from(caster.effects).some(
+                            (effect: any) => effect.flags?.ilaris?.spellUuid === spellUuid,
+                        )
+                    },
+                    { casterName: CASTER_NAME, spellUuid: fixture.uuid },
+                ),
+            )
+            .toBe(true)
+
+        await closeOpenApplications(page)
+        const { targetTokenId } = await createTarget(page)
+        await page.evaluate(
+            async ({ casterName, spellId }) => {
+                const spell = game.actors.getName(casterName).items.get(spellId) as any
+                const preEffects = spell.toObject().system.preEffects
+                preEffects[0].avoidTest = { enabled: true, attribut: 'MU', resistDifficulty: 16 }
+                await spell.update({ 'system.preEffects': preEffects })
+            },
+            { casterName: CASTER_NAME, spellId: fixture.id },
+        )
+        const sheet = await openActorSheet(page, CASTER_NAME)
+        await openSpellDialog(sheet, 'E2E Einzelziel ohne Ballistik')
+        await sheet.getByRole('button', { name: 'Close Window' }).click()
+        await dialog.locator('[data-action="angreifen"]').click()
+        await openChatSidebar(page)
+        await expect(page.getByRole('button', { name: 'Widerstand leisten (MU)' })).toBeVisible()
+        expect(
+            await page.evaluate(
+                ({ id, uuid }) =>
+                    Array.from(canvas.tokens.get(id).actor.effects).some(
+                        (effect: any) => effect.flags?.ilaris?.spellUuid === uuid,
+                    ),
+                { id: targetTokenId, uuid: fixture.uuid },
+            ),
+        ).toBe(false)
+    })
+
+    test('a genuine Selbst spell applies to its caster with empty and unrelated scene selections', async () => {
+        const page = session!.page
+        const fixture = await createSpellFixture(
+            page,
+            'Adlerauge Luchsenohr',
+            'E2E Selbstzauber',
+            'selbst',
+        )
+        fixtureSpellUuid = fixture.uuid
+        const casterEffectCount = () =>
+            page.evaluate(
+                ({ casterName, spellUuid }) =>
+                    Array.from((game.actors.getName(casterName) as any).effects).filter(
+                        (effect: any) => effect.flags?.ilaris?.spellUuid === spellUuid,
+                    ).length,
+                { casterName: CASTER_NAME, spellUuid: fixture.uuid },
+            )
+        const cast = async () => {
+            const previousCount = await casterEffectCount()
+            const sheet = await openActorSheet(page, CASTER_NAME)
+            await openSpellDialog(sheet, 'E2E Selbstzauber')
+            const dialog = page.locator('.application.uebernatuerlich-dialog').last()
+            await sheet.getByRole('button', { name: 'Close Window' }).click()
+            await page.evaluate(() => {
+                ;(CONFIG.Dice as any).randomUniform = () => 0.01
+            })
+            await dialog.locator('[data-action="angreifen"]').click()
+            await openChatSidebar(page)
+            await expect(
+                page.locator('.chat-message').filter({ hasText: 'E2E Selbstzauber' }).last(),
+            ).toBeVisible()
+            await expect.poll(casterEffectCount).toBe(previousCount + 1)
+            await closeOpenApplications(page)
+        }
+
+        await cast()
+        const { targetTokenId } = await createTarget(page)
+        const targetEffectsBefore = await page.evaluate((tokenId) => {
+            const effects = (canvas.tokens.get(tokenId)?.actor as any)?.effects
+            return effects?.size ?? effects?.length ?? 0
+        }, targetTokenId)
+        await cast()
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    ({ tokenId, baseline }) => {
+                        const effects = (canvas.tokens.get(tokenId)?.actor as any)?.effects
+                        return effects?.size ?? effects?.length ?? 0
+                    },
+                    { tokenId: targetTokenId, baseline: targetEffectsBefore },
+                ),
+            )
+            .toBe(targetEffectsBefore)
     })
 })

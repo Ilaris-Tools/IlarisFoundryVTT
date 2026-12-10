@@ -526,6 +526,7 @@ describe('pre-effect processor', () => {
 
     it('dispatches a successful summonCreature pre-effect without changing summonItem handling', async () => {
         const caster = createTargetActor({ id: 'caster-id', uuid: 'Actor.caster' })
+        const applyDamage = jest.spyOn(damageHelpers, '_applyDamageDirectly')
         const created = { actor: { sheet: { render: jest.fn() } } }
         global.game.settings.get = jest.fn((_namespace, key) =>
             key === 'kreaturenPacks' ? '["Ilaris.kreaturen"]' : undefined,
@@ -578,12 +579,20 @@ describe('pre-effect processor', () => {
             {
                 item: { name: 'Beschwörung', system: {} },
                 actor: caster,
-                selectedActors: [{ actorId: caster.id }, { actorId: caster.id }],
+                selectedActors: [{ actorId: 'unrelated-target' }],
                 speaker: {},
             },
             {},
             {
+                targetingMode: 'manual',
+                targets: [{ actorId: caster.id, isCasterTarget: true }],
                 preEffects: [
+                    {
+                        instant: true,
+                        changes: [
+                            { key: 'system.gesundheit.wunden', value: '3', damageType: 'PROFAN' },
+                        ],
+                    },
                     {
                         summonCreature: {
                             enabled: true,
@@ -600,6 +609,8 @@ describe('pre-effect processor', () => {
         ])
         expect(canvas.scene.createEmbeddedDocuments).toHaveBeenCalledTimes(1)
         expect(created.actor.sheet.render).toHaveBeenCalledWith(true)
+        expect(applyDamage).not.toHaveBeenCalled()
+        applyDamage.mockRestore()
     })
 
     it('uses an explicit form list instead of source pre-effects and records form provenance', async () => {

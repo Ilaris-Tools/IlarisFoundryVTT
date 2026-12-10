@@ -2,6 +2,15 @@
 
 ## v14
 
+### v14.2.1
+
+#### Fehlerbehebungen
+
+- **Leere Kompendien nach der Installation.** Foundry lädt wieder das Installationspaket mit den gebauten Kompendien. Ein Systemupdate auf 14.2.1 stellt die mitgelieferten Inhalte bereit.
+- **Zielwahl für Zauber.** Ballistische und andere Einzelzielzauber benötigen bei aktiver Zielautomatik vor dem Wirken genau ein gültiges Ziel. Damit trifft etwa **Ignifaxius** bei fehlender Zielauswahl nicht versehentlich den Zaubernden. Selbstzauber benötigen keine Zielauswahl. Bei ausgeschalteter Zielautomatik wird die Wirkung auf gewählte Ziele von der Spielrunde abgewickelt.
+- **Ausweichen ohne hinterlegten Probenwert.** Fehlt etwa einer Kreatur Akrobatik oder der konfigurierte alternative Ausweichwert, kann die verteidigende Person den unmodifizierten Probenwert eingeben. Das funktioniert gegen Fernkampfangriffe und ballistische Zauber.
+- **Schadenswürfel von Ignisphaero.** Die Schadensmeldung nennt den Zauber und gibt pro betroffenem Ziel an, wie viele der geworfenen Schadenswürfel nach dem Entfernungsabzug zählen, etwa **2 von 4W6**. Die Angabe erscheint auch, wenn der Schaden für keine Wunde reicht.
+
 ### v14.2
 
 #### Breaking Change

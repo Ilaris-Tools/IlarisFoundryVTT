@@ -1,4 +1,10 @@
 <div>
+    {{#if manualValue}}
+    <div class="flexrow">
+        <label for="manual-defense-{{dialogId}}">Unmodifizierter Probenwert:</label>
+        <input id="manual-defense-{{dialogId}}" type="number" step="1" required autofocus />
+    </div>
+    {{/if}}
     <label>Anzahl W20:</label>
     <label>
         <input type="radio" name="xd20-{{dialogId}}" value="0" {{#if (ifEq checked_xd20

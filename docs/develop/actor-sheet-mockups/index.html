@@ -1,0 +1,1135 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Ilaris · Heldenbogen-Entwurf</title>
+        <link rel="stylesheet" href="preview.css" />
+        <link rel="stylesheet" href="actor-sheet.css" />
+        <script src="preview.js" defer></script>
+    </head>
+    <body>
+        <main class="ilaris-preview">
+            <header class="ilaris-preview__intro">
+                <h1>Heldenbogen-Entwurf</h1>
+                <p class="ilaris-preview__description">Interaktive Vorschau mit Beispieldaten.</p>
+            </header>
+            <div class="ilaris-preview__controls">
+                <fieldset class="ilaris-preview__group">
+                    <legend>Beispielheld</legend>
+                    <select id="preview-fixture" aria-label="Beispielheld">
+                        <option value="magic">Mira Dornhain</option>
+                        <option value="mundane">Leomar Fels</option>
+                    </select>
+                </fieldset>
+                <fieldset class="ilaris-preview__group">
+                    <legend>Farbschema</legend>
+                    <select id="preview-theme" aria-label="Farbschema">
+                        <option value="light">Hell</option>
+                        <option value="dark">Dunkel</option>
+                    </select>
+                </fieldset>
+                <fieldset class="ilaris-preview__group">
+                    <legend>Bogenbreite</legend>
+                    <select id="preview-width" aria-label="Bogenbreite">
+                        <option value="standard">Normal · 950 px</option>
+                        <option value="compact">Kompakt · 600 px</option>
+                    </select>
+                </fieldset>
+                <fieldset class="ilaris-preview__group">
+                    <legend>Porträt</legend>
+                    <label class="ilaris-preview__checkbox">
+                        <input id="preview-portrait-health" type="checkbox" checked />
+                        Gesundheitsrahmen anzeigen
+                    </label>
+                </fieldset>
+            </div>
+
+            <div class="ilaris-preview__stage">
+                <article
+                    class="ilaris-actor-sheet"
+                    aria-label="Heldenbogen"
+                    data-ilaris-portrait-health
+                    data-health-severity="wounded"
+                >
+                    <header class="ilaris-actor-sheet__header">
+                        <div class="ilaris-actor-sheet__identity">
+                            <img
+                                class="ilaris-actor-sheet__portrait"
+                                data-preview-magic
+                                src="../../../showcase/pre-effect-beta-story/assets/caster.png"
+                                alt=""
+                            />
+                            <img
+                                class="ilaris-actor-sheet__portrait"
+                                data-preview-mundane
+                                hidden
+                                src="../../../showcase/pre-effect-beta-story/assets/target.png"
+                                alt=""
+                            />
+                            <div data-preview-magic>
+                                <h2 class="ilaris-actor-sheet__name">Mira Dornhain</h2>
+                                <p class="ilaris-actor-sheet__meta">
+                                    Hexe und Perainegeweihte · Weiden
+                                </p>
+                            </div>
+                            <div data-preview-mundane hidden>
+                                <h2 class="ilaris-actor-sheet__name">Leomar Fels</h2>
+                                <p class="ilaris-actor-sheet__meta">Kundschafter · Weiden</p>
+                            </div>
+                        </div>
+                        <div class="ilaris-actor-sheet__header-status">
+                            <section class="ilaris-actor-sheet__health" aria-label="Gesundheit">
+                                <div class="ilaris-actor-sheet__health-summary" role="status">
+                                    <strong data-preview-health-total>3 Einschränkungen</strong>
+                                    <span
+                                        class="ilaris-actor-sheet__meta"
+                                        data-preview-health-condition
+                                        >Verwundet</span
+                                    >
+                                    <span
+                                        class="ilaris-actor-sheet__health-penalty"
+                                        data-preview-health-penalty
+                                        >−2 auf Proben</span
+                                    >
+                                </div>
+                                <div class="ilaris-actor-sheet__health-track" aria-hidden="true">
+                                    <span data-health-segment="wounds"></span>
+                                    <span data-health-segment="wounds"></span>
+                                    <span data-health-segment="exhaustion"></span>
+                                    <span data-health-segment></span>
+                                    <span data-health-segment></span>
+                                    <span data-health-segment></span>
+                                    <span data-health-segment></span>
+                                    <span data-health-segment></span>
+                                    <span data-health-segment></span>
+                                </div>
+                                <div class="ilaris-actor-sheet__health-controls">
+                                    <div
+                                        class="ilaris-actor-sheet__health-control"
+                                        role="group"
+                                        aria-label="Wunden"
+                                    >
+                                        <span
+                                            class="ilaris-actor-sheet__health-key"
+                                            data-health-segment="wounds"
+                                            aria-hidden="true"
+                                        ></span>
+                                        <span>Wunden</span>
+                                        <button
+                                            class="ilaris-actor-sheet__button ilaris-actor-sheet__step"
+                                            type="button"
+                                            aria-label="Wunde entfernen"
+                                            data-preview-health="wounds"
+                                            data-delta="-1"
+                                        >
+                                            −
+                                        </button>
+                                        <strong
+                                            class="ilaris-actor-sheet__health-count"
+                                            data-preview-health-count="wounds"
+                                            >2</strong
+                                        >
+                                        <button
+                                            class="ilaris-actor-sheet__button ilaris-actor-sheet__step"
+                                            type="button"
+                                            aria-label="Wunde hinzufügen"
+                                            data-preview-health="wounds"
+                                            data-delta="1"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                    <div
+                                        class="ilaris-actor-sheet__health-control"
+                                        role="group"
+                                        aria-label="Erschöpfung"
+                                    >
+                                        <span
+                                            class="ilaris-actor-sheet__health-key"
+                                            data-health-segment="exhaustion"
+                                            aria-hidden="true"
+                                        ></span>
+                                        <span>Erschöpfung</span>
+                                        <button
+                                            class="ilaris-actor-sheet__button ilaris-actor-sheet__step"
+                                            type="button"
+                                            aria-label="Erschöpfung entfernen"
+                                            data-preview-health="exhaustion"
+                                            data-delta="-1"
+                                        >
+                                            −
+                                        </button>
+                                        <strong
+                                            class="ilaris-actor-sheet__health-count"
+                                            data-preview-health-count="exhaustion"
+                                            >1</strong
+                                        >
+                                        <button
+                                            class="ilaris-actor-sheet__button ilaris-actor-sheet__step"
+                                            type="button"
+                                            aria-label="Erschöpfung hinzufügen"
+                                            data-preview-health="exhaustion"
+                                            data-delta="1"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+                            </section>
+                            <section class="ilaris-actor-sheet__resources" aria-label="Ressourcen">
+                                <p class="ilaris-actor-sheet__resource-legend" data-preview-magic>
+                                    Aktuell / Maximum / Gebunden
+                                </p>
+                                <div
+                                    class="ilaris-actor-sheet__energy-pools"
+                                    data-preview-energy-pools
+                                    data-preview-magic
+                                ></div>
+                                <dl class="ilaris-actor-sheet__resource-simple">
+                                    <dt>Schips</dt>
+                                    <dd>2 / 4</dd>
+                                </dl>
+                            </section>
+                        </div>
+                    </header>
+
+                    <nav class="ilaris-actor-sheet__nav" aria-label="Bereiche des Heldenbogens">
+                        <a
+                            class="ilaris-actor-sheet__tab"
+                            data-preview-tab
+                            href="#overview"
+                            aria-current="page"
+                            >Übersicht</a
+                        >
+                        <a class="ilaris-actor-sheet__tab" data-preview-tab href="#combat">Kampf</a>
+                        <a class="ilaris-actor-sheet__tab" data-preview-tab href="#skills"
+                            >Fertigkeiten</a
+                        >
+                        <a class="ilaris-actor-sheet__tab" data-preview-tab href="#spells"
+                            >Zauber &amp; Liturgien</a
+                        >
+                        <a class="ilaris-actor-sheet__tab" data-preview-tab href="#inventory"
+                            >Inventar</a
+                        >
+                        <a class="ilaris-actor-sheet__tab" data-preview-tab href="#effects"
+                            >Effekte</a
+                        >
+                        <a class="ilaris-actor-sheet__tab" data-preview-tab href="#character"
+                            >Charakter</a
+                        >
+                    </nav>
+
+                    <p class="ilaris-preview__feedback" role="status" data-preview-feedback></p>
+
+                    <section
+                        class="ilaris-actor-sheet__view"
+                        id="overview"
+                        data-preview-panel
+                        aria-label="Übersicht"
+                    >
+                        <div class="ilaris-actor-sheet__split">
+                            <section class="ilaris-actor-sheet__section">
+                                <header class="ilaris-actor-sheet__section-header">
+                                    <h3 class="ilaris-actor-sheet__title">Im Einsatz</h3>
+                                    <a href="#combat">Zum Kampf</a>
+                                </header>
+                                <ul
+                                    class="ilaris-actor-sheet__list"
+                                    data-preview-equipped-weapons
+                                ></ul>
+                                <p
+                                    class="ilaris-actor-sheet__empty"
+                                    data-preview-empty-hands
+                                    hidden
+                                >
+                                    Beide Hände sind frei.
+                                </p>
+                            </section>
+
+                            <section class="ilaris-actor-sheet__section">
+                                <header class="ilaris-actor-sheet__section-header">
+                                    <h3 class="ilaris-actor-sheet__title">Aktive Effekte</h3>
+                                    <a href="#effects">Alle Effekte</a>
+                                </header>
+                                <ul class="ilaris-actor-sheet__list">
+                                    <li class="ilaris-actor-sheet__action-row" data-preview-magic>
+                                        <span class="ilaris-actor-sheet__entry"
+                                            ><strong class="ilaris-actor-sheet__entry-name"
+                                                >Falkenauge Meisterschuss (Tiergeist)</strong
+                                            ><span class="ilaris-actor-sheet__meta"
+                                                >Zauber · nächster Fernkampfangriff</span
+                                            ></span
+                                        >
+                                        <span class="ilaris-actor-sheet__badge">1 Ladung</span>
+                                    </li>
+                                    <li class="ilaris-actor-sheet__action-row">
+                                        <span class="ilaris-actor-sheet__entry"
+                                            ><strong class="ilaris-actor-sheet__entry-name"
+                                                >Nachbrennen</strong
+                                            ><span class="ilaris-actor-sheet__meta"
+                                                >Nebeneffekt · Feuer</span
+                                            ></span
+                                        >
+                                        <span
+                                            class="ilaris-actor-sheet__badge ilaris-actor-sheet__badge--warning"
+                                            >2 Ini-Phasen</span
+                                        >
+                                    </li>
+                                </ul>
+                            </section>
+                        </div>
+                        <section class="ilaris-actor-sheet__section">
+                            <header class="ilaris-actor-sheet__section-header">
+                                <h3 class="ilaris-actor-sheet__title">Kampfwerte</h3>
+                            </header>
+                            <dl class="ilaris-actor-sheet__facts">
+                                <div>
+                                    <dt>Initiative</dt>
+                                    <dd>11</dd>
+                                </div>
+                                <div>
+                                    <dt>Geschwindigkeit</dt>
+                                    <dd>8</dd>
+                                </div>
+                                <div>
+                                    <dt>Wundschwelle</dt>
+                                    <dd>6</dd>
+                                </div>
+                                <div>
+                                    <dt>WS* mit Rüstung</dt>
+                                    <dd>8</dd>
+                                </div>
+                                <div>
+                                    <dt>Magieresistenz</dt>
+                                    <dd>9</dd>
+                                </div>
+                            </dl>
+                        </section>
+                    </section>
+
+                    <section
+                        class="ilaris-actor-sheet__view"
+                        id="combat"
+                        data-preview-panel
+                        aria-label="Kampf"
+                    >
+                        <section class="ilaris-actor-sheet__section">
+                            <header class="ilaris-actor-sheet__section-header">
+                                <h3 class="ilaris-actor-sheet__title">In der Hand</h3>
+                            </header>
+                            <dl class="ilaris-actor-sheet__facts">
+                                <div>
+                                    <dt>Haupthand</dt>
+                                    <dd data-preview-hand-slot="main"></dd>
+                                </div>
+                                <div>
+                                    <dt>Nebenhand</dt>
+                                    <dd data-preview-hand-slot="off"></dd>
+                                </div>
+                            </dl>
+                        </section>
+                        <div class="ilaris-actor-sheet__split">
+                            <section class="ilaris-actor-sheet__section">
+                                <header class="ilaris-actor-sheet__section-header">
+                                    <h3 class="ilaris-actor-sheet__title">Nahkampfwaffen</h3>
+                                </header>
+                                <ul
+                                    class="ilaris-actor-sheet__list"
+                                    data-preview-weapons="melee"
+                                ></ul>
+                            </section>
+                            <section class="ilaris-actor-sheet__section">
+                                <header class="ilaris-actor-sheet__section-header">
+                                    <h3 class="ilaris-actor-sheet__title">Fernkampfwaffen</h3>
+                                </header>
+                                <ul
+                                    class="ilaris-actor-sheet__list"
+                                    data-preview-weapons="ranged"
+                                ></ul>
+                            </section>
+                        </div>
+                        <section class="ilaris-actor-sheet__section">
+                            <header class="ilaris-actor-sheet__section-header">
+                                <h3 class="ilaris-actor-sheet__title">Rüstung und Kampfstil</h3>
+                            </header>
+                            <ul class="ilaris-actor-sheet__list">
+                                <li class="ilaris-actor-sheet__action-row">
+                                    <strong class="ilaris-actor-sheet__entry">Lederrüstung</strong
+                                    ><span class="ilaris-actor-sheet__value">RS 2</span
+                                    ><button
+                                        class="ilaris-actor-sheet__button"
+                                        type="button"
+                                        data-preview-action="Rüstungsbogen"
+                                    >
+                                        Bearbeiten
+                                    </button>
+                                </li>
+                                <li class="ilaris-actor-sheet__action-row">
+                                    <strong class="ilaris-actor-sheet__entry"
+                                        >Berittener Kampf</strong
+                                    ><span class="ilaris-actor-sheet__meta">Zu Fuß</span
+                                    ><button
+                                        class="ilaris-actor-sheet__button"
+                                        type="button"
+                                        disabled
+                                    >
+                                        Aufsitzen
+                                    </button>
+                                </li>
+                            </ul>
+                        </section>
+                    </section>
+
+                    <section
+                        class="ilaris-actor-sheet__view"
+                        id="skills"
+                        data-preview-panel
+                        aria-label="Fertigkeiten"
+                    >
+                        <section class="ilaris-actor-sheet__section">
+                            <header class="ilaris-actor-sheet__section-header">
+                                <h3 class="ilaris-actor-sheet__title">Profane Fertigkeiten</h3>
+                            </header>
+                            <ul class="ilaris-actor-sheet__list">
+                                <li>
+                                    <div class="ilaris-actor-sheet__action-row">
+                                        <span
+                                            class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
+                                            ><img
+                                                class="ilaris-actor-sheet__item-icon"
+                                                src="../../../assets/images/skills/profan-skill.svg"
+                                                alt=""
+                                            /><strong>Wahrnehmung</strong
+                                            ><span class="ilaris-actor-sheet__meta"
+                                                >PW 12 · PW(T) 16</span
+                                            ></span
+                                        >
+                                        <button
+                                            class="ilaris-actor-sheet__button ilaris-actor-sheet__button--primary"
+                                            type="button"
+                                            aria-label="Wahrnehmung würfeln"
+                                            data-preview-action="Fertigkeitsprobe auf Wahrnehmung"
+                                        >
+                                            Würfeln
+                                        </button>
+                                    </div>
+                                    <dl
+                                        class="ilaris-actor-sheet__talent-groups"
+                                        aria-label="Talente zu Wahrnehmung"
+                                    >
+                                        <div>
+                                            <dt>Erworben · PW(T)</dt>
+                                            <dd>
+                                                <button
+                                                    class="ilaris-actor-sheet__button ilaris-actor-sheet__talent-roll"
+                                                    type="button"
+                                                    aria-label="Wachsamkeit würfeln"
+                                                    data-preview-action="Talentprobe auf Wachsamkeit · PW(T) 16"
+                                                >
+                                                    <img
+                                                        class="ilaris-actor-sheet__talent-icon"
+                                                        src="../../../assets/images/skills/profan-talent.svg"
+                                                        alt=""
+                                                    />
+                                                    Wachsamkeit
+                                                </button>
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt>Nicht erworben · PW</dt>
+                                            <dd>
+                                                <ul class="ilaris-actor-sheet__talent-list">
+                                                    <li>Hören</li>
+                                                    <li>Menschenkenntnis</li>
+                                                    <li>Riechen</li>
+                                                    <li>Schmecken</li>
+                                                    <li>Sehen</li>
+                                                    <li>Sinnenschärfe</li>
+                                                    <li>Tasten</li>
+                                                </ul>
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                    <details class="ilaris-actor-sheet__details">
+                                        <summary>Wahrnehmung · Details</summary>
+                                        <dl class="ilaris-actor-sheet__facts">
+                                            <div>
+                                                <dt>Attribute</dt>
+                                                <dd>IN / IN / KL</dd>
+                                            </div>
+                                        </dl>
+                                        <p>Feine Sinneseindrücke erkennen und richtig einordnen.</p>
+                                    </details>
+                                </li>
+                                <li>
+                                    <div class="ilaris-actor-sheet__action-row">
+                                        <span
+                                            class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
+                                        >
+                                            <img
+                                                class="ilaris-actor-sheet__item-icon"
+                                                src="../../../assets/images/skills/profan-skill.svg"
+                                                alt=""
+                                            />
+                                            <strong>Selbstbeherrschung</strong>
+                                            <span class="ilaris-actor-sheet__meta">PW 11</span>
+                                        </span>
+                                        <button
+                                            class="ilaris-actor-sheet__button"
+                                            type="button"
+                                            aria-label="Selbstbeherrschung würfeln"
+                                            data-preview-action="Fertigkeitsprobe auf Selbstbeherrschung"
+                                        >
+                                            Würfeln
+                                        </button>
+                                    </div>
+                                    <dl
+                                        class="ilaris-actor-sheet__talent-groups"
+                                        aria-label="Talente zu Selbstbeherrschung"
+                                    >
+                                        <div>
+                                            <dt>Erworben</dt>
+                                            <dd class="ilaris-actor-sheet__meta">Keine</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Nicht erworben · PW</dt>
+                                            <dd>
+                                                <ul class="ilaris-actor-sheet__talent-list">
+                                                    <li>Willenskraft</li>
+                                                    <li>Zähigkeit</li>
+                                                    <li>Zechen</li>
+                                                </ul>
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                    <details class="ilaris-actor-sheet__details">
+                                        <summary>Selbstbeherrschung · Details</summary>
+                                        <dl class="ilaris-actor-sheet__facts">
+                                            <div>
+                                                <dt>Attribute</dt>
+                                                <dd>MU / MU / KO</dd>
+                                            </div>
+                                        </dl>
+                                        <p>Schmerzen und andere Ablenkungen ausblenden.</p>
+                                    </details>
+                                </li>
+                            </ul>
+                        </section>
+                        <section class="ilaris-actor-sheet__section">
+                            <header class="ilaris-actor-sheet__section-header">
+                                <h3 class="ilaris-actor-sheet__title">Freie Fertigkeiten</h3>
+                            </header>
+                            <p class="ilaris-actor-sheet__description">
+                                Kräuterkunde (Weiden) · Stufe II
+                            </p>
+                        </section>
+                    </section>
+
+                    <section
+                        class="ilaris-actor-sheet__view"
+                        id="spells"
+                        data-preview-panel
+                        aria-label="Zauber und Liturgien"
+                    >
+                        <section
+                            class="ilaris-actor-sheet__section"
+                            data-preview-magic
+                            data-preview-filter
+                        >
+                            <header class="ilaris-actor-sheet__section-header">
+                                <h3 class="ilaris-actor-sheet__title">Zauber &amp; Liturgien</h3>
+                            </header>
+                            <div class="ilaris-actor-sheet__filters">
+                                <label class="ilaris-actor-sheet__field"
+                                    >Name suchen
+                                    <input
+                                        type="search"
+                                        data-preview-query
+                                        placeholder="z. B. Falkenauge"
+                                /></label>
+                                <div class="ilaris-actor-sheet__field">
+                                    <label for="spell-kind">Art</label>
+                                    <select id="spell-kind" data-preview-kind>
+                                        <option value="all">Alle</option>
+                                        <option value="spell">Zauber</option>
+                                        <option value="liturgy">Liturgien</option>
+                                        <option value="invocation">Anrufungen</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <p class="ilaris-actor-sheet__empty" data-preview-empty hidden>
+                                Keine passenden Einträge gefunden.
+                            </p>
+                            <ul class="ilaris-actor-sheet__list">
+                                <li
+                                    data-preview-result="spell"
+                                    data-preview-name="Falkenauge Meisterschuss (Tiergeist)"
+                                >
+                                    <div class="ilaris-actor-sheet__action-row">
+                                        <span
+                                            class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
+                                            ><img
+                                                class="ilaris-actor-sheet__item-icon"
+                                                src="../../../assets/images/skills/magic-talent.svg"
+                                                alt=""
+                                            /><strong class="ilaris-actor-sheet__entry-name"
+                                                >Falkenauge Meisterschuss (Tiergeist)</strong
+                                            ><span class="ilaris-actor-sheet__meta"
+                                                >Zauber · 4 AsP</span
+                                            ></span
+                                        >
+                                        <span class="ilaris-actor-sheet__value">PW 17</span>
+                                        <button
+                                            class="ilaris-actor-sheet__button ilaris-actor-sheet__button--primary"
+                                            type="button"
+                                            aria-label="Falkenauge wirken"
+                                            data-preview-action="Wirkdialog für Falkenauge Meisterschuss"
+                                        >
+                                            Wirken
+                                        </button>
+                                    </div>
+                                    <details class="ilaris-actor-sheet__details">
+                                        <summary>Falkenauge · Details</summary>
+                                        <dl class="ilaris-actor-sheet__facts">
+                                            <div>
+                                                <dt>Vorbereitung</dt>
+                                                <dd>1 Aktion</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Reichweite</dt>
+                                                <dd>Selbst</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Wirkungsdauer</dt>
+                                                <dd>Bis zum nächsten passenden Angriff</dd>
+                                            </div>
+                                        </dl>
+                                        <p>Der nächste Fernkampfangriff erhält +4.</p>
+                                        <button
+                                            class="ilaris-actor-sheet__button"
+                                            type="button"
+                                            data-preview-action="Zauberbogen für Falkenauge Meisterschuss"
+                                        >
+                                            Bearbeiten
+                                        </button>
+                                    </details>
+                                </li>
+                                <li data-preview-result="spell" data-preview-name="Pandämonium">
+                                    <div class="ilaris-actor-sheet__action-row">
+                                        <span
+                                            class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
+                                            ><img
+                                                class="ilaris-actor-sheet__item-icon"
+                                                src="../../../assets/images/skills/magic-talent.svg"
+                                                alt=""
+                                            /><strong class="ilaris-actor-sheet__entry-name"
+                                                >Pandämonium</strong
+                                            ><span class="ilaris-actor-sheet__meta"
+                                                >Zauber · 8 AsP</span
+                                            ></span
+                                        >
+                                        <span class="ilaris-actor-sheet__value">PW 14</span>
+                                        <button
+                                            class="ilaris-actor-sheet__button"
+                                            type="button"
+                                            aria-label="Pandämonium wirken"
+                                            data-preview-action="Wirkdialog für Pandämonium"
+                                        >
+                                            Wirken
+                                        </button>
+                                    </div>
+                                    <details class="ilaris-actor-sheet__details">
+                                        <summary>Pandämonium · Details</summary>
+                                        <dl class="ilaris-actor-sheet__facts">
+                                            <div>
+                                                <dt>Vorbereitung</dt>
+                                                <dd>2 Aktionen</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Reichweite</dt>
+                                                <dd>8 Schritt</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Wirkungsdauer</dt>
+                                                <dd>4 Ini-Phasen</dd>
+                                            </div>
+                                        </dl>
+                                        <p>
+                                            Erschwert Bewegungen durch eine Zone mit 2 Schritt
+                                            Radius.
+                                        </p>
+                                        <button
+                                            class="ilaris-actor-sheet__button"
+                                            type="button"
+                                            data-preview-action="Zauberbogen für Pandämonium"
+                                        >
+                                            Bearbeiten
+                                        </button>
+                                    </details>
+                                </li>
+                                <li data-preview-result="liturgy" data-preview-name="Geburtssegen">
+                                    <div class="ilaris-actor-sheet__action-row">
+                                        <span
+                                            class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
+                                            ><img
+                                                class="ilaris-actor-sheet__item-icon"
+                                                src="../../../assets/images/skills/karmal-talent.svg"
+                                                alt=""
+                                            /><strong class="ilaris-actor-sheet__entry-name"
+                                                >Geburtssegen</strong
+                                            ><span class="ilaris-actor-sheet__meta"
+                                                >Liturgie · 2 KaP</span
+                                            ></span
+                                        >
+                                        <span class="ilaris-actor-sheet__value">PW 12</span>
+                                        <button
+                                            class="ilaris-actor-sheet__button"
+                                            type="button"
+                                            aria-label="Geburtssegen wirken"
+                                            data-preview-action="Wirkdialog für Geburtssegen"
+                                        >
+                                            Wirken
+                                        </button>
+                                    </div>
+                                    <details class="ilaris-actor-sheet__details">
+                                        <summary>Geburtssegen · Details</summary>
+                                        <p>Ein Segen für ein neugeborenes Kind.</p>
+                                        <button
+                                            class="ilaris-actor-sheet__button"
+                                            type="button"
+                                            data-preview-action="Liturgiebogen für Geburtssegen"
+                                        >
+                                            Bearbeiten
+                                        </button>
+                                    </details>
+                                </li>
+                            </ul>
+                        </section>
+                        <section class="ilaris-actor-sheet__section" data-preview-magic>
+                            <header class="ilaris-actor-sheet__section-header">
+                                <h3 class="ilaris-actor-sheet__title">
+                                    Fertigkeiten und Traditionen
+                                </h3>
+                            </header>
+                            <ul class="ilaris-actor-sheet__list">
+                                <li class="ilaris-actor-sheet__action-row">
+                                    <span
+                                        class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
+                                    >
+                                        <img
+                                            class="ilaris-actor-sheet__item-icon"
+                                            src="../../../assets/images/skills/magic-skill.svg"
+                                            alt=""
+                                        />
+                                        <strong>Vertrautenmagie</strong>
+                                        <span class="ilaris-actor-sheet__meta"
+                                            >Magische Fertigkeit</span
+                                        >
+                                    </span>
+                                </li>
+                                <li class="ilaris-actor-sheet__action-row">
+                                    <span
+                                        class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
+                                    >
+                                        <img
+                                            class="ilaris-actor-sheet__item-icon"
+                                            src="../../../assets/images/skills/karmal-skill.svg"
+                                            alt=""
+                                        />
+                                        <strong>Heilung</strong>
+                                        <span class="ilaris-actor-sheet__meta"
+                                            >Karmale Fertigkeit</span
+                                        >
+                                    </span>
+                                </li>
+                            </ul>
+                            <p class="ilaris-actor-sheet__description">
+                                Traditionen · Hexe und Perainekirche
+                            </p>
+                        </section>
+                        <section class="ilaris-actor-sheet__section" data-preview-mundane hidden>
+                            <header class="ilaris-actor-sheet__section-header">
+                                <h3 class="ilaris-actor-sheet__title">Zauber &amp; Liturgien</h3>
+                            </header>
+                            <p class="ilaris-actor-sheet__empty">
+                                Leomar hat keine Zauber, Liturgien oder Anrufungen.
+                            </p>
+                        </section>
+                    </section>
+
+                    <section
+                        class="ilaris-actor-sheet__view"
+                        id="inventory"
+                        data-preview-panel
+                        aria-label="Inventar"
+                    >
+                        <section class="ilaris-actor-sheet__section">
+                            <header class="ilaris-actor-sheet__section-header">
+                                <h3 class="ilaris-actor-sheet__title">Ausrüstung</h3>
+                                <button
+                                    class="ilaris-actor-sheet__button"
+                                    type="button"
+                                    data-preview-action="Gegenstand hinzufügen"
+                                >
+                                    Gegenstand hinzufügen
+                                </button>
+                            </header>
+                            <ul class="ilaris-actor-sheet__list">
+                                <li class="ilaris-actor-sheet__action-row">
+                                    <span
+                                        class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon"
+                                        ><img
+                                            class="ilaris-actor-sheet__item-icon ilaris-actor-sheet__item-icon--light-glyph"
+                                            src="icons/pocket-bow.png"
+                                            alt=""
+                                        /><strong>Langbogen</strong
+                                        ><span class="ilaris-actor-sheet__meta"
+                                            >Fernkampfwaffe · mitführend</span
+                                        ></span
+                                    ><span class="ilaris-actor-sheet__value">1×</span
+                                    ><button
+                                        class="ilaris-actor-sheet__button"
+                                        type="button"
+                                        aria-label="Langbogen bearbeiten"
+                                        data-preview-action="Waffenbogen für Langbogen"
+                                    >
+                                        Bearbeiten
+                                    </button>
+                                </li>
+                                <li class="ilaris-actor-sheet__action-row">
+                                    <span class="ilaris-actor-sheet__entry"
+                                        ><strong>Pfeile</strong
+                                        ><span class="ilaris-actor-sheet__meta"
+                                            >Munition · Köcher</span
+                                        ></span
+                                    ><span class="ilaris-actor-sheet__value">12×</span
+                                    ><button
+                                        class="ilaris-actor-sheet__button"
+                                        type="button"
+                                        aria-label="Pfeile bearbeiten"
+                                        data-preview-action="Eintrag für Pfeile"
+                                    >
+                                        Bearbeiten
+                                    </button>
+                                </li>
+                            </ul>
+                            <details class="ilaris-actor-sheet__details">
+                                <summary>Reisetasche</summary>
+                                <p>Proviant, Kletterseil und Verbandzeug.</p>
+                            </details>
+                        </section>
+                    </section>
+
+                    <section
+                        class="ilaris-actor-sheet__view"
+                        id="effects"
+                        data-preview-panel
+                        aria-label="Effekte"
+                    >
+                        <section class="ilaris-actor-sheet__section" data-preview-filter>
+                            <header class="ilaris-actor-sheet__section-header">
+                                <h3 class="ilaris-actor-sheet__title">Effekte</h3>
+                                <button
+                                    class="ilaris-actor-sheet__button"
+                                    type="button"
+                                    data-preview-action="Neuen Effekt anlegen"
+                                >
+                                    Neuer Effekt
+                                </button>
+                            </header>
+                            <div class="ilaris-actor-sheet__filters">
+                                <label class="ilaris-actor-sheet__field"
+                                    >Effekt suchen
+                                    <input
+                                        type="search"
+                                        data-preview-query
+                                        placeholder="Name oder Herkunft"
+                                /></label>
+                                <div class="ilaris-actor-sheet__field">
+                                    <label for="effect-duration">Dauer</label>
+                                    <select id="effect-duration" data-preview-kind>
+                                        <option value="all">Alle</option>
+                                        <option value="temporary">Temporär</option>
+                                        <option value="permanent">Dauerhaft</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <p class="ilaris-actor-sheet__empty" data-preview-empty hidden>
+                                Keine passenden Effekte gefunden.
+                            </p>
+                            <ul class="ilaris-actor-sheet__list">
+                                <li
+                                    class="ilaris-actor-sheet__action-row"
+                                    data-preview-result="temporary"
+                                    data-preview-magic
+                                >
+                                    <span class="ilaris-actor-sheet__entry"
+                                        ><strong class="ilaris-actor-sheet__entry-name"
+                                            >Falkenauge Meisterschuss (Tiergeist)</strong
+                                        ><span class="ilaris-actor-sheet__meta"
+                                            >Zauber · temporär</span
+                                        ></span
+                                    >
+                                    <span class="ilaris-actor-sheet__badge">1 Ladung</span>
+                                    <button
+                                        class="ilaris-actor-sheet__button"
+                                        type="button"
+                                        aria-label="Falkenauge bearbeiten"
+                                        data-preview-action="Effektbogen für Falkenauge"
+                                    >
+                                        Bearbeiten
+                                    </button>
+                                </li>
+                                <li
+                                    class="ilaris-actor-sheet__action-row"
+                                    data-preview-result="temporary"
+                                >
+                                    <span class="ilaris-actor-sheet__entry"
+                                        ><strong class="ilaris-actor-sheet__entry-name"
+                                            >Nachbrennen</strong
+                                        ><span class="ilaris-actor-sheet__meta"
+                                            >Nebeneffekt · Feuer · temporär</span
+                                        ></span
+                                    >
+                                    <span
+                                        class="ilaris-actor-sheet__badge ilaris-actor-sheet__badge--warning"
+                                        >2 Ini-Phasen</span
+                                    >
+                                    <button
+                                        class="ilaris-actor-sheet__button"
+                                        type="button"
+                                        aria-label="Nachbrennen bearbeiten"
+                                        data-preview-action="Effektbogen für Nachbrennen"
+                                    >
+                                        Bearbeiten
+                                    </button>
+                                </li>
+                                <li
+                                    class="ilaris-actor-sheet__action-row"
+                                    data-preview-result="permanent"
+                                >
+                                    <span class="ilaris-actor-sheet__entry"
+                                        ><strong class="ilaris-actor-sheet__entry-name"
+                                            >Zäher Hund</strong
+                                        ><span class="ilaris-actor-sheet__meta"
+                                            >Vorteil · dauerhaft · an Quelle gebunden</span
+                                        ></span
+                                    >
+                                    <span class="ilaris-actor-sheet__meta">—</span>
+                                    <button
+                                        class="ilaris-actor-sheet__button"
+                                        type="button"
+                                        data-preview-action="Quellvorteil Zäher Hund"
+                                    >
+                                        Quelle öffnen
+                                    </button>
+                                </li>
+                            </ul>
+                        </section>
+                    </section>
+
+                    <section
+                        class="ilaris-actor-sheet__view"
+                        id="character"
+                        data-preview-panel
+                        aria-label="Charakter"
+                    >
+                        <section class="ilaris-actor-sheet__section">
+                            <header class="ilaris-actor-sheet__section-header">
+                                <h3 class="ilaris-actor-sheet__title">Attribute</h3>
+                            </header>
+                            <dl class="ilaris-actor-sheet__facts">
+                                <div>
+                                    <dt>MU</dt>
+                                    <dd>13</dd>
+                                </div>
+                                <div>
+                                    <dt>KL</dt>
+                                    <dd>11</dd>
+                                </div>
+                                <div>
+                                    <dt>IN</dt>
+                                    <dd>14</dd>
+                                </div>
+                                <div>
+                                    <dt>CH</dt>
+                                    <dd>12</dd>
+                                </div>
+                                <div>
+                                    <dt>FF</dt>
+                                    <dd>13</dd>
+                                </div>
+                                <div>
+                                    <dt>GE</dt>
+                                    <dd>14</dd>
+                                </div>
+                                <div>
+                                    <dt>KO</dt>
+                                    <dd>12</dd>
+                                </div>
+                                <div>
+                                    <dt>KK</dt>
+                                    <dd>10</dd>
+                                </div>
+                            </dl>
+                        </section>
+                        <div class="ilaris-actor-sheet__split">
+                            <section class="ilaris-actor-sheet__section">
+                                <header class="ilaris-actor-sheet__section-header">
+                                    <h3 class="ilaris-actor-sheet__title">
+                                        Eigenheiten und Vorteile
+                                    </h3>
+                                </header>
+                                <ul class="ilaris-actor-sheet__list">
+                                    <li class="ilaris-actor-sheet__action-row">
+                                        <strong class="ilaris-actor-sheet__entry"
+                                            >Im Wald bin ich zu Hause</strong
+                                        ><span class="ilaris-actor-sheet__meta">Eigenheit</span>
+                                    </li>
+                                    <li class="ilaris-actor-sheet__action-row">
+                                        <strong class="ilaris-actor-sheet__entry">Zäher Hund</strong
+                                        ><span class="ilaris-actor-sheet__meta">Vorteil</span>
+                                    </li>
+                                </ul>
+                            </section>
+                            <section class="ilaris-actor-sheet__section">
+                                <header class="ilaris-actor-sheet__section-header">
+                                    <h3 class="ilaris-actor-sheet__title">Notizen</h3>
+                                </header>
+                                <p class="ilaris-actor-sheet__description">
+                                    Die Gruppe trifft sich nach der Dämmerung an der alten
+                                    Zollbrücke.
+                                </p>
+                            </section>
+                        </div>
+                    </section>
+                </article>
+            </div>
+        </main>
+        <template id="preview-weapon-row">
+            <li>
+                <div class="ilaris-actor-sheet__action-row">
+                    <span class="ilaris-actor-sheet__entry ilaris-actor-sheet__entry--with-icon">
+                        <img
+                            class="ilaris-actor-sheet__item-icon ilaris-actor-sheet__item-icon--light-glyph"
+                            alt=""
+                        />
+                        <strong class="ilaris-actor-sheet__entry-name"></strong>
+                        <span class="ilaris-actor-sheet__weapon-meta">
+                            <span
+                                class="ilaris-actor-sheet__badge"
+                                data-preview-weapon-slot
+                                hidden
+                            ></span>
+                            <span class="ilaris-actor-sheet__meta" data-preview-weapon-meta></span>
+                        </span>
+                    </span>
+                    <span class="ilaris-actor-sheet__value" data-preview-weapon-values></span>
+                    <button class="ilaris-actor-sheet__button" type="button" data-preview-action>
+                        Würfeln
+                    </button>
+                </div>
+                <details class="ilaris-actor-sheet__details" data-preview-weapon-details>
+                    <summary></summary>
+                    <dl class="ilaris-actor-sheet__facts">
+                        <div>
+                            <dt>Reichweite</dt>
+                            <dd data-preview-weapon-range></dd>
+                        </div>
+                        <div data-preview-weapon-load>
+                            <dt>Ladezeit</dt>
+                            <dd></dd>
+                        </div>
+                        <div data-preview-weapon-ammunition>
+                            <dt>Munition</dt>
+                            <dd></dd>
+                        </div>
+                    </dl>
+                    <div class="ilaris-actor-sheet__weapon-actions">
+                        <div
+                            class="ilaris-actor-sheet__weapon-actions"
+                            role="group"
+                            aria-label="Handbelegung"
+                        >
+                            <button
+                                class="ilaris-actor-sheet__button ilaris-actor-sheet__weapon-hand"
+                                type="button"
+                                data-preview-weapon-hand="main"
+                                aria-pressed="false"
+                                title="Haupthand"
+                            >
+                                HW
+                            </button>
+                            <button
+                                class="ilaris-actor-sheet__button ilaris-actor-sheet__weapon-hand"
+                                type="button"
+                                data-preview-weapon-hand="off"
+                                aria-pressed="false"
+                                title="Nebenhand"
+                            >
+                                NW
+                            </button>
+                        </div>
+                        <button
+                            class="ilaris-actor-sheet__button"
+                            type="button"
+                            data-preview-action
+                        >
+                            Bearbeiten
+                        </button>
+                    </div>
+                </details>
+            </li>
+        </template>
+        <template id="preview-energy-pool">
+            <div class="ilaris-actor-sheet__resource" role="group">
+                <div class="ilaris-actor-sheet__resource-line">
+                    <strong data-preview-energy-label></strong>
+                    <div class="ilaris-actor-sheet__resource-value">
+                        <input
+                            class="ilaris-actor-sheet__resource-input"
+                            type="number"
+                            min="0"
+                            step="1"
+                            data-preview-energy-input="current"
+                        />
+                        <span aria-hidden="true">/</span>
+                        <output data-preview-energy-max></output>
+                        <span aria-hidden="true">/</span>
+                        <output data-preview-energy-bound></output>
+                    </div>
+                    <button
+                        class="ilaris-actor-sheet__resource-toggle"
+                        type="button"
+                        aria-expanded="false"
+                    >
+                        Details
+                    </button>
+                </div>
+                <div class="ilaris-actor-sheet__resource-details" hidden>
+                    <label class="ilaris-actor-sheet__resource-field">
+                        Gebundene Punkte
+                        <input
+                            class="ilaris-actor-sheet__resource-input"
+                            type="number"
+                            min="0"
+                            step="1"
+                            data-preview-energy-input="bound"
+                        />
+                    </label>
+                    <label class="ilaris-actor-sheet__resource-field">
+                        Zugekaufte Punkte
+                        <input
+                            class="ilaris-actor-sheet__resource-input"
+                            type="number"
+                            min="0"
+                            step="1"
+                            data-preview-energy-input="purchased"
+                        />
+                    </label>
+                </div>
+            </div>
+        </template>
+    </body>
+</html>

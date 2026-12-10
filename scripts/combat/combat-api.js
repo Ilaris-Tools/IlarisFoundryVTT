@@ -8,6 +8,7 @@ import {
 import { callIlarisHookWithGlobalMirror } from './hooks/global_combat_hooks.js'
 import { dispatchBallisticDefenseOutcome } from './ballistic-spell-resolution.js'
 import { dispatchArmedDefenseOutcome } from './armed-defense-resolution.js'
+import { getConfiguredDodgeRating } from './dodge-rating.js'
 
 /**
  * Opens a combat dialog for the given actor and item.
@@ -64,6 +65,13 @@ export async function handleAkrobatikDefense(actor, rollResult, html) {
 
     const allButtons = html.querySelectorAll('.defend-button')
     allButtons.forEach((button) => (button.disabled = true))
+    let defenseCommitted = false
+    const restorePendingPrompt = () => {
+        if (defenseCommitted) return
+        allButtons.forEach((button) => (button.disabled = false))
+        chatMessage.classList.remove('defense-handled')
+        chatMessage.classList.add('ilaris-defense-prompt-highlight')
+    }
 
     // Get the talent from settings or default to Akrobatik
     const talentUuid = game.settings.get(
@@ -93,52 +101,27 @@ export async function handleAkrobatikDefense(actor, rollResult, html) {
         }
     }
 
-    let skillValue = 0
+    let skillValue = getConfiguredDodgeRating(actor, talentName, fertigkeitName, selectedAttribute)
     let label = `Ausweichen mit ${talentName}`
 
-    if (selectedAttribute) {
-        const attributeData = actor.system?.attribute?.[selectedAttribute]
-        skillValue =
-            attributeData?.kampfPw ??
-            attributeData?.pw ??
-            Math.floor((attributeData?.wert || 0) / 4)
-
-        if (skillValue === undefined || skillValue === null) {
-            ui.notifications.warn(`${actor.name} hat kein Attribut ${selectedAttribute}.`)
-            return
-        }
-    }
-
-    // Handle creatures differently - check freietalente
-    if (actor.type === 'kreatur') {
-        const dodgeTalent = actor.freietalente?.find(
-            (t) => t.name === talentName || t.name === fertigkeitName,
-        )
-
-        if (!dodgeTalent) {
-            ui.notifications.warn(`${actor.name} hat weder ${talentName} noch ${fertigkeitName}.`)
-            return
-        }
-
-        skillValue = dodgeTalent.system?.pw || 0
-    } else {
-        // For regular actors, find the skill that contains the talent
+    if (!selectedAttribute && actor.type !== 'kreatur') {
         const skill = actor.profan?.fertigkeiten?.find((f) => f.name === fertigkeitName)
-
-        if (!skill) {
-            ui.notifications.warn(`${actor.name} hat keine ${fertigkeitName}-Fertigkeit.`)
-            return
-        }
-
-        // Check if the actor has the talent
-        const hasTalent = skill.system?.talente?.some((t) => t.name === talentName)
-
-        // Use PWT if they have the talent, otherwise use PW
-        skillValue = hasTalent ? skill.system.pwt || 0 : skill.system.pw || 0
-
+        const hasTalent = skill?.system?.talente?.some((t) => t.name === talentName)
         if (hasTalent) {
             label += ' (Talent)'
         }
+    }
+
+    // Missing or malformed ratings can be supplied manually. A numeric zero is
+    // a valid prepared rating and must not trigger the fallback.
+    const needsManualValue =
+        !Number.isFinite(Number(skillValue)) || skillValue === undefined || skillValue === null
+    if (needsManualValue && !actor.isOwner && !game.user.isGM) {
+        ui.notifications.warn(
+            'Nur die besitzende Person oder die Spielleitung kann die Verteidigung festlegen.',
+        )
+        restorePendingPrompt()
+        return
     }
 
     const speaker = ChatMessage.getSpeaker({ actor: actor })
@@ -146,9 +129,8 @@ export async function handleAkrobatikDefense(actor, rollResult, html) {
     const dialogId = `dialog-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`
 
     // Show dialog for user to enter modifikator (e.g., multiple defenses malus)
-    const dialogHtml = await foundry.applications.handlebars.renderTemplate(
-        'systems/Ilaris/scripts/dice/templates/probendiag_attribut.hbs',
-        {
+    const dialogHtml = await foundry.applications.handlebars
+        .renderTemplate('systems/Ilaris/scripts/dice/templates/probendiag_attribut.hbs', {
             choices_xd20: CONFIG.ILARIS.xd20_choice,
             checked_xd20: '1',
             choices_schips: CONFIG.ILARIS.schips_choice,
@@ -156,8 +138,12 @@ export async function handleAkrobatikDefense(actor, rollResult, html) {
             rollModes: CONFIG.ChatMessage.modes,
             defaultRollMode: game.settings.get('core', 'messageMode'),
             dialogId: dialogId,
-        },
-    )
+            manualValue: needsManualValue,
+        })
+        .catch((error) => {
+            restorePendingPrompt()
+            throw error
+        })
 
     await foundry.applications.api.DialogV2.wait({
         window: { title: `Ausweichen mit ${talentName}` },
@@ -225,11 +211,30 @@ export async function handleAkrobatikDefense(actor, rollResult, html) {
                     }
 
                     // Build the roll formula
+                    if (needsManualValue) {
+                        const manualInput = dialog.element.querySelector(
+                            `#manual-defense-${dialogId}`,
+                        )
+                        const enteredValue = manualInput?.value?.trim()
+                        if (
+                            !enteredValue ||
+                            !/^-?\d+$/.test(enteredValue) ||
+                            !Number.isSafeInteger(Number(enteredValue))
+                        ) {
+                            ui.notifications.warn(
+                                'Bitte einen gültigen unmodifizierten Probenwert eingeben.',
+                            )
+                            return
+                        }
+                        skillValue = Number(enteredValue)
+                        label += ` (manueller PW ${skillValue})`
+                    }
                     const dice_form = `${dice_number}d20dl${discard_l}dh${discard_h}`
                     const formula = `${dice_form} + ${skillValue} + ${globalermod} + ${modifikator}`
 
                     const roll = new Roll(formula)
                     await roll.evaluate()
+                    defenseCommitted = true
 
                     // Determine success (compare to attack roll total)
                     const attackTotal = rollResult.roll.total || rollResult.roll._total || 0
@@ -288,14 +293,10 @@ export async function handleAkrobatikDefense(actor, rollResult, html) {
                 action: 'cancel',
                 icon: '<i class="fas fa-times"></i>',
                 label: 'Abbrechen',
-                callback: () => {
-                    // Re-enable buttons if cancelled
-                    allButtons.forEach((button) => (button.disabled = false))
-                },
             },
         ],
         rejectClose: false,
-    })
+    }).finally(restorePendingPrompt)
 }
 
 /**
