@@ -2,6 +2,15 @@
 
 ## v14
 
+### v14.2.1
+
+#### Fehlerbehebungen
+
+- **Leere Kompendien nach der Installation.** Foundry lädt wieder das Installationspaket mit den gebauten Kompendien. Ein Systemupdate auf 14.2.1 stellt die mitgelieferten Inhalte bereit.
+- Einzelzielzauber wie **Ignifaxius** verlangen bei aktiver Zielautomatik ein gültiges Ziel. Selbstzauber wirken weiterhin auf den Zaubernden.
+- Fehlt bei der Verteidigung gegen einen Fernkampfangriff der konfigurierte Ausweichwert, kann der unmodifizierte Probenwert eingegeben werden.
+- **Ignisphaero** zeigt im Chat pro betroffenem Ziel, wie viele Schadenswürfel nach dem Entfernungsabzug übrig bleiben.
+
 ### v14.2
 
 #### Breaking Change

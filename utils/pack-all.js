@@ -113,6 +113,7 @@ for (const packDir of packDirs) {
         console.log(`✅ Compiled: ${packDir}`)
     } catch (error) {
         console.error(`❌ Error compiling ${packDir}:`, error.message)
+        process.exitCode = 1
     }
 }
 
@@ -144,4 +145,5 @@ for (const packDir of packDirs) {
     deleteLockFiles(packDir)
 }
 
-console.log('\n🎉 Pack compilation and LOCK file cleanup complete!')
+if (process.exitCode) console.error('\nCompendium pack compilation failed.')
+else console.log('\n🎉 Pack compilation and LOCK file cleanup complete!')

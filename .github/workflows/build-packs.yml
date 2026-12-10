@@ -80,20 +80,10 @@ jobs:
                   file="${system}.zip"
                   echo "FILENAME=${file}" >> $GITHUB_OUTPUT
                   echo "FILENAME=${file}"
-            - name: 🧐 Adjust system.json, manifest and download link
-              run: |
-                  manifest="${{fromJson(steps.read-system-json.outputs.SYSTEM_JSON).manifest}}"
-                  echo "Previous manifest: ${manifest}"
-                  manifest_release_path="https://github.com/${{ github.repository }}/releases/download/${{ steps.variables.outputs.TAG_NAME }}/system.json"
-                  download="${{fromJson(steps.read-system-json.outputs.SYSTEM_JSON).download}}"
-                  echo "Previous download: ${download}"
-                  download_release_path="https://github.com/${{ github.repository }}/releases/download/${{ steps.variables.outputs.TAG_NAME }}/${{ steps.variables.outputs.FILENAME }}"
-                  jq --arg manifest "$manifest_release_path" --arg download "$download_release_path" \
-                    '.manifest = $manifest | .download = $download' system.json > tmp && mv tmp system.json
-                  echo "Overwrote system.json"
-                  echo "Adjusted manifest: $(jq .manifest system.json)"
-                  echo "Adjusted download: $(jq .download system.json)"
             - name: 📂 Prepare app folder
+              env:
+                  RELEASE_TAG: ${{ steps.variables.outputs.TAG_NAME }}
+                  RELEASE_ZIP: ${{ steps.variables.outputs.FILENAME }}
               run: |
                   # Copy the current system layout into the release directory.
                   system_dir="${{ steps.variables.outputs.SYSTEM_NAME }}"
@@ -114,7 +104,6 @@ jobs:
                     package-lock.json
                     README.md
                     svgo.config.js
-                    system.json
                   )
 
                   for path in "${paths[@]}"; do
@@ -126,6 +115,10 @@ jobs:
                     cp -a "$path" "$system_dir/"
                   done
 
+                  release_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
+                  jq -e --arg manifest "$release_url/system.json" --arg download "$release_url/$RELEASE_ZIP" \
+                    '.manifest = $manifest | .download = $download' system.json > "$system_dir/system.json"
+
                   ls -al "$system_dir"
             - name: 📦 Zip application
               run: |
@@ -133,6 +126,15 @@ jobs:
                   sudo apt-get update -y
                   sudo apt-get install -y zip
                   zip -r "${{ steps.variables.outputs.FILENAME }}" ./${{ steps.variables.outputs.SYSTEM_NAME }}
+            - name: Verify release manifest and packed compendiums
+              shell: pwsh
+              env:
+                  RELEASE_TAG: ${{ steps.variables.outputs.TAG_NAME }}
+                  RELEASE_ZIP: ${{ steps.variables.outputs.FILENAME }}
+                  SYSTEM_ID: ${{ steps.variables.outputs.SYSTEM_NAME }}
+              run: |
+                  ./utils/verify-release-package.ps1 -Repository $env:GITHUB_REPOSITORY -Tag $env:RELEASE_TAG `
+                    -Manifest (Join-Path $env:SYSTEM_ID 'system.json') -Archive $env:RELEASE_ZIP
             - name: Bump version and push tag
               uses: laputansoft/github-tag-action@v4.6
               with:
@@ -142,7 +144,7 @@ jobs:
               uses: softprops/action-gh-release@v2
               with:
                   tag_name: '${{ steps.variables.outputs.TAG_NAME }}'
-                  prerelease: '${{ inputs.pre_release || true }}'
+                  prerelease: '${{ inputs.pre_release }}'
                   files: |
                       CHANGELOG.md
                       ${{ steps.variables.outputs.SYSTEM_NAME }}/system.json
