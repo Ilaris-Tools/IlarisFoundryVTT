@@ -142,6 +142,11 @@
   min-width: 0;
 }
 
+.ilaris.combat-dialog .ilaris-combat-situations > label,
+.ilaris.combat-dialog .ilaris-combat-situations fieldset > label {
+    display: block;
+}
+
 .ilaris.combat-dialog .banishment-group {
   margin: 0.75rem 0;
 }

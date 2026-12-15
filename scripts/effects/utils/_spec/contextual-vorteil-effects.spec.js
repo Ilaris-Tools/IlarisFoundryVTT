@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { resolveIlarisModifiers } from '../ilaris-modifier-resolver.js'
+import { getIlarisSituationTags } from '../ilaris-roll-situations.js'
 
 const sourceDirectory = path.join(process.cwd(), 'comp_packs', 'vorteile', '_source')
 
@@ -13,6 +15,31 @@ function getModifier(filename) {
 }
 
 describe('contextual Vorteil effects', () => {
+    it('applies Bedächtig on MU and Überreden when waiting without leaking talent bonuses', () => {
+        const bedaechtig = getModifier('Bed_chtig_HwogoFXuTUa2Hyyg.json').effect
+        const vorausschauend = getModifier('Vorausschauend_I_nM9sElt4Fv86WGnw.json').effect
+        const actor = { effects: [bedaechtig, vorausschauend] }
+        const situation = getIlarisSituationTags('sozialesDuellAbwartend')
+        const mu = resolveIlarisModifiers({
+            actor,
+            phase: 'roll',
+            target: ['probe', 'mu'],
+            probeKind: 'attribut',
+            attributes: ['mu'],
+            situation,
+        })
+        const ueberreden = resolveIlarisModifiers({
+            actor,
+            phase: 'roll',
+            target: ['probe', 'talent'],
+            probeKind: 'fertigkeit',
+            talent: 'Überreden',
+            situation,
+        })
+        expect(mu.value).toBe(4)
+        expect(ueberreden.value).toBe(6)
+    })
+
     it.each([
         ['Eindrucksvoll_I_O0pG6mRRYkRWsoCa.json', '2', ['sozialesDuell']],
         ['Eindrucksvoll_II_NabIXyEgtnkg9OUQ.json', '2', ['sozialesDuell']],

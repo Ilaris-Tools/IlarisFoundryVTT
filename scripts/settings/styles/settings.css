@@ -246,6 +246,28 @@
   margin-top: 10px;
 }
 
+
+.ilaris.settings-dialog .setting-row.roll-situations {
+  display: block;
+}
+
+.ilaris.settings-dialog .roll-situation-list {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ilaris.settings-dialog .roll-situation-list .damage-type-table {
+  table-layout: auto;
+  min-width: 760px;
+}
+
+.ilaris.settings-dialog .roll-situation-list .damage-type-table th {
+  width: auto;
+}
+
+.ilaris.settings-dialog .roll-situation-list input {
+  min-width: 120px;
+}
 .ilaris.settings-dialog .damage-type-list-actions,
 .ilaris.settings-dialog .side-effect-definition-actions {
   display: flex;

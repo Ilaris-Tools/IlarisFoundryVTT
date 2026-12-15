@@ -78,4 +78,26 @@ describe('IlarisSettingsDialog staged player reset', () => {
         )
         expect(foundry.applications.settings.SettingsConfig.reloadConfirm).not.toHaveBeenCalled()
     })
+
+    it('does not overwrite a situation added by another editor while the dialog is open', async () => {
+        game.user.isGM = true
+        game.settings.get.mockImplementation((_namespace, key) =>
+            key === 'rollSituations'
+                ? JSON.stringify([{ id: 'outside', label: 'Unter Wasser' }])
+                : undefined,
+        )
+        const dialog = new IlarisSettingsDialog()
+        dialog._captureControls = jest.fn()
+        dialog.initialRollSituations = JSON.stringify([])
+        dialog.settingsDraft = {}
+        dialog.close = jest.fn()
+
+        await IlarisSettingsDialog.DEFAULT_OPTIONS.actions.saveSettings.call(dialog)
+
+        expect(game.settings.set).not.toHaveBeenCalled()
+        expect(dialog.close).not.toHaveBeenCalled()
+        expect(ui.notifications.warn).toHaveBeenCalledWith(
+            expect.stringContaining('zwischenzeitlich geändert'),
+        )
+    })
 })

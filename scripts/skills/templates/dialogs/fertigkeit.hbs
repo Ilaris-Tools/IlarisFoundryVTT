@@ -50,15 +50,18 @@
     </p>
     {{/if}}
 
-    <div class="flexrow">
-        <label>Situation:</label>
-        <select id="situation-{{dialogId}}" style="max-width: 260px;">
-            <option value="" {{#if (ifEq selectedSituation "")}}selected{{/if}}>Keine besondere Situation</option>
-            {{#each situationOptions}}
-            <option value="{{this.id}}" {{#if (ifEq this.id ../selectedSituation)}}selected{{/if}}>{{this.label}}</option>
-            {{/each}}
-        </select>
-    </div>
+    <fieldset>
+        <legend>Situationen</legend>
+        {{#each situationOptions}}
+        <label class="flexrow" data-skill-situation-row="{{this.id}}">
+            <span>{{this.label}} <small data-skill-situation-detail="{{this.id}}"></small></span>
+            <input data-skill-situation type="{{#if this.exclusiveGroup}}radio{{else}}checkbox{{/if}}"
+                name="{{#if this.exclusiveGroup}}skill-situation-{{this.exclusiveGroup}}{{else}}skill-situation{{/if}}"
+                value="{{this.id}}" {{#if this.selected}}checked{{/if}} />
+            {{#if this.exclusiveGroup}}<button type="button" data-clear-situation-group="{{this.exclusiveGroup}}" aria-label="Auswahl für {{this.label}} aufheben">✕</button>{{/if}}
+        </label>
+        {{/each}}
+    </fieldset>
 
     <div class="flexrow">
         <label>Hohe Qualität:</label>

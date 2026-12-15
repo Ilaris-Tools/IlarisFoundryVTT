@@ -1,4 +1,5 @@
 import { collectActorSystemPaths } from './utils/field-path-collector.js'
+import { createIlarisSituation } from './utils/ilaris-roll-situations.js'
 import {
     decorateSelectorValues,
     loadIlarisModifierSelectorOptions,
@@ -231,6 +232,22 @@ export class IlarisActiveEffectConfig extends foundry.applications.sheets.Active
                 if (!values.includes(option.value)) writeValues([...values, option.value])
                 input.value = ''
             }
+            picker.querySelector('.ilaris-selector-create')?.addEventListener('click', async () => {
+                try {
+                    const created = await createIlarisSituation(input.value)
+                    if (!created) return
+                    const option = { value: created.id, label: created.label }
+                    options.push(option)
+                    const suggestion = document.createElement('option')
+                    suggestion.value = option.label
+                    list.appendChild(suggestion)
+                    const values = readValues()
+                    if (!values.includes(option.value)) writeValues([...values, option.value])
+                    input.value = ''
+                } catch (error) {
+                    ui.notifications.warn(error.message)
+                }
+            })
             picker.querySelector('.ilaris-selector-add').addEventListener('click', addValue)
             input.addEventListener('keydown', (event) => {
                 if (event.key !== 'Enter') return

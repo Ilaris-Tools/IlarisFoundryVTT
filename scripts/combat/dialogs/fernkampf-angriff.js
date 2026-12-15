@@ -64,6 +64,7 @@ export class FernkampfAngriffDialog extends CombatDialog {
         return {
             ...context,
             banishmentAgainstSummoned: this.banishmentAgainstSummoned,
+            combatSituationControls: this.getCombatSituationControls(['at', 'damage']),
             rw_choice: this.item.system.manoever.rw,
             rw_checked: false,
             gzkl_choice: CONFIG.ILARIS.gzkl_choice,
@@ -82,6 +83,9 @@ export class FernkampfAngriffDialog extends CombatDialog {
      */
     async _onRender(context, options) {
         await super._onRender(context, options)
+        this.element.querySelectorAll('[data-combat-situation]').forEach((input) => {
+            input.addEventListener('change', () => this.updateCombatSituationSelection())
+        })
 
         // Setup modifier display with debounced listeners
         this.setupModifierDisplay()
@@ -242,7 +246,8 @@ export class FernkampfAngriffDialog extends CombatDialog {
                     cssClass: 'modifier-item base-value',
                 },
                 ...this.getIlarisModifierRows(ilaris),
-            ],
+                this.getNextAttackDamagePreview(baseDamage, maneuverMod),
+            ].filter(Boolean),
             sections: modifierSection ? [modifierSection] : [],
             showDivider: Boolean(modifierSection),
             suppression: this.getIlarisSuppressionContext(ilaris),

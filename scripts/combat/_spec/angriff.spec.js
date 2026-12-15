@@ -112,6 +112,58 @@ describe('AngriffDialog summary context', () => {
         expect(dialog.getIlarisModifierResult('at', dialog.armedAttackContext).value).toBe(4)
     })
 
+    it('applies selected situations only to matching combat actions and preserves damage selection for an attack', () => {
+        const dialog = createDialog()
+        dialog.actor.allApplicableEffects = () => [
+            {
+                name: 'Segen',
+                system: {
+                    ilarisSource: 'ordinary',
+                    ilarisModifiers: [
+                        {
+                            phase: 'roll',
+                            target: 'at',
+                            value: '2',
+                            selector: { situation: ['sozialesDuell'] },
+                        },
+                        {
+                            phase: 'roll',
+                            target: 'damage',
+                            value: '1W6',
+                            selector: { situation: ['sozialesDuell'] },
+                        },
+                    ],
+                },
+            },
+        ]
+
+        expect(dialog.getCombatSituationControls(['at', 'damage']).boolean).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    id: 'sozialesDuell',
+                    detail: expect.stringContaining('AT +2 (Segen 2)'),
+                }),
+            ]),
+        )
+        expect(dialog.getIlarisModifierResult('at').value).toBe(0)
+        dialog.combatSituationSelection = ['sozialesDuell']
+        expect(dialog.getIlarisModifierResult('at').value).toBe(2)
+        expect(dialog.getIlarisModifierResult('vt').value).toBe(0)
+        dialog.startArmedAttackResolution()
+        dialog.combatSituationSelection = []
+        expect(dialog.getIlarisModifierResult('damage').diceFormulas).toEqual(['1W6'])
+        expect(dialog.getDamageRollFormula()).toContain('+1d6')
+        expect(dialog.getDamageSummaryContext().rows).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    label: 'Schaden beim nächsten Angriff',
+                    value: '1W6+4',
+                }),
+            ]),
+        )
+        expect(dialog.getIlarisModifierResult('at').value).toBe(0)
+    })
+
     it('uses the unified melee modifier ledger for the preview total and suppressed rows', () => {
         const dialog = createDialog()
         dialog.actor.appliedEffects = [

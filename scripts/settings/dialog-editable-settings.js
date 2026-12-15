@@ -87,6 +87,13 @@ export const DIALOG_EDITABLE_SETTINGS = Object.freeze([
         gmOnly: true,
     },
     {
+        name: IlarisGameSettingNames.rollSituations,
+        group: 'registry',
+        key: 'rollSituations',
+        kind: 'registry',
+        gmOnly: true,
+    },
+    {
         name: IlarisGameSettingNames.damageTypes,
         group: 'registry',
         key: 'damageTypes',

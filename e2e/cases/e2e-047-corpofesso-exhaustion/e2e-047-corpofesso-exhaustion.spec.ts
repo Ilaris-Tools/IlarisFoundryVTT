@@ -38,7 +38,7 @@ async function rollPhysicalSkill(page: import('@playwright/test').Page) {
     await row.locator('[data-action="rollable"][data-rolltype="fertigkeit_diag"]').click()
     const dialog = page.locator('.application.ilaris.fertigkeit-dialog').last()
     await expect(dialog).toBeVisible()
-    await dialog.locator('select[id^="situation-"]').selectOption('koerperlicheAnstrengung')
+    await dialog.locator('[data-skill-situation][value="koerperlicheAnstrengung"]').check()
     await dialog.locator('[data-action="previewClick"]').click()
 }
 

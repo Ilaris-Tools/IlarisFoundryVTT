@@ -462,7 +462,24 @@ export class UebernatuerlichDialog extends CombatDialog {
 
         this.ilarisSituationControls = getRelevantSupernaturalSituationControls(this.actor, {
             fertigkeit: this.getIlarisFertigkeitContext(),
+            talent: this.item?.system?.talent || '',
+            itemId: this.item?.id || '',
         })
+        this.ilarisSituationControls.boolean = this.ilarisSituationControls.boolean.map(
+            (condition) => ({
+                ...condition,
+                selected: this.ilarisSituationSelection.includes(condition.id),
+            }),
+        )
+        this.ilarisSituationControls.exclusive = this.ilarisSituationControls.exclusive.map(
+            (group) => ({
+                ...group,
+                options: group.options.map((condition) => ({
+                    ...condition,
+                    selected: this.ilarisSituationSelection.includes(condition.id),
+                })),
+            }),
+        )
 
         const hasBlutmagie =
             this.actor.vorteil.magie.some((v) => v.name === 'Blutmagie') &&

@@ -293,11 +293,9 @@ test.describe('E2E-050 · Corpofrigo Kälteschock', () => {
         await row.locator('[data-action="rollable"][data-rolltype="fertigkeit_diag"]').click()
         const dialog = page.locator('.application.ilaris.fertigkeit-dialog').last()
         await expect(dialog).toBeVisible({ timeout: 15000 })
-        const situation = dialog.locator('select[id^="situation-"]')
-        await expect(situation.locator('option[value="bewegung"]')).toHaveText(
-            'Bewegung (z. B. Laufen)',
-        )
-        await situation.selectOption('bewegung')
+        const situation = dialog.locator('[data-skill-situation][value="bewegung"]')
+        await expect(situation.locator('..')).toContainText('Bewegung (z. B. Laufen)')
+        await situation.check()
         await expect(
             dialog.locator('.modifier-item.negative').filter({ hasText: 'E2E Corpofrigo' }).first(),
         ).toContainText('-4')
