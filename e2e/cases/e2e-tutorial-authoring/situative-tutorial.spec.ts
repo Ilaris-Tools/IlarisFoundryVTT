@@ -38,6 +38,9 @@ test('situative and AI Vorteil exercises display their packaged screenshots', as
                 'img[src*="systems/Ilaris/docs/assets/situative-tutorials/"]',
             )
             await expect(images).toHaveCount(count)
+            await expect(article.locator('.ilaris-tutorial-callout')).toHaveCount(
+                name.includes('Eigene') ? 8 : 5,
+            )
             for (const image of await images.all()) {
                 await image.scrollIntoViewIfNeeded()
                 await expect(image).toHaveAttribute('alt', /\S+/)

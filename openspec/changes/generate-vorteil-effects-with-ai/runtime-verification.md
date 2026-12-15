@@ -25,4 +25,6 @@ The Vorteil sheet adds a generator after the description and before effects, fol
 
 Use the isolated published baseline world. Restore client AI settings and remove only created IDs. Record actual network mocks, screenshots and console diagnostics. Never use live API credentials in test fixtures.
 
-The deterministic E2E case uses a mocked HTTPS provider, verifies the player roll and restores its actor and settings. The packaged tutorial journal test opens both exercise pages and verifies all image links and alt text. Evidence: `.tmp/e2e-situations-final` and `.tmp/e2e-situative-journal`. Provider failure and retry are covered by unit tests. The final four-case rerun passed under `.tmp/e2e-situations-release-verification`. Screenshot callout overlays remain an open tutorial task.
+The deterministic E2E case uses a mocked HTTPS provider, verifies the player roll and restores its actor and settings. The packaged tutorial journal test opens both exercise pages and verifies all image links and alt text. Evidence: `.tmp/e2e-situations-final` and `.tmp/e2e-situative-journal`. Provider failure and retry are covered by unit tests. The final four-case rerun passed under `.tmp/e2e-situations-release-verification`.
+
+Numbered scalable callouts and captions were inspected in the packaged journal in the isolated world. The tutorial E2E checks every image and its callouts; screenshot evidence: `.tmp/e2e-situative-annotations`.

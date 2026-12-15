@@ -13,7 +13,7 @@
 
 ## 3. Illustrated tutorial
 
-- [ ] 3.1 Extend the discoverable situational advantages journal with German walkthroughs, real screenshots, numbered callouts and exercises covering catalogue, effects and combat. Screenshots and exercises are present; image callout overlays remain to be added.
+- [x] 3.1 Extend the discoverable situational advantages journal with German walkthroughs, real screenshots, numbered callouts and exercises covering catalogue, effects and combat.
 - [x] 3.2 Inspect screenshots and links in Foundry, verify labels and accessibility, then run npm run pack-all after compendium source changes.
 - [x] 3.3 Keep the disposable manual-test.md current for the final implementation.
 

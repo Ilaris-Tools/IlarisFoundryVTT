@@ -8,7 +8,7 @@
 
 ## 2. Illustrated tutorial
 
-- [ ] 2.1 Add a discoverable German in-game journal walkthrough with real screenshots, callouts and an exercise covering AI configuration, generation, review and roll verification. Screenshots and exercises are present; image callout overlays remain to be added.
+- [x] 2.1 Add a discoverable German in-game journal walkthrough with real screenshots, callouts and an exercise covering AI configuration, generation, review and roll verification.
 - [x] 2.2 Verify screenshots, links and instructions in Foundry and run npm run pack-all after compendium source changes.
 - [x] 2.3 Keep the disposable manual-test.md aligned with the implementation.
 
