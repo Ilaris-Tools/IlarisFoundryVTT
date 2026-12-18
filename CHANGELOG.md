@@ -17,6 +17,10 @@
 - Für Vorteile lassen sich jetzt mit der optionalen KI-Unterstützung Vorschläge für übertragbare Effekte erstellen. Vor der Übernahme können die vorgeschlagenen Wirkungen einzeln geprüft und ausgewählt werden; bestehende Effekte bleiben erhalten.
 - Nicht unterstützte oder unklare Regelteile werden als manuell ausgewiesen. Prüft den Vorschlag anhand des Regeltexts, bevor ihr ihn übernehmt und im Spiel verwendet.
 
+#### Würfeln und Chat
+
+- **Gemeinsame Zauberkarte.** Bei gewürfelten Zaubern und Liturgien mit feststehender numerischer Schwierigkeit stehen Wurf, Erfolg oder Misserfolg und die tatsächlich berechneten Energiekosten gemeinsam in einer Chatnachricht. Mit dem optionalen Modul **Dice So Nice** wird die Karte entsprechend dessen Anzeigeeinstellung nach der Würfelanimation oder sofort angezeigt. Die manuelle Abrechnung ohne Wurf bleibt verfügbar.
+
 #### Anleitungen
 
 - Das Journal **Übersicht: Situative Vorteile** unter **Hilfe & Dokumentation → Guides & Tutorials** enthält bebilderte Übungen zum Einrichten situativer Boni und zur KI-gestützten Erstellung von Vorteilseffekten.
