@@ -2,6 +2,25 @@
 
 ## v14
 
+### v14.3
+
+#### Situative Modifikatoren
+
+- **Situationen selbst verwalten.** Unter **Ilaris-Einstellungen → Allgemein → Situationen** kann die Spielleitung Bedingungen suchen, anlegen und bearbeiten, beispielsweise „Unter Wasser“ oder „Rededuell“. Kategorien helfen beim Ordnen. Fehlende Standards lassen sich wiederherstellen, ohne eigene Situationen zu entfernen.
+- **Bedingungen für Effekte auswählen.** Beim Erstellen von Ilaris-Modifikatoren in Effekten und Pre-Effekten lassen sich Situationen über eine Namenssuche zuordnen. Eine Situation kann eine andere einschließen: „Abwarten im Rededuell“ erfüllt zum Beispiel auch „Rededuell“.
+- **Mehrere Bedingungen bei Proben und im Kampf.** Fertigkeits-, Attributs- und übernatürliche Proben sowie Angriffs-, Verteidigungs- und Schadenswürfe bieten die jeweils passenden Bedingungen zur manuellen Auswahl an. Die Vorschau zeigt die Quellen und anwendbaren Modifikatoren; die bestehenden Stapelregeln bleiben berücksichtigt.
+- **Bedächtig und Rededuell.** Beim Abwarten kann Bedächtig jede passende Probe erleichtern. Boni, die ausdrücklich auf ein Talent wie Überreden begrenzt sind, gelten nur bei der entsprechenden Probe.
+- **Grenzen.** Die Spielrunde entscheidet, ob eine Bedingung zutrifft. Werte, die etwa von Wunden, früheren Treffern oder einem Würfelergebnis abhängen, benötigen gegebenenfalls weiterhin eine manuelle Abwicklung.
+
+#### KI-Unterstützung für Vorteile
+
+- Für Vorteile lassen sich jetzt mit der optionalen KI-Unterstützung Vorschläge für übertragbare Effekte erstellen. Vor der Übernahme können die vorgeschlagenen Wirkungen einzeln geprüft und ausgewählt werden; bestehende Effekte bleiben erhalten.
+- Nicht unterstützte oder unklare Regelteile werden als manuell ausgewiesen. Prüft den Vorschlag anhand des Regeltexts, bevor ihr ihn übernehmt und im Spiel verwendet.
+
+#### Anleitungen
+
+- Das Journal **Übersicht: Situative Vorteile** unter **Hilfe & Dokumentation → Guides & Tutorials** enthält bebilderte Übungen zum Einrichten situativer Boni und zur KI-gestützten Erstellung von Vorteilseffekten.
+
 ### v14.2.1
 
 #### Fehlerbehebungen
