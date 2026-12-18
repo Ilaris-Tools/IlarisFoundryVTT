@@ -546,6 +546,12 @@ export class UebernatuerlichDialog extends CombatDialog {
     /* -------------------------------------------- */
 
     async _angreifenKlick() {
+        if (this._failedChargedCast) {
+            ui.notifications.error(
+                'Die Energiekosten wurden bereits abgerechnet, aber die Wurfnachricht konnte nicht erstellt werden. Bitte prüfe die Abrechnung, bevor du den Dialog erneut öffnest.',
+            )
+            return
+        }
         this._updateSpellModificationSelection()
         const targetResolution = this._resolveCastRecipient({ notify: true })
         if (!targetResolution.valid) return
@@ -625,33 +631,59 @@ export class UebernatuerlichDialog extends CombatDialog {
         // Zone occupants become known only when the placed Region is resolved.
         const ballisticZone = this._isBallisticSpell() && this._hasZonePlacementRequirement()
         this.attackType = this._isBallisticSpell() && !ballisticZone ? 'ranged' : undefined
-        const castMessage = await postRollToChat(rollResult, this.speaker, this.rollmode, {
-            flags: {
-                Ilaris: {
-                    spellCast: {
-                        success: rollResult.success === true,
-                        casterUuid: this.actor.uuid,
-                        spellUuid: this.item.uuid,
-                        ...(ballisticZone
-                            ? {
-                                  crit: rollResult.crit,
-                                  fumble: rollResult.fumble,
-                                  castSkill: this.getResolvedCastSkill(),
-                              }
-                            : {}),
+        const isSuccess = rollResult.success
+        const is16OrHigher = rollResult.is16OrHigher
+        this.is16OrHigher = is16OrHigher
+        if (difficulty) {
+            try {
+                rollResult.templateData.energyCost = await this.applyEnergyCost(
+                    isSuccess,
+                    is16OrHigher,
+                    { postChat: false },
+                )
+            } catch (error) {
+                console.error('Ilaris | Die Energiekosten konnten nicht abgerechnet werden.', error)
+                ui.notifications.error(
+                    'Die Energiekosten konnten nicht abgerechnet werden; der Zauber wurde nicht abgeschlossen.',
+                )
+                return
+            }
+        }
+        let castMessage
+        try {
+            castMessage = await postRollToChat(rollResult, this.speaker, this.rollmode, {
+                flags: {
+                    Ilaris: {
+                        spellCast: {
+                            success: rollResult.success === true,
+                            casterUuid: this.actor.uuid,
+                            spellUuid: this.item.uuid,
+                            ...(ballisticZone
+                                ? {
+                                      crit: rollResult.crit,
+                                      fumble: rollResult.fumble,
+                                      castSkill: this.getResolvedCastSkill(),
+                                  }
+                                : {}),
+                        },
                     },
                 },
-            },
-        })
+            })
+            if (!castMessage?.id) throw new Error('Die Wurfnachricht hat keine ID.')
+        } catch (error) {
+            this._failedChargedCast = Boolean(difficulty)
+            console.error('Ilaris | Die Zauberwurfnachricht konnte nicht erstellt werden.', error)
+            ui.notifications.error(
+                difficulty
+                    ? 'Die Energiekosten wurden abgerechnet, aber die Wurfnachricht konnte nicht erstellt werden. Bitte prüfe die Abrechnung.'
+                    : 'Die Wurfnachricht konnte nicht erstellt werden; der Zauber wurde nicht abgeschlossen.',
+            )
+            return
+        }
         this.castMessageId = castMessage?.id || ''
         callIlarisHookAllWithGlobalMirror('Ilaris.postAngriff', rollResult, this)
 
-        const isSuccess = rollResult.success
-        const is16OrHigher = rollResult.is16OrHigher
-
-        this.is16OrHigher = is16OrHigher
         if (difficulty) {
-            await this.applyEnergyCost(isSuccess, is16OrHigher)
             // If not enough resources, show error
             if (this.currentEnergy < this.endCost) {
                 ui.notifications.error(
@@ -1458,7 +1490,7 @@ export class UebernatuerlichDialog extends CombatDialog {
         }
     }
 
-    async applyEnergyCost(isSuccess, is16OrHigher) {
+    async applyEnergyCost(isSuccess, is16OrHigher, { postChat = true } = {}) {
         let costModifier = 2
         // hardcoded failed liturgie cost
         if (
@@ -1498,6 +1530,9 @@ export class UebernatuerlichDialog extends CombatDialog {
 
         await this.actor.update(updates)
 
+        const result = { success: isSuccess, cost: this.endCost, costModifier }
+        if (!postChat) return result
+
         // Create chat message with energy cost information
         const html_roll = await foundry.applications.handlebars.renderTemplate(
             'systems/Ilaris/scripts/dice/templates/spell_result.hbs',
@@ -1520,6 +1555,7 @@ export class UebernatuerlichDialog extends CombatDialog {
                       : undefined,
             blind: this.rollmode === 'blindroll',
         })
+        return result
     }
 
     /* -------------------------------------------- */

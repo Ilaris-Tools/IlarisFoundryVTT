@@ -272,13 +272,13 @@ test.describe('E2E-009 · UebernatuerlichDialog — Übernatürliche Fertigkeit'
         })
 
         const aspBefore = await getAsp(s.page)
-        const msgs = await rollAndCaptureMessages(s.page, spellDialog, 2)
-        const [rollMsg, energyMsg] = msgs
+        const msgs = await rollAndCaptureMessages(s.page, spellDialog, 1)
+        const [rollMsg] = msgs
 
         // Roll-Nachricht: Zaubername im Flavor
         expect(rollMsg.flavor).toContain(s.firstSpellName)
-        // Energie-Nachricht: Erfolg
-        expect(energyMsg.content).toContain('Das Wirken ist dir gelungen')
+        // Die gemeinsame Wurfnachricht enthält das Ergebnis und die Kosten
+        expect(rollMsg.flavor).toContain('Das Wirken ist dir gelungen')
 
         // AsP wurde abgezogen (aspBefore > 0 sichergestellt durch beforeAll-Reset)
         const aspAfter = await getAsp(s.page)
@@ -313,11 +313,11 @@ test.describe('E2E-009 · UebernatuerlichDialog — Übernatürliche Fertigkeit'
         })
 
         const aspBefore = await getAsp(s.page)
-        const msgs = await rollAndCaptureMessages(s.page, spellDialog, 2)
-        const [rollMsg, energyMsg] = msgs
+        const msgs = await rollAndCaptureMessages(s.page, spellDialog, 1)
+        const [rollMsg] = msgs
 
         expect(rollMsg.flavor).toContain(s.firstSpellName)
-        expect(energyMsg.content).toContain('Das Wirken ist dir nicht gelungen')
+        expect(rollMsg.flavor).toContain('Das Wirken ist dir nicht gelungen')
 
         // Halbe Kosten wurden trotzdem abgezogen
         const aspAfter = await getAsp(s.page)
@@ -419,9 +419,9 @@ test.describe('E2E-009 · UebernatuerlichDialog — Übernatürliche Fertigkeit'
             ;(CONFIG.Dice as any).randomUniform = () => 0.01
         })
 
-        const msgs = await rollAndCaptureMessages(s.page, spellDialog, 2)
+        const msgs = await rollAndCaptureMessages(s.page, spellDialog, 1)
         expect(msgs[0].flavor).toContain(s.firstSpellName)
-        expect(msgs[1].content).toContain('Das Wirken ist dir gelungen')
+        expect(msgs[0].flavor).toContain('Das Wirken ist dir gelungen')
 
         // VP-Wunden müssen gebucht worden sein
         const wundenAfter = await getWunden(s.page)
@@ -452,11 +452,11 @@ test.describe('E2E-009 · UebernatuerlichDialog — Übernatürliche Fertigkeit'
             ;(CONFIG.Dice as any).randomUniform = () => 0.01
         })
 
-        const msgs = await rollAndCaptureMessages(s.page, spellDialog, 2)
+        const msgs = await rollAndCaptureMessages(s.page, spellDialog, 1)
         expect(msgs[0].flavor).toContain(s.firstSpellName)
         // Energie-Kosten = 0 durch Blutmagie
-        expect(msgs[1].content).toContain('Das Wirken ist dir gelungen')
-        expect(msgs[1].content).toContain('0 Energie')
+        expect(msgs[0].flavor).toContain('Das Wirken ist dir gelungen')
+        expect(msgs[0].flavor).toContain('0 Energie')
 
         // Kein AsP-Abzug, keine Wunden
         const aspAfter = await getAsp(s.page)
@@ -490,10 +490,10 @@ test.describe('E2E-009 · UebernatuerlichDialog — Übernatürliche Fertigkeit'
             ;(CONFIG.Dice as any).randomUniform = () => 0.01
         })
 
-        const msgs = await rollAndCaptureMessages(s.page, spellDialog, 2)
+        const msgs = await rollAndCaptureMessages(s.page, spellDialog, 1)
         expect(msgs[0].flavor).toContain(s.firstSpellName)
-        expect(msgs[1].content).toContain('Das Wirken ist dir gelungen')
-        expect(msgs[1].content).toContain('0 Energie')
+        expect(msgs[0].flavor).toContain('Das Wirken ist dir gelungen')
+        expect(msgs[0].flavor).toContain('0 Energie')
 
         const aspAfter = await getAsp(s.page)
         expect(aspAfter).toBe(aspBefore)
@@ -569,7 +569,7 @@ test.describe('E2E-009 · UebernatuerlichDialog — Übernatürliche Fertigkeit'
             ;(window as any).__energyErrorObserver = observer
         })
 
-        await rollAndCaptureMessages(s.page, spellDialog, 2)
+        await rollAndCaptureMessages(s.page, spellDialog, 1)
 
         const hadError: boolean = await s.page.evaluate(
             () => (window as any).__hadEnergyError ?? false,
