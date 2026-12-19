@@ -1,6 +1,7 @@
 import { IlarisSettingsDialog } from './ilaris-settings.dialog.js'
 import { serializeDefaultDamageTypes } from './damage-types.js'
 import { serializeDefaultSideEffectDefinitions } from './side-effect-definitions.js'
+import { DEFAULT_ILARIS_SITUATIONS } from '../effects/utils/ilaris-roll-situations.js'
 
 import {
     IlarisGameSettingNames,
@@ -187,6 +188,15 @@ export const registerIlarisGameSettings = () => {
             default: serializeDefaultSideEffectDefinitions(),
         },
         {
+            settingsName: IlarisGameSettingNames.rollSituations,
+            name: 'Situationen',
+            hint: 'Definiert Bedingungen für situative Modifikatoren.',
+            config: false,
+            type: String,
+            scope: 'world',
+            default: JSON.stringify(DEFAULT_ILARIS_SITUATIONS),
+        },
+        {
             settingsName: IlarisGameSettingNames.supernaturalEffectStacking,
             name: 'Übernatürliche Effekte stapeln',
             hint: 'Diese Welteinstellung steuert alle übernatürlichen Ilaris-Modifikatoren. Ilaris wählt je Kontext den stärksten positiven und negativen Modifikator getrennt; Foundry addiert sie. Profane Effekte und Vorteile addieren sich immer.',
@@ -253,8 +263,7 @@ export const registerIlarisGameSettings = () => {
             scope: 'world',
             config: false,
             type: String,
-            default:
-                '["Ilaris.fertigkeiten-und-talente","Ilaris.fertigkeiten-und-talente-advanced","Ilaris.ubernaturliche-fertigkeiten"]',
+            default: '["Ilaris.fertigkeiten-und-talente","Ilaris.ubernaturliche-fertigkeiten"]',
             requiresReload: true,
             onChange: (value) => {
                 Hooks.callAll('ilarisFertigkeitenPacksChanged', JSON.parse(value))
@@ -306,7 +315,7 @@ export const registerIlarisGameSettings = () => {
             config: false,
             type: String,
             default:
-                '["Ilaris.fertigkeiten-und-talente","Ilaris.fertigkeiten-und-talente-advanced","Ilaris.liturgien-und-mirakel","Ilaris.zauberspruche-und-rituale","Ilaris.zaubertricks-advanced"]',
+                '["Ilaris.fertigkeiten-und-talente","Ilaris.liturgien-und-mirakel","Ilaris.zauberspruche-und-rituale"]',
             requiresReload: true,
             onChange: (value) => {
                 Hooks.callAll('ilarisTalentePacksChanged', JSON.parse(value))

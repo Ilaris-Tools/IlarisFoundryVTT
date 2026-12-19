@@ -116,6 +116,34 @@
 
     {{#if isGM}}
     <hr />
+    <div class="setting-row setting-row-list roll-situations">
+        <div class="setting-label-block">
+            <span class="setting-label">Situationen</span>
+            <span class="setting-scope"><i class="fas fa-globe"></i> Welt</span>
+            <p class="setting-hint">Bedingungen für situative Modifikatoren. Eingeschlossene Situationen werden anhand ihres Namens angegeben, mehrere durch Komma getrennt.</p>
+        </div>
+        <div class="roll-situation-list">
+            <table class="damage-type-table">
+                <thead><tr><th>Name</th><th>Kategorie</th><th>Schlüssel</th><th>Schließt ein</th><th>Exklusive Gruppe</th><th>Aktionen</th></tr></thead>
+                <tbody>
+                    {{#each rollSituations}}
+                    <tr class="roll-situation-row" data-index="{{@index}}">
+                        <td><input data-field="label" value="{{label}}" aria-label="Name"></td>
+                        <td><input data-field="category" value="{{category}}" aria-label="Kategorie"></td>
+                        <td>{{id}}</td>
+                        <td><input data-field="parents" value="{{parentLabels}}" list="roll-situation-options" aria-label="Eingeschlossene Situationen"></td>
+                        <td><input data-field="exclusiveGroup" value="{{exclusiveGroup}}" aria-label="Exklusive Gruppe"></td>
+                        <td><button type="button" class="delete-roll-situation" data-index="{{@index}}" aria-label="{{label}} entfernen">✕</button></td>
+                    </tr>
+                    {{/each}}
+                </tbody>
+            </table>
+            <datalist id="roll-situation-options">{{#each rollSituations}}<option value="{{label}}"></option>{{/each}}</datalist>
+            <button type="button" class="add-roll-situation">+ Situation hinzufügen</button>
+            <button type="button" class="restore-roll-situations">Fehlende Standards wiederherstellen</button>
+        </div>
+    </div>
+    <hr />
     <div class="setting-row setting-row-list side-effect-definitions">
         <div class="setting-label-block">
             <span class="setting-label">Nebeneffekte</span>

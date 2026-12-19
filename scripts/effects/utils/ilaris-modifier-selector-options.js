@@ -1,4 +1,4 @@
-import { IlarisRollSituationOptions } from './ilaris-roll-situations.js'
+import { getConfiguredIlarisSituations } from './ilaris-roll-situations.js'
 
 function configuredPackIds(settings, settingName) {
     try {
@@ -50,7 +50,9 @@ export async function loadIlarisModifierSelectorOptions({
     return {
         fertigkeit,
         talent,
-        situation: uniqueSortedOptions(IlarisRollSituationOptions),
+        situation: uniqueSortedOptions(
+            getConfiguredIlarisSituations().map(({ id, label }) => ({ value: id, label })),
+        ),
     }
 }
 

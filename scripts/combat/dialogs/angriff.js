@@ -87,6 +87,9 @@ export class AngriffDialog extends CombatDialog {
         return {
             ...context,
             isHumanoid: this.isHumanoid,
+            combatSituationControls: this.getCombatSituationControls(
+                this.isDefenseMode ? ['vt'] : ['at', 'vt', 'damage'],
+            ),
             banishmentAgainstSummoned: this.banishmentAgainstSummoned,
             lcht_choice: CONFIG.ILARIS.lcht_choice,
             isDefenseMode: this.isDefenseMode,
@@ -101,6 +104,9 @@ export class AngriffDialog extends CombatDialog {
      */
     async _onRender(context, options) {
         await super._onRender(context, options)
+        this.element.querySelectorAll('[data-combat-situation]').forEach((input) => {
+            input.addEventListener('change', () => this.updateCombatSituationSelection())
+        })
 
         // If in defense mode, disable attack-related buttons
         if (this.isDefenseMode) {
@@ -322,7 +328,8 @@ export class AngriffDialog extends CombatDialog {
                     cssClass: 'modifier-item base-value',
                 },
                 ...this.getIlarisModifierRows(ilaris),
-            ],
+                this.getNextAttackDamagePreview(baseDamage, maneuverMod),
+            ].filter(Boolean),
             sections: modifierSection ? [modifierSection] : [],
             showDivider: Boolean(modifierSection),
             suppression: this.getIlarisSuppressionContext(ilaris),

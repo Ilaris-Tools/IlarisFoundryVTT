@@ -5,11 +5,22 @@
     {{/if}}
     
     {{formatCritFumble crit fumble}} 
-    {{#if success}}
-        <h3 style="color: #2e7d32"><strong>Erfolg</strong></h3>
-    {{/if}}
-    {{#if noSuccess}}
-        <h3 style="color: #c62828"><strong>Misslungen</strong></h3>
+    {{#unless energyCost}}
+        {{#if success}}
+            <h3 style="color: #2e7d32"><strong>Erfolg</strong></h3>
+        {{/if}}
+        {{#if noSuccess}}
+            <h3 style="color: #c62828"><strong>Misslungen</strong></h3>
+        {{/if}}
+    {{/unless}}
+    {{#if energyCost}}
+        {{#if energyCost.success}}
+            <h3 style="color: #2e7d32">Das Wirken ist dir gelungen</h3>
+            <p>Du zahlst die folgenden Kosten: {{energyCost.cost}} Energie</p>
+        {{else}}
+            <h3 style="color: #c62828">Das Wirken ist dir nicht gelungen</h3>
+            <p>Du zahlst die folgenden Kosten: {{energyCost.cost}} Energie ({{energyCost.costModifier}}/Basiskosten)</p>
+        {{/if}}
     {{/if}}
     
 

@@ -13,3 +13,56 @@
   background-color: var(--color-cool-4) !important;
   color: var(--color-text-primary) !important;
 }
+
+/* Numbered tutorial annotations scale with their screenshots. */
+.journal-entry .ilaris-tutorial-image {
+  position: relative;
+  width: 100%;
+  line-height: 0;
+}
+.journal-entry .ilaris-tutorial-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.journal-entry .ilaris-tutorial-callout {
+  position: absolute;
+  box-sizing: border-box;
+  border: 3px solid #ffd04b;
+  border-radius: 4px;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #000);
+}
+.journal-entry .ilaris-tutorial-callout > span {
+  position: absolute;
+  top: -0.75em;
+  left: -0.75em;
+  display: grid;
+  width: 1.65em;
+  height: 1.65em;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffd04b;
+  color: #17120a;
+  font: bold 14px/1 sans-serif;
+}
+.journal-entry .ilaris-tutorial-callout > span::after {
+  content: '';
+  position: absolute;
+  left: 85%;
+  top: 65%;
+  border: 5px solid transparent;
+  border-left-color: #ffd04b;
+  transform: rotate(45deg);
+}
+.ilaris-tutorial-situation-settings .ilaris-tutorial-callout-1 { left: 1%; top: 85%; width: 39%; height: 4%; }
+.ilaris-tutorial-situation-settings .ilaris-tutorial-callout-2 { left: 56%; top: 32%; width: 20%; height: 4%; }
+.ilaris-tutorial-situation-effect .ilaris-tutorial-callout-1 { left: 36%; top: 34%; width: 57%; height: 20%; }
+.ilaris-tutorial-situation-effect .ilaris-tutorial-callout-2 { left: 36%; top: 64%; width: 57%; height: 20%; }
+.ilaris-tutorial-situation-roll .ilaris-tutorial-callout-1 { left: 2%; top: 35%; width: 55%; height: 31%; }
+.ilaris-tutorial-situation-roll .ilaris-tutorial-callout-2 { left: 62%; top: 35%; width: 33%; height: 22%; }
+.ilaris-tutorial-situation-combat .ilaris-tutorial-callout-1 { left: 2%; top: 8%; width: 55%; height: 7%; }
+.ilaris-tutorial-situation-combat .ilaris-tutorial-callout-2 { left: 62%; top: 42%; width: 33%; height: 16%; }
+.ilaris-tutorial-ai-settings .ilaris-tutorial-callout-1 { left: 68%; top: 9%; width: 31%; height: 52%; }
+.ilaris-tutorial-ai-review .ilaris-tutorial-callout-1 { left: 1%; top: 11%; width: 97%; height: 37%; }
+.ilaris-tutorial-ai-review .ilaris-tutorial-callout-2 { left: 1%; top: 50%; width: 97%; height: 44%; }

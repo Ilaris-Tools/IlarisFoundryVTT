@@ -7,23 +7,83 @@
       "_id": "kurzcontextpg01",
       "name": "Situative Vorteile - Übersicht",
       "type": "text",
-      "title": { "show": true, "level": 1 },
+      "title": {
+        "show": true,
+        "level": 1
+      },
       "text": {
         "format": 1,
-        "content": "<p>Situative Vorteile verwenden gewöhnliche, additive Ilaris-Modifikatoren. Sie konkurrieren nie mit übernatürlichen Effekten und bleiben aktiv, solange der Vorteil auf dem Charakter vorhanden ist.</p>\n<h2>Fertigkeitsproben</h2>\n<p>Wähle im Feld <strong>Situation</strong> die aktuelle Probenart. Unterstützt sind Rededuell, Rededuell – abwartend, Ermittlung &amp; Recherche sowie Gegenstände zerstören/durchbrechen. <em>Rededuell – abwartend</em> zählt zugleich als normales Rededuell; deshalb gelten etwa Eindrucksvoll und Bedächtig zusammen, wenn ihre jeweiligen Voraussetzungen erfüllt sind.</p>\n<h2>Übernatürliche Fertigkeiten</h2>\n<p>Der Abschnitt <strong>Situative Vorteile und Traditionen</strong> zeigt nur Bedingungen, die zu übertragenen Vorteilseffekten des Charakters passen. Checkboxen und die Kraftlinien-Stärke gelten nur für die aktuell geöffnete Probe und werden nicht auf Actor, Item oder Welt gespeichert.</p>\n<p>Spieler:innen und Spielleitung entscheiden gemeinsam, ob ein passender Ort, ein Ziel, eine Zaubermodifikation oder eine Ressource tatsächlich vorliegt. Foundry prüft diese Voraussetzungen nicht selbst.</p>\n<h2>Was bleibt manuell?</h2>\n<ul><li>Patzerregeln, zusätzliche Informationsgrade und Manöverfreigaben.</li><li>Regeneration, Kosten, Wirkungsdauer und Verbrauchseffekte.</li><li>Bedingungen, deren feste Höhe oder passende Fertigkeit nicht im Vorteil hinterlegt ist. Kraftlinienmagie benötigt insbesondere eine vom Spieltisch festgelegte Zuordnung zwischen Kraftlinie und übernatürlicher Fertigkeit.</li></ul>"
+        "content": "<p>Situative Modifikatoren berücksichtigen eine Bedingung, die die Spielrunde bei einer Probe, einem Angriff, einer Verteidigung oder beim Schaden auswählt. Der Effekt bestimmt, welcher Wert verändert wird und wie hoch der Bonus oder Malus ist.</p>\n<h2>Situationen auswählen</h2>\n<p>Im passenden Dialog siehst du die Situationen, zu denen der Actor passende aktive Effekte hat. Wähle alle zutreffenden Bedingungen aus. Die Vorschau zeigt die Quellen und die resultierenden Modifikatoren. Bei exklusiven Gruppen wie den Kraftlinienstufen gilt die gewählte Stufe.</p>\n<p><strong>Abwarten im Rededuell</strong> schließt ein Rededuell ein. <strong>Bedächtig</strong> erleichtert die Probe beim Abwarten um +4. Ein Bonus auf Überreden gilt zusätzlich nur bei einer passenden Überreden-Probe.</p>\n<p>Die Spielrunde entscheidet, ob die Situation zutrifft. Kategorien wie Umgebung helfen bei der Ordnung; sie aktivieren keine anderen Situationen.</p>\n<h2>Anleitungen</h2>\n<p>Die weiteren Seiten zeigen eine Übung für eigene Situationen und die KI-gestützte Erstellung eines Vorteilseffekts. Prüfe jede Wirkung anhand des Regeltexts.</p>"
       },
-      "video": { "controls": true, "volume": 0.5 },
+      "video": {
+        "controls": true,
+        "volume": 0.5
+      },
       "src": null,
       "system": {},
       "sort": 0,
-      "ownership": { "default": -1 },
+      "ownership": {
+        "default": -1
+      },
       "flags": {},
       "_key": "!journal.pages!kurzcontext001.kurzcontextpg01"
+    },
+    {
+      "_id": "situatguide00001",
+      "name": "Übung: Eigene situative Boni",
+      "type": "text",
+      "title": {
+        "show": true,
+        "level": 1
+      },
+      "text": {
+        "format": 1,
+        "content": "<p>In dieser Übung erhält eine Figur beim Pirschen unter Wasser einen Bonus von +4. Die Spielleitung legt die Situation einmal für die Welt an.</p>\n<h2>1. Situation anlegen</h2>\n<ol><li>Öffne die <strong>Ilaris-Einstellungen</strong> und wähle <strong>Allgemein</strong>.</li><li>Scrolle zu <strong>Situationen</strong>, suche die mitgelieferte Situation <strong>Unter Wasser</strong> in der Kategorie <strong>Umgebung</strong>. Für eine eigene Hausregel kannst du stattdessen eine neue Situation anlegen.</li><li>Speichere die Einstellungen. Der Schlüssel dient der internen Zuordnung und bleibt beim Umbenennen erhalten.</li></ol>\n<figure class=\"ilaris-tutorial-figure\"><div class=\"ilaris-tutorial-image ilaris-tutorial-situation-settings\"><img src=\"systems/Ilaris/docs/assets/situative-tutorials/situation-settings.png\" alt=\"Situationskatalog mit einer Beispiel-Situation und der Beziehung zwischen Abwarten und Rededuell.\"><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-1\" aria-hidden=\"true\"><span>1</span></span><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-2\" aria-hidden=\"true\"><span>2</span></span></div><figcaption><strong>Katalog:</strong> Situationskatalog mit einer Beispiel-Situation und der Beziehung zwischen Abwarten und Rededuell.<br>1: Name und Kategorie · 2: Eine allgemeinere Situation einschließen</figcaption></figure>\n<h2>2. Bonus einrichten</h2>\n<ol><li>Öffne eine bearbeitbare Kopie eines Vorteils oder Effekts und füge einen Ilaris-Modifikator hinzu.</li><li>Wähle die Phase <strong>Probe</strong>, den passenden Proben- oder Talenttyp und den Wert <strong>4</strong>. Begrenze die Wirkung auf das Talent <strong>Pirschen</strong>.</li><li>Suche im Feld <strong>Situation</strong> nach <strong>Unter Wasser</strong> und füge den Treffer hinzu. Speichere den Effekt und gib den Vorteil einem Actor.</li></ol>\n<figure class=\"ilaris-tutorial-figure\"><div class=\"ilaris-tutorial-image ilaris-tutorial-situation-effect\"><img src=\"systems/Ilaris/docs/assets/situative-tutorials/situation-effect.png\" alt=\"Modifikator-Editor mit Ziel, Wert und Suche für Talente und Situationen.\"><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-1\" aria-hidden=\"true\"><span>1</span></span><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-2\" aria-hidden=\"true\"><span>2</span></span></div><figcaption><strong>Effekt:</strong> Modifikator-Editor mit Ziel, Wert und Suche für Talente und Situationen.<br>1: Probenart und Bonus festlegen · 2: Talent und Situation auswählen</figcaption></figure>\n<h2>3. Wirkung prüfen</h2>\n<ol><li>Öffne eine Fertigkeitsprobe und wähle <strong>Pirschen</strong>. Aktiviere <strong>Unter Wasser</strong>.</li><li>Prüfe in der Vorschau die Quelle und den Bonus +4. Würfle die Probe und vergleiche das Ergebnis mit der Vorschau.</li><li>Wiederhole die Probe ohne die Situation und mit einem anderen Talent. Der Bonus wird dabei nicht angewendet.</li></ol>\n<figure class=\"ilaris-tutorial-figure\"><div class=\"ilaris-tutorial-image ilaris-tutorial-situation-roll\"><img src=\"systems/Ilaris/docs/assets/situative-tutorials/situation-roll.png\" alt=\"Aktivierte Situation und der berechnete Bonus in einem Fertigkeitsdialog.\"><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-1\" aria-hidden=\"true\"><span>1</span></span><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-2\" aria-hidden=\"true\"><span>2</span></span></div><figcaption><strong>Probe:</strong> Aktivierte Situation und der berechnete Bonus in einem Fertigkeitsdialog.<br>1: Talent und Situation auswählen · 2: Quelle und Bonus in der Vorschau prüfen</figcaption></figure>\n<h2>Beziehungen und Kampf</h2>\n<p>Eine Situation kann andere Situationen einschließen. <strong>Abwarten im Rededuell</strong> erfüllt auch <strong>Rededuell</strong>. Wähle beim Anlegen unter <strong>Schließt ein</strong> den Namen der allgemeineren Situation. Effekte zählen nur einmal und müssen zusätzlich zur gewählten Probe passen.</p>\n<p>Für Waffen kannst du auf gleiche Weise AT, VT oder TP einschränken, etwa <strong>+1W6 TP gegen unheilige Wesen</strong>. Wähle die Bedingung bei der passenden Aktion und prüfe den Schadenswurf. Situationen werden manuell gewählt. Anzahl von Wunden, Würfelergebnisse und frühere Treffer können zusätzliche Regelverarbeitung erfordern.</p>\n<figure class=\"ilaris-tutorial-figure\"><div class=\"ilaris-tutorial-image ilaris-tutorial-situation-combat\"><img src=\"systems/Ilaris/docs/assets/situative-tutorials/situation-combat.png\" alt=\"Gewählte Bedingung für Gesegnete Waffe und zusätzlicher Schadenswürfel in der Vorschau\"><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-1\" aria-hidden=\"true\"><span>1</span></span><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-2\" aria-hidden=\"true\"><span>2</span></span></div><figcaption><strong>Kampf:</strong> Die gewählte Bedingung ergänzt den Schaden um 1W6.<br>1: Bedingung für den Angriff auswählen · 2: Zusätzlichen Schaden prüfen</figcaption></figure>"
+      },
+      "video": {
+        "controls": true,
+        "volume": 0.5
+      },
+      "src": null,
+      "system": {},
+      "sort": 100000,
+      "ownership": {
+        "default": -1
+      },
+      "flags": {},
+      "_key": "!journal.pages!kurzcontext001.situatguide00001"
+    },
+    {
+      "_id": "aivorteilguide01",
+      "name": "Übung: Vorteil mit KI-Unterstützung",
+      "type": "text",
+      "title": {
+        "show": true,
+        "level": 1
+      },
+      "text": {
+        "format": 1,
+        "content": "<p>Die KI-Unterstützung erstellt einen überprüfbaren Vorschlag für die Effekte eines Vorteils. Der Regeltext bleibt maßgeblich.</p>\n<h2>1. Vorbereitung</h2>\n<ol><li>Richte als Spielleitung die optionale KI-Unterstützung in den Ilaris-Einstellungen ein. Der konfigurierte Anbieter erhält den für den Vorschlag verwendeten Vorteiltext.</li><li>Erstelle eine bearbeitbare Vorteilskopie mit einem eindeutigen Regeltext, zum Beispiel <strong>+2 auf Überreden im Rededuell</strong>.</li><li>Lege die benötigte Situation bei Bedarf in den Ilaris-Einstellungen an. Eigene Situationen können bei der Auswahl verwendet werden.</li></ol>\n<figure class=\"ilaris-tutorial-figure\"><div class=\"ilaris-tutorial-image ilaris-tutorial-ai-settings\"><img src=\"systems/Ilaris/docs/assets/situative-tutorials/ai-settings.png\" alt=\"Einstellung der Adresse des KI-Anbieters. Zugangsdaten sind in dieser Abbildung nicht enthalten.\"><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-1\" aria-hidden=\"true\"><span>1</span></span></div><figcaption><strong>KI-Einstellungen:</strong> Einstellung der Adresse des KI-Anbieters. Zugangsdaten sind in dieser Abbildung nicht enthalten.<br>1: Adresse des KI-Anbieters eintragen</figcaption></figure>\n<h2>2. Vorschlag prüfen</h2>\n<ol><li>Öffne das Vorteilblatt und starte den KI-Vorschlag über die Generieren-Schaltfläche.</li><li>Prüfe im Vorschlag den betroffenen Wert, den Bonus und die Situation <strong>Rededuell</strong>. Achte darauf, dass der Effekt zum Actor übertragen wird.</li><li>Lies die Hinweise zu manuellen oder nicht unterstützten Regelbestandteilen. Wähle nur die passenden Vorschläge zur Übernahme aus oder brich ab.</li></ol>\n<figure class=\"ilaris-tutorial-figure\"><div class=\"ilaris-tutorial-image ilaris-tutorial-ai-review\"><img src=\"systems/Ilaris/docs/assets/situative-tutorials/ai-review.png\" alt=\"Beispiel für einen KI-Vorschlag mit auswählbaren Effekten und einem manuellen Hinweis.\"><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-1\" aria-hidden=\"true\"><span>1</span></span><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-2\" aria-hidden=\"true\"><span>2</span></span></div><figcaption><strong>KI-Vorschlag:</strong> Beispiel für einen KI-Vorschlag mit auswählbaren Effekten und einem manuellen Hinweis.<br>1: Manuelle Hinweise lesen · 2: Vorschläge auswählen und übernehmen</figcaption></figure>\n<p>Bestehende Effekte bleiben beim Abbrechen und bei einem Fehler erhalten. Prüfe nach der Übernahme die Effektliste des Vorteils und bearbeite unpassende Werte.</p>\n<h2>3. Am Actor testen</h2>\n<ol><li>Gib der Testfigur den bearbeiteten Vorteil und öffne eine passende Fertigkeitsprobe.</li><li>Wähle das Talent <strong>Überreden</strong> und die Situation <strong>Rededuell</strong>. Prüfe, ob die Vorschau den Vorteil mit +2 aufführt.</li><li>Würfle die Probe. Wiederhole sie ohne Rededuell und mit einem anderen Talent. Vergleiche die Ergebnisse mit dem Vorteiltext.</li></ol>\n<figure class=\"ilaris-tutorial-figure\"><div class=\"ilaris-tutorial-image ilaris-tutorial-situation-roll\"><img src=\"systems/Ilaris/docs/assets/situative-tutorials/situation-roll.png\" alt=\"Beispiel für eine ausgewählte Situation und die aufgeschlüsselte Wirkung in der Vorschau.\"><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-1\" aria-hidden=\"true\"><span>1</span></span><span class=\"ilaris-tutorial-callout ilaris-tutorial-callout-2\" aria-hidden=\"true\"><span>2</span></span></div><figcaption><strong>Probe:</strong> Beispiel für eine ausgewählte Situation und die aufgeschlüsselte Wirkung in der Vorschau.<br>1: Talent und Situation auswählen · 2: Quelle und Bonus in der Vorschau prüfen</figcaption></figure>\n<p><strong>Grenzen:</strong> Eine KI kann Regeln falsch zuordnen. Bedingungen, die von einem späteren Würfelergebnis, Wunden oder früheren Treffern abhängen, benötigen gegebenenfalls zusätzliche manuelle Abwicklung. Die Prüfung und Entscheidung liegt bei der Spielrunde.</p>"
+      },
+      "video": {
+        "controls": true,
+        "volume": 0.5
+      },
+      "src": null,
+      "system": {},
+      "sort": 200000,
+      "ownership": {
+        "default": -1
+      },
+      "flags": {},
+      "_key": "!journal.pages!kurzcontext001.aivorteilguide01"
     }
   ],
   "folder": null,
   "sort": 0,
-  "ownership": { "default": 0 },
+  "ownership": {
+    "default": 0
+  },
   "flags": {},
   "_stats": {
     "coreVersion": "12.343",

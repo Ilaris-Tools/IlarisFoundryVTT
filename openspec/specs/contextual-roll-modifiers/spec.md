@@ -28,53 +28,36 @@ conditions for +2, +3, and +4.
 
 ### Requirement: FertigkeitDialog selects a primary roll situation
 
-The system SHALL render a localized situation dropdown in the existing
-`HandlebarsApplicationMixin`-based FertigkeitDialog. It SHALL offer no special
-situation, social duel, waiting in a social duel, investigation/research, and
-destroying/breaking an object. A caller-supplied known situation SHALL
-initialize the selection.
+The skill and attribute dialog SHALL allow multiple independent relevant situations and preserve configured exclusive groups, initial caller-supplied situations and existing contextual integrations. It SHALL refresh the modifier preview and use the same context in the final roll.
 
-#### Scenario: Changing the situation updates the visible probe result
+#### Scenario: Changing the situations updates the visible probe result
 
-- **WHEN** a user changes the FertigkeitDialog situation dropdown
-- **THEN** the dialog SHALL re-resolve matching Ilaris modifiers before the
-  roll is confirmed
-- **AND** the normal modifier breakdown SHALL show any applied effect source
-  and value
+- **WHEN** a user selects or clears relevant conditions
+- **THEN** the dialog SHALL re-resolve matching modifiers and show their applied sources before the roll
 
 #### Scenario: No special situation has no contextual tags
 
-- **WHEN** a user selects “Keine besondere Situation”
-- **THEN** the resolver context SHALL contain no selected situation tag
+- **WHEN** no situation is selected
+- **THEN** no manually selected situation tag SHALL be applied
 
 ### Requirement: Supernatural roll conditions are player/GM managed
 
-The system SHALL render a session-local **Situative Vorteile und Traditionen**
-control group in UebernatuerlichDialog for relevant owned Vorteil effects. It
-SHALL use independent checkboxes for boolean conditions and an exclusive
-control for magnitude-tier conditions. It SHALL not infer or persist location,
-target, spell-modification, resource, or other world state.
+The supernatural dialog SHALL discover relevant conditions from applicable effects and offer independent checkboxes and exclusive groups. The session-local selection SHALL feed the same modifier resolver used by the final roll.
 
-#### Scenario: Selected condition applies its owned Vorteil modifier
+#### Scenario: Applicable effect condition
 
-- **WHEN** a user selects a condition matching an owned transferred Vorteil
-  effect for the current supernatural probe
-- **THEN** the dialog SHALL pass the selected tag set to the normal Ilaris
-  modifier resolver
-- **AND** the resolved ordinary contribution SHALL be included in the visible
-  probe summary and final roll
+- **WHEN** the user selects a relevant condition from a Vorteil or other applicable effect
+- **THEN** matching effects SHALL contribute according to the active stacking mode in the preview and final roll
 
 #### Scenario: Unselected condition does not apply
 
-- **WHEN** a relevant owned Vorteil condition is left unselected
-- **THEN** its situation-bound modifier SHALL NOT affect the supernatural
-  probe
+- **WHEN** a relevant condition is not selected or implied
+- **THEN** its situation-bound modifier SHALL not apply
 
 #### Scenario: Unrelated conditions are not globally enabled
 
-- **WHEN** a user selects one boolean condition
-- **THEN** the system SHALL NOT treat another condition selector as matched
-  unless that other condition is also explicitly selected
+- **WHEN** a user selects one condition
+- **THEN** another condition SHALL NOT match unless it is selected or implied by a selected condition
 
 ### Requirement: Initial contextual Vorteil effects use ordinary additive modifiers
 

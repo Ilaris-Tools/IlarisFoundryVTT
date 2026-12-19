@@ -34,7 +34,7 @@ describe('UebernatuerlichDialog roll execution', () => {
         mockRoll = {
             evaluate: jest.fn().mockResolvedValue({ _total: 20 }),
             dice: [{ results: [{ active: true, result: 20 }] }],
-            toMessage: jest.fn().mockResolvedValue({}),
+            toMessage: jest.fn().mockResolvedValue({ id: 'cast-message' }),
         }
 
         global.Roll = jest.fn().mockImplementation(() => mockRoll)
@@ -102,7 +102,7 @@ describe('UebernatuerlichDialog roll execution', () => {
         expect(preEffects[0].summonCreature.selectedCreatureUuid).toBe('')
     })
 
-    test('uses evaluate_roll_with_crit result and posts to chat before applying energy cost', async () => {
+    test('charges once and posts one rolled card with outcome and actual cost', async () => {
         const actor = {
             type: 'held',
             system: {
@@ -150,7 +150,7 @@ describe('UebernatuerlichDialog roll execution', () => {
             dialog.at_abzuege_mod = 0
         })
         dialog.initializeEnergyValues = jest.fn().mockResolvedValue()
-        dialog.applyEnergyCost = jest.fn().mockResolvedValue()
+        dialog.applyEnergyCost = jest.fn().mockResolvedValue({ cost: 3, costModifier: 2 })
         dialog.updateManoeverMods.mockImplementation(async () => {
             dialog.maechtigeMagieQs = 2
             dialog.maneuverDurationBonus = 3
@@ -167,16 +167,87 @@ describe('UebernatuerlichDialog roll execution', () => {
             expect.objectContaining({
                 speaker: { alias: 'Caster' },
                 flavor: '<h3>Kritischer Erfolg</h3>',
+                flags: { Ilaris: { spellCast: expect.objectContaining({ success: true }) } },
             }),
             { messageMode: false },
         )
-        expect(dialog.applyEnergyCost).toHaveBeenCalledWith(true, true)
+        expect(dialog.applyEnergyCost).toHaveBeenCalledWith(true, true, { postChat: false })
+        expect(dialog.applyEnergyCost.mock.invocationCallOrder[0]).toBeLessThan(
+            mockRoll.toMessage.mock.invocationCallOrder[0],
+        )
+        expect(foundry.applications.handlebars.renderTemplate).toHaveBeenCalledWith(
+            expect.any(String),
+            expect.objectContaining({ energyCost: { cost: 3, costModifier: 2 } }),
+        )
+        expect(ChatMessage.create).not.toHaveBeenCalled()
+        expect(dialog.castMessageId).toBe('cast-message')
+        expect(Hooks.callAll).toHaveBeenCalledWith(
+            'Ilaris.postAngriff',
+            expect.objectContaining({ success: true }),
+            dialog,
+        )
         expect(dialog._resolveSuccessfulSpellEffects).toHaveBeenCalledWith(
             expect.any(Object),
             expect.objectContaining({ singleActorTarget: false }),
         )
         expect(dialog.maechtigeMagieQs).toBe(2)
         expect(dialog.maneuverDurationBonus).toBe(3)
+
+        dialog._resolveSuccessfulSpellEffects.mockClear()
+        mockRoll.toMessage.mockClear()
+        dialog.applyEnergyCost.mockRejectedValueOnce(new Error('update unavailable'))
+        const updateLog = jest.spyOn(console, 'error').mockImplementation(() => {})
+        try {
+            await dialog._angreifenKlick()
+            expect(mockRoll.toMessage).not.toHaveBeenCalled()
+            expect(dialog._resolveSuccessfulSpellEffects).not.toHaveBeenCalled()
+            expect(ui.notifications.error).toHaveBeenCalledWith(
+                expect.stringContaining('nicht abgerechnet'),
+            )
+        } finally {
+            updateLog.mockRestore()
+        }
+
+        // A failed post after charging must not apply effects or charge again on retry.
+        dialog.applyEnergyCost.mockClear()
+        dialog._resolveSuccessfulSpellEffects.mockClear()
+        mockRoll.toMessage.mockRejectedValueOnce(new Error('chat unavailable'))
+        const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+        try {
+            await dialog._angreifenKlick()
+            expect(dialog.applyEnergyCost).toHaveBeenCalledTimes(1)
+            expect(dialog._resolveSuccessfulSpellEffects).not.toHaveBeenCalled()
+            expect(ui.notifications.error).toHaveBeenCalledWith(
+                expect.stringContaining('Energiekosten wurden abgerechnet'),
+            )
+            await dialog._angreifenKlick()
+            expect(dialog.applyEnergyCost).toHaveBeenCalledTimes(1)
+        } finally {
+            log.mockRestore()
+        }
+    })
+
+    test('calculates and applies reduced failed liturgy costs without posting a separate card', async () => {
+        const dialog = Object.create(UebernatuerlichDialog.prototype)
+        dialog.actor = {
+            type: 'held',
+            vorteil: { karma: [{ name: 'Liturgische Sorgfalt' }], magie: [] },
+            system: { misc: { selected_uebernatuerlicher_stil: 'ohne' } },
+            misc: { uebernatuerliche_stile_list: [] },
+            update: jest.fn().mockResolvedValue({}),
+        }
+        dialog.item = { type: 'liturgie', system: { kosten: '8' } }
+        dialog.getEffectiveSpellProfile = () => ({ cost: 8 })
+        dialog.currentEnergy = 12
+        dialog.energyPath = 'system.abgeleitete.kap_stern'
+        await expect(dialog.applyEnergyCost(false, false, { postChat: false })).resolves.toEqual({
+            success: false,
+            cost: 2,
+            costModifier: 4,
+        })
+        expect(dialog.actor.update).toHaveBeenCalledTimes(1)
+        expect(dialog.actor.update).toHaveBeenCalledWith({ 'system.abgeleitete.kap_stern': 10 })
+        expect(ChatMessage.create).not.toHaveBeenCalled()
     })
 
     test('holds an automatic MR cast until the selected target supplies its D20', async () => {

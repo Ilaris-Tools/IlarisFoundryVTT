@@ -141,7 +141,7 @@
                 <div class="form-group item-target-modifier"><label>Zusätzlicher Probenbonus:</label>
                     <select name="{{../pathPrefix}}.itemTarget.ilarisModifiers.{{@index}}.target">{{selectOptions @root.ilarisModifierTargets selected=target}}</select>
                     <input type="text" name="{{../pathPrefix}}.itemTarget.ilarisModifiers.{{@index}}.value" value="{{value}}" />
-                    <input type="text" name="{{../pathPrefix}}.itemTarget.ilarisModifiers.{{@index}}.selector.situation" value="{{selector.situation}}" aria-label="Situation" />
+                    <div class="pre-effect-situation-picker"><input type="hidden" name="{{../pathPrefix}}.itemTarget.ilarisModifiers.{{@index}}.selector.situation" value="{{selector.situation}}" /><input type="text" list="situations-{{../pathPrefix}}-item-{{@index}}" aria-label="Situation" placeholder="Situation suchen" /><button type="button" class="create-pre-effect-situation">Neue Situation</button><datalist id="situations-{{../pathPrefix}}-item-{{@index}}"></datalist></div>
                 </div>
                 {{/each}}
             </fieldset>
@@ -197,7 +197,7 @@
                     </div>
                     <div class="form-group">
                         <label>Situation:</label>
-                        <input type="text" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.selector.situation" value="{{selector.situation}}" placeholder="z. B. sozialesDuell" />
+                        <div class="pre-effect-situation-picker"><input type="hidden" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.selector.situation" value="{{selector.situation}}" /><input type="text" list="situations-{{../pathPrefix}}-modifier-{{@index}}" aria-label="Situation" placeholder="Situation suchen" /><button type="button" class="create-pre-effect-situation">Neue Situation</button><datalist id="situations-{{../pathPrefix}}-modifier-{{@index}}"></datalist></div>
                     </div>
                     <div class="form-group">
                         <label><input type="checkbox" name="{{../pathPrefix}}.ilarisModifiers.{{@index}}.amplifiedByMaechtigeMagie" {{checked amplifiedByMaechtigeMagie}} /> Verstärkt durch Mächtige Magie</label>

@@ -1,4 +1,21 @@
 <div class="left-column">
+        {{#if (or combatSituationControls.boolean.length combatSituationControls.exclusive.length)}}
+        <fieldset class="ilaris-combat-situations">
+            <legend>Situative Modifikatoren</legend>
+            {{#each combatSituationControls.boolean as |condition|}}
+            <label><input type="checkbox" data-combat-situation value="{{condition.id}}" {{checked condition.selected}} /> {{condition.label}} <small data-combat-situation-detail="{{condition.id}}">{{condition.detail}}</small></label>
+            {{/each}}
+            {{#each combatSituationControls.exclusive as |group|}}
+            <fieldset>
+                <legend>{{group.label}}</legend>
+                <label><input type="radio" data-combat-situation name="combat-situation-{{group.id}}-{{../dialogId}}" value="" /> Keine</label>
+                {{#each group.options as |condition|}}
+                <label><input type="radio" data-combat-situation name="combat-situation-{{group.id}}-{{../../dialogId}}" value="{{condition.id}}" {{checked condition.selected}} /> {{condition.label}} <small data-combat-situation-detail="{{condition.id}}">{{condition.detail}}</small></label>
+                {{/each}}
+            </fieldset>
+            {{/each}}
+        </fieldset>
+        {{/if}}
         {{#if (ifEq actor.type "held")}}
             <label>Schips:</label>
             {{#if actor.system.schips.schips_stern}}

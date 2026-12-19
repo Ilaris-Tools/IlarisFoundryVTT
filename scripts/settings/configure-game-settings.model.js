@@ -32,6 +32,7 @@ export const IlarisGameSettingNames = {
     lepSystem: 'lepSystem',
     damageTypes: 'damageTypes',
     sideEffectDefinitions: 'sideEffectDefinitions',
+    rollSituations: 'rollSituations',
     supernaturalEffectStacking: 'supernaturalEffectStacking',
     llmApiUrl: 'llmApiUrl',
     llmApiKey: 'llmApiKey',

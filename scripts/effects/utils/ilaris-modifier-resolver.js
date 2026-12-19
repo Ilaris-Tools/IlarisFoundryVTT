@@ -172,7 +172,11 @@ export function resolveIlarisModifiers(context) {
                     modifier,
                     index,
                     source,
-                    sourceName: effect.name || effect.label || 'Unbenannter Effekt',
+                    sourceName:
+                        (effect.parent?.type === 'vorteil' && effect.parent?.name) ||
+                        effect.name ||
+                        effect.label ||
+                        'Unbenannter Effekt',
                     parsed,
                     comparisonMagnitude: getIlarisComparisonMagnitude(modifier),
                 })
