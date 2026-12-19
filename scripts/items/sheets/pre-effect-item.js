@@ -13,6 +13,10 @@ import {
 } from '../../effects/utils/ilaris-modifier-constants.js'
 import { IlarisGameSettingNames } from '../../settings/configure-game-settings.model.js'
 import {
+    createIlarisSituation,
+    getConfiguredIlarisSituations,
+} from '../../effects/utils/ilaris-roll-situations.js'
+import {
     DEFAULT_SIDE_EFFECT_DEFINITIONS,
     getConfiguredSideEffectDefinitions,
     indexSideEffectDefinitions,
@@ -817,6 +821,80 @@ export class PreEffectItemSheet extends IlarisItemSheet {
     _onRender(context, options) {
         super._onRender(context, options)
         this._injectPreEffectKeySuggestions()
+        this._bindSituationSuggestions()
+    }
+
+    _bindSituationSuggestions() {
+        const definitions = [...getConfiguredIlarisSituations()]
+        for (const picker of this.element.querySelectorAll('.pre-effect-situation-picker')) {
+            const hidden = picker.querySelector('input[type="hidden"]')
+            const input = picker.querySelector('input[type="text"]')
+            const list = picker.querySelector('datalist')
+            picker
+                .querySelector('.create-pre-effect-situation')
+                ?.addEventListener('click', async () => {
+                    try {
+                        const created = await createIlarisSituation(input.value)
+                        if (!created) return
+                        definitions.push(created)
+                        const option = document.createElement('option')
+                        option.value = created.label
+                        list.appendChild(option)
+                        const values = hidden.value
+                            .split(',')
+                            .map((value) => value.trim())
+                            .filter(Boolean)
+                        hidden.value = [...new Set([...values, created.id])].join(', ')
+                        hidden.dispatchEvent(new Event('change', { bubbles: true }))
+                        showLabels()
+                    } catch (error) {
+                        ui.notifications.warn(error.message)
+                    }
+                })
+            for (const definition of definitions) {
+                const option = document.createElement('option')
+                option.value = definition.label
+                list.appendChild(option)
+            }
+            const showLabels = () => {
+                input.value = hidden.value
+                    .split(',')
+                    .map((value) => value.trim())
+                    .filter(Boolean)
+                    .map(
+                        (value) =>
+                            definitions.find((definition) => definition.id === value)?.label ||
+                            value,
+                    )
+                    .join(', ')
+            }
+            showLabels()
+            input.addEventListener('change', () => {
+                const values = input.value
+                    .split(',')
+                    .map((value) => value.trim())
+                    .filter(Boolean)
+                const existing = hidden.value.split(',').map((value) => value.trim())
+                const ids = values.map((value) => {
+                    const match = definitions.find(
+                        (definition) =>
+                            definition.label.toLocaleLowerCase('de') ===
+                                value.toLocaleLowerCase('de') || definition.id === value,
+                    )
+                    return match?.id || (existing.includes(value) ? value : null)
+                })
+                if (ids.some((id) => !id)) {
+                    ui.notifications.warn(
+                        'Bitte eine Situation aus den Vorschlägen wählen oder in den Ilaris-Einstellungen anlegen.',
+                    )
+                    showLabels()
+                    return
+                }
+                hidden.value = [...new Set(ids)].join(', ')
+                hidden.dispatchEvent(new Event('change', { bubbles: true }))
+                showLabels()
+            })
+        }
     }
 
     _addAutomationFeature(featureId) {

@@ -104,13 +104,11 @@ test.describe('E2E-032 · Situative Vorteil-Modifikatoren', () => {
 
         const dialog = page.locator('.application.ilaris.fertigkeit-dialog').last()
         await expect(dialog).toBeVisible({ timeout: 15000 })
-        const situation = dialog.locator('select[id^="situation-"]')
-        await situation.selectOption('gegenstandZerstoeren')
+        const situation = dialog.locator('[data-skill-situation][value="gegenstandZerstoeren"]')
+        await situation.check()
 
         await expect(
-            dialog
-                .locator('.modifier-item')
-                .filter({ hasText: 'Gegenstand zerstören/durchbrechen' }),
+            dialog.locator('.modifier-item').filter({ hasText: 'Zerstörerisch I' }),
         ).toContainText('+4', { timeout: 5000 })
 
         await page.evaluate(() => {
@@ -141,7 +139,7 @@ test.describe('E2E-032 · Situative Vorteil-Modifikatoren', () => {
         await situation.check()
 
         await expect(
-            dialog.locator('.modifier-item').filter({ hasText: 'Ermittlung & Recherche' }),
+            dialog.locator('.modifier-item').filter({ hasText: 'Scharfsinnig I' }),
         ).toContainText('2', { timeout: 5000 })
 
         await page.evaluate(() => {

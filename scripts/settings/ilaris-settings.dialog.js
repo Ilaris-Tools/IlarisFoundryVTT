@@ -28,6 +28,11 @@ import {
     createSettingsDraft,
     resetSettingsDraft,
 } from './dialog-editable-settings.js'
+import {
+    DEFAULT_ILARIS_SITUATIONS,
+    getConfiguredIlarisSituations,
+    validateIlarisSituations,
+} from '../effects/utils/ilaris-roll-situations.js'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
 const TAB_IDS = {
@@ -96,6 +101,8 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
         super(options)
         this.damageTypes = null
         this.sideEffectDefinitions = null
+        this.rollSituations = null
+        this.initialRollSituations = null
         this.settingsDraft = null
     }
 
@@ -118,6 +125,17 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
         )
 
         context.damageTypes = this.damageTypes ??= this._parseDamageTypes()
+        if (!this.rollSituations) {
+            this.rollSituations = structuredClone(getConfiguredIlarisSituations())
+            this.initialRollSituations = JSON.stringify(this.rollSituations)
+        }
+        const situationLabels = new Map(this.rollSituations.map((entry) => [entry.id, entry.label]))
+        context.rollSituations = this.rollSituations.map((entry) => ({
+            ...entry,
+            parentLabels: (entry.parents || [])
+                .map((id) => situationLabels.get(id) || id)
+                .join(', '),
+        }))
         context.sideEffectDefinitions = this.sideEffectDefinitions ??= [
             ...getConfiguredSideEffectDefinitions(),
         ]
@@ -291,6 +309,50 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
     /** @override */
     _onRender(context, options) {
         super._onRender(context, options)
+
+        this.element.querySelector('.add-roll-situation')?.addEventListener('click', () => {
+            this._captureSituationControls()
+            this.rollSituations.push({
+                id: foundry.utils.randomID(16),
+                label: '',
+                category: '',
+                parents: [],
+                exclusiveGroup: '',
+                dialogs: ['fertigkeit', 'uebernatuerlich'],
+            })
+            this.render()
+        })
+        this.element.querySelectorAll('.delete-roll-situation').forEach((button) => {
+            button.addEventListener('click', async () => {
+                this._captureSituationControls()
+                const index = Number(button.dataset.index)
+                const entry = this.rollSituations[index]
+                if (!entry) return
+                if (this.rollSituations.some((item) => item.parents?.includes(entry.id))) {
+                    ui.notifications.warn('Diese Situation wird von einer anderen eingeschlossen.')
+                    return
+                }
+                const confirmed = await foundry.applications.api.DialogV2.confirm({
+                    window: { title: 'Situation entfernen' },
+                    content:
+                        '<p>Effekte, die diese Situation verwenden, zeigen anschließend einen unbekannten Schlüssel. Prüfe deine Vorteile, Zauber und Hausregeln.</p>',
+                    yes: { label: 'Entfernen' },
+                    no: { label: 'Abbrechen' },
+                    rejectClose: false,
+                })
+                if (!confirmed || !game.user.isGM) return
+                this.rollSituations.splice(index, 1)
+                this.render()
+            })
+        })
+        this.element.querySelector('.restore-roll-situations')?.addEventListener('click', () => {
+            this._captureSituationControls()
+            const ids = new Set(this.rollSituations.map((entry) => entry.id))
+            this.rollSituations.push(
+                ...structuredClone(DEFAULT_ILARIS_SITUATIONS.filter((entry) => !ids.has(entry.id))),
+            )
+            this.render()
+        })
 
         if (this._draftListenerElement !== this.element) {
             this._draftInputHandler = () => this._captureControls()
@@ -680,6 +742,7 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
         this.settingsDraft ??= createSettingsDraft(game.settings, game.user.isGM)
         const form = this.element
         if (!form) return
+        this._captureSituationControls()
         for (const field of editableSettingsForUser(game.user.isGM)) {
             if (field.kind === 'registry') continue
             if (field.kind === 'packs') {
@@ -702,11 +765,39 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
         }
     }
 
+    _captureSituationControls() {
+        if (!this.element || !this.rollSituations) return
+        for (const row of this.element.querySelectorAll('.roll-situation-row')) {
+            const entry = this.rollSituations[Number(row.dataset.index)]
+            if (!entry) continue
+            entry.label = row.querySelector('[data-field="label"]').value
+            entry.category = row.querySelector('[data-field="category"]').value
+            entry.exclusiveGroup = row.querySelector('[data-field="exclusiveGroup"]').value
+            entry.parents = row
+                .querySelector('[data-field="parents"]')
+                .value.split(',')
+                .map((value) => value.trim())
+                .filter(Boolean)
+                .map(
+                    (value) =>
+                        this.rollSituations.find((item) => item.label === value)?.id || value,
+                )
+        }
+    }
+
     static async #onSaveSettings() {
         this._captureControls()
         const isGM = game.user.isGM
         if (isGM) {
             try {
+                if (
+                    this.initialRollSituations !== null &&
+                    this.initialRollSituations !== JSON.stringify(getConfiguredIlarisSituations())
+                ) {
+                    throw new Error(
+                        'Die Situationen wurden zwischenzeitlich geändert. Bitte den Dialog erneut öffnen und die Änderungen prüfen.',
+                    )
+                }
                 const definitions = validateSideEffectDefinitions(
                     this.sideEffectDefinitions ?? getConfiguredSideEffectDefinitions(),
                 )
@@ -721,6 +812,11 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
                 this.settingsDraft[IlarisGameSettingNames.sideEffectDefinitions] =
                     JSON.stringify(definitions)
                 this.settingsDraft[IlarisGameSettingNames.damageTypes] = JSON.stringify(types)
+                this.settingsDraft[IlarisGameSettingNames.rollSituations] = JSON.stringify(
+                    validateIlarisSituations(
+                        this.rollSituations ?? getConfiguredIlarisSituations(),
+                    ),
+                )
                 for (const field of editableSettingsForUser(true)) {
                     if (field.kind === 'packs') JSON.parse(this.settingsDraft[field.name])
                 }
@@ -779,6 +875,12 @@ export class IlarisSettingsDialog extends HandlebarsApplicationMixin(Application
                 this.damageTypes = JSON.parse(next[IlarisGameSettingNames.damageTypes])
                 this.sideEffectDefinitions = validateSideEffectDefinitions(
                     JSON.parse(next[IlarisGameSettingNames.sideEffectDefinitions]),
+                )
+                this.rollSituations = validateIlarisSituations(
+                    JSON.parse(
+                        next[IlarisGameSettingNames.rollSituations] ||
+                            JSON.stringify(DEFAULT_ILARIS_SITUATIONS),
+                    ),
                 )
             }
             this.render()

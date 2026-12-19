@@ -13,6 +13,10 @@ import { resolveIlarisModifiers } from '../../effects/utils/ilaris-modifier-reso
 import { getArmedAttackContext } from '../../effects/pre-effects/armed-combat-effects.js'
 import { getGermanRollModes } from '../../dice/roll-mode-labels.js'
 import { resolveTargetActorForDamage } from './shared-dialog-helpers.js'
+import {
+    getIlarisSituationTags as expandIlarisSituationTags,
+    getRelevantIlarisSituationControls,
+} from '../../effects/utils/ilaris-roll-situations.js'
 
 export { getGermanRollModes } from '../../dice/roll-mode-labels.js'
 
@@ -67,6 +71,7 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         // Common initialization for all combat dialogs
         this.text_at = ''
         this.text_dm = ''
+        this.combatSituationSelection = []
         this.item = item
         this.actor = actor
         this.dialogId = `dialog-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`
@@ -410,7 +415,7 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     /** Resolve semantic effect components for the equipped weapon context. */
-    getIlarisModifierResult(target, armedAttackSnapshot = null) {
+    getIlarisModifierResult(target, armedAttackSnapshot = null, situationSelection = null) {
         const attackType = target === 'at' ? this.getIlarisAttackType() : null
         const armedAttackContext =
             attackType &&
@@ -423,7 +428,11 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
             fertigkeit: this.getIlarisFertigkeitContext(),
             talent: this.item?.system?.talent || '',
             situation: [
-                ...this.getIlarisSituationTags(),
+                ...(situationSelection
+                    ? expandIlarisSituationTags(situationSelection)
+                    : target === 'damage' && this.attackSituationSelection
+                      ? expandIlarisSituationTags(this.attackSituationSelection)
+                      : this.getIlarisSituationTags()),
                 ...(this.banishmentAgainstSummoned ? ['banishmentAgainstSummoned'] : []),
             ],
             itemId: this.item?.id || '',
@@ -439,6 +448,7 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     /** Start a new attack lifecycle and invalidate stale damage responses. */
     startArmedAttackResolution() {
         this.armedDamageFormula = ''
+        this.attackSituationSelection = [...(this.combatSituationSelection || [])]
         this.armedAttackResolutionId = foundry.utils.randomID(16)
         return this.armedAttackResolutionId
     }
@@ -456,7 +466,106 @@ export class CombatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     getIlarisSituationTags() {
-        return []
+        return expandIlarisSituationTags(this.combatSituationSelection || [])
+    }
+
+    /** Prepare only the conditions that can affect this weapon's actions. */
+    getCombatSituationControls(targets) {
+        this.combatSituationTargets = targets
+        const controls = getRelevantIlarisSituationControls(this.actor, {
+            target: targets,
+            fertigkeit: this.getIlarisFertigkeitContext(),
+            talent: this.item?.system?.talent || '',
+            itemId: this.item?.id || '',
+        })
+        this.combatSituationGroups = controls.exclusive
+        const selected = this.combatSituationSelection || []
+        const decorate = (condition) => ({
+            ...condition,
+            selected: selected.includes(condition.id),
+            detail: this.getCombatSituationDetail(condition.id, targets),
+        })
+        return {
+            boolean: controls.boolean.map((condition) => ({
+                ...decorate(condition),
+            })),
+            exclusive: controls.exclusive.map((group) => ({
+                ...group,
+                options: group.options.map(decorate),
+            })),
+        }
+    }
+
+    /** Describe the resolver's applied and suppressed components for an option. */
+    getCombatSituationDetail(id, targets = this.combatSituationTargets || []) {
+        const tags = expandIlarisSituationTags([id])
+        const group = this.combatSituationGroups?.find((entry) => entry.optionIds.includes(id))
+        const selection = (this.combatSituationSelection || []).filter(
+            (selected) => !group?.optionIds.includes(selected),
+        )
+        if (!selection.includes(id)) selection.push(id)
+        const lines = []
+        for (const target of targets) {
+            const result = this.getIlarisModifierResult(target, null, selection)
+            const relevant = (entry) => {
+                const situation = entry.modifier?.selector?.situation
+                const values = Array.isArray(situation)
+                    ? situation
+                    : String(situation || '')
+                          .split(',')
+                          .map((value) => value.trim())
+                return values.some((value) => tags.includes(value))
+            }
+            const name = { at: 'AT', vt: 'VT', damage: 'TP' }[target] || target
+            const applied = result.selected.filter(relevant)
+            if (applied.length) {
+                const total = applied.reduce((sum, entry) => sum + entry.parsed.numericValue, 0)
+                const dice = applied.map((entry) => entry.parsed.diceFormula).filter(Boolean)
+                const amount = [total ? signed(total) : '', ...dice].filter(Boolean).join(' + ')
+                const sources = applied
+                    .map((entry) => `${entry.sourceName} ${entry.parsed.raw}`)
+                    .join(', ')
+                lines.push(`${name} ${amount || '0'} (${sources})`)
+            }
+            for (const entry of result.suppressed.filter(relevant)) {
+                lines.push(`${name} ${entry.parsed.raw}: ${entry.sourceName} (unterdrückt)`)
+            }
+        }
+        return lines.join(', ')
+    }
+
+    /** Distinguish the pending attack's damage from the next attack's preview. */
+    getNextAttackDamagePreview(baseDamage, maneuverMod = 0) {
+        if (!this.attackSituationSelection || !baseDamage) return null
+        const pending = this.getIlarisModifierResult('damage')
+        const next = this.getIlarisModifierResult(
+            'damage',
+            null,
+            this.combatSituationSelection || [],
+        )
+        if (
+            pending.value === next.value &&
+            pending.diceFormulas.join('|') === next.diceFormulas.join('|')
+        ) {
+            return null
+        }
+        const base = maneuverMod ? `${baseDamage} ${signed(maneuverMod)}` : baseDamage
+        return {
+            label: 'Schaden beim nächsten Angriff',
+            value: this.appendIlarisDamageFormula(base, next),
+            cssClass: 'modifier-item',
+        }
+    }
+
+    /** Persist the visible checkboxes for preview and the subsequent roll. */
+    updateCombatSituationSelection() {
+        const controls = this.element?.querySelectorAll('[data-combat-situation]:checked') || []
+        this.combatSituationSelection = Array.from(controls, (input) => input.value).filter(Boolean)
+        this.element?.querySelectorAll('[data-combat-situation-detail]').forEach((element) => {
+            element.textContent = this.getCombatSituationDetail(
+                element.dataset.combatSituationDetail,
+            )
+        })
     }
 
     getIlarisModifierRows(result) {

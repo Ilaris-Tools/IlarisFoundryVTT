@@ -23,6 +23,34 @@
             <label><b>Beschreibung:</b></label>
             <textarea rows="8" name="system.text">{{item.system.text}}</textarea>
         </div>
+        {{#if hasVorteilAI}}
+        <button type="button" data-action="generateVorteilEffects">🤖 Vorteil-Automatisierung vorschlagen</button>
+        <p class="hint">Name, Beschreibung und Voraussetzung werden an den konfigurierten KI-Anbieter gesendet.</p>
+        {{/if}}
+        {{#if vorteilAIReview}}
+        <section class="llm-pre-effect-review" aria-label="KI-Vorschlag prüfen">
+            <h3>KI-Vorschlag prüfen</h3>
+            <p>Vergleiche den Vorschlag mit dem Vorteiltext. Nicht unterstützte Regeln bleiben manuell.</p>
+            <ul>
+                {{#each vorteilAIReview.proposal.rules}}
+                <li><strong>{{statusLabel}}</strong> {{source}} — {{explanation}}</li>
+                {{/each}}
+            </ul>
+            {{#each vorteilAIReview.proposal.effects}}
+            <label>
+                <input type="checkbox" class="vorteil-ai-selection" data-index="{{@index}}" checked />
+                {{name}}
+            </label>
+            {{#each displayModifiers}}
+            <p>Ziel: {{targetLabel}} · Wert: {{value}} · Fertigkeit: {{selector.fertigkeit}} · Talent: {{selector.talent}} · Situation: {{situationLabels}}</p>
+            {{/each}}
+            {{/each}}
+            {{#if vorteilAIReview.proposal.effects.length}}
+            <button type="button" data-action="acceptVorteilEffects">Ausgewählte Effekte hinzufügen</button>
+            {{/if}}
+            <button type="button" data-action="cancelVorteilEffects">Vorschlag schließen</button>
+        </section>
+        {{/if}}
         
         <!-- Include the effects section partial -->
         {{> "systems/Ilaris/scripts/effects/templates/effects-section.hbs"}}

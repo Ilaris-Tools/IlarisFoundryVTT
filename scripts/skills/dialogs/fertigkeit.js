@@ -9,7 +9,8 @@ import { resolveIlarisModifiers } from '../../effects/utils/ilaris-modifier-reso
 import {
     getIlarisSituationTags,
     IlarisRollSituation,
-    IlarisSkillSituationOptions,
+    getConfiguredIlarisSituations,
+    getRelevantIlarisSituationControls,
 } from '../../effects/utils/ilaris-roll-situations.js'
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api
@@ -86,6 +87,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             String(attribute).toLowerCase(),
         )
         this.situation = options.situation || (options.sozialesDuell ? 'sozialesDuell' : '')
+        this.situations = this.situation ? [this.situation] : []
         this._hasEmittedRenderedHook = false
         this.summary = this.getDefaultSummaryContext()
         this._initialPreviewPromise = null
@@ -154,7 +156,10 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             rollModes: getGermanRollModes(CONFIG.ChatMessage.modes),
             defaultRollMode: game.settings.get('core', 'messageMode'),
             dialogId: this.dialogId,
-            situationOptions: IlarisSkillSituationOptions,
+            situationOptions: getConfiguredIlarisSituations().map((entry) => ({
+                ...entry,
+                selected: this.situations.includes(entry.id),
+            })),
             selectedSituation: this.situation,
             summary: this.summary,
         }
@@ -193,6 +198,16 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             input.addEventListener('change', () => this._handleInputChange())
             input.addEventListener('input', () => this._handleInputChange())
         })
+        html.querySelectorAll('[data-clear-situation-group]').forEach((button) => {
+            button.addEventListener('click', () => {
+                for (const input of html.querySelectorAll('[data-skill-situation]:checked')) {
+                    if (input.name === `skill-situation-${button.dataset.clearSituationGroup}`) {
+                        input.checked = false
+                    }
+                }
+                this._handleInputChange()
+            })
+        })
 
         if (!this._initialPreviewPromise) {
             this._initialPreviewPromise = Promise.resolve()
@@ -221,6 +236,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
      * Calculate current modifiers and update the preview display
      */
     async _updateModifierDisplay(reason = 'change') {
+        this._updateSituationVisibility()
         const modifierState = this._calculateModifiers()
         const { noTalentSelected } = modifierState
 
@@ -263,7 +279,7 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             fertigkeit: this.fertigkeitName,
             talent,
             attributes: this.attributeTargets,
-            situation: getIlarisSituationTags(this._getSelectedSituation()),
+            situation: getIlarisSituationTags(this._getSelectedSituations()),
         })
     }
 
@@ -271,6 +287,75 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         const field = this.element?.querySelector(`#situation-${this.dialogId}`)
         if (field) this.situation = field.value
         return this.situation
+    }
+
+    _getSelectedSituations() {
+        const fields = this.element?.querySelectorAll('[data-skill-situation]:checked')
+        const available = this.element?.querySelectorAll('[data-skill-situation]')
+        if (available?.length) {
+            this.situations = Array.from(fields)
+                .filter((field) => !field.closest('[data-skill-situation-row]')?.hidden)
+                .map((field) => field.value)
+        } else if (this.element?.querySelector(`#situation-${this.dialogId}`)) {
+            const value = this._getSelectedSituation()
+            this.situations = value ? [value] : []
+        } else if (!this.situations) this.situations = this.situation ? [this.situation] : []
+        return this.situations
+    }
+
+    _updateSituationVisibility() {
+        if (!this.element?.querySelectorAll) return
+        const talent = this._getTalentSelection().selectedName || ''
+        const targets = [IlarisModifierTarget.Probe, ...this.attributeTargets]
+        if (talent) targets.push(IlarisModifierTarget.Talent)
+        const controls = getRelevantIlarisSituationControls(this.actor, {
+            target: targets,
+            dialog: 'fertigkeit',
+            probeKind: this.probeType === 'attribut' ? 'attribut' : 'fertigkeit',
+            fertigkeit: this.fertigkeitName,
+            talent,
+            attributes: this.attributeTargets,
+        })
+        const relevant = new Set([
+            ...controls.boolean.map((entry) => entry.id),
+            ...controls.exclusive.flatMap((group) => group.optionIds),
+            ...(this.skillCategory === 'koerperlich' ? [IlarisRollSituation.PhysicalExertion] : []),
+        ])
+        for (const row of this.element.querySelectorAll('[data-skill-situation-row]')) {
+            row.hidden = !relevant.has(row.dataset.skillSituationRow)
+            const detail = row.querySelector('[data-skill-situation-detail]')
+            if (!detail || row.hidden) continue
+            const id = row.dataset.skillSituationRow
+            const tags = getIlarisSituationTags([id])
+            const result = resolveIlarisModifiers({
+                actor: this.actor,
+                phase: IlarisModifierPhase.Roll,
+                target: targets,
+                probeKind: this.probeType === 'attribut' ? 'attribut' : 'fertigkeit',
+                fertigkeit: this.fertigkeitName,
+                talent,
+                attributes: this.attributeTargets,
+                situation: getIlarisSituationTags([...this._getSelectedSituations(), id]),
+            })
+            const matches = (entry) => {
+                const situation = entry.modifier?.selector?.situation
+                const values = Array.isArray(situation)
+                    ? situation
+                    : String(situation || '').split(',')
+                return values.some((value) => tags.includes(String(value).trim()))
+            }
+            const applied = result.selected.filter(matches)
+            const total = applied.reduce((sum, entry) => sum + entry.parsed.numericValue, 0)
+            const sources = applied.map((entry) => `${entry.sourceName} ${entry.parsed.raw}`)
+            const suppressed = result.suppressed
+                .filter(matches)
+                .map((entry) => `${entry.sourceName} ${entry.parsed.raw} (unterdrückt)`)
+            detail.textContent = [
+                ...(applied.length ? [`${total >= 0 ? '+' : ''}${total}`] : []),
+                ...sources,
+                ...suppressed,
+            ].join(' · ')
+        }
     }
 
     _getIlarisModifierLines(result) {
@@ -373,7 +458,9 @@ export class FertigkeitDialog extends HandlebarsApplicationMixin(ApplicationV2) 
             skillCategory: this.skillCategory,
             physicalExertion:
                 this.skillCategory === 'koerperlich' &&
-                this._getSelectedSituation() === IlarisRollSituation.PhysicalExertion,
+                getIlarisSituationTags(this._getSelectedSituations()).includes(
+                    IlarisRollSituation.PhysicalExertion,
+                ),
             label: modifierState.label,
             basePW: this.pw,
             effectivePW: modifierState.effectivePW,

@@ -1,6 +1,7 @@
 import { IlarisSettingsDialog } from './ilaris-settings.dialog.js'
 import { serializeDefaultDamageTypes } from './damage-types.js'
 import { serializeDefaultSideEffectDefinitions } from './side-effect-definitions.js'
+import { DEFAULT_ILARIS_SITUATIONS } from '../effects/utils/ilaris-roll-situations.js'
 
 import {
     IlarisGameSettingNames,
@@ -185,6 +186,15 @@ export const registerIlarisGameSettings = () => {
             type: String,
             scope: 'world',
             default: serializeDefaultSideEffectDefinitions(),
+        },
+        {
+            settingsName: IlarisGameSettingNames.rollSituations,
+            name: 'Situationen',
+            hint: 'Definiert Bedingungen für situative Modifikatoren.',
+            config: false,
+            type: String,
+            scope: 'world',
+            default: JSON.stringify(DEFAULT_ILARIS_SITUATIONS),
         },
         {
             settingsName: IlarisGameSettingNames.supernaturalEffectStacking,
