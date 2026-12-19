@@ -4,6 +4,16 @@
 
 ### v14.3
 
+#### Breaking Change
+
+Import erforderlich: Nein
+
+##### Advanced-Kompendien bewusst auswählen
+
+Die Kompendien **Fertigkeiten und Talente (ADVANCED)** und **Zaubertricks (ADVANCED)** sind nicht mehr standardmäßig für Fertigkeiten und Talente ausgewählt. Wer sie verwenden möchte, kann sie unter **Ilaris-Einstellungen → Benutzte Kompendien** aktivieren.
+
+Bereits gespeicherte Kompendiumsauswahlen bestehender Welten bleiben erhalten. Wenn ihr die Advanced-Inhalte dort nicht verwenden möchtet, entfernt die Haken bei **Fertigkeiten und Talente (ADVANCED)** in den Bereichen **Fertigkeiten Kompendien** und **Talente Kompendien** sowie bei **Zaubertricks (ADVANCED)** unter **Talente Kompendien**. Anschließend die Einstellungen speichern. Noch nicht gespeicherte Auswahlen und ein bewusst bestätigtes Zurücksetzen verwenden die neuen Standards.
+
 #### Situative Modifikatoren
 
 - **Situationen selbst verwalten.** Unter **Ilaris-Einstellungen → Allgemein → Situationen** kann die Spielleitung Bedingungen suchen, anlegen und bearbeiten, beispielsweise „Unter Wasser“ oder „Rededuell“. Kategorien helfen beim Ordnen. Fehlende Standards lassen sich wiederherstellen, ohne eigene Situationen zu entfernen.
