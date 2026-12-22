@@ -58,7 +58,14 @@ export class TargetSelectionDialog extends HandlebarsApplicationMixin(Applicatio
         super({})
         this.actor = actor
         this.selectedActors = new Set()
+        this.sceneId = canvas.scene?.id ?? null
         this.onSelectionComplete = onSelectionComplete
+    }
+
+    _viewedEncounter() {
+        const combat = ui.combat?.viewed
+        if (!combat || (combat.scene && combat.scene.id !== canvas.scene?.id)) return null
+        return combat
     }
 
     /**
@@ -90,7 +97,21 @@ export class TargetSelectionDialog extends HandlebarsApplicationMixin(Applicatio
         )
 
         // Prepare data for the template
+        const combat = this._viewedEncounter()
+        const encounterTokenIds = new Set(
+            Array.from(combat?.combatants ?? [])
+                .filter((combatant) => {
+                    const sceneId = combatant.token?.parent?.id ?? combat.scene?.id
+                    return (
+                        sceneId === canvas.scene?.id &&
+                        (game.user.isGM || (!combatant.hidden && combatant.visible !== false))
+                    )
+                })
+                .map((combatant) => combatant.token?.id ?? combatant.tokenId)
+                .filter(Boolean),
+        )
         const templateData = {
+            encounterAvailable: Boolean(combat),
             currentToken: {
                 id: token.id,
                 actorId: token.actor.id,
@@ -131,9 +152,14 @@ export class TargetSelectionDialog extends HandlebarsApplicationMixin(Applicatio
                     distance: distance,
                     disposition: disposition,
                     dispositionClass: dispositionClass,
+                    dispositionValue: t.document.disposition,
+                    inEncounter: encounterTokenIds.has(t.id),
+                    selected: this.selectedActors.has(t.id),
                 }
             }),
         }
+
+        templateData.currentToken.selected = this.selectedActors.has(token.id)
 
         return templateData
     }
@@ -150,22 +176,83 @@ export class TargetSelectionDialog extends HandlebarsApplicationMixin(Applicatio
 
         // Add button listeners
         this.element.querySelector('.submit')?.addEventListener('click', () => {
-            this._handleSelection(this.onSelectionComplete)
-            this.close()
+            if (this._handleSelection(this.onSelectionComplete)) this.close()
         })
         this.element.querySelector('.close')?.addEventListener('click', () => {
             this.close()
         })
 
-        // Handle row clicks
+        const updateSelection = () => {
+            const selectionList = this.element.querySelector('#selection-list')
+            const names = Array.from(this.element.querySelectorAll('.target-sel-row'))
+                .filter((row) => this.selectedActors.has(row.dataset.tokenId))
+                .map((row) => row.dataset.name)
+            if (selectionList) {
+                selectionList.textContent = names.length
+                    ? `${this.selectedActors.size}: ${names.join(', ')}`
+                    : '0 – Keine'
+            }
+        }
+
+        const applyFilters = () => {
+            const search = this.element
+                .querySelector('[name="target-search"]')
+                .value.trim()
+                .toLocaleLowerCase()
+            const encounter = this.element.querySelector('[name="encounter-filter"]').value
+            const disposition = this.element.querySelector('[name="disposition-filter"]').value
+            const sort = this.element.querySelector('[name="target-sort"]').value
+            const rows = Array.from(this.element.querySelectorAll('.target-sel-row'))
+            const body = this.element.querySelector('#target-selection-table tbody')
+            const dispositionValues = { hostile: '-1', neutral: '0', friendly: '1' }
+            const otherRows = rows.filter((row) => !row.classList.contains('target-sel-current'))
+            otherRows.sort((a, b) => {
+                const byName = a.dataset.name.localeCompare(b.dataset.name, 'de', {
+                    sensitivity: 'base',
+                })
+                const byDistance = Number(a.dataset.distance) - Number(b.dataset.distance)
+                return (
+                    (sort === 'name' ? byName || byDistance : byDistance || byName) ||
+                    a.dataset.tokenId.localeCompare(b.dataset.tokenId)
+                )
+            })
+            for (const row of otherRows) body.append(row)
+            let visible = 0
+            for (const row of rows) {
+                const self = row.classList.contains('target-sel-current')
+                const matches =
+                    row.dataset.name.toLocaleLowerCase().includes(search) &&
+                    (self || encounter !== 'encounter' || row.dataset.encounter === 'true') &&
+                    (self ||
+                        disposition === 'all' ||
+                        row.dataset.disposition === dispositionValues[disposition])
+                row.hidden = !matches
+                if (matches) visible++
+            }
+            this.element.querySelector('.target-sel-empty').hidden = visible > 0
+        }
+
+        this.element
+            .querySelectorAll(
+                '[name="target-search"], [name="encounter-filter"], [name="disposition-filter"], [name="target-sort"]',
+            )
+            .forEach((input) => {
+                input.addEventListener(
+                    input.name === 'target-search' ? 'input' : 'change',
+                    applyFilters,
+                )
+            })
+        this.element.querySelector('.target-sel-clear')?.addEventListener('click', () => {
+            this.element.querySelector('[name="target-search"]').value = ''
+            this.element.querySelector('[name="encounter-filter"]').value = 'all'
+            this.element.querySelector('[name="disposition-filter"]').value = 'all'
+            applyFilters()
+        })
+
+        // Keep the selected state independently of filtered rows.
         this.element.querySelectorAll('.target-sel-row').forEach((row) => {
-            row.addEventListener('click', () => {
-                // Don't handle clicks on the separator
-                if (row.classList.contains('target-sel-separator-row')) return
-
+            const toggle = () => {
                 const tokenId = row.dataset.tokenId
-
-                // Toggle selection
                 row.classList.toggle('selected')
                 if (row.classList.contains('selected')) {
                     this.selectedActors.add(tokenId)
@@ -173,20 +260,21 @@ export class TargetSelectionDialog extends HandlebarsApplicationMixin(Applicatio
                     this.selectedActors.delete(tokenId)
                 }
 
-                // Update selection display
-                const selectionList = this.element.querySelector('#selection-list')
-                if (this.selectedActors.size === 0) {
-                    selectionList.textContent = 'Keine'
-                } else {
-                    const selectedNames = Array.from(
-                        this.element.querySelectorAll('.target-sel-row.selected'),
-                    )
-                        .map((r) => r.querySelector('td:nth-child(2)')?.textContent.trim())
-                        .filter(Boolean)
-                    selectionList.textContent = selectedNames.join(', ')
+                row.setAttribute('aria-selected', String(row.classList.contains('selected')))
+                row.querySelector('input[type="checkbox"]').checked =
+                    row.classList.contains('selected')
+                updateSelection()
+            }
+            row.addEventListener('click', toggle)
+            row.addEventListener('keydown', (event) => {
+                if ((event.key === 'Enter' || event.key === ' ') && event.target === row) {
+                    event.preventDefault()
+                    toggle()
                 }
             })
         })
+        updateSelection()
+        applyFilters()
     }
 
     /**
@@ -198,16 +286,39 @@ export class TargetSelectionDialog extends HandlebarsApplicationMixin(Applicatio
      * @private
      */
     _handleSelection(onSelectionComplete) {
-        const selectedIds = Array.from(
-            this.element.querySelectorAll('.target-sel-row.selected'),
-        ).map((row) => ({
-            tokenId: row.dataset.tokenId,
-            actorId: row.dataset.actorId,
-            actorLink: canvas.tokens.get(row.dataset.tokenId)?.document?.actorLink ?? true,
-            sceneId: canvas.scene?.id || null,
-            name: row.cells[1].textContent.trim(),
-            distance: parseInt(row.dataset.distance),
-        }))
+        if (canvas.scene?.id !== this.sceneId) {
+            ui.notifications.warn(
+                'Die Szene hat sich geändert. Bitte öffne die Zielauswahl erneut.',
+            )
+            return false
+        }
+        const currentToken = this.actor.getActiveTokens()[0]
+        const selectedIds = Array.from(this.selectedActors).flatMap((tokenId) => {
+            const token = canvas.tokens.get(tokenId)
+            if (!currentToken || !token?.actor || token.document.hidden) return []
+            const distance =
+                token.id === currentToken?.id
+                    ? 0
+                    : Math.round(
+                          canvas.grid.measurePath(
+                              [
+                                  { x: currentToken.center.x, y: currentToken.center.y },
+                                  { x: token.center.x, y: token.center.y },
+                              ],
+                              { gridSpaces: true },
+                          ).distance,
+                      )
+            return [
+                {
+                    tokenId,
+                    actorId: token.actor.id,
+                    actorLink: token.document.actorLink ?? true,
+                    sceneId: canvas.scene?.id || null,
+                    name: token.name,
+                    distance,
+                },
+            ]
+        })
 
         // Update Foundry's targeting system to sync with dialog selection
         try {
@@ -228,5 +339,6 @@ export class TargetSelectionDialog extends HandlebarsApplicationMixin(Applicatio
         if (onSelectionComplete) {
             onSelectionComplete(selectedIds)
         }
+        return true
     }
 }
