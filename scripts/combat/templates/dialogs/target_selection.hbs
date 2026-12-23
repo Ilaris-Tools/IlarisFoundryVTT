@@ -1,45 +1,45 @@
 <div class="target-sel-wrapper">
-<div id="selected-actors" class="target-sel-selected-actors">
-    <strong>Ausgewählte Akteure:</strong> <span id="selection-list">Keine</span>
-</div>
-<table id="target-selection-table" class="target-sel-table-full">
-    <thead>
-        <tr>
-            <th class="target-sel-th target-sel-col-image">Bild</th>
-            <th class="target-sel-th target-sel-col-name">Name</th>
-            <th class="target-sel-th target-sel-col-distance">Distanz</th>
-            <th class="target-sel-th target-sel-col-status">Status</th>
-        </tr>
-    </thead>
-    <tbody>
-        <tr class="target-sel-row target-sel-current" data-token-id="{{currentToken.id}}" data-actor-id="{{currentToken.actorId}}" data-distance="0">
-            <td class="target-sel-td"><img src="{{currentToken.img}}" class="target-sel-actor-image" alt="{{currentToken.name}}"></td>
-            <td class="target-sel-td"><i class="fas fa-user"></i> {{currentToken.name}}</td>
-            <td class="target-sel-td">0</td>
-            <td class="target-sel-td">Selbst</td>
-        </tr>
-        <tr class="target-sel-separator-row">
-            <td class="target-sel-td" colspan="4"><hr class="target-sel-separator"></td>
-        </tr>
-        {{#each tokens}}
-        <tr class="target-sel-row" data-token-id="{{this.id}}" data-actor-id="{{this.actorId}}" data-distance="{{this.distance}}">
-            <td class="target-sel-td"><img src="{{this.img}}" class="target-sel-actor-image" alt="{{this.name}}"></td>
-            <td class="target-sel-td">{{this.name}}</td>
-            <td class="target-sel-td">{{this.distance}}</td>
-            <td class="target-sel-td {{this.dispositionClass}}">{{this.disposition}}</td>
-        </tr>
-        {{/each}}
-    </tbody>
-</table>
-
-<div class="flexrow">
-    <button class="submit" type="button">
-        <i class="fas fa-check"></i>
-        Auswählen
-    </button>
-    <button class="close" type="button">
-        <i class="fas fa-times"></i>
-        Schließen
-    </button>
-</div>
+    <div class="target-sel-controls">
+        <label>Suche <input type="search" name="target-search" placeholder="Name suchen"></label>
+        <label>Encounter
+            <select name="encounter-filter" aria-describedby="target-sel-encounter-help">
+                <option value="all">Alle</option>
+                <option value="encounter" {{#unless encounterAvailable}}disabled{{/unless}}>Aktueller Encounter</option>
+            </select>
+        </label>
+        <span id="target-sel-encounter-help" class="target-sel-hint">{{#unless encounterAvailable}}Kein Encounter für diese Szene angezeigt.{{/unless}}</span>
+        <label>Haltung
+            <select name="disposition-filter"><option value="all">Alle</option><option value="friendly">Freundlich</option><option value="neutral">Neutral</option><option value="hostile">Feindlich</option></select>
+        </label>
+        <label>Sortierung
+            <select name="target-sort"><option value="distance">Distanz</option><option value="name">Name</option></select>
+        </label>
+    </div>
+    <div id="selected-actors" class="target-sel-selected-actors" aria-live="polite"><strong>Ausgewählt:</strong> <span id="selection-list">0</span></div>
+    <div class="target-sel-list" tabindex="0" aria-label="Mögliche Ziele">
+        <table id="target-selection-table" class="target-sel-table-full">
+            <thead><tr><th scope="col">Wahl</th><th scope="col">Name</th><th scope="col">Distanz</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+                {{#if currentToken}}
+                <tr class="target-sel-row target-sel-current {{#if currentToken.selected}}selected{{/if}}" data-token-id="{{currentToken.id}}" data-actor-id="{{currentToken.actorId}}" data-name="{{currentToken.name}}" data-distance="0" tabindex="0" aria-selected="{{#if currentToken.selected}}true{{else}}false{{/if}}">
+                    <td><input type="checkbox" aria-label="{{currentToken.name}} auswählen" {{#if currentToken.selected}}checked{{/if}}></td>
+                    <td class="target-sel-td"><img src="{{currentToken.img}}" class="target-sel-actor-image" alt=""> {{currentToken.name}}</td>
+                    <td class="target-sel-td">0</td><td class="target-sel-td">Selbst</td>
+                </tr>
+                {{/if}}
+                {{#each tokens}}
+                <tr class="target-sel-row {{#if selected}}selected{{/if}}" data-token-id="{{id}}" data-actor-id="{{actorId}}" data-name="{{name}}" data-distance="{{distance}}" data-disposition="{{dispositionValue}}" data-encounter="{{inEncounter}}" tabindex="0" aria-selected="{{#if selected}}true{{else}}false{{/if}}">
+                    <td><input type="checkbox" aria-label="{{name}} auswählen" {{#if selected}}checked{{/if}}></td>
+                    <td class="target-sel-td"><img src="{{img}}" class="target-sel-actor-image" alt=""> {{name}}</td>
+                    <td class="target-sel-td">{{distance}}</td><td class="target-sel-td {{dispositionClass}}">{{disposition}}</td>
+                </tr>
+                {{/each}}
+            </tbody>
+        </table>
+        <div class="target-sel-empty" hidden>Keine passenden Ziele. <button type="button" class="target-sel-clear">Suche und Filter zurücksetzen</button></div>
+    </div>
+    <div class="flexrow target-sel-actions">
+        <button class="submit" type="button"><i class="fas fa-check"></i> Auswählen</button>
+        <button class="close" type="button"><i class="fas fa-times"></i> Schließen</button>
+    </div>
 </div>
