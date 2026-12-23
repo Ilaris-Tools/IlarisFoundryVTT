@@ -2,6 +2,12 @@
 
 ## v14
 
+### v14.2.2
+
+#### Fehlerbehebungen
+
+- **Zielauswahl bei vielen Akteuren.** Die Zielliste ist scrollbar und die Schaltflächen bleiben erreichbar. Eine Namenssuche, Filter für Haltung und den aktuell angezeigten Encounter sowie Sortierung nach Name oder Entfernung helfen beim Finden von Zielen. Bereits ausgewählte Ziele bleiben beim Filtern erhalten.
+
 ### v14.2.1
 
 #### Fehlerbehebungen
