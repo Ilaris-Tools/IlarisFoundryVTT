@@ -284,8 +284,8 @@
 
 /* --- Target Selection Dialog --- */
 .ilaris.combat-dialog.target-sel { max-height: calc(100vh - 16px); }
-.ilaris.combat-dialog.target-sel .window-content { overflow: hidden; min-height: 0; }
-.ilaris.combat-dialog.target-sel .target-sel-wrapper { display: flex; flex: 1 1 auto; flex-direction: column; max-height: calc(100vh - 90px); min-height: 0; min-width: 0; }
+.ilaris.combat-dialog.target-sel .window-content { overflow: hidden; min-height: 0; height: auto; flex: 1 1 auto; }
+.ilaris.combat-dialog.target-sel .target-sel-wrapper { display: flex; flex: 1 1 auto; flex-direction: column; max-height: 100%; min-height: 0; min-width: 0; }
 .ilaris.combat-dialog.target-sel .target-sel-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; }
 .ilaris.combat-dialog.target-sel .target-sel-controls label { display: flex; flex-direction: column; }
 .ilaris.combat-dialog.target-sel .target-sel-hint { grid-column: 1 / -1; font-size: 0.85em; }

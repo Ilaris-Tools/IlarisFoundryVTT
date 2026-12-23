@@ -79,6 +79,53 @@ test('crowded target picker keeps its actions and filtered selections usable', a
         ).toBeVisible()
         const submit = dialog.locator('button.submit')
         const close = dialog.locator('button.close')
+        const selectedSelf = dialog.locator('.target-sel-current')
+        await selectedSelf.click()
+        await expect(selectedSelf).toHaveClass(/selected/)
+        const resizeHandle = dialog.locator('.window-resize-handle')
+        await expect(resizeHandle).toBeVisible()
+        const initialWindow = await dialog.boundingBox()
+        const initialList = await list.boundingBox()
+        const handle = await resizeHandle.boundingBox()
+        expect(initialWindow).not.toBeNull()
+        expect(initialList).not.toBeNull()
+        expect(handle).not.toBeNull()
+        expect(initialWindow!.height).toBeGreaterThan(400)
+        const drag = async (deltaY: number) => {
+            const box = await resizeHandle.boundingBox()
+            if (!box) throw new Error('Resize handle is no longer visible')
+            const x = box.x + box.width / 2
+            const y = box.y + box.height / 2
+            await page.mouse.move(x, y)
+            await page.mouse.down()
+            // Foundry captures the pointer on its first move and throttles updates by frame.
+            await page.mouse.move(x, y + Math.sign(deltaY) * 2)
+            await page.evaluate(() => new Promise(requestAnimationFrame))
+            await page.mouse.move(x, y + deltaY / 2)
+            await page.evaluate(() => new Promise(requestAnimationFrame))
+            await page.mouse.move(x, y + deltaY)
+            await page.evaluate(() => new Promise(requestAnimationFrame))
+            await page.mouse.up()
+        }
+        await drag(-80)
+        await expect
+            .poll(async () => (await dialog.boundingBox())!.height)
+            .toBeLessThan(initialWindow!.height - 30)
+        const smallerList = await list.boundingBox()
+        expect(smallerList!.height).toBeLessThan(initialList!.height)
+        await expect(selectedSelf).toHaveClass(/selected/)
+        for (const button of [submit, close]) {
+            const box = await button.boundingBox()
+            const windowBox = await dialog.boundingBox()
+            expect(box!.y + box!.height).toBeLessThanOrEqual(windowBox!.y + windowBox!.height)
+        }
+        await drag(80)
+        await expect
+            .poll(async () => (await dialog.boundingBox())!.height)
+            .toBeGreaterThan(initialWindow!.height - 35)
+        expect((await list.boundingBox())!.height).toBeGreaterThan(smallerList!.height)
+        await expect(selectedSelf).toHaveClass(/selected/)
+        await selectedSelf.click()
         for (const button of [submit, close]) {
             const box = await button.boundingBox()
             expect(box).not.toBeNull()

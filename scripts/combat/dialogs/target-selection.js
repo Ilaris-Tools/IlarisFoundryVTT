@@ -36,6 +36,7 @@ export class TargetSelectionDialog extends HandlebarsApplicationMixin(Applicatio
         },
         window: {
             title: 'Nahe Akteure',
+            resizable: true,
         },
     }
 
@@ -55,7 +56,12 @@ export class TargetSelectionDialog extends HandlebarsApplicationMixin(Applicatio
      *                                         [{tokenId: string, actorId: string, name: string, distance: number}, ...]
      */
     constructor(actor, onSelectionComplete) {
-        super({})
+        const viewportHeight = globalThis.window?.innerHeight ?? 768
+        const initialHeight = Math.max(
+            240,
+            Math.min(viewportHeight - 40, Math.round(viewportHeight * 0.9)),
+        )
+        super({ position: { height: initialHeight } })
         this.actor = actor
         this.selectedActors = new Set()
         this.sceneId = canvas.scene?.id ?? null
